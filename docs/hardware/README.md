@@ -27,7 +27,7 @@ PRG32 hardware documentation is organized into modular guides covering each subs
 | **RGB LED** | [**Onboard RGB LED Guide**](rgb_led.md) | WS2812 addressable LED driver API, pin allocation considerations, and status/visualizer integration. |
 | **Memory** | [**Memory Architecture Guide**](memory.md) | ESP32-C6 SRAM partitions (IRAM, DRAM, LP SRAM), cartridge RAM windows, and build/runtime memory profiling tools. |
 | **Multiplayer / External** | [**External Controllers & Multiplayer**](external_controllers.md) | Local single-player architecture, Wi-Fi multi-console multiplayer, and input packet synchronization. |
-| **Hardware Profiles** | [**Pin Profiles Directory**](profiles/README.md) | Complete comparison and wiring tables for [`breadboard1`](profiles/breadboard1.md) and [`breadboard2`](profiles/breadboard2.md). |
+| **Hardware Profiles** | [**Pin Profiles Directory**](profiles/README.md) | Complete comparison and wiring tables for [`breadboard1`](profiles/breadboard1.md), [`breadboard2`](profiles/breadboard2.md), [`pcb1`](profiles/pcb1.md), and [`prg32-pad`](profiles/prg32-pad.md). |
 | **Bill of Materials** | [**Where to Buy & Sourcing Guide**](where_to_buy.md) | Central parts list, component specifications, and direct Amazon search links across 23 countries. |
 | **Availability** | [**Hardware Availability**](availability.md) | What fits the PRG32 specification and third-party boards that may fit. The University of Naples "Parthenope" has no agreement with any seller. |
 
@@ -75,6 +75,7 @@ PRG32 completely decouples physical GPIO numbers from Kconfig defaults. All pin 
 - **`breadboard1`**: First breadboard using the digital 5-way navigation joystick, the display harness with reset wired to the ESP32-C6 EN pin, buttons A/B/C/D (no L/R bumpers), and I2S audio. Full pinout and wiring tables are detailed in [`breadboard1.md`](profiles/breadboard1.md).
 - **`pcb1`**: Soldered PCB with the digital 5-way joystick (P1 DOWN on GPIO13, the native USB D+ line), display, and I2S audio. Full pinout, schematic, and board layout are detailed in [`pcb1.md`](profiles/pcb1.md).
 - **`breadboard2`**: Second breadboard using the KY-023 analog joystick read by the ADC, updated display harness with the display reset wired to the ESP32-C6 EN pin, buttons A/B/C/D, L/R bumpers, and I2S audio. Full pinout and wiring tables are detailed in [`breadboard2.md`](profiles/breadboard2.md).
+- **`prg32-pad`**: The PRG32-pad handheld PCB with the `breadboard2` pins, a 3.2-inch display, stereo audio, the RGB LED on GPIO8, a microSD socket (CS on GPIO16, firmware support planned), and USB-C with Li-ion charging. Full pinout, schematic, and power distribution are detailed in [`prg32-pad.md`](profiles/prg32-pad.md).
 
 ### Compiling for a Specific Profile
 

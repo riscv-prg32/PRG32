@@ -42,6 +42,7 @@ PROFILE_DESCRIPTIONS = {
     "breadboard1": "First breadboard: 5-way digital joystick, buttons A and B",
     "breadboard2": "Second breadboard: analog thumbstick, buttons A, B, C, D, L, R",
     "pcb1": "Soldered PRG32 PCB 0.1: 5-way digital joystick, buttons A and B",
+    "prg32-pad": "Soldered PRG32-pad handheld: analog thumbstick, A, B, C, D, L, R, stereo, RGB LED",
 }
 
 # pcb1 wires the joystick DOWN switch to GPIO13, which is USB D+ on the

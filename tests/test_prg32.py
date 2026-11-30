@@ -608,6 +608,19 @@ class PinProfileTests(unittest.TestCase):
         self.assertTrue(path.name.endswith("pcb1"))
         self.assertIn("CONFIG_PRG32_PIN_BTN_DOWN=13", path.read_text(encoding="utf-8"))
 
+    def test_discover_prg32_pad_pin_profile(self) -> None:
+        from prg32.utilities.pin_profiles import list_pin_profiles, resolve_pin_profile
+        profiles = list_pin_profiles()
+        self.assertIn("prg32-pad", profiles)
+        text = resolve_pin_profile("prg32-pad").read_text(encoding="utf-8")
+        # Same GPIO ABI as breadboard2, plus the dedicated RGB LED on GPIO8.
+        breadboard2 = resolve_pin_profile("breadboard2").read_text(encoding="utf-8")
+        for line in breadboard2.splitlines():
+            if line.startswith("CONFIG_PRG32_PIN_") and "PROFILE" not in line and "RGB_LED" not in line:
+                self.assertIn(line, text)
+        self.assertIn("CONFIG_PRG32_PIN_RGB_LED=8", text)
+        self.assertIn('CONFIG_PRG32_PIN_PROFILE_NAME="prg32-pad"', text)
+
     def test_unknown_pin_profile_raises_value_error(self) -> None:
         from prg32.utilities.pin_profiles import resolve_pin_profile
         with self.assertRaises(ValueError) as ctx:
@@ -676,6 +689,17 @@ class PinProfileTests(unittest.TestCase):
                     args = argparse.Namespace(pin_profile="", debug=False)
                     defaults = get_esp32c6_sdkconfig_defaults(args)
                     self.assertIn("sdkconfig.pins.pcb1", defaults)
+
+    def test_get_esp32c6_sdkconfig_defaults_from_sdkconfig_prg32_pad_choice(self) -> None:
+        from prg32.esp32c6.build_esp32c6 import get_esp32c6_sdkconfig_defaults
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_sdk = Path(tmp) / "sdkconfig"
+            tmp_sdk.write_text("CONFIG_PRG32_PIN_PROFILE_PRG32_PAD=y\n", encoding="utf-8")
+            with mock.patch("prg32.esp32c6.build_esp32c6.ESP32C6_SDKCONFIG", str(tmp_sdk)):
+                with mock.patch("prg32.esp32c6.build_esp32c6.ROOT_DIR", Path(tmp)):
+                    args = argparse.Namespace(pin_profile="", debug=False)
+                    defaults = get_esp32c6_sdkconfig_defaults(args)
+                    self.assertIn("sdkconfig.pins.prg32-pad", defaults)
 
     def test_get_esp32c6_sdkconfig_defaults_custom_profile(self) -> None:
         from prg32.esp32c6.build_esp32c6 import get_esp32c6_sdkconfig_defaults

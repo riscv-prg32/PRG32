@@ -11,6 +11,7 @@ This directory contains detailed wiring diagrams, schematics, and pinout tables 
 | [`breadboard1`](breadboard1.md) | First breadboard, digital joystick, no L/R bumpers | ILI9341 SPI (CS: GPIO9, DC: GPIO10, RST: ESP32-C6 EN pin) | 5-way digital navigation joystick (discrete GPIO switches: UP 0, DOWN 1, LEFT 22, RIGHT 21, START/SELECT 20) + buttons A (18), B (19), C (11), D (3) | MAX98357A I2S (BCLK: 4, LRCLK: 15, DIN: 23) |
 | [`breadboard2`](breadboard2.md) | Second breadboard with analog joystick | ILI9341 SPI (CS: GPIO9, DC: GPIO10, RST: ESP32-C6 EN pin) | 2-axis analog thumbstick (ADC1 one-shot mode on GPIO0, GPIO1) + buttons A (18), B (19), C (11), D (3), L (21), R (22), START/SELECT (20); `CONFIG_PRG32_ENABLE_LR_BUTTONS=y` | MAX98357A I2S (BCLK: 4, LRCLK: 15, DIN: 23) |
 | [`pcb1`](pcb1.md) | Soldered PCB, no L/R bumpers | ILI9341 SPI (DC: GPIO8, RST: GPIO9) | 5-way digital navigation joystick (discrete GPIO switches on GPIO3, 13, 18, 19, 20) + buttons A (21), B (22) | MAX98357A I2S (BCLK: 4, LRCLK: 11, DIN: 23) |
+| [`prg32-pad`](prg32-pad.md) | PRG32-pad handheld PCB (breadboard2 ABI) | ILI9341 3.2" SPI, no touch (CS: GPIO9, DC: GPIO10, RST: ESP32-C6 EN pin); microSD CS on GPIO16 (reserved) | 2-axis analog thumbstick (ADC1 one-shot mode on GPIO0, GPIO1) + buttons A (18), B (19), C (11), D (3), L (21), R (22), START/SELECT (20); `CONFIG_PRG32_ENABLE_LR_BUTTONS=y`; RGB LED on GPIO8 | Two MAX98357A, stereo (BCLK: 4, LRCLK: 15, DIN: 23) |
 
 Only profiles with wired bumpers turn on `CONFIG_PRG32_ENABLE_LR_BUTTONS`
 (off by default; see [configuration](../../usage/configuration.md#l-and-r-bumper-buttons)).
@@ -35,7 +36,7 @@ python3 -m prg32 esp32c6 build --pin-profile pcb1
 ### Via Menuconfig
 1. Run `idf.py menuconfig`.
 2. Navigate to `Component config` -> `PRG32 Framework` -> `PRG32 Board Configuration` -> `Hardware Pin Profile`.
-3. Choose `breadboard1`, `breadboard2`, or `pcb1`.
+3. Choose `breadboard1`, `breadboard2`, `pcb1`, or `prg32-pad`.
 
 > [!NOTE]
 > Hardware profiles only define the pins for their active joystick subsystem:
