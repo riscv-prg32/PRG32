@@ -1,5 +1,6 @@
 #include "prg32.h"
 #include "prg32_config.h"
+#include "prg32_port.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdarg.h>
@@ -451,7 +452,7 @@ static int load_image_locked(const void *image, size_t image_size) {
     g_loaded = false;
     memset(prg32_cart_exec, 0, sizeof(prg32_cart_exec));
     memcpy(prg32_cart_exec, payload, h->code_size);
-    __asm__ volatile("fence.i" ::: "memory");
+    prg32_port_exec_sync(prg32_cart_exec, h->code_size);
 
     memcpy(&g_header, h, sizeof(g_header));
     if (h->header_size >= sizeof(prg32_cart_header_v2_t)) {
@@ -504,6 +505,7 @@ void prg32_cart_init(void) {
     g_loaded = false;
     g_stored = false;
     set_error("cartridge runtime ready");
+    prg32_port_log_caps();
 }
 
 uintptr_t prg32_cart_load_addr(void) {

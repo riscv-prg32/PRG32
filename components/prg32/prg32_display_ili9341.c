@@ -913,9 +913,7 @@ void prg32_display_log_memory(const char *checkpoint) {
              (unsigned)esp_get_minimum_free_heap_size());
 }
 
-uint32_t prg32_ticks_ms(void) {
-    return (uint32_t)(esp_timer_get_time() / 1000u);
-}
+/* prg32_ticks_ms() is defined once, in prg32_port.c. */
 
 void prg32_gfx_set_fullscreen(int enabled) {
     prg32_gfx_lock();

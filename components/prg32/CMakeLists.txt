@@ -52,6 +52,7 @@ idf_component_register(
         "prg32_metrics.c"
         "prg32_performance.c"
         "prg32_platform.c"
+        "prg32_port.c"
         "prg32_random.c"
         "prg32_multiplayer.c"
         "prg32_multiplayer_wire.c"

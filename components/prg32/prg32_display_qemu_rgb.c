@@ -335,9 +335,7 @@ void prg32_display_init(void) {
 
 void prg32_display_log_memory(const char *checkpoint) { (void)checkpoint; }
 
-uint32_t prg32_ticks_ms(void) {
-    return (uint32_t)(esp_timer_get_time() / 1000u);
-}
+/* prg32_ticks_ms() is defined once, in prg32_port.c. */
 
 void prg32_gfx_clear(uint16_t color) {
     prg32_gfx_lock();
