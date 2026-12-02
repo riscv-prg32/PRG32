@@ -15,6 +15,13 @@ For PCB fabrication files and Fritzing designs, please see the [PCB Reference De
 > Individual component documentation files in this directory (`audio.md`, `joystick.md`, `ili9341.md`, `rgb_led.md`, etc.) **must NEVER contain physical pin setups, GPIO numbers, or pinout tables**.
 > All GPIO pin configurations, schematics, and wiring tables are maintained exclusively in the [**`profiles/`**](profiles/README.md) directory and their corresponding build fragment files in `profiles/sdkconfig.pins.*`.
 
+> [!NOTE]
+> **ESP32-P4 is planned, not supported.** The
+> [roadmap](../roadmap/README.md) plans an ESP32-P4 target (Waveshare
+> ESP32-P4-Module-DEV-KIT, revision to be verified) built from this same
+> firmware tree. No P4 profile, wiring, or bill of materials exists yet; they
+> will be added here only after the board is verified on real hardware.
+
 ## Component Hardware Guides
 
 PRG32 hardware documentation is organized into modular guides covering each subsystem:

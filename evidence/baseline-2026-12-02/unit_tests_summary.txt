@@ -1,0 +1,17 @@
+FAIL: test_same_c_and_assembly_as_the_kit (test_prg32_python.ConstructionKitParityTests.test_same_c_and_assembly_as_the_kit) (source='"""Every PRG32 Python function, once."""')
+Ran 222 tests in 6.051s
+FAILED (failures=1)
+FAIL: test_same_c_and_assembly_as_the_kit (test_prg32_python.ConstructionKitParityTests.test_same_c_and_assembly_as_the_kit) (source='"""Every PRG32 Python function, once."""')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/raffaelemontella/devel/riscv-prg32/PRG32/tests/test_prg32_python.py", line 245, in test_same_c_and_assembly_as_the_kit
+    self.assertEqual(self.kit_output(source),
+AssertionError: Tuples differ: ('/*\[11111 chars]ayer in the multiplayer room.\n * what = 0 giv[124722 chars]w\n') != ('/*\[11111 chars]ayer on the Cartridge Store relay.\n * what = [121823 chars]w\n'
+
+First differing element 0:
+'/*\n[11110 chars]ayer in the multiplayer room.\n * what = 0 giv[27410 chars]n}\n'
+'/*\n[11110 chars]ayer on the Cartridge Store relay.\n * what = [26433 chars]n}\n'
+
+Diff is 156638 characters long. Set self.maxDiff to None to see it.
+
+----------------------------------------------------------------------

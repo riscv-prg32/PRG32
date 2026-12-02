@@ -1,0 +1,15 @@
+# Baseline checks, 2026-12-02, PRG32 development-c6 @ 3ff460a, ESP-IDF v5.4, macOS 26.6.2 arm64
+# Command                                                         exit
+python3 -m prg32 qemu build                                         0
+python3 -m prg32 esp32c6 build -p breadboard1                       0
+python3 -m prg32 test --unit-only                                   1   (222 tests, 1 pre-existing failure: see unit_tests_summary.txt)
+python3 -m prg32 doctor                                             0
+python3 -m prg32 abi check                                          0   (no output on success)
+cartridges/devicedemo/tests/check_source.sh                         0
+cartridges/bachdemo/scripts/test.sh                                 0
+cartridges/poing/tests/run.sh                                       0
+cartridges/poingwall/tests/run.sh                                   0
+cc ... cartridges/blackjack/tests/test_rules.c && run               0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS               0
+# NOT RUN: python3 -m prg32 test (full QEMU smoke test), any hardware test, PRG32-QT and PRG32-iOS test suites.
+# riscv32-esp-elf-nm build-esp32c6/PRG32.elf | grep prg32_cart_exec  ->  408023a0 T prg32_cart_exec (unchanged legacy address)

@@ -21,6 +21,11 @@ Companion repository: https://github.com/riscv-prg32/CartridgeStore
 
 - Before changing any constant above in PRG32, verify it has the same value
   in CartridgeStore. If they differ, resolve the discrepancy before merging.
+- Adding an ESP32-P4 architecture string, or a target-neutral string for
+  identical cartridge bytes on every target
+  ([roadmap finding 4](../roadmap/README.md#baseline-findings)), is a
+  coordinated change with CartridgeStore; the existing `esp32c6` and `qemu`
+  strings stay valid.
 - Do not rename an architecture string without a coordinated change in
   CartridgeStore; the string is stored in the CartridgeStore SQLite database
   and in every firmware image that has that string baked via Kconfig.

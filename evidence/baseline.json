@@ -1,0 +1,110 @@
+{
+  "schema": "prg32-baseline-1.0",
+  "recorded": "2026-12-02",
+  "plan": "docs/roadmap/unified_platform_plan.md",
+  "note": "Baseline freeze before any unified-platform code change. Hashes of firmware images are those of this machine's build; ESP-IDF images embed build metadata, so another machine produces other bytes.",
+  "repository": {
+    "url": "https://github.com/riscv-prg32/PRG32",
+    "branch": "development-c6",
+    "commit": "3ff460ae8fb6bb691df41c57caf573511cb185a7",
+    "license": "MIT",
+    "tags": [],
+    "submodules": [],
+    "other_local_branches_relevant": {
+      "development-p4": {
+        "head": "6dd31f8",
+        "pushed": false,
+        "merge_base_with_development-c6": "02d75cb",
+        "content": "Earlier ESP32-P4 profile prototype (sdkconfig.defaults.p4, USB gamepad stub, HTTP scores) on an older repository layout. Reference only; not merged."
+      }
+    }
+  },
+  "companion_repositories": [
+    {"name": "PRG32-QT", "url": "https://github.com/riscv-prg32/PRG32-QT", "visibility": "public", "license": "MIT", "local_branch": "iphone-multiplayer-check", "local_commit": "460980b4848fafd60180ff23e5d7e053b907d741", "tests_run": false},
+    {"name": "PRG32-iOS", "url": "https://github.com/riscv-prg32/PRG32-iOS", "visibility": "private", "license": "MIT", "local_branch": "feat/firmware-abi-1.8-alignment", "local_commit": "8d8c857ce6d7c115e90888429446cc4fba5c8be4", "tests_run": false},
+    {"name": "PRG32-Construction-Kit", "url": "https://github.com/riscv-prg32/PRG32-Construction-Kit", "visibility": "public", "license": "MIT", "local_branch": "usb/deploy-fixes", "local_commit": "6b91dc28e1378785561f1b495e89fe614ca50b1f", "tests_run": false},
+    {"name": "CartridgeStore", "url": "https://github.com/riscv-prg32/CartridgeStore", "visibility": "public", "license": "MIT", "local_branch": "development", "local_commit": "156368b0885ca63c0c4fb79fe950148f5d3f77bf", "tests_run": false},
+    {"name": "PRG32-Multiplayer-Server", "url": "https://github.com/riscv-prg32/PRG32-Multiplayer-Server", "visibility": "public", "license": "MIT", "local_branch": "mdns-nonempty-txt", "local_commit": "8fa9265891fd11b5d414cf232132f8892e5bb753", "tests_run": false}
+  ],
+  "host": {
+    "os": "macOS 26.6.2",
+    "arch": "arm64",
+    "python": "3.12.10",
+    "cmake": "4.5.1",
+    "ccache": "4.14.3",
+    "xcode": "27.2 (27B52)",
+    "qt": "6.8.3"
+  },
+  "toolchain": {
+    "esp_idf": "v5.4",
+    "esp_idf_commit": "67c1de1eebe095d554d281952fde63c16ee2dca0",
+    "riscv32_esp_elf_gcc": "esp-14.2.0_20241119 (GCC 14.2.0)",
+    "qemu_riscv32": "esp_develop_9.0.0_20240606"
+  },
+  "firmware_targets": {
+    "esp32c6": {
+      "idf_target": "esp32c6",
+      "build_command": "python3 -m prg32 esp32c6 build -p breadboard1",
+      "pin_profiles": ["breadboard1", "breadboard2", "pcb1"],
+      "built_profile": "breadboard1",
+      "build_exit": 0,
+      "prg32_cart_exec": "0x408023a0",
+      "size": "evidence/baseline-2026-12-02/size_esp32c6_breadboard1.txt"
+    },
+    "qemu": {
+      "idf_target": "esp32c3",
+      "build_command": "python3 -m prg32 qemu build",
+      "build_exit": 0,
+      "audio": {"sample_rate": 22050, "mode": "mono", "max_voices": 8},
+      "size": "evidence/baseline-2026-12-02/size_qemu.txt"
+    },
+    "esp32p4": {
+      "status": "BLOCKED",
+      "reason": "No ESP32-P4 profile in this tree; board (Waveshare ESP32-P4-Module-DEV-KIT) revision, schematic and hardware not verified or available to the agent."
+    }
+  },
+  "firmware_hashes": "evidence/baseline-2026-12-02/firmware_SHA256SUMS",
+  "partition_table": {
+    "source": "profiles/partitions_prg32.csv",
+    "cartridge_slots": 8,
+    "slot_size": "128K",
+    "factory_app": "2M",
+    "scores_nvs": "128K"
+  },
+  "cartridge_abi": {
+    "manifest": "prg32/abi/prg32_abi.json",
+    "manifest_sha256": "8835107d3f7ce7c6fd34b61f83b23576bdde382254d705f7a239948fd2c6ae2a",
+    "name": "prg32-cart-abi",
+    "major": 1,
+    "minor": 8,
+    "functions": 144,
+    "package": "PRG2 major 1, minor 1, header v2",
+    "sdk_default_march": "rv32imc_zicsr_zifencei",
+    "sdk_default_mabi": "ilp32",
+    "check": "python3 -m prg32 abi check -> exit 0"
+  },
+  "logical_display": {"game_w": 320, "game_h": 200, "lcd_w": 320, "lcd_h": 240, "palette": "256-entry RGB565", "source": "components/prg32/include/prg32.h"},
+  "audio_asset_magic": "AUD0",
+  "device_protocol": "prg32-io-1.0",
+  "multiplayer_protocol": "prg32-multiplayer-1.0",
+  "store_architecture_strings": ["esp32c6", "qemu"],
+  "cartridge_corpus": {
+    "hashes": "evidence/baseline-2026-12-02/cartridge_corpus_SHA256SUMS",
+    "note": "Ignored build products in cartridges/*/dist/. The *-core.prg32 packages are byte-identical for esp32c6 and qemu; the store packages differ only by their per-architecture metadata blocks."
+  },
+  "tests": {
+    "summary": "evidence/baseline-2026-12-02/checks.txt",
+    "unit_tests": {"ran": 222, "failures": 1, "details": "evidence/baseline-2026-12-02/unit_tests_summary.txt"},
+    "pre_existing_failures": [
+      {
+        "test": "test_prg32_python.ConstructionKitParityTests.test_same_c_and_assembly_as_the_kit",
+        "cause": "The sibling PRG32-Construction-Kit checkout (usb/deploy-fixes @ 6b91dc2) generates older comments for the multiplayer functions than this SDK. Depends on the companion checkout, not on this repository."
+      }
+    ],
+    "not_run": ["python3 -m prg32 test (QEMU smoke)", "hardware tests", "PRG32-QT tests", "PRG32-iOS tests", "Construction Kit tests", "CartridgeStore tests"]
+  },
+  "hardware": {
+    "esp32c6": "Not exercised in this baseline; no board was flashed and no cartridge slot was written.",
+    "esp32p4": "Not available; revision unverified."
+  }
+}

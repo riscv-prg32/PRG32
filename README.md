@@ -61,8 +61,26 @@ The in-tree cartridges ([Blackjack](cartridges/blackjack/README.md),
 | [CartridgeStore](https://github.com/riscv-prg32/CartridgeStore) | App-store-style catalog and classroom service hub: cartridge downloads per architecture, scores, frame metrics, a multiplayer relay, and mDNS discovery for the firmware setup menu. Public instance at [store.prg32.uniparthenope.it](https://store.prg32.uniparthenope.it/). |
 | [PRG32-Multiplayer-Server](https://github.com/riscv-prg32/PRG32-Multiplayer-Server) | Small Node.js WebSocket relay for multiplayer cartridges: groups consoles by cartridge signature and relays bounded player snapshots with the `prg32-multiplayer-1.0` protocol. |
 | [PRG32-QT](https://github.com/riscv-prg32/PRG32-QT) | Portable Qt 6 host that runs `.prg32` cartridges on desktop, mobile, and TV systems through the same ABI. |
+| PRG32-iOS | Native iPhone and iPad host that runs `.prg32` cartridges through the same ABI (repository not yet public). |
 
 See [The PRG32 Ecosystem](docs/ecosystem.md) for the protocols between the parts.
+
+## Roadmap
+
+PRG32 is evolving into one platform where a cartridge is compiled once and the
+same bytes run on five targets: ESP32-C6, ESP32-P4, ESP32-C3 QEMU, PRG32-QT, and
+PRG32-iOS. The plan keeps one firmware source tree for every Espressif target,
+keeps every existing cartridge, ABI entry, and protocol working, and adds a
+portable audio engine, USB and Bluetooth LE controllers, and an
+application-defined save/load ABI.
+
+> [!NOTE]
+> **ESP32-P4 support is planned, not available.** Today the supported firmware
+> targets are the ESP32-C6 and the ESP32-C3 QEMU emulator. See the
+> [roadmap](docs/roadmap/README.md) for the current status and the
+> [unified platform implementation plan](docs/roadmap/unified_platform_plan.md)
+> for the specification. Progress is recorded with evidence in
+> [`evidence/`](evidence/README.md).
 
 ### Hardware
 
@@ -94,7 +112,7 @@ in [Hardware Availability](docs/hardware/availability.md).
 ## Academic Profile
 
 - Project domain: Embedded Systems and Computer Architecture Education
-- Platform focus: ESP32-C6 (hardware) and ESP32-C3 QEMU path (desktop emulation)
+- Platform focus: ESP32-C6 (hardware) and ESP32-C3 QEMU path (desktop emulation); ESP32-P4 planned ([roadmap](docs/roadmap/README.md))
 - Course style: first-year/early undergraduate assembly and systems labs
 - Academic supervisor / project lead: Raffaele Montella - UniParthenope - Associate Professor of Computer Science, head of the High-Performance Scientific Computing Laboratory (HPSC Lab)
 - Contributor (student): Simone Boscaglia - UniParthenope - BSC in Computer Science student
@@ -290,6 +308,7 @@ The PlatformIO environment is for the physical ESP32-C6 classroom board. Keep us
 - [Hardware & Pinouts](docs/hardware/hardware.md): Board, display, and input architecture.
 - [Hardware Availability](docs/hardware/availability.md): Building a console and third-party boards that may fit, with the no-affiliation notice.
 - [The PRG32 Ecosystem](docs/ecosystem.md): Companion repositories and the protocols between them.
+- [Roadmap](docs/roadmap/README.md): The unified five-target platform plan (ESP32-P4, portable audio, USB/BLE input, saves) and its status.
 
 **Learning Materials:**
 - [Teaching with PRG32](docs/learn/teaching_with_prg32.md): Instructor notes and classroom setup.

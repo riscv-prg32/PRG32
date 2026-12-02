@@ -6,6 +6,8 @@ Markdown
 **PRIME DIRECTIVE:** Prioritize reproducibility, explicit code, clear names, and teachable examples over clever, compact abstractions. Treat this as an academic-style software artifact. 
 **HOW YOU OPERATE**: Before doing any task, you must gain a complete understanding of the architecture of the project and how what you are going to modify is implemented. This is because working in embedded is a thorough task and must be done perfectly. 
 
+**ROADMAP:** The [unified platform implementation plan](docs/roadmap/unified_platform_plan.md) governs work on ESP32-P4 support, the portable audio engine, USB/BLE input, the save ABI, and the five-target cartridge contract (ESP32-C6, ESP32-P4, ESP32-C3 QEMU, PRG32-QT, PRG32-iOS). For such work also follow the [unified platform rules](docs/agents/unified_platform.md) and record results in [`evidence/`](evidence/README.md). ESP32-P4 is planned, not supported: check the [roadmap status](docs/roadmap/README.md) before documenting or building anything for it.
+
 **MISSION CRITICAL: YOU MUST RUN THESE PHASES COMPLETELY, OTHERWISE THE OUTPUT WILL BE REJECTED**
 
 ## [PHASE 1: IF AND WHAT TO BUILD]
@@ -25,6 +27,8 @@ The possible answers should include:
 - Both.
 
 If the user's request already says to build or test on QEMU and/or ESP32-C6, that is the answer to both questions; do not ask again.
+
+If the user asks for ESP32-P4, check the [roadmap status](docs/roadmap/README.md). While it says the P4 is not supported, there is no P4 build in this tree: tell the user, record the P4 build as BLOCKED in [`evidence/`](evidence/README.md), and build only the supported targets they chose.
 
 4. IF AND ONLY IF the answer is yes AND the user is building for ESP32C6, you should then ask:
 "What pin configuration are you targeting?"
@@ -63,6 +67,12 @@ When modifying code, you are bound by these rules:
   [adding a controller key](docs/agents/device_protocol_consistency.md#adding-a-controller-key).
 - **Attached hardware:** Testing on a connected board overwrites cartridge
   slots. Report which slots a test wrote or erased.
+- **Unified platform work:** Keep one firmware tree for ESP32-C6, ESP32-P4, and
+  QEMU; never add a per-target cartridge build or remove an existing feature.
+  Do not invent hardware details or claim untested results. Update
+  [`evidence/traceability.md`](evidence/traceability.md) and
+  [`evidence/docs-matrix.md`](evidence/docs-matrix.md) in the same change.
+  Details: [unified platform rules](docs/agents/unified_platform.md).
 
 ## [PHASE 4: VALIDATION]
 Before reporting task completion, you MUST run the following checks. 

@@ -42,7 +42,8 @@ This document outlines the high-level layout of the PRG32 repository.
 |-- docs/                           Manuals, tutorials, hardware docs, and labs
 |   |-- agents/                     Guidelines for autonomous coding agents
 |   |   |-- device_protocol_consistency.md  Rules for keeping firmware, SDK, web clients, and hardware docs aligned
-|   |   `-- python_language_consistency.md  Rules for keeping the SDK and Construction Kit PRG32 Python compilers identical
+|   |   |-- python_language_consistency.md  Rules for keeping the SDK and Construction Kit PRG32 Python compilers identical
+|   |   `-- unified_platform.md     Rules for unified-platform work (ESP32-P4, five-target cartridge contract, evidence)
 |   |-- ecosystem.md                Companion repositories, the hosted Construction Kit, and the protocols between them
 |   |-- images/                     Project-wide figures, such as the ecosystem diagram
 |   |-- cartridge_store/            CartridgeStore API and ScoreServer API documentation
@@ -63,6 +64,7 @@ This document outlines the high-level layout of the PRG32 repository.
 |   |-- learn/                      Classroom tutorials, lab handouts, and educational material
 |   |   `-- tutorial_python_game.md PRG32 Python cartridge tutorial
 |   |-- performance_test.md         Canonical performance-test execution, interpretation, and extension guide
+|   |-- roadmap/                    Planned work: README.md (status and baseline findings) and unified_platform_plan.md (normative five-target plan)
 |   |-- measurement/                Scientific methodology, metrics schema, ABI, and validation records
 |   |-- software/                   Firmware manuals, C framework details, and ABI definitions (Note: the framework manual is for cartridge users, not framework developers)
 |   |   |-- multiplayer_protocol.md  How the firmware implements prg32-multiplayer-1.0, its limits, and its test record
@@ -71,6 +73,7 @@ This document outlines the high-level layout of the PRG32 repository.
 |   |   `-- web_usb_deployment.md   Web Serial deployment contract for the Construction-Kit and CartridgeStore
 |   |-- tools/                      Guides for Python tooling and conversion utilities
 |   `-- usage/                      Getting started, tooling, QEMU, and troubleshooting guides
+|-- evidence/                       Audit evidence for the unified platform plan: baseline.json, raw baseline records, requirement traceability, and the documentation matrix
 |-- examples/
 |   |-- features/                   Focused rendering and firmware feature demos (audio, sprites, dual playfield)
 |   |   `-- random_number/          C and assembly bounded-random examples

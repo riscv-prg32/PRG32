@@ -1,0 +1,54 @@
+# Requirement and Functionality Traceability
+
+Governing plan: [unified platform plan](../docs/roadmap/unified_platform_plan.md).
+Baseline: [`baseline.json`](baseline.json), commit `3ff460a` on
+`development-c6`, recorded 2026-12-02.
+
+Statuses: **PASS** (evidence linked), **FAIL**, **BLOCKED** (dependency
+missing), **NOT RUN** (work not started). No requirement may move to PASS
+without an evidence path and a commit.
+
+## Requirements
+
+| ID | Status | Evidence | Commit | Notes |
+|---|---|---|---|---|
+| ARCH-01 | NOT RUN | — | — | Phase A (HAL extraction) not started. |
+| COMP-01 | NOT RUN | [baseline checks](baseline-2026-12-02/checks.txt) | 3ff460a | Baseline frozen; preservation is checked against it once code changes. |
+| COMP-02 | NOT RUN | [baseline.json](baseline.json) `cartridge_abi` | 3ff460a | SDK builds `rv32imc_zicsr_zifencei`/`ilp32`, not the RV32IMAC named in the plan; the C3 QEMU target has no `A` extension. Reconcile in Phase A. |
+| COMP-03 | NOT RUN | [corpus hashes](baseline-2026-12-02/cartridge_corpus_SHA256SUMS) | 3ff460a | Core packages are byte-identical on C6 and QEMU; Store packages differ by the per-architecture META block (`architecture`, `display`, `target`). A single-hash store package needs a coordinated CartridgeStore change. |
+| COMP-04 | NOT RUN | [size records](baseline-2026-12-02/) | 3ff460a | Envelope not measured yet; only static firmware sizes recorded. |
+| P4-01 | BLOCKED | — | — | No P4 hardware or verified board revision. |
+| GFX-01 | NOT RUN | — | — | 320x200 logical framebuffer confirmed in `prg32.h`; DSI panel unverified. |
+| GFX-02 | BLOCKED | — | — | Needs P4 hardware for PPA/DMA A/B runs. |
+| AUD-01 | NOT RUN | — | — | `AUD0` magic confirmed in `prg32_audio.h`; no golden PCM yet. |
+| AUD-02 | NOT RUN | — | — | MOD implementation license not yet chosen. |
+| AUD-03 | BLOCKED | — | — | ES8311 codec needs P4 board verification; external I2S/QEMU parts can start. |
+| IN-01 | BLOCKED | — | — | Needs P4 hardware and HID peripherals. |
+| IN-02 | NOT RUN | — | — | Shared mapping can start on C6/QEMU; BLE feasibility on C6 unmeasured. |
+| SAVE-01 | NOT RUN | — | — | No save ABI exists today (only the `scores` NVS partition). |
+| SAVE-02 | NOT RUN | — | — | Depends on SAVE-01 and the host repositories. |
+| NET-01 | NOT RUN | [baseline.json](baseline.json) | 3ff460a | Protocols recorded: `prg32-io-1.0`, `prg32-multiplayer-1.0`, Store mDNS `_prg32store._tcp`. |
+| DOC-01 | NOT RUN | [docs matrix](docs-matrix.md) | — | Roadmap and agent rules documented; feature docs follow each phase. |
+| QA-01 | NOT RUN | [baseline checks](baseline-2026-12-02/checks.txt) | 3ff460a | Host and firmware baseline only; no hardware, Qt, or iOS runs. |
+
+## Existing Functionality to Preserve (COMP-01)
+
+Each row is something the baseline supports and how it is checked today. A
+change that touches the area must keep the listed check passing.
+
+| Area | What exists | Reference | Current check |
+|---|---|---|---|
+| Cartridge ABI | `prg32-cart-abi` 1.8, 144 append-only entries, feature bits, compatible hashes | [ABI](../docs/software/abi.md) | `python3 -m prg32 abi check`, `tests/test_prg32_abi_gen.py` |
+| Cartridge package | `PRG2` 1.1 header v2, `abi-table` and `legacy-absolute` import models, META/ICON/SCRN/COLO/AUDIO blocks | [Cartridges](../docs/software/cartridges.md) | `python3 -m prg32 cartridge summary`, unit tests |
+| Legacy cartridges | Absolute-import packages bound to `prg32_cart_exec` at `0x408023a0` (C6 `breadboard1`) | [ABI compatibility](../docs/agents/cartridge_abi_compatibility.md) | `riscv32-esp-elf-nm ... | grep prg32_cart_exec` |
+| Cartridge slots | 8 slots of 128 KiB, 128 KiB execution window (64 KiB option) | [Memory](../docs/hardware/memory.md) | Partition table hash in [firmware_SHA256SUMS](baseline-2026-12-02/firmware_SHA256SUMS) |
+| Graphics | 320x200 game area in 320x240 LCD, 256-entry RGB565 palette, indexed and RGB565 paths, sprites, tilemaps, bands | [Framework manual](../docs/software/framework_manual.md) | Cartridge tests (`poing`, `devicedemo`), performance suite |
+| Audio | I2S mixer, synth/ADSR/noise/filter, PCM samples, tracker, `AUD0` assets, legacy buzzer API | [Audio polyphony](../docs/software/audio_polyphony.md) | `cartridges/bachdemo/scripts/test.sh`, audio unit tests |
+| Input | GPIO joystick and buttons, analog stick, QEMU keyboard, remote KEY messages (UP..R) | [Joystick](../docs/hardware/joystick.md), [key messages](../docs/software/usb_protocol.md#key-messages) | `tests/test_key_protocol.py` |
+| Device protocol | `prg32-io-1.0` over native USB, UART, QEMU socket, Web Serial | [USB protocol](../docs/software/usb_protocol.md) | `tests/test_usb_protocol.py` |
+| Network | Wi-Fi STA/AP, Cartridge Store client, scores, metrics, multiplayer | [Network](../docs/usage/network.md), [multiplayer](../docs/software/multiplayer_protocol.md) | `tests/test_multiplayer_wire.py`, store tests |
+| SDK CLI | `esp32c6`, `qemu`, `cartridge`, `python`, `abi`, `store`, `multiplayer`, `wifi`, `doctor`, `runtime`, `test`, `debug`, `pins` | [Tooling](../docs/usage/tooling.md) | `python3 -m prg32 --help`, unit tests |
+| PRG32 Python | Compiler shared with the Construction Kit | [PRG32 Python](../docs/software/python_language.md) | `tests/test_prg32_python.py` (kit parity currently fails, see baseline) |
+| Profiles | `breadboard1`, `breadboard2`, `pcb1`, QEMU | [Profiles](../docs/usage/profiles.md) | Firmware builds per profile |
+| Firmware releases | Release workflow, manifest, stand-alone flasher | [Firmware releases](../docs/usage/firmware_releases.md) | Release packaging unit tests |
+| Measurement | Performance broker and suites, metrics API | [Performance test](../docs/performance_test.md) | `performancetest` cartridge |

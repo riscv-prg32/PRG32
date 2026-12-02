@@ -14,6 +14,12 @@ Welcome to the documentation for PRG32! To make it easier to find what you need,
 - [Repository Structure](repository_structure.md)
 - [The PRG32 Ecosystem](ecosystem.md): companion repositories, the hosted Construction Kit, and the protocols between them
 
+## Roadmap
+*Planned work, its specification, and its status. Nothing here is a supported feature yet.*
+
+- [Roadmap and Status](roadmap/README.md): the five-target platform (ESP32-C6, ESP32-P4, QEMU, PRG32-QT, PRG32-iOS) and the baseline findings
+- [Unified Platform Implementation Plan](roadmap/unified_platform_plan.md): the normative requirements and phases
+
 ## Usage (Execution & Deployment)
 *Workflows for running the emulator, uploading cartridges, and flashing firmware.*
 

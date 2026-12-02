@@ -1,0 +1,38 @@
+# Documentation Matrix
+
+Required by DOC-01 and section 5 of the
+[unified platform plan](../docs/roadmap/unified_platform_plan.md). One row per
+file reviewed; unchanged files say why.
+
+## 2026-12-02: roadmap adoption and baseline freeze
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/roadmap/unified_platform_plan.md` | New: normative plan, adapted with links to existing docs and baseline findings | DOC-01, all | Relative-link check, `tests/test_docs.py` | Single home for the specification |
+| `docs/roadmap/README.md` | New: status, baseline findings, phase order | DOC-01, QA-01 | Relative-link check | Separates status from the specification |
+| `docs/agents/unified_platform.md` | New: agent rules for unified-platform work | DOC-01 | Relative-link check | Rules referenced from `AGENTS.md` |
+| `evidence/*` | New: baseline, traceability, this matrix | QA-01 | Recorded commands in `baseline-2026-12-02/checks.txt` | Evidence bundle for an independent audit |
+| `AGENTS.md` | Roadmap rules, target question lists ESP32-P4 as not yet buildable, evidence rules | DOC-01 | `git diff --check` | Agents must follow the plan |
+| `README.md` | Roadmap section, PRG32-iOS in the ecosystem table, roadmap link in the index | DOC-01 | Relative-link check | User asked for a README update |
+| `docs/README.md` | Roadmap category | DOC-01 | Relative-link check | Index |
+| `docs/repository_structure.md` | `docs/roadmap/`, `evidence/`, new agent doc | DOC-01 | Review | Required after every change |
+| `docs/ecosystem.md` | PRG32-iOS row; five-target contract note | DOC-01, COMP-03 | Relative-link check | iOS host was missing |
+| `docs/hardware/README.md` | Planned ESP32-P4 note (not supported) | DOC-01 | Review | Avoid implying P4 support |
+| `docs/agents/hardware_guidelines.md` | P4 USB HID host scope; C6 rule kept | IN-01 | Review | Plan adds HID host on P4 only |
+| `docs/agents/cartridge_abi_compatibility.md` | Five-target rule and ISA subset note | COMP-02 | Review | ABI rules now span five targets |
+| `docs/agents/cartridge_store_consistency.md` | Note that a P4 or portable architecture string needs a coordinated Store change | COMP-03, NET-01 | Review | Architecture strings are stored in the Store database |
+
+## Reviewed and unchanged
+
+| File | Rationale |
+|---|---|
+| `docs/software/abi.md`, `docs/software/cartridges.md` | No ABI or package change yet; updated in Phases A, F, G |
+| `docs/software/audio_*.md`, `docs/tools/audio.md`, `docs/hardware/audio.md` | Audio engine unchanged; updated in Phase D |
+| `docs/hardware/joystick.md`, `docs/hardware/external_controllers.md`, `docs/software/usb_protocol.md` | Input and protocol unchanged; updated in Phase E/F |
+| `docs/hardware/ili9341.md`, `docs/hardware/memory.md` | Display and memory unchanged; updated in Phases B and C |
+| `docs/hardware/profiles/*`, `docs/usage/profiles.md`, `docs/hardware/where_to_buy.md` | No pin or profile change; a P4 profile page and BOM entries come with Phase B |
+| `docs/usage/*` (getting started, QEMU, tooling, troubleshooting, releases) | No command changed |
+| `docs/learn/*`, `examples/*` | No API change for students yet |
+| `docs/cartridge_store/*`, `docs/software/multiplayer_protocol.md`, `docs/software/api.md` | No protocol change |
+| `.github/workflows/*.yml` | No new build target yet; P4 CI arrives with Phase B |
+| `CHANGELOG` | The repository has no changelog file; release notes come from GitHub releases ([firmware releases](../docs/usage/firmware_releases.md)) |

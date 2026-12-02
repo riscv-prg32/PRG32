@@ -29,9 +29,18 @@ QEMU, or work from the command line ([Getting Started](usage/getting_started.md)
 | [CartridgeStore](https://github.com/riscv-prg32/CartridgeStore) | App-store-style catalog and classroom service hub (Flask, PWA): cartridge downloads per architecture, scores, frame metrics, a multiplayer relay, and mDNS discovery. Public instance at [store.prg32.uniparthenope.it](https://store.prg32.uniparthenope.it/) | The firmware setup menu browses and installs from it ([Cartridge Store guide](cartridge_store/cartridge_store.md), [consistency rules](agents/cartridge_store_consistency.md)) |
 | [PRG32-Multiplayer-Server](https://github.com/riscv-prg32/PRG32-Multiplayer-Server) | Small Node.js WebSocket relay that groups consoles by cartridge signature and relays bounded player snapshots | Consoles find it on the local network or through the Store ([multiplayer protocol](software/multiplayer_protocol.md)) |
 | [PRG32-QT](https://github.com/riscv-prg32/PRG32-QT) | Portable C++20 / Qt 6 host that runs `.prg32` cartridges on desktop, mobile, and TV systems | Implements the same ABI, audio engine, and a loopback `prg32-io-1.0` listener ([API notes](software/api.md#prg32-qt-optional-debugger-api)) |
+| PRG32-iOS (not yet public) | Native iPhone and iPad host that runs `.prg32` cartridges | Implements the same ABI and multiplayer protocol ([multiplayer test record](software/multiplayer_protocol.md)) |
 
 Game cartridges also live in their own repositories in the organization; the
 [README](../README.md#featured-games) shows a selection.
+
+## One Cartridge, Five Targets
+
+The [roadmap](roadmap/README.md) makes the cartridge contract common to five
+targets: the ESP32-C6, the ESP32-P4 (planned), and ESP32-C3 QEMU from this
+firmware tree, and the PRG32-QT and PRG32-iOS hosts with their own engines.
+A portable cartridge is compiled once and the same bytes run everywhere; the
+shared ABI manifest `prg32/abi/prg32_abi.json` keeps the hosts aligned.
 
 ## Protocols between the parts
 
