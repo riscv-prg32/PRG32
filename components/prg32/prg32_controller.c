@@ -1,5 +1,6 @@
 #include "prg32.h"
 #include "prg32_config.h"
+#include "prg32_input_common.h"
 #include "driver/gpio.h"
 #include "esp_log.h"
 #include "esp_system.h"
@@ -56,39 +57,21 @@ static const struct {
     {"R", PRG32_BTN_R},
 };
 
-/* The main loop reads the controller once per frame just before the cartridge
- * update, so a key must survive two reads for the cartridge to get one. */
-#define REMOTE_KEY_MIN_READS 2u
-
-/* The protocol task writes this state while the main loop reads it. */
+/* The protocol task writes this state while the main loop reads it. A game
+ * polls once per frame, and one frame can take longer than a short press, so
+ * a remote key follows the hold rule of prg32_input_hold_read(): it stays
+ * down until its time has passed AND the game has had its read. */
 static portMUX_TYPE g_remote_lock = portMUX_INITIALIZER_UNLOCKED;
-static volatile uint32_t g_remote_active;
-static uint8_t g_remote_reads[PRG32_REMOTE_KEY_COUNT];
-static uint32_t g_remote_release_ms[PRG32_REMOTE_KEY_COUNT];
+static prg32_input_hold_t g_remote;
 
-/* A game polls once per frame, and one frame can take longer than a short
- * press. A remote key therefore stays down until its time has passed AND the
- * game has had its read, so a press is never lost between two frames. */
 static uint32_t read_remote_keys(void) {
     /* Unlocked first look: nearly every read happens with no remote key. */
-    if (g_remote_active == 0) {
+    if (g_remote.active == 0) {
         return 0;
     }
     uint32_t now_ms = prg32_ticks_ms();
     portENTER_CRITICAL(&g_remote_lock);
-    for (int i = 0; i < PRG32_REMOTE_KEY_COUNT; ++i) {
-        uint32_t bit = REMOTE_KEYS[i].bit;
-        if ((g_remote_active & bit) == 0) {
-            continue;
-        }
-        if (g_remote_reads[i] >= REMOTE_KEY_MIN_READS &&
-            (int32_t)(now_ms - g_remote_release_ms[i]) >= 0) {
-            g_remote_active &= ~bit;
-        } else if (g_remote_reads[i] < REMOTE_KEY_MIN_READS) {
-            g_remote_reads[i]++;
-        }
-    }
-    uint32_t state = g_remote_active;
+    uint32_t state = prg32_input_hold_read(&g_remote, now_ms);
     portEXIT_CRITICAL(&g_remote_lock);
     return state;
 }
@@ -117,26 +100,20 @@ uint32_t prg32_controller_remote_bit(const char *name) {
 }
 
 void prg32_controller_remote_press(uint32_t mask, uint32_t hold_ms) {
-    uint32_t release_ms = prg32_ticks_ms() + hold_ms;
+    uint32_t now_ms = prg32_ticks_ms();
     portENTER_CRITICAL(&g_remote_lock);
-    for (int i = 0; i < PRG32_REMOTE_KEY_COUNT; ++i) {
-        if (mask & REMOTE_KEYS[i].bit) {
-            g_remote_release_ms[i] = release_ms;
-            g_remote_reads[i] = 0;
-        }
-    }
-    g_remote_active |= mask;
+    prg32_input_hold_press(&g_remote, mask, now_ms, hold_ms);
     portEXIT_CRITICAL(&g_remote_lock);
 }
 
 void prg32_controller_remote_release(uint32_t mask) {
     portENTER_CRITICAL(&g_remote_lock);
-    g_remote_active &= ~mask;
+    prg32_input_hold_release(&g_remote, mask);
     portEXIT_CRITICAL(&g_remote_lock);
 }
 
 uint32_t prg32_controller_remote_active(void) {
-    return g_remote_active;
+    return g_remote.active;
 }
 
 static uint32_t read_gpio_buttons(void) {

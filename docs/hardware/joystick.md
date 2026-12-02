@@ -53,7 +53,9 @@ Used in the upgraded breadboard design ([Breadboard 2 Profile](profiles/breadboa
 ### Mechanical & Electrical Operation
 - **Potentiometers**: Dual 10 kΩ orthogonal potentiometers for X and Y displacement (`VRx` and `VRy`).
 - **Sampling Backend**: ESP32-C6 ADC one-shot driver on `ADC1`
-  (`components/prg32/prg32_joystick_analog.c`). Every input read converts X
+  (`components/prg32/prg32_joystick_analog.c`; the axis scaling and the
+  direction hysteresis below are the shared
+  [input rules](../software/platform_port.md#input-rules)). Every input read converts X
   and Y once, about two conversions per frame. `prg32_joystick_analog_get_raw()`
   also converts fresh values, so axis-based input reads the current stick
   position rather than a cached one.

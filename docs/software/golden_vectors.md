@@ -17,6 +17,7 @@ with `tests/golden/vectors.json`.
 | `harness_audio.c` | `audio_mixer.c`, `audio_synth.c`, `audio_assets.c`, `audio_tracker.c` | PCM, mono and stereo: default instrument notes with release, PCM samples with pitch and pan, and track 0 of the Bach demo and Blackjack `AUD0` blocks for 10 s |
 | `harness_gfx.c` | `prg32_sprite.c`, `prg32_tile.c` | 320x200 RGB565 frames: tile grid, dual playfield with scroll, parallax, and camera, every sprite path with clipping |
 | `harness_display.c` | each display backend (`prg32_display_qemu_rgb.c`, `prg32_display_ili9341.c`) with `prg32_gfx_common.c`, `prg32_sprite.c`, `prg32_tile.c` | Whole 320x240 panel read back after `prg32_gfx_present()` for five scenes per backend: RGB565 primitives and text with clipping, indexed drawing with palette edits, status bands, a fullscreen request, sprites and tiles through the backend's own paths; plus the default palette as text in `tests/golden/expected/` |
+| `harness_controller.c` | `prg32_controller.c`, `prg32_input.c`, `prg32_input_common.c`, `prg32_joystick_analog.c`, `prg32_joystick_digital.c`, `prg32_diag.c`, and the real `main/prg32_config.h`, once per pin profile (QEMU, `breadboard1`, `breadboard2`, `pcb1`) | Text trace: the GPIO-to-button map, sources combined, the restart hotkey, the remote key hold rule (including the clock wrap), the axis and player calls; for the analog stick also sweeps, dead zone, hysteresis, a failed conversion, the rest position measured at boot or held, and saved, invalid, and partial calibrations |
 | `harness_input.c` | `prg32_qemu_input.c` | Button mask every 10 ms for a key trace (WASD, HJKL/ZXCV, Q/E, Enter, Space, ANSI and SS3 arrows, lone ESC, unmapped bytes) starting just below the 32-bit clock wrap; kept as text in `tests/golden/expected/` |
 | `tools/prg32audio_pack.py` | — | The `AUD0` blocks packed from `cartridges/bachdemo/assets/audio.json` and `cartridges/blackjack/audio.json` |
 
@@ -27,6 +28,11 @@ That cadence contains no wall clock, so the PCM is the same on every host.
 `harness_gfx.c` replaces the backend primitives with a reference surface that
 follows the QEMU clipping rules; `harness_display.c` builds the real backends,
 whose differences are listed in [platform primitives](platform_port.md#display-backends).
+`harness_controller.c` uses no fixed configuration: `golden.py` builds each
+profile's `sdkconfig.h` input settings as the firmware build does, from the
+Kconfig defaults and the profile's defaults files
+(`profiles/sdkconfig.defaults`, then `.esp32c6` and `sdkconfig.pins.<profile>`,
+or `.qemu`). The untracked `sdkconfig.defaults.local` is left out.
 
 ```bash
 python3 tests/golden/golden.py            # compare; exit 1 on a mismatch
@@ -43,7 +49,9 @@ regression.
 - The panel drivers themselves: SPI transfers to the ILI9341 and the QEMU
   RGB panel calls are stubbed. The display vectors stop at the image each
   backend would send.
-- GPIO, analog, and remote (KEY message) input paths.
+- The drivers under the input path: GPIO levels, ADC conversions, and NVS
+  are scripted by the controller harness, and the QEMU keyboard by the key
+  trace.
 - ESP32-C6 audio timing: its audio task steps the tracker by elapsed
   wall-clock milliseconds, not by 20 ms buffers (see the roadmap findings).
 

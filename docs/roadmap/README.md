@@ -105,6 +105,19 @@ Recorded at commit `3ff460a` on `development-c6`; raw data in
   All 26 vectors were unchanged; QEMU smoke passes; the C6 `breadboard1`
   build keeps `0x408023a0`, and RAM and `.rodata` did not change.
 
+**Increment 3 (2026-12-02)**, evidence in
+[`evidence/phase-a-inc3-2026-12-02/`](../../evidence/phase-a-inc3-2026-12-02/):
+
+- [Golden controller traces](../software/golden_vectors.md): the real
+  controller, input, and joystick sources run on the host for QEMU,
+  `breadboard1`, `breadboard2` (analog stick), and `pcb1`, each with the
+  `sdkconfig.h` its firmware build would generate. 30 vectors in all.
+- The remote key hold rule, axis scaling with dead zone, direction
+  hysteresis, and the digital axis moved into `prg32_input_common.c`/`.h`
+  ([input rules](../software/platform_port.md#input-rules)), ready for the
+  Phase E HID sources. All 30 vectors were unchanged; QEMU smoke passes; the
+  C6 `breadboard1` build keeps `0x408023a0` (flash -22 bytes, `.bss` +8).
+
 **Found while doing it** (recorded, not changed):
 
 1. The graphics primitives (clear, pixel, rect, text, palette, bands) are
@@ -125,12 +138,21 @@ Recorded at commit `3ff460a` on `development-c6`; raw data in
    one behaviour for all targets, which changes what existing cartridges show
    on the other (COMP-01). **Decision needed** before that step; the
    measured differences are in [display backends](../software/platform_port.md#display-backends).
-4. `ESC O` is an SS3 prefix in the QEMU key decoder: without a following
+4. (Increment 3) `prg32_input_wait_released()` prints two console lines
+   every 25 ms while it waits for a release (leftover `printf` tracing in
+   `prg32_input.c`).
+5. (Increment 3) Espressif QEMU `esp-develop`, built from source, has
+   `esp32c6` and `esp32p4` machines (the prebuilt release has only `esp32c3`).
+   The ESP32-C6 firmware boots there but stops in display setup: the
+   `esp32c6` machine has no GP-SPI2, the ILI9341 bus, so the first panel
+   transfer never completes. The P4 machine cannot be tried until a P4 build
+   exists. Details in
+   [`qemu_esp32c6_boot.txt`](../../evidence/phase-a-inc3-2026-12-02/qemu_esp32c6_boot.txt).
+6. `ESC O` is an SS3 prefix in the QEMU key decoder: without a following
    letter it produces nothing, unlike a lone `ESC` (B).
 
 **Next increments:** the common logical framebuffer, once the behaviour above
-is chosen; input normalization across GPIO, analog,
-QEMU, and remote keys, and a storage HAL ahead of the Phase F save ABI.
+is chosen, and a storage HAL ahead of the Phase F save ABI.
 
 ## Working Order
 

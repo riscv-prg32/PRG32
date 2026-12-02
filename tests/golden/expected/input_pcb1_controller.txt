@@ -1,0 +1,143 @@
+# profile pcb1, joystick digital or none
+== scenario main
+[names]
+remote_name -1 (null)
+remote_name 0 LEFT
+remote_name 1 RIGHT
+remote_name 2 UP
+remote_name 3 DOWN
+remote_name 4 A
+remote_name 5 B
+remote_name 6 START
+remote_name 7 C
+remote_name 8 D
+remote_name 9 L
+remote_name 10 R
+remote_name 11 (null)
+remote_bit "LEFT" 001
+remote_bit "RIGHT" 002
+remote_bit "UP" 004
+remote_bit "DOWN" 008
+remote_bit "A" 010
+remote_bit "B" 020
+remote_bit "START" 040
+remote_bit "SELECT" 040
+remote_bit "C" 080
+remote_bit "D" 100
+remote_bit "L" 200
+remote_bit "R" 400
+remote_bit "a" 000
+remote_bit "" 000
+remote_bit "LEFTX" 000
+remote_bit "BACK" 000
+remote_bit NULL 000
+controller_name 000 UNKNOWN
+controller_name 001 LEFT
+controller_name 002 RIGHT
+controller_name 004 UP
+controller_name 008 DOWN
+controller_name 010 A
+controller_name 020 B / BACK
+controller_name 040 SELECT
+controller_name 080 C
+controller_name 100 D
+controller_name 200 L
+controller_name 400 R
+controller_name 800 UNKNOWN
+[gpio] one pin low at a time
+gpio  0 low -> 000
+gpio  1 low -> 000
+gpio  2 low -> 000
+gpio  3 low -> 004
+gpio  4 low -> 000
+gpio  5 low -> 000
+gpio  6 low -> 000
+gpio  7 low -> 000
+gpio  8 low -> 000
+gpio  9 low -> 000
+gpio 10 low -> 000
+gpio 11 low -> 000
+gpio 12 low -> 000
+gpio 13 low -> 008
+gpio 14 low -> 000
+gpio 15 low -> 000
+gpio 16 low -> 000
+gpio 17 low -> 000
+gpio 18 low -> 001
+gpio 19 low -> 002
+gpio 20 low -> 040
+gpio 21 low -> 010
+gpio 22 low -> 020
+gpio 23 low -> 000
+gpio 24 low -> 000
+gpio 25 low -> 000
+gpio 26 low -> 000
+gpio 27 low -> 000
+gpio 28 low -> 000
+gpio 29 low -> 000
+gpio 30 low -> 000
+[gpio] every pin low
+t=500 all-low -> 07f active=000 restarts=1
+t=500 released -> 000 active=000 restarts=1
+[sources]
+t=500 diag C -> 080 active=000 restarts=1
+t=500 diag C + qemu UP -> 084 active=000 restarts=1
+t=500 diag C + qemu UP + remote L -> 284 active=200 restarts=1
+t=500 cleared -> 000 active=000 restarts=1
+[sources] restart hotkey A+B+DOWN
+t=500 remote A+B+DOWN -> 038 active=038 restarts=2
+t=500 qemu A+B, diag DOWN -> 038 active=000 restarts=3
+[remote]
+t=1000 press 001 hold 50
+t=1000 read -> 001 active=001 restarts=3
+t=1020 read -> 001 active=001 restarts=3
+t=1049 read -> 001 active=001 restarts=3
+t=1050 read -> 000 active=000 restarts=3
+t=1051 read -> 000 active=000 restarts=3
+t=2000 press 010 hold 0
+t=2000 read -> 010 active=010 restarts=3
+t=2000 read -> 010 active=010 restarts=3
+t=2000 read -> 000 active=000 restarts=3
+t=3000 press 020 hold 10
+t=3500 read -> 020 active=020 restarts=3
+t=3500 read -> 020 active=020 restarts=3
+t=3500 read -> 000 active=000 restarts=3
+t=4000 press 004 hold 100
+t=4010 read -> 004 active=004 restarts=3
+t=4020 read -> 004 active=004 restarts=3
+t=4090 press 004 hold 100
+t=4101 read -> 004 active=004 restarts=3
+t=4189 read -> 004 active=004 restarts=3
+t=4190 read -> 000 active=000 restarts=3
+t=4191 read -> 000 active=000 restarts=3
+t=5000 press 002 hold 30
+t=5000 press 040 hold 300
+t=5010 read -> 042 active=042 restarts=3
+t=5020 read -> 042 active=042 restarts=3
+t=5040 read -> 040 active=040 restarts=3
+t=5050 release 00000040
+t=5060 read -> 000 active=000 restarts=3
+t=6000 press 800 hold 0
+t=6000 read -> 800 active=800 restarts=3
+t=6000 read -> 800 active=800 restarts=3
+t=9000 read -> 800 active=800 restarts=3
+t=9000 release ffffffff
+t=9000 read -> 000 active=000 restarts=3
+t=4294967280 press 100 hold 32
+t=4294967280 read -> 100 active=100 restarts=3
+t=4294967295 read -> 100 active=100 restarts=3
+t=15 read -> 100 active=100 restarts=3
+t=16 read -> 000 active=000 restarts=3
+t=17 read -> 000 active=000 restarts=3
+[api] QEMU keys through the axis and player calls
+keys 000 axis_x 0 axis_y 0 player0 000 player1 000 player2 000 menu 000
+keys 001 axis_x -127 axis_y 0 player0 001 player1 001 player2 000 menu 001
+keys 002 axis_x 127 axis_y 0 player0 002 player1 002 player2 000 menu 002
+keys 003 axis_x 0 axis_y 0 player0 003 player1 003 player2 000 menu 003
+keys 004 axis_x 0 axis_y -127 player0 004 player1 004 player2 000 menu 004
+keys 008 axis_x 0 axis_y 127 player0 008 player1 008 player2 000 menu 008
+keys 00c axis_x 0 axis_y 0 player0 00c player1 00c player2 000 menu 00c
+keys 009 axis_x -127 axis_y 127 player0 009 player1 009 player2 000 menu 009
+remote R+bit11, three reads: read c00 player1 400 menu 000
+axes_raw rc -1 x 2048 y 2048 has_analog 0
+calibration saved 0 x 0..2048..4095 y 0..2048..4095

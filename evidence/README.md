@@ -10,6 +10,7 @@ file is committed by hand with the change it supports.
 | [`baseline-2026-12-02/`](baseline-2026-12-02/) | Raw baseline records: commands and exit codes (`checks.txt`), unit-test summary, firmware and cartridge SHA-256 sums, firmware sizes |
 | [`phase-a-2026-12-02/`](phase-a-2026-12-02/) | Phase A increment 1: commands and exit codes, QEMU smoke and boot capability line, firmware sizes after the change |
 | [`phase-a-inc2-2026-12-02/`](phase-a-inc2-2026-12-02/) | Phase A increment 2: commands and exit codes, both QEMU smoke runs, firmware sizes, measured display backend differences |
+| [`phase-a-inc3-2026-12-02/`](phase-a-inc3-2026-12-02/) | Phase A increment 3: commands and exit codes, QEMU smoke, A/B firmware sizes for the input extraction, the ESP32-C6 firmware on QEMU `esp32c6` |
 | [`traceability.md`](traceability.md) | Requirement status (PASS/FAIL/BLOCKED/NOT RUN) and the inventory of existing functionality to preserve |
 | [`docs-matrix.md`](docs-matrix.md) | Every documentation file reviewed, what changed, and why unchanged files stayed |
 
@@ -19,3 +20,7 @@ Rules:
 - Never mark a requirement PASS without a file here that shows it.
 - Keep large binaries out of git: record their SHA-256 instead.
 - Firmware image hashes depend on the build machine; cartridge hashes must not.
+- Compare firmware sizes only between two builds made the same way, for
+  example an incremental A/B pair of one build directory. A full rebuild right
+  after a build of the other target can differ by hundreds of bytes for
+  reasons unrelated to the change ([increment 3](phase-a-inc3-2026-12-02/checks.txt)).

@@ -12,8 +12,8 @@ without an evidence path and a commit.
 
 | ID | Status | Evidence | Commit | Notes |
 |---|---|---|---|---|
-| ARCH-01 | NOT RUN | [phase-a checks](phase-a-2026-12-02/checks.txt), [inc. 2 checks](phase-a-inc2-2026-12-02/checks.txt) | Phase A inc. 2 | In progress: platform primitives (`prg32_port.c`), the audio engine/platform split, and the shared font, dirty rectangle, and colour cube (`prg32_gfx_common.c`) done. The rest of the graphics primitives stay per backend because the backends render differently (decision needed, see roadmap). |
-| COMP-01 | NOT RUN | [baseline checks](baseline-2026-12-02/checks.txt), [phase-a checks](phase-a-2026-12-02/checks.txt), [inc. 2 checks](phase-a-inc2-2026-12-02/checks.txt) | Phase A inc. 2 | Golden vectors (audio, sprite/tile, both display backends, QEMU keys, AUD0) and the ABI 1.8 freeze guard the code changed so far; QEMU smoke passes. Full preservation needs hardware runs. |
+| ARCH-01 | NOT RUN | [phase-a checks](phase-a-2026-12-02/checks.txt), [inc. 2](phase-a-inc2-2026-12-02/checks.txt), [inc. 3](phase-a-inc3-2026-12-02/checks.txt) | Phase A inc. 3 | In progress: platform primitives (`prg32_port.c`), the audio engine/platform split, the shared font, dirty rectangle, and colour cube (`prg32_gfx_common.c`), and the input rules (`prg32_input_common.c`) done. The rest of the graphics primitives stay per backend because the backends render differently (decision needed, see roadmap). |
+| COMP-01 | NOT RUN | [baseline checks](baseline-2026-12-02/checks.txt), [phase-a checks](phase-a-2026-12-02/checks.txt), [inc. 2 checks](phase-a-inc2-2026-12-02/checks.txt), [inc. 3 checks](phase-a-inc3-2026-12-02/checks.txt) | Phase A inc. 3 | Golden vectors (audio, sprite/tile, both display backends, controller input per pin profile, QEMU keys, AUD0) and the ABI 1.8 freeze guard the code changed so far; QEMU smoke passes. Full preservation needs hardware runs. |
 | COMP-02 | NOT RUN | [baseline.json](baseline.json) `cartridge_abi` | 3ff460a | SDK builds `rv32imc_zicsr_zifencei`/`ilp32`, not the RV32IMAC named in the plan; the C3 QEMU target has no `A` extension. Reconcile in Phase A. |
 | COMP-03 | NOT RUN | [corpus hashes](baseline-2026-12-02/cartridge_corpus_SHA256SUMS) | 3ff460a | Core packages are byte-identical on C6 and QEMU; Store packages differ by the per-architecture META block (`architecture`, `display`, `target`). A single-hash store package needs a coordinated CartridgeStore change. |
 | COMP-04 | NOT RUN | [size records](baseline-2026-12-02/) | 3ff460a | Envelope not measured yet; only static firmware sizes recorded. |
@@ -24,7 +24,7 @@ without an evidence path and a commit.
 | AUD-02 | NOT RUN | — | — | MOD implementation license not yet chosen. |
 | AUD-03 | BLOCKED | — | — | ES8311 codec needs P4 board verification; external I2S/QEMU parts can start. |
 | IN-01 | BLOCKED | — | — | Needs P4 hardware and HID peripherals. |
-| IN-02 | NOT RUN | — | — | Shared mapping can start on C6/QEMU; BLE feasibility on C6 unmeasured. |
+| IN-02 | NOT RUN | [inc. 3 checks](phase-a-inc3-2026-12-02/checks.txt) | Phase A inc. 3 | Shared rules extracted (`prg32_input_common.c`: hold, axis scaling, dead zone, hysteresis, opposing-direction cancellation) and traced for every pin profile; no HID source uses them yet. BLE feasibility on C6 unmeasured. |
 | SAVE-01 | NOT RUN | — | — | No save ABI exists today (only the `scores` NVS partition). |
 | SAVE-02 | NOT RUN | — | — | Depends on SAVE-01 and the host repositories. |
 | NET-01 | NOT RUN | [baseline.json](baseline.json) | 3ff460a | Protocols recorded: `prg32-io-1.0`, `prg32-multiplayer-1.0`, Store mDNS `_prg32store._tcp`. |
@@ -44,7 +44,7 @@ change that touches the area must keep the listed check passing.
 | Cartridge slots | 8 slots of 128 KiB, 128 KiB execution window (64 KiB option) | [Memory](../docs/hardware/memory.md) | Partition table hash in [firmware_SHA256SUMS](baseline-2026-12-02/firmware_SHA256SUMS) |
 | Graphics | 320x200 game area in 320x240 LCD, 256-entry RGB565 palette, indexed and RGB565 paths, sprites, tilemaps, bands | [Framework manual](../docs/software/framework_manual.md), [display backends](../docs/software/platform_port.md#display-backends) | `tests/golden/golden.py` (display vectors per backend), cartridge tests (`poing`, `devicedemo`), performance suite |
 | Audio | I2S mixer, synth/ADSR/noise/filter, PCM samples, tracker, `AUD0` assets, legacy buzzer API | [Audio polyphony](../docs/software/audio_polyphony.md) | `cartridges/bachdemo/scripts/test.sh`, audio unit tests |
-| Input | GPIO joystick and buttons, analog stick, QEMU keyboard, remote KEY messages (UP..R) | [Joystick](../docs/hardware/joystick.md), [key messages](../docs/software/usb_protocol.md#key-messages) | `tests/test_key_protocol.py` |
+| Input | GPIO joystick and buttons, analog stick, QEMU keyboard, remote KEY messages (UP..R) | [Joystick](../docs/hardware/joystick.md), [key messages](../docs/software/usb_protocol.md#key-messages), [input rules](../docs/software/platform_port.md#input-rules) | `tests/golden/golden.py` (controller traces per profile, QEMU keys), `tests/test_key_protocol.py` |
 | Device protocol | `prg32-io-1.0` over native USB, UART, QEMU socket, Web Serial | [USB protocol](../docs/software/usb_protocol.md) | `tests/test_usb_protocol.py` |
 | Network | Wi-Fi STA/AP, Cartridge Store client, scores, metrics, multiplayer | [Network](../docs/usage/network.md), [multiplayer](../docs/software/multiplayer_protocol.md) | `tests/test_multiplayer_wire.py`, store tests |
 | SDK CLI | `esp32c6`, `qemu`, `cartridge`, `python`, `abi`, `store`, `multiplayer`, `wifi`, `doctor`, `runtime`, `test`, `debug`, `pins` | [Tooling](../docs/usage/tooling.md) | `python3 -m prg32 --help`, unit tests |

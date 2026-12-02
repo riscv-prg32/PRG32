@@ -1,0 +1,552 @@
+# profile breadboard2, joystick analog
+== scenario main
+[names]
+remote_name -1 (null)
+remote_name 0 LEFT
+remote_name 1 RIGHT
+remote_name 2 UP
+remote_name 3 DOWN
+remote_name 4 A
+remote_name 5 B
+remote_name 6 START
+remote_name 7 C
+remote_name 8 D
+remote_name 9 L
+remote_name 10 R
+remote_name 11 (null)
+remote_bit "LEFT" 001
+remote_bit "RIGHT" 002
+remote_bit "UP" 004
+remote_bit "DOWN" 008
+remote_bit "A" 010
+remote_bit "B" 020
+remote_bit "START" 040
+remote_bit "SELECT" 040
+remote_bit "C" 080
+remote_bit "D" 100
+remote_bit "L" 200
+remote_bit "R" 400
+remote_bit "a" 000
+remote_bit "" 000
+remote_bit "LEFTX" 000
+remote_bit "BACK" 000
+remote_bit NULL 000
+controller_name 000 UNKNOWN
+controller_name 001 LEFT
+controller_name 002 RIGHT
+controller_name 004 UP
+controller_name 008 DOWN
+controller_name 010 A
+controller_name 020 B / BACK
+controller_name 040 SELECT
+controller_name 080 C
+controller_name 100 D
+controller_name 200 L
+controller_name 400 R
+controller_name 800 UNKNOWN
+[gpio] one pin low at a time
+gpio  0 low -> 000
+gpio  1 low -> 000
+gpio  2 low -> 000
+gpio  3 low -> 100
+gpio  4 low -> 000
+gpio  5 low -> 000
+gpio  6 low -> 000
+gpio  7 low -> 000
+gpio  8 low -> 000
+gpio  9 low -> 000
+gpio 10 low -> 000
+gpio 11 low -> 080
+gpio 12 low -> 000
+gpio 13 low -> 000
+gpio 14 low -> 000
+gpio 15 low -> 000
+gpio 16 low -> 000
+gpio 17 low -> 000
+gpio 18 low -> 010
+gpio 19 low -> 020
+gpio 20 low -> 040
+gpio 21 low -> 200
+gpio 22 low -> 400
+gpio 23 low -> 000
+gpio 24 low -> 000
+gpio 25 low -> 000
+gpio 26 low -> 000
+gpio 27 low -> 000
+gpio 28 low -> 000
+gpio 29 low -> 000
+gpio 30 low -> 000
+[gpio] every pin low
+t=500 all-low -> 7f0 active=000 restarts=0
+t=500 released -> 000 active=000 restarts=0
+[sources]
+t=500 diag C -> 080 active=000 restarts=0
+t=500 diag C + qemu UP -> 084 active=000 restarts=0
+t=500 diag C + qemu UP + remote L -> 284 active=200 restarts=0
+t=500 cleared -> 000 active=000 restarts=0
+[sources] restart hotkey A+B+DOWN
+t=500 remote A+B+DOWN -> 038 active=038 restarts=1
+t=500 qemu A+B, diag DOWN -> 038 active=000 restarts=2
+[remote]
+t=1000 press 001 hold 50
+t=1000 read -> 001 active=001 restarts=2
+t=1020 read -> 001 active=001 restarts=2
+t=1049 read -> 001 active=001 restarts=2
+t=1050 read -> 000 active=000 restarts=2
+t=1051 read -> 000 active=000 restarts=2
+t=2000 press 010 hold 0
+t=2000 read -> 010 active=010 restarts=2
+t=2000 read -> 010 active=010 restarts=2
+t=2000 read -> 000 active=000 restarts=2
+t=3000 press 020 hold 10
+t=3500 read -> 020 active=020 restarts=2
+t=3500 read -> 020 active=020 restarts=2
+t=3500 read -> 000 active=000 restarts=2
+t=4000 press 004 hold 100
+t=4010 read -> 004 active=004 restarts=2
+t=4020 read -> 004 active=004 restarts=2
+t=4090 press 004 hold 100
+t=4101 read -> 004 active=004 restarts=2
+t=4189 read -> 004 active=004 restarts=2
+t=4190 read -> 000 active=000 restarts=2
+t=4191 read -> 000 active=000 restarts=2
+t=5000 press 002 hold 30
+t=5000 press 040 hold 300
+t=5010 read -> 042 active=042 restarts=2
+t=5020 read -> 042 active=042 restarts=2
+t=5040 read -> 040 active=040 restarts=2
+t=5050 release 00000040
+t=5060 read -> 000 active=000 restarts=2
+t=6000 press 800 hold 0
+t=6000 read -> 800 active=800 restarts=2
+t=6000 read -> 800 active=800 restarts=2
+t=9000 read -> 800 active=800 restarts=2
+t=9000 release ffffffff
+t=9000 read -> 000 active=000 restarts=2
+t=4294967280 press 100 hold 32
+t=4294967280 read -> 100 active=100 restarts=2
+t=4294967295 read -> 100 active=100 restarts=2
+t=15 read -> 100 active=100 restarts=2
+t=16 read -> 000 active=000 restarts=2
+t=17 read -> 000 active=000 restarts=2
+[api] QEMU keys through the axis and player calls
+keys 000 axis_x 0 axis_y 0 player0 000 player1 000 player2 000 menu 000
+keys 001 axis_x -127 axis_y 0 player0 001 player1 001 player2 000 menu 001
+keys 002 axis_x 127 axis_y 0 player0 002 player1 002 player2 000 menu 002
+keys 003 axis_x 0 axis_y 0 player0 003 player1 003 player2 000 menu 003
+keys 004 axis_x 0 axis_y -127 player0 004 player1 004 player2 000 menu 004
+keys 008 axis_x 0 axis_y 127 player0 008 player1 008 player2 000 menu 008
+keys 00c axis_x 0 axis_y 0 player0 00c player1 00c player2 000 menu 00c
+keys 009 axis_x -127 axis_y 127 player0 009 player1 009 player2 000 menu 009
+remote R+bit11, three reads: read c00 player1 400 menu 000
+axes_raw rc 0 x 1650 y 1700 has_analog 1
+calibration saved 0 x 0..1650..4095 y 0..1700..4095
+[stick] X sweep
+x raw    0 1700 -> axes -127    0 rc 0 read 001 axis_x -127 axis_y    0
+x raw  128 1700 -> axes -115    0 rc 0 read 001 axis_x -115 axis_y    0
+x raw  256 1700 -> axes -104    0 rc 0 read 001 axis_x -104 axis_y    0
+x raw  384 1700 -> axes  -93    0 rc 0 read 001 axis_x  -93 axis_y    0
+x raw  512 1700 -> axes  -82    0 rc 0 read 001 axis_x  -82 axis_y    0
+x raw  640 1700 -> axes  -71    0 rc 0 read 001 axis_x  -71 axis_y    0
+x raw  768 1700 -> axes  -60    0 rc 0 read 001 axis_x  -60 axis_y    0
+x raw  896 1700 -> axes  -50    0 rc 0 read 001 axis_x  -50 axis_y    0
+x raw 1024 1700 -> axes  -39    0 rc 0 read 001 axis_x  -39 axis_y    0
+x raw 1152 1700 -> axes  -28    0 rc 0 read 001 axis_x  -28 axis_y    0
+x raw 1280 1700 -> axes  -17    0 rc 0 read 000 axis_x  -17 axis_y    0
+x raw 1408 1700 -> axes   -6    0 rc 0 read 000 axis_x   -6 axis_y    0
+x raw 1536 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+x raw 1664 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+x raw 1792 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+x raw 1920 1700 -> axes    2    0 rc 0 read 000 axis_x    2 axis_y    0
+x raw 2048 1700 -> axes    8    0 rc 0 read 000 axis_x    8 axis_y    0
+x raw 2176 1700 -> axes   16    0 rc 0 read 000 axis_x   16 axis_y    0
+x raw 2304 1700 -> axes   23    0 rc 0 read 000 axis_x   23 axis_y    0
+x raw 2432 1700 -> axes   30    0 rc 0 read 000 axis_x   30 axis_y    0
+x raw 2560 1700 -> axes   38    0 rc 0 read 000 axis_x   38 axis_y    0
+x raw 2688 1700 -> axes   45    0 rc 0 read 002 axis_x   45 axis_y    0
+x raw 2816 1700 -> axes   53    0 rc 0 read 002 axis_x   53 axis_y    0
+x raw 2944 1700 -> axes   60    0 rc 0 read 002 axis_x   60 axis_y    0
+x raw 3072 1700 -> axes   67    0 rc 0 read 002 axis_x   67 axis_y    0
+x raw 3200 1700 -> axes   75    0 rc 0 read 002 axis_x   75 axis_y    0
+x raw 3328 1700 -> axes   82    0 rc 0 read 002 axis_x   82 axis_y    0
+x raw 3456 1700 -> axes   89    0 rc 0 read 002 axis_x   89 axis_y    0
+x raw 3584 1700 -> axes   97    0 rc 0 read 002 axis_x   97 axis_y    0
+x raw 3712 1700 -> axes  104    0 rc 0 read 002 axis_x  104 axis_y    0
+x raw 3840 1700 -> axes  111    0 rc 0 read 002 axis_x  111 axis_y    0
+x raw 3968 1700 -> axes  119    0 rc 0 read 002 axis_x  119 axis_y    0
+x raw 4095 1700 -> axes  127    0 rc 0 read 002 axis_x  127 axis_y    0
+[stick] Y sweep
+y raw 1650    0 -> axes    0 -127 rc 0 read 004 axis_x    0 axis_y -127
+y raw 1650  128 -> axes    0 -115 rc 0 read 004 axis_x    0 axis_y -115
+y raw 1650  256 -> axes    0 -104 rc 0 read 004 axis_x    0 axis_y -104
+y raw 1650  384 -> axes    0  -94 rc 0 read 004 axis_x    0 axis_y  -94
+y raw 1650  512 -> axes    0  -83 rc 0 read 004 axis_x    0 axis_y  -83
+y raw 1650  640 -> axes    0  -73 rc 0 read 004 axis_x    0 axis_y  -73
+y raw 1650  768 -> axes    0  -62 rc 0 read 004 axis_x    0 axis_y  -62
+y raw 1650  896 -> axes    0  -53 rc 0 read 004 axis_x    0 axis_y  -53
+y raw 1650 1024 -> axes    0  -41 rc 0 read 004 axis_x    0 axis_y  -41
+y raw 1650 1152 -> axes    0  -30 rc 0 read 004 axis_x    0 axis_y  -30
+y raw 1650 1280 -> axes    0  -20 rc 0 read 000 axis_x    0 axis_y  -20
+y raw 1650 1408 -> axes    0   -9 rc 0 read 000 axis_x    0 axis_y   -9
+y raw 1650 1536 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+y raw 1650 1664 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+y raw 1650 1792 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+y raw 1650 1920 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+y raw 1650 2048 -> axes    0    6 rc 0 read 000 axis_x    0 axis_y    6
+y raw 1650 2176 -> axes    0   14 rc 0 read 000 axis_x    0 axis_y   14
+y raw 1650 2304 -> axes    0   22 rc 0 read 000 axis_x    0 axis_y   22
+y raw 1650 2432 -> axes    0   28 rc 0 read 000 axis_x    0 axis_y   28
+y raw 1650 2560 -> axes    0   36 rc 0 read 000 axis_x    0 axis_y   36
+y raw 1650 2688 -> axes    0   44 rc 0 read 008 axis_x    0 axis_y   44
+y raw 1650 2816 -> axes    0   51 rc 0 read 008 axis_x    0 axis_y   51
+y raw 1650 2944 -> axes    0   58 rc 0 read 008 axis_x    0 axis_y   58
+y raw 1650 3072 -> axes    0   66 rc 0 read 008 axis_x    0 axis_y   66
+y raw 1650 3200 -> axes    0   73 rc 0 read 008 axis_x    0 axis_y   73
+y raw 1650 3328 -> axes    0   81 rc 0 read 008 axis_x    0 axis_y   81
+y raw 1650 3456 -> axes    0   89 rc 0 read 008 axis_x    0 axis_y   89
+y raw 1650 3584 -> axes    0   96 rc 0 read 008 axis_x    0 axis_y   96
+y raw 1650 3712 -> axes    0  103 rc 0 read 008 axis_x    0 axis_y  103
+y raw 1650 3840 -> axes    0  111 rc 0 read 008 axis_x    0 axis_y  111
+y raw 1650 3968 -> axes    0  119 rc 0 read 008 axis_x    0 axis_y  119
+[stick] hysteresis: right tilt up and back, 8 raw steps
+up raw 1650 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1658 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1666 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1674 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1682 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1690 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1698 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1706 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1714 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1722 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1730 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1738 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1746 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1754 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1762 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1770 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1778 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1786 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1794 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1802 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1810 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1818 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1826 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1834 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1842 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1850 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1858 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1866 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1874 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1882 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1890 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1898 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+up raw 1906 1700 -> axes    1    0 rc 0 read 000 axis_x    1 axis_y    0
+up raw 1914 1700 -> axes    1    0 rc 0 read 000 axis_x    1 axis_y    0
+up raw 1922 1700 -> axes    2    0 rc 0 read 000 axis_x    2 axis_y    0
+up raw 1930 1700 -> axes    2    0 rc 0 read 000 axis_x    2 axis_y    0
+up raw 1938 1700 -> axes    2    0 rc 0 read 000 axis_x    2 axis_y    0
+up raw 1946 1700 -> axes    3    0 rc 0 read 000 axis_x    3 axis_y    0
+up raw 1954 1700 -> axes    3    0 rc 0 read 000 axis_x    3 axis_y    0
+up raw 1962 1700 -> axes    4    0 rc 0 read 000 axis_x    4 axis_y    0
+up raw 1970 1700 -> axes    4    0 rc 0 read 000 axis_x    4 axis_y    0
+up raw 1978 1700 -> axes    5    0 rc 0 read 000 axis_x    5 axis_y    0
+up raw 1986 1700 -> axes    5    0 rc 0 read 000 axis_x    5 axis_y    0
+up raw 1994 1700 -> axes    5    0 rc 0 read 000 axis_x    5 axis_y    0
+up raw 2002 1700 -> axes    6    0 rc 0 read 000 axis_x    6 axis_y    0
+up raw 2010 1700 -> axes    6    0 rc 0 read 000 axis_x    6 axis_y    0
+up raw 2018 1700 -> axes    7    0 rc 0 read 000 axis_x    7 axis_y    0
+up raw 2026 1700 -> axes    7    0 rc 0 read 000 axis_x    7 axis_y    0
+up raw 2034 1700 -> axes    7    0 rc 0 read 000 axis_x    7 axis_y    0
+up raw 2042 1700 -> axes    8    0 rc 0 read 000 axis_x    8 axis_y    0
+up raw 2050 1700 -> axes    8    0 rc 0 read 000 axis_x    8 axis_y    0
+up raw 2058 1700 -> axes    9    0 rc 0 read 000 axis_x    9 axis_y    0
+up raw 2066 1700 -> axes    9    0 rc 0 read 000 axis_x    9 axis_y    0
+up raw 2074 1700 -> axes   11    0 rc 0 read 000 axis_x   11 axis_y    0
+up raw 2082 1700 -> axes   11    0 rc 0 read 000 axis_x   11 axis_y    0
+up raw 2090 1700 -> axes   11    0 rc 0 read 000 axis_x   11 axis_y    0
+up raw 2098 1700 -> axes   12    0 rc 0 read 000 axis_x   12 axis_y    0
+up raw 2106 1700 -> axes   12    0 rc 0 read 000 axis_x   12 axis_y    0
+up raw 2114 1700 -> axes   13    0 rc 0 read 000 axis_x   13 axis_y    0
+up raw 2122 1700 -> axes   13    0 rc 0 read 000 axis_x   13 axis_y    0
+up raw 2130 1700 -> axes   13    0 rc 0 read 000 axis_x   13 axis_y    0
+up raw 2138 1700 -> axes   14    0 rc 0 read 000 axis_x   14 axis_y    0
+up raw 2146 1700 -> axes   14    0 rc 0 read 000 axis_x   14 axis_y    0
+up raw 2154 1700 -> axes   15    0 rc 0 read 000 axis_x   15 axis_y    0
+up raw 2162 1700 -> axes   15    0 rc 0 read 000 axis_x   15 axis_y    0
+up raw 2170 1700 -> axes   16    0 rc 0 read 000 axis_x   16 axis_y    0
+up raw 2178 1700 -> axes   16    0 rc 0 read 000 axis_x   16 axis_y    0
+up raw 2186 1700 -> axes   16    0 rc 0 read 000 axis_x   16 axis_y    0
+up raw 2194 1700 -> axes   17    0 rc 0 read 000 axis_x   17 axis_y    0
+up raw 2202 1700 -> axes   17    0 rc 0 read 000 axis_x   17 axis_y    0
+up raw 2210 1700 -> axes   18    0 rc 0 read 000 axis_x   18 axis_y    0
+up raw 2218 1700 -> axes   18    0 rc 0 read 000 axis_x   18 axis_y    0
+up raw 2226 1700 -> axes   18    0 rc 0 read 000 axis_x   18 axis_y    0
+up raw 2234 1700 -> axes   19    0 rc 0 read 000 axis_x   19 axis_y    0
+up raw 2242 1700 -> axes   19    0 rc 0 read 000 axis_x   19 axis_y    0
+up raw 2250 1700 -> axes   20    0 rc 0 read 000 axis_x   20 axis_y    0
+up raw 2258 1700 -> axes   20    0 rc 0 read 000 axis_x   20 axis_y    0
+up raw 2266 1700 -> axes   20    0 rc 0 read 000 axis_x   20 axis_y    0
+up raw 2274 1700 -> axes   22    0 rc 0 read 000 axis_x   22 axis_y    0
+up raw 2282 1700 -> axes   22    0 rc 0 read 000 axis_x   22 axis_y    0
+up raw 2290 1700 -> axes   23    0 rc 0 read 000 axis_x   23 axis_y    0
+up raw 2298 1700 -> axes   23    0 rc 0 read 000 axis_x   23 axis_y    0
+up raw 2306 1700 -> axes   24    0 rc 0 read 000 axis_x   24 axis_y    0
+up raw 2314 1700 -> axes   24    0 rc 0 read 000 axis_x   24 axis_y    0
+up raw 2322 1700 -> axes   24    0 rc 0 read 000 axis_x   24 axis_y    0
+up raw 2330 1700 -> axes   25    0 rc 0 read 000 axis_x   25 axis_y    0
+up raw 2338 1700 -> axes   25    0 rc 0 read 000 axis_x   25 axis_y    0
+up raw 2346 1700 -> axes   26    0 rc 0 read 000 axis_x   26 axis_y    0
+up raw 2354 1700 -> axes   26    0 rc 0 read 000 axis_x   26 axis_y    0
+up raw 2362 1700 -> axes   26    0 rc 0 read 000 axis_x   26 axis_y    0
+up raw 2370 1700 -> axes   27    0 rc 0 read 000 axis_x   27 axis_y    0
+up raw 2378 1700 -> axes   27    0 rc 0 read 000 axis_x   27 axis_y    0
+up raw 2386 1700 -> axes   28    0 rc 0 read 000 axis_x   28 axis_y    0
+up raw 2394 1700 -> axes   28    0 rc 0 read 000 axis_x   28 axis_y    0
+up raw 2402 1700 -> axes   29    0 rc 0 read 000 axis_x   29 axis_y    0
+up raw 2410 1700 -> axes   29    0 rc 0 read 000 axis_x   29 axis_y    0
+up raw 2418 1700 -> axes   29    0 rc 0 read 000 axis_x   29 axis_y    0
+up raw 2426 1700 -> axes   30    0 rc 0 read 000 axis_x   30 axis_y    0
+up raw 2434 1700 -> axes   30    0 rc 0 read 000 axis_x   30 axis_y    0
+up raw 2442 1700 -> axes   32    0 rc 0 read 000 axis_x   32 axis_y    0
+up raw 2450 1700 -> axes   32    0 rc 0 read 000 axis_x   32 axis_y    0
+up raw 2458 1700 -> axes   32    0 rc 0 read 000 axis_x   32 axis_y    0
+up raw 2466 1700 -> axes   33    0 rc 0 read 000 axis_x   33 axis_y    0
+up raw 2474 1700 -> axes   33    0 rc 0 read 000 axis_x   33 axis_y    0
+up raw 2482 1700 -> axes   34    0 rc 0 read 000 axis_x   34 axis_y    0
+up raw 2490 1700 -> axes   34    0 rc 0 read 000 axis_x   34 axis_y    0
+up raw 2498 1700 -> axes   35    0 rc 0 read 000 axis_x   35 axis_y    0
+up raw 2506 1700 -> axes   35    0 rc 0 read 000 axis_x   35 axis_y    0
+up raw 2514 1700 -> axes   35    0 rc 0 read 000 axis_x   35 axis_y    0
+up raw 2522 1700 -> axes   36    0 rc 0 read 000 axis_x   36 axis_y    0
+up raw 2530 1700 -> axes   36    0 rc 0 read 000 axis_x   36 axis_y    0
+up raw 2538 1700 -> axes   37    0 rc 0 read 000 axis_x   37 axis_y    0
+up raw 2546 1700 -> axes   37    0 rc 0 read 000 axis_x   37 axis_y    0
+up raw 2554 1700 -> axes   37    0 rc 0 read 000 axis_x   37 axis_y    0
+up raw 2562 1700 -> axes   38    0 rc 0 read 000 axis_x   38 axis_y    0
+up raw 2570 1700 -> axes   38    0 rc 0 read 000 axis_x   38 axis_y    0
+up raw 2578 1700 -> axes   39    0 rc 0 read 000 axis_x   39 axis_y    0
+up raw 2586 1700 -> axes   39    0 rc 0 read 000 axis_x   39 axis_y    0
+up raw 2594 1700 -> axes   40    0 rc 0 read 002 axis_x   40 axis_y    0
+up raw 2602 1700 -> axes   40    0 rc 0 read 002 axis_x   40 axis_y    0
+up raw 2610 1700 -> axes   40    0 rc 0 read 002 axis_x   40 axis_y    0
+up raw 2618 1700 -> axes   41    0 rc 0 read 002 axis_x   41 axis_y    0
+up raw 2626 1700 -> axes   41    0 rc 0 read 002 axis_x   41 axis_y    0
+up raw 2634 1700 -> axes   43    0 rc 0 read 002 axis_x   43 axis_y    0
+up raw 2642 1700 -> axes   43    0 rc 0 read 002 axis_x   43 axis_y    0
+up raw 2650 1700 -> axes   43    0 rc 0 read 002 axis_x   43 axis_y    0
+down raw 2650 1700 -> axes   43    0 rc 0 read 002 axis_x   43 axis_y    0
+down raw 2642 1700 -> axes   43    0 rc 0 read 002 axis_x   43 axis_y    0
+down raw 2634 1700 -> axes   43    0 rc 0 read 002 axis_x   43 axis_y    0
+down raw 2626 1700 -> axes   41    0 rc 0 read 002 axis_x   41 axis_y    0
+down raw 2618 1700 -> axes   41    0 rc 0 read 002 axis_x   41 axis_y    0
+down raw 2610 1700 -> axes   40    0 rc 0 read 002 axis_x   40 axis_y    0
+down raw 2602 1700 -> axes   40    0 rc 0 read 002 axis_x   40 axis_y    0
+down raw 2594 1700 -> axes   40    0 rc 0 read 002 axis_x   40 axis_y    0
+down raw 2586 1700 -> axes   39    0 rc 0 read 002 axis_x   39 axis_y    0
+down raw 2578 1700 -> axes   39    0 rc 0 read 002 axis_x   39 axis_y    0
+down raw 2570 1700 -> axes   38    0 rc 0 read 002 axis_x   38 axis_y    0
+down raw 2562 1700 -> axes   38    0 rc 0 read 002 axis_x   38 axis_y    0
+down raw 2554 1700 -> axes   37    0 rc 0 read 002 axis_x   37 axis_y    0
+down raw 2546 1700 -> axes   37    0 rc 0 read 002 axis_x   37 axis_y    0
+down raw 2538 1700 -> axes   37    0 rc 0 read 002 axis_x   37 axis_y    0
+down raw 2530 1700 -> axes   36    0 rc 0 read 002 axis_x   36 axis_y    0
+down raw 2522 1700 -> axes   36    0 rc 0 read 002 axis_x   36 axis_y    0
+down raw 2514 1700 -> axes   35    0 rc 0 read 002 axis_x   35 axis_y    0
+down raw 2506 1700 -> axes   35    0 rc 0 read 002 axis_x   35 axis_y    0
+down raw 2498 1700 -> axes   35    0 rc 0 read 002 axis_x   35 axis_y    0
+down raw 2490 1700 -> axes   34    0 rc 0 read 002 axis_x   34 axis_y    0
+down raw 2482 1700 -> axes   34    0 rc 0 read 002 axis_x   34 axis_y    0
+down raw 2474 1700 -> axes   33    0 rc 0 read 002 axis_x   33 axis_y    0
+down raw 2466 1700 -> axes   33    0 rc 0 read 002 axis_x   33 axis_y    0
+down raw 2458 1700 -> axes   32    0 rc 0 read 002 axis_x   32 axis_y    0
+down raw 2450 1700 -> axes   32    0 rc 0 read 002 axis_x   32 axis_y    0
+down raw 2442 1700 -> axes   32    0 rc 0 read 002 axis_x   32 axis_y    0
+down raw 2434 1700 -> axes   30    0 rc 0 read 002 axis_x   30 axis_y    0
+down raw 2426 1700 -> axes   30    0 rc 0 read 002 axis_x   30 axis_y    0
+down raw 2418 1700 -> axes   29    0 rc 0 read 002 axis_x   29 axis_y    0
+down raw 2410 1700 -> axes   29    0 rc 0 read 002 axis_x   29 axis_y    0
+down raw 2402 1700 -> axes   29    0 rc 0 read 002 axis_x   29 axis_y    0
+down raw 2394 1700 -> axes   28    0 rc 0 read 002 axis_x   28 axis_y    0
+down raw 2386 1700 -> axes   28    0 rc 0 read 002 axis_x   28 axis_y    0
+down raw 2378 1700 -> axes   27    0 rc 0 read 002 axis_x   27 axis_y    0
+down raw 2370 1700 -> axes   27    0 rc 0 read 002 axis_x   27 axis_y    0
+down raw 2362 1700 -> axes   26    0 rc 0 read 002 axis_x   26 axis_y    0
+down raw 2354 1700 -> axes   26    0 rc 0 read 002 axis_x   26 axis_y    0
+down raw 2346 1700 -> axes   26    0 rc 0 read 002 axis_x   26 axis_y    0
+down raw 2338 1700 -> axes   25    0 rc 0 read 002 axis_x   25 axis_y    0
+down raw 2330 1700 -> axes   25    0 rc 0 read 002 axis_x   25 axis_y    0
+down raw 2322 1700 -> axes   24    0 rc 0 read 002 axis_x   24 axis_y    0
+down raw 2314 1700 -> axes   24    0 rc 0 read 002 axis_x   24 axis_y    0
+down raw 2306 1700 -> axes   24    0 rc 0 read 002 axis_x   24 axis_y    0
+down raw 2298 1700 -> axes   23    0 rc 0 read 000 axis_x   23 axis_y    0
+down raw 2290 1700 -> axes   23    0 rc 0 read 000 axis_x   23 axis_y    0
+down raw 2282 1700 -> axes   22    0 rc 0 read 000 axis_x   22 axis_y    0
+down raw 2274 1700 -> axes   22    0 rc 0 read 000 axis_x   22 axis_y    0
+down raw 2266 1700 -> axes   20    0 rc 0 read 000 axis_x   20 axis_y    0
+down raw 2258 1700 -> axes   20    0 rc 0 read 000 axis_x   20 axis_y    0
+down raw 2250 1700 -> axes   20    0 rc 0 read 000 axis_x   20 axis_y    0
+down raw 2242 1700 -> axes   19    0 rc 0 read 000 axis_x   19 axis_y    0
+down raw 2234 1700 -> axes   19    0 rc 0 read 000 axis_x   19 axis_y    0
+down raw 2226 1700 -> axes   18    0 rc 0 read 000 axis_x   18 axis_y    0
+down raw 2218 1700 -> axes   18    0 rc 0 read 000 axis_x   18 axis_y    0
+down raw 2210 1700 -> axes   18    0 rc 0 read 000 axis_x   18 axis_y    0
+down raw 2202 1700 -> axes   17    0 rc 0 read 000 axis_x   17 axis_y    0
+down raw 2194 1700 -> axes   17    0 rc 0 read 000 axis_x   17 axis_y    0
+down raw 2186 1700 -> axes   16    0 rc 0 read 000 axis_x   16 axis_y    0
+down raw 2178 1700 -> axes   16    0 rc 0 read 000 axis_x   16 axis_y    0
+down raw 2170 1700 -> axes   16    0 rc 0 read 000 axis_x   16 axis_y    0
+down raw 2162 1700 -> axes   15    0 rc 0 read 000 axis_x   15 axis_y    0
+down raw 2154 1700 -> axes   15    0 rc 0 read 000 axis_x   15 axis_y    0
+down raw 2146 1700 -> axes   14    0 rc 0 read 000 axis_x   14 axis_y    0
+down raw 2138 1700 -> axes   14    0 rc 0 read 000 axis_x   14 axis_y    0
+down raw 2130 1700 -> axes   13    0 rc 0 read 000 axis_x   13 axis_y    0
+down raw 2122 1700 -> axes   13    0 rc 0 read 000 axis_x   13 axis_y    0
+down raw 2114 1700 -> axes   13    0 rc 0 read 000 axis_x   13 axis_y    0
+down raw 2106 1700 -> axes   12    0 rc 0 read 000 axis_x   12 axis_y    0
+down raw 2098 1700 -> axes   12    0 rc 0 read 000 axis_x   12 axis_y    0
+down raw 2090 1700 -> axes   11    0 rc 0 read 000 axis_x   11 axis_y    0
+down raw 2082 1700 -> axes   11    0 rc 0 read 000 axis_x   11 axis_y    0
+down raw 2074 1700 -> axes   11    0 rc 0 read 000 axis_x   11 axis_y    0
+down raw 2066 1700 -> axes    9    0 rc 0 read 000 axis_x    9 axis_y    0
+down raw 2058 1700 -> axes    9    0 rc 0 read 000 axis_x    9 axis_y    0
+down raw 2050 1700 -> axes    8    0 rc 0 read 000 axis_x    8 axis_y    0
+down raw 2042 1700 -> axes    8    0 rc 0 read 000 axis_x    8 axis_y    0
+down raw 2034 1700 -> axes    7    0 rc 0 read 000 axis_x    7 axis_y    0
+down raw 2026 1700 -> axes    7    0 rc 0 read 000 axis_x    7 axis_y    0
+down raw 2018 1700 -> axes    7    0 rc 0 read 000 axis_x    7 axis_y    0
+down raw 2010 1700 -> axes    6    0 rc 0 read 000 axis_x    6 axis_y    0
+down raw 2002 1700 -> axes    6    0 rc 0 read 000 axis_x    6 axis_y    0
+down raw 1994 1700 -> axes    5    0 rc 0 read 000 axis_x    5 axis_y    0
+down raw 1986 1700 -> axes    5    0 rc 0 read 000 axis_x    5 axis_y    0
+down raw 1978 1700 -> axes    5    0 rc 0 read 000 axis_x    5 axis_y    0
+down raw 1970 1700 -> axes    4    0 rc 0 read 000 axis_x    4 axis_y    0
+down raw 1962 1700 -> axes    4    0 rc 0 read 000 axis_x    4 axis_y    0
+down raw 1954 1700 -> axes    3    0 rc 0 read 000 axis_x    3 axis_y    0
+down raw 1946 1700 -> axes    3    0 rc 0 read 000 axis_x    3 axis_y    0
+down raw 1938 1700 -> axes    2    0 rc 0 read 000 axis_x    2 axis_y    0
+down raw 1930 1700 -> axes    2    0 rc 0 read 000 axis_x    2 axis_y    0
+down raw 1922 1700 -> axes    2    0 rc 0 read 000 axis_x    2 axis_y    0
+down raw 1914 1700 -> axes    1    0 rc 0 read 000 axis_x    1 axis_y    0
+down raw 1906 1700 -> axes    1    0 rc 0 read 000 axis_x    1 axis_y    0
+down raw 1898 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1890 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1882 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1874 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1866 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1858 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1850 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1842 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1834 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1826 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1818 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1810 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1802 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1794 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1786 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1778 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1770 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1762 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1754 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1746 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1738 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1730 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1722 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1714 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1706 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1698 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1690 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1682 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1674 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1666 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1658 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+down raw 1650 1700 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+[stick] diagonals
+corner raw    0    0 -> axes -127 -127 rc 0 read 005 axis_x -127 axis_y -127
+corner raw 4095    0 -> axes  127 -127 rc 0 read 006 axis_x  127 axis_y -127
+corner raw    0 4095 -> axes -127  127 rc 0 read 009 axis_x -127 axis_y  127
+corner raw 4095 4095 -> axes  127  127 rc 0 read 00a axis_x  127 axis_y  127
+[stick] a failed conversion keeps the last reading
+before raw 3800 1700 -> axes  109    0 rc 0 read 002 axis_x  109 axis_y    0
+failing raw    0 1700 -> axes  109    0 rc 0 read 002 axis_x  109 axis_y    0
+recovered raw    0 1700 -> axes -127    0 rc 0 read 001 axis_x -127 axis_y    0
+[stick] centred stick lets QEMU keys steer
+qemu LEFT+UP raw 1650 1700 -> axes    0    0 rc 0 read 005 axis_x -127 axis_y -127
+stick right, qemu LEFT+UP raw 3000 1700 -> axes   64    0 rc 0 read 007 axis_x   64 axis_y -127
+[calibration]
+save x 200..1650..3900 y 250..1700..3950 -> rc 0 saved 1 now x 200..1650..3900 y 250..1700..3950
+save x 1400..1650..3900 y 250..1700..3950 -> rc -1 saved 1 now x 200..1650..3900 y 250..1700..3950
+save x 200..1650..3900 y 250..1700..4096 -> rc -1 saved 1 now x 200..1650..3900 y 250..1700..3950
+save x -1..1650..3900 y 250..1700..3950 -> rc -1 saved 1 now x 200..1650..3900 y 250..1700..3950
+save x 1648..2048..2448 y 1648..2048..2448 -> rc 0 saved 1 now x 1648..2048..2448 y 1648..2048..2448
+  nvs joy_cx=2048
+  nvs joy_cy=2048
+  nvs joy_xmin=1648
+  nvs joy_xmax=2448
+  nvs joy_ymin=1648
+  nvs joy_ymax=2448
+calibrated raw 1648 1648 -> axes -127 -127 rc 0 read 005 axis_x -127 axis_y -127
+calibrated raw 1600 1600 -> axes -127 -127 rc 0 read 005 axis_x -127 axis_y -127
+calibrated raw 1500 1500 -> axes -127 -127 rc 0 read 005 axis_x -127 axis_y -127
+calibrated raw 1000 1000 -> axes -127 -127 rc 0 read 005 axis_x -127 axis_y -127
+calibrated raw  500  500 -> axes -127 -127 rc 0 read 005 axis_x -127 axis_y -127
+calibrated raw    0    0 -> axes -127 -127 rc 0 read 005 axis_x -127 axis_y -127
+calibrated raw 2100 2100 -> axes    4    4 rc 0 read 000 axis_x    4 axis_y    4
+calibrated raw 2448 2448 -> axes  127  127 rc 0 read 00a axis_x  127 axis_y  127
+calibrated raw 3000 3000 -> axes  127  127 rc 0 read 00a axis_x  127 axis_y  127
+calibrated raw 4095 4095 -> axes  127  127 rc 0 read 00a axis_x  127 axis_y  127
+== scenario held_at_boot
+[api] QEMU keys through the axis and player calls
+keys 000 axis_x -106 axis_y -9 player0 001 player1 001 player2 000 menu 001
+keys 001 axis_x -106 axis_y -9 player0 001 player1 001 player2 000 menu 001
+keys 002 axis_x -106 axis_y -9 player0 003 player1 003 player2 000 menu 003
+keys 003 axis_x -106 axis_y -9 player0 003 player1 003 player2 000 menu 003
+keys 004 axis_x -106 axis_y -9 player0 005 player1 005 player2 000 menu 005
+keys 008 axis_x -106 axis_y -9 player0 009 player1 009 player2 000 menu 009
+keys 00c axis_x -106 axis_y -9 player0 00d player1 00d player2 000 menu 00d
+keys 009 axis_x -106 axis_y -9 player0 009 player1 009 player2 000 menu 009
+remote R+bit11, three reads: read c01 player1 401 menu 001
+axes_raw rc 0 x 300 y 1700 has_analog 1
+calibration saved 0 x 0..2048..4095 y 0..2048..4095
+rest raw  300 1700 -> axes -106   -9 rc 0 read 001 axis_x -106 axis_y   -9
+== scenario saved_calibration
+[api] QEMU keys through the axis and player calls
+keys 000 axis_x 12 axis_y 6 player0 000 player1 000 player2 000 menu 000
+keys 001 axis_x 12 axis_y 6 player0 001 player1 001 player2 000 menu 001
+keys 002 axis_x 12 axis_y 6 player0 002 player1 002 player2 000 menu 002
+keys 003 axis_x 12 axis_y 6 player0 003 player1 003 player2 000 menu 003
+keys 004 axis_x 12 axis_y 6 player0 004 player1 004 player2 000 menu 004
+keys 008 axis_x 12 axis_y 6 player0 008 player1 008 player2 000 menu 008
+keys 00c axis_x 12 axis_y 6 player0 00c player1 00c player2 000 menu 00c
+keys 009 axis_x 12 axis_y 6 player0 009 player1 009 player2 000 menu 009
+remote R+bit11, three reads: read c00 player1 400 menu 000
+axes_raw rc 0 x 2048 y 2048 has_analog 1
+calibration saved 1 x 100..1600..4000 y 300..1750..3800
+rest raw 1600 1750 -> axes    0    0 rc 0 read 000 axis_x    0 axis_y    0
+left edge raw  100 1750 -> axes -127    0 rc 0 read 001 axis_x -127 axis_y    0
+== scenario saved_invalid
+[api] QEMU keys through the axis and player calls
+keys 000 axis_x 0 axis_y 0 player0 000 player1 000 player2 000 menu 000
+keys 001 axis_x -127 axis_y 0 player0 001 player1 001 player2 000 menu 001
+keys 002 axis_x 127 axis_y 0 player0 002 player1 002 player2 000 menu 002
+keys 003 axis_x 0 axis_y 0 player0 003 player1 003 player2 000 menu 003
+keys 004 axis_x 0 axis_y -127 player0 004 player1 004 player2 000 menu 004
+keys 008 axis_x 0 axis_y 127 player0 008 player1 008 player2 000 menu 008
+keys 00c axis_x 0 axis_y 0 player0 00c player1 00c player2 000 menu 00c
+keys 009 axis_x -127 axis_y 127 player0 009 player1 009 player2 000 menu 009
+remote R+bit11, three reads: read c00 player1 400 menu 000
+axes_raw rc 0 x 1650 y 1700 has_analog 1
+calibration saved 0 x 0..1650..4095 y 0..1700..4095
+== scenario saved_partial
+[api] QEMU keys through the axis and player calls
+keys 000 axis_x 0 axis_y 0 player0 000 player1 000 player2 000 menu 000
+keys 001 axis_x -127 axis_y 0 player0 001 player1 001 player2 000 menu 001
+keys 002 axis_x 127 axis_y 0 player0 002 player1 002 player2 000 menu 002
+keys 003 axis_x 0 axis_y 0 player0 003 player1 003 player2 000 menu 003
+keys 004 axis_x 0 axis_y -127 player0 004 player1 004 player2 000 menu 004
+keys 008 axis_x 0 axis_y 127 player0 008 player1 008 player2 000 menu 008
+keys 00c axis_x 0 axis_y 0 player0 00c player1 00c player2 000 menu 00c
+keys 009 axis_x -127 axis_y 127 player0 009 player1 009 player2 000 menu 009
+remote R+bit11, three reads: read c00 player1 400 menu 000
+axes_raw rc 0 x 1650 y 1700 has_analog 1
+calibration saved 0 x 0..1650..4095 y 0..1700..4095

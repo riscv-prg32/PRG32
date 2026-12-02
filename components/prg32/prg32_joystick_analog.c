@@ -1,5 +1,6 @@
 #include "prg32.h"
 #include "prg32_config.h"
+#include "prg32_input_common.h"
 #include "esp_err.h"
 #include "esp_log.h"
 #include <string.h>
@@ -23,7 +24,6 @@ static adc_channel_t s_chan_y;
 static int s_last_raw_x = 2048;
 static int s_last_raw_y = 2048;
 #define ADC_RAW_MAX 4095
-#define AXIS_FULL 127
 #define CENTER_SAMPLES 16
 /* A rest reading outside this window means the stick was held at boot. */
 #define CENTER_MIN 512
@@ -190,18 +190,9 @@ static void sample_axes(void) {
     }
 }
 
-/* A direction stays on until the tilt falls below three fifths of the
- * threshold, so a stick held near the threshold does not flicker. */
-#define DIRECTION_RELEASE (PRG32_JOYSTICK_DIRECTION_THRESHOLD * 3 / 5)
-
+/* Directions on at the previous read, for the hysteresis of
+ * prg32_input_direction_bits(). */
 static uint32_t s_directions_held = 0;
-
-/* Turn one direction on or off from its tilt (0..127 toward that side). */
-static uint32_t direction_bit(uint32_t bit, int tilt) {
-    int limit = (s_directions_held & bit) ? DIRECTION_RELEASE
-                                          : PRG32_JOYSTICK_DIRECTION_THRESHOLD;
-    return tilt >= limit ? bit : 0;
-}
 
 /* Direction bits from the calibrated axes, so every direction turns on at
  * the same tilt whatever the stick's rest position. Diagonals set two bits. */
@@ -211,11 +202,8 @@ uint32_t prg32_joystick_analog_read(void) {
     if (prg32_joystick_analog_get_axes(&x, &y) != 0) {
         return 0;
     }
-    uint32_t mask = 0;
-    mask |= direction_bit(PRG32_BTN_LEFT, -x);
-    mask |= direction_bit(PRG32_BTN_RIGHT, x);
-    mask |= direction_bit(PRG32_BTN_UP, -y);
-    mask |= direction_bit(PRG32_BTN_DOWN, y);
+    uint32_t mask = prg32_input_direction_bits(x, y, s_directions_held,
+                                               PRG32_JOYSTICK_DIRECTION_THRESHOLD);
     s_directions_held = mask;
     return mask;
 }
@@ -239,26 +227,10 @@ int prg32_joystick_analog_available(void) {
     return s_adc_handle != NULL;
 }
 
-/* Map a raw reading to -127..127 around the rest point. Each side is scaled
- * on its own travel because the rest point is off-centre, then the deadzone
- * is cut out and the rest rescaled so full tilt still reads 127. */
+/* Map a raw reading to -127..127 around the rest point; each side is scaled
+ * on its own travel because the rest point is off-centre. */
 static int scale_axis(int raw, int min, int center, int max) {
-    int offset = raw - center;
-    int span = offset < 0 ? center - min : max - center;
-    int value = offset * AXIS_FULL / span;
-    int magnitude = value < 0 ? -value : value;
-    if (magnitude > AXIS_FULL) {
-        magnitude = AXIS_FULL; /* past the calibrated edge */
-    }
-    if (magnitude <= PRG32_JOYSTICK_AXIS_DEADZONE) {
-        return 0;
-    }
-    magnitude = (magnitude - PRG32_JOYSTICK_AXIS_DEADZONE) * AXIS_FULL /
-                (AXIS_FULL - PRG32_JOYSTICK_AXIS_DEADZONE);
-    if (magnitude > AXIS_FULL) {
-        magnitude = AXIS_FULL;
-    }
-    return value < 0 ? -magnitude : magnitude;
+    return prg32_input_scale_axis(raw, min, center, max, PRG32_JOYSTICK_AXIS_DEADZONE);
 }
 
 /* Fresh axis positions, -127 (left/up) to 127 (right/down), turned around

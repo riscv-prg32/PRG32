@@ -1,0 +1,110 @@
+# ESP32-C6 firmware (breadboard1, this change) on Espressif QEMU esp-develop 093b0c3, -M esp32c6, 30 s.
+# Flash: esptool merge_bin of build-esp32c6 (bootloader 0x0, partitions 0x8000, app 0x10000), 4 MB; no cartridge staged.
+# Console lines 1-80 as captured, then the first watchdog report; the same report repeats every 2.5 s until the run ends.
+ESP-ROM:esp32c6-20220919
+Build:Sep 19 2022
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:2
+load:0x40875720,len:0x16b8
+load:0x4086c110,len:0xe84
+load:0x4086e610,len:0x3048
+entry 0x4086c11a
+I (1) boot: ESP-IDF v5.4 2nd stage bootloader
+I (1) boot: compile time Dec  2 2026 21:37:46
+I (4) boot: chip revision: v0.0
+I (4) boot: efuse block revision: v0.0
+I (5) boot.esp32c6: SPI Speed      : 80MHz
+I (5) boot.esp32c6: SPI Mode       : SLOW READ
+I (5) boot.esp32c6: SPI Flash Size : 4MB
+I (7) boot: Enabling RNG early entropy source...
+I (8) boot: Partition Table:
+I (9) boot: ## Label            Usage          Type ST Offset   Length
+I (9) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (10) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (10) boot:  2 factory          factory app      00 00 00010000 00200000
+I (11) boot:  3 cart0            Unknown data     01 40 00210000 00020000
+I (11) boot:  4 cart1            Unknown data     01 41 00230000 00020000
+I (12) boot:  5 cart2            Unknown data     01 42 00250000 00020000
+I (12) boot:  6 cart3            Unknown data     01 43 00270000 00020000
+I (13) boot:  7 cart4            Unknown data     01 44 00290000 00020000
+I (13) boot:  8 cart5            Unknown data     01 45 002b0000 00020000
+I (14) boot:  9 cart6            Unknown data     01 46 002d0000 00020000
+I (15) boot: 10 cart7            Unknown data     01 47 002f0000 00020000
+I (15) boot: 11 scores           WiFi data        01 02 00310000 00020000
+I (16) boot: End of partition table
+I (18) esp_image: segment 0: paddr=00010020 vaddr=42100020 size=5f530h (390448) map
+I (56) esp_image: segment 1: paddr=0006f558 vaddr=40800000 size=00ac0h (  2752) load
+I (58) esp_image: segment 2: paddr=00070020 vaddr=42000020 size=fa8ech (1026284) map
+I (155) esp_image: segment 3: paddr=0016a914 vaddr=40800ac0 size=2f43ch (193596) load
+I (174) esp_image: segment 4: paddr=00199d58 vaddr=4082ff00 size=040e8h ( 16616) load
+I (177) boot: Loaded app from partition at offset 0x10000
+I (178) boot: Disabling RNG early entropy source...
+I (95) cpu_start: Unicore app
+I (106) cpu_start: Pro cpu start user code
+I (106) cpu_start: cpu freq: 160000000 Hz
+I (106) app_init: Application information:
+I (106) app_init: Project name:     PRG32
+I (106) app_init: App version:      v1.8.1-6-gf5375d3-dirty
+I (106) app_init: Compile time:     Dec  2 2026 22:37:19
+I (107) app_init: ELF file SHA256:  20868d92e...
+I (107) app_init: ESP-IDF:          v5.4
+I (107) efuse_init: Min chip rev:     v0.0
+I (107) efuse_init: Max chip rev:     v0.99 
+I (107) efuse_init: Chip rev:         v0.0
+I (108) heap_init: Initializing. RAM available for dynamic allocation:
+I (108) heap_init: At 4084DF20 len 0002E6F0 (185 KiB): RAM
+I (109) heap_init: At 4087C610 len 00002F54 (11 KiB): RAM
+I (109) heap_init: At 50000000 len 00003FE8 (15 KiB): RTCRAM
+I (112) spi_flash: detected chip: generic
+I (113) spi_flash: flash io: dio
+I (114) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (114) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (115) coexist: coex firmware version: 49a8cdc
+I (116) coexist: coexist rom version 5b8dcfa
+I (119) main_task: Started on CPU0
+I (119) main_task: Calling app_main()
+PRG32 ROM: app_main entered
+PRG32 boot: app_main entered
+I (119) prg32_main: starting PRG32 runtime
+prg32_init()
+prg32_init => prg32_display_init()
+I (119) prg32_lcd: indexed framebuffer=64000 palette=512 flush=5120 bytes
+I (119) prg32_lcd: ILI9341 SPI2 MOSI=7 MISO=2 SCLK=6 CS=9 DC=10 RST=-1 BL=5 clock=27000000
+I (119) gpio: GPIO[10]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (119) gpio: GPIO[9]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (119) gpio: GPIO[5]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (119) gpio: GPIO[7]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (119) gpio: GPIO[6]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (119) gpio: GPIO[2]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+E (2619) task_wdt: Task watchdog got triggered. The following tasks/users did not reset the watchdog in time:
+E (2619) task_wdt:  - IDLE (CPU 0)
+E (2619) task_wdt: Tasks currently running:
+E (2619) task_wdt: CPU 0: main
+E (2619) task_wdt: Print CPU 0 (current core) backtrace
+esp_backtrace_print: Print CPU 0 (current core) registers
+Core  0 register dump:
+MEPC    : 0x420ca336  RA      : 0x42041c4a  SP      : 0x40850cd0  GP      : 0x40830704  
+TP      : 0x40850f90  T0      : 0x00000000  T1      : 0x80000000  T2      : 0x00000000  
+S0/FP   : 0x40851b50  S1      : 0xffffffff  A0      : 0x00000000  A1      : 0xffffffff  
+A2      : 0x00000000  A3      : 0x01000000  A4      : 0x40048470  A5      : 0x60081000  
+A6      : 0xfff00000  A7      : 0x00000001  S2      : 0x00000000  S3      : 0x40851c94  
+S4      : 0x00000002  S5      : 0x00000006  S6      : 0x00000000  S7      : 0x00000000  
+S8      : 0x00000000  S9      : 0x00000000  S10     : 0x00000000  S11     : 0x00000000  
+T3      : 0xff000fff  T4      : 0x00000008  T5      : 0x00000000  T6      : 0x00000000  
+MSTATUS : 0x00001888  MTVEC   : 0x40800001  MCAUSE  : 0xdeadc0de  MTVAL   : 0xdeadc0de  
+MHARTID : 0x00000000  
+E (5119) task_wdt: Task watchdog got triggered. The following tasks/users did not reset the watchdog in time:
+E (5119) task_wdt:  - IDLE (CPU 0)
+E (5119) task_wdt: Tasks currently running:
+E (5119) task_wdt: CPU 0: main
+E (5119) task_wdt: Print CPU 0 (current core) backtrace
+esp_backtrace_print: Print CPU 0 (current core) registers
+Core  0 register dump:
+MEPC    : 0x420ca336  RA      : 0x42041c4a  SP      : 0x40850cd0  GP      : 0x40830704  
+TP      : 0x40850f90  T0      : 0x00000000  T1      : 0x80000000  T2      : 0x00000000  
+S0/FP   : 0x40851b50  S1      : 0xffffffff  A0      : 0x00000000  A1      : 0xffffffff  
+A2      : 0x00000000  A3      : 0x01000000  A4      : 0x40048470  A5      : 0x60081000  
+...
+# Watchdog reports in 30 s: 12
+# addr2line: MEPC 0x420ca336 = spi_ll_usr_is_done (hal/esp32c6 spi_ll.h:271), RA 0x42041c4a = spi_device_polling_end (spi_master.c:1409)

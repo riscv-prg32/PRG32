@@ -40,6 +40,8 @@ AUDIO_BLOCK_SOURCES = {
 # Text outputs are also kept in expected/ so that a change shows as a diff.
 TEXT_OUTPUTS = (
     "input_qemu_keys.txt",
+    *[f"input_{profile}_controller.txt" for profile in (
+        "qemu", "breadboard1", "breadboard2", "pcb1")],
     "display_qemu_rgb_palette.txt",
     "display_ili9341_palette.txt",
 )
@@ -56,6 +58,26 @@ DISPLAY_BACKENDS = {
     )),
 }
 
+# Pin profiles whose input path harness_controller.c records, with the
+# defaults files the firmware build applies to each (prg32/utilities/env_variables.py).
+# The user's untracked sdkconfig.defaults.local is left out on purpose.
+INPUT_PROFILES = {
+    "qemu": ("esp32c3", ("sdkconfig.defaults", "sdkconfig.defaults.qemu")),
+    "breadboard1": ("esp32c6", ("sdkconfig.defaults", "sdkconfig.defaults.esp32c6",
+                                "sdkconfig.pins.breadboard1")),
+    "breadboard2": ("esp32c6", ("sdkconfig.defaults", "sdkconfig.defaults.esp32c6",
+                                "sdkconfig.pins.breadboard2")),
+    "pcb1": ("esp32c6", ("sdkconfig.defaults", "sdkconfig.defaults.esp32c6",
+                         "sdkconfig.pins.pcb1")),
+}
+
+# The Kconfig symbols the input path reads; profile_sdkconfig() resolves only these.
+INPUT_SYMBOL_PREFIXES = (
+    "PRG32_DISPLAY_", "PRG32_JOYSTICK_", "PRG32_PIN_BTN_", "PRG32_PIN_JOYSTICK_",
+    "PRG32_PIN_SETUP", "PRG32_ENABLE_LR_BUTTONS", "PRG32_ENABLE_SEPARATE_SELECT_PIN",
+    "PRG32_PINS_CONFIGURED", "PRG32_PIN_PROFILE_",
+)
+
 CFLAGS = ["-std=c11", "-O1", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function"]
 
 
@@ -71,8 +93,9 @@ def compiler() -> str:
 
 
 def build(cc: str, out: Path, sources: list[Path], includes: list[Path],
-          defines: tuple[str, ...] = ()) -> Path:
-    command = [cc, *CFLAGS, "-DPRG32_FLASH_RODATA=", *[f"-D{define}" for define in defines]]
+          defines: tuple[str, ...] = (), extra_flags: tuple[str, ...] = ()) -> Path:
+    command = [cc, *CFLAGS, *extra_flags, "-DPRG32_FLASH_RODATA=",
+               *[f"-D{define}" for define in defines]]
     command += [f"-I{path}" for path in includes]
     command += [str(path) for path in sources]
     command += ["-o", str(out)]
@@ -80,6 +103,96 @@ def build(cc: str, out: Path, sources: list[Path], includes: list[Path],
     if result.returncode != 0:
         raise HarnessError(f"build of {out.name} failed:\n{result.stderr}")
     return out
+
+
+def parse_kconfig(path: Path) -> tuple[dict[str, dict[str, object]], dict[str, list[str]]]:
+    """Read the config entries of a Kconfig file: type, unconditional default,
+    and `depends on` symbols; and each choice with its default first."""
+    symbols: dict[str, dict[str, object]] = {}
+    choices: dict[str, list[str]] = {}
+    current: dict[str, object] | None = None
+    choice: str | None = None
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        words = line.split()
+        if not words:
+            continue
+        if words[0] == "choice":
+            choice, current = words[1], None
+            choices[choice] = []
+        elif words[0] == "endchoice":
+            choice, current = None, None
+        elif words[0] in ("config", "menuconfig"):
+            current = {"type": None, "default": None, "depends": [], "choice": choice}
+            symbols[words[1]] = current
+            if choice is not None:
+                choices[choice].append(words[1])
+        elif words[0] in ("bool", "int", "string", "hex") and current is not None:
+            current["type"] = words[0]
+        elif words[0] == "default" and " if " not in line:
+            if current is not None and current["default"] is None:
+                current["default"] = line.split(None, 1)[1]
+            elif current is None and choice is not None:
+                choices[choice].insert(0, "=" + words[1])
+        elif line.startswith("depends on") and current is not None:
+            current["depends"] = [w for w in line[len("depends on"):].split() if w != "&&"]
+        elif words[0] in ("menu", "endmenu", "comment", "help"):
+            current = None if words[0] != "help" else current
+    return symbols, choices
+
+
+def profile_sdkconfig(profile: str) -> str:
+    """The input-related part of the sdkconfig.h a firmware build of a
+    profile generates: Kconfig defaults, then the profile's defaults files."""
+    symbols, choices = parse_kconfig(PRG32 / "Kconfig")
+    target, defaults_files = INPUT_PROFILES[profile]
+    target_symbol = "IDF_TARGET_" + target.upper()
+    symbols[target_symbol] = {"type": "bool", "default": "y", "depends": [], "choice": None}
+    values: dict[str, str] = {}
+    for name, members in choices.items():
+        default = next((m[1:] for m in members if m.startswith("=")), None)
+        for member in members:
+            if not member.startswith("="):
+                values[member] = "y" if member == default else "n"
+    for name, entry in symbols.items():
+        if entry["choice"] is None and entry["default"] is not None:
+            values[name] = str(entry["default"])
+    for filename in defaults_files:
+        for raw in (ROOT / "profiles" / filename).read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if not line.startswith("CONFIG_") or "=" not in line:
+                continue
+            key, value = line[len("CONFIG_"):].split("=", 1)
+            entry = symbols.get(key)
+            if entry is not None and entry["choice"] is not None and value == "y":
+                for member in choices[entry["choice"]]:
+                    if not member.startswith("="):
+                        values[member] = "n"
+            values[key] = value
+
+    def enabled(name: str) -> bool:
+        if name.startswith("!"):
+            return not enabled(name[1:])
+        entry = symbols.get(name)
+        if entry is None or values.get(name) in (None, "n"):
+            return False
+        return all(enabled(dep) for dep in entry["depends"])
+
+    lines = ["/* Generated by tests/golden/golden.py for profile " + profile + ". */",
+             "#pragma once"]
+    for name in sorted(values):
+        entry = symbols.get(name)
+        if entry is None or not name.startswith(INPUT_SYMBOL_PREFIXES):
+            continue
+        if not all(enabled(dep) for dep in entry["depends"]):
+            continue
+        value = values[name]
+        if entry["type"] == "bool":
+            if value == "y":
+                lines.append(f"#define CONFIG_{name} 1")
+        elif value != "":
+            lines.append(f"#define CONFIG_{name} {value}")
+    return "\n".join(lines) + "\n"
 
 
 def pack_audio_blocks(work: Path) -> list[tuple[str, Path]]:
@@ -129,6 +242,24 @@ def run_harnesses(work: Path) -> dict[str, Path]:
             PRG32 / "prg32_tile.c",
         ], [stubs, PRG32 / "include", PRG32, AUDIO / "include"], defines)))
 
+    controllers = []
+    for profile in INPUT_PROFILES:
+        config_dir = work / f"sdkconfig_{profile}"
+        config_dir.mkdir()
+        (config_dir / "sdkconfig.h").write_text(profile_sdkconfig(profile), encoding="utf-8")
+        # prg32_input.c prints uint32_t with %ld, right on RV32 but not on a
+        # 64-bit host: hence -Wno-format.
+        controllers.append((profile, build(cc, work / f"harness_controller_{profile}", [
+            HERE / "harness_controller.c",
+            PRG32 / "prg32_controller.c",
+            PRG32 / "prg32_input.c",
+            PRG32 / "prg32_input_common.c",
+            PRG32 / "prg32_joystick_analog.c",
+            PRG32 / "prg32_joystick_digital.c",
+            PRG32 / "prg32_diag.c",
+        ], [config_dir, ROOT / "main", stubs, PRG32 / "include", AUDIO / "include"],
+            ("PRG32_HOST_GPIO_HOOK=1",), ("-Wno-format",))))
+
     blocks = pack_audio_blocks(work)
     block_args: list[str] = []
     for name, path in blocks:
@@ -136,7 +267,8 @@ def run_harnesses(work: Path) -> dict[str, Path]:
     for command in ([str(audio), str(outputs), *block_args],
                     [str(gfx), str(outputs)],
                     [str(keys), str(outputs)],
-                    *[[str(binary), str(outputs), name] for name, binary in displays]):
+                    *[[str(binary), str(outputs), name] for name, binary in displays],
+                    *[[str(binary), str(outputs), name] for name, binary in controllers]):
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode != 0:
             raise HarnessError(f"{Path(command[0]).name} exited {result.returncode}:\n"

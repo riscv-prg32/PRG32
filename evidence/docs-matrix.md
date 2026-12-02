@@ -45,6 +45,20 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `prg32_gfx_common.c`/`.h`, display harness | DOC-01 | Review | Required after every change |
 | `docs/hardware/ili9341.md`, `docs/software/framework_manual.md` | Unchanged | — | Review | They already describe the C6 quantization, which did not change; linked, not repeated |
 
+## 2026-12-02: Phase A increment 3
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/platform_port.md` | Input rules section | ARCH-01, IN-02 | `python3 tests/golden/golden.py` | Documents the new shared file |
+| `docs/software/golden_vectors.md` | Controller harness row, per-profile sdkconfig, not-covered list | QA-01, COMP-01 | Generator compared with the real breadboard1 header | New fixtures |
+| `docs/hardware/joystick.md` | Points the scaling and hysteresis to the input rules | DOC-01 | Review | Behaviour unchanged; the code moved |
+| `docs/agents/device_protocol_consistency.md` | Adding a key also updates `PRG32_INPUT_BUTTONS_MASK`; compile-time check | DOC-01 | `_Static_assert` built on C6 and QEMU | The hold slots follow the button bits |
+| `docs/roadmap/README.md` | Increment 3 and its finding | DOC-01 | Review | Status page |
+| `docs/repository_structure.md` | `prg32_input_common.c`/`.h`, controller harness | DOC-01 | Review | Required after every change |
+| `evidence/README.md` | Size-comparison rule | QA-01 | A/B builds in [checks](phase-a-inc3-2026-12-02/checks.txt) | A full rebuild misled the first size reading |
+| `docs/usage/qemu.md` | Unchanged | — | Review | The supported QEMU target stays ESP32-C3; the C6 and P4 machines are a roadmap finding, not a usable target |
+| `docs/software/usb_protocol.md`, `docs/software/framework_manual.md` | Unchanged | — | Review | KEY messages and the input API behave the same; the golden traces show it |
+
 ## Reviewed and unchanged
 
 | File | Rationale |

@@ -1,0 +1,50 @@
+# Phase A, increment 3 (2026-12-02). Base commit f5375d3 on development-c6; ESP-IDF v5.4; macOS 26.6.2 arm64.
+# Change: golden controller traces for every pin profile; remote key hold, axis scaling,
+# direction hysteresis, and digital axis moved into prg32_input_common.c/.h.
+# Command                                                          exit  result
+python3 tests/golden/golden.py --update                              0   before the extraction only: 30 vectors (4 new controller traces); vectors.json gained 16 lines, none changed
+python3 tests/golden/golden.py                                       0   after the extraction: 30 vectors, 0 mismatches
+profile_sdkconfig("breadboard1") vs build-esp32c6/config/sdkconfig.h  -   identical for every input symbol (15 defines)
+riscv32-esp-elf-gcc (flags from build-esp32c6/compile_commands.json)  0   prg32_joystick_analog.c, prg32_input_common.c, prg32_controller.c, prg32_input.c
+  + -DCONFIG_PRG32_JOYSTICK_ANALOG=1 -Werror                              compile; the analog branch calls adc_oneshot_* and prg32_input_scale_axis/direction_bits
+python3 -m prg32 qemu build -s -k                                    0   no warning in the changed files
+PYTHONPATH=$PWD python3 prg32/qemu/smoke_test.py                     0   HELLO, upload+run (pong in cart0), frames advance (remote KEY press released after two reads)
+python3 -m prg32 esp32c6 build -p breadboard1 -s -k                  0   no warning in the changed files
+riscv32-esp-elf-nm build-esp32c6/PRG32.elf | grep prg32_cart_exec    0   408023a0 (unchanged legacy address)
+git diff --check                                                     0
+python3 -m compileall -q prg32 tests tools                           0
+python3 -m prg32 doctor                                              0
+python3 -m prg32 test --unit-only                                    1   228 tests, 1 failure: the pre-existing Construction Kit parity test (see ../baseline.json)
+python3 -m prg32 abi check                                           0
+cartridges/devicedemo/tests/check_source.sh                          0
+cartridges/bachdemo/scripts/test.sh                                  0
+cartridges/poing/tests/run.sh                                        0
+cartridges/poingwall/tests/run.sh                                    0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules          0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                0
+
+# Size (python3 -m esp_idf_size <map>). ESP32-C6 measured as an A/B pair of incremental builds of the
+# same build directory: A = the four input files at f5375d3 (size_esp32c6_breadboard1_before.txt,
+# identical to ../phase-a-inc2-2026-12-02), B = this change (size_esp32c6_breadboard1.txt):
+#   flash .text -22 bytes; .bss +8 bytes (the three remote-key variables are now one 60-byte structure).
+# The first, full C6 rebuild after the QEMU build (dependencies.lock still rewritten by that build)
+# measured +964 bytes .text and +96 .rodata; the A/B pair shows this is not from the change.
+# QEMU (full build after a C6 build) against ../phase-a-inc2-2026-12-02: flash .text -20, .bss -8.
+
+# Local state noticed: build-qemu/config/sdkconfig.h carries breadboard1 pin values from an older
+# configuration. No effect: main/prg32_config.h sets every pin to -1 on QEMU.
+
+# NOT RUN: ESP32-C6 hardware (no board flashed, no cartridge slot written), breadboard2 and pcb1
+# firmware builds (their input code is covered by the host traces and the analog compile above),
+# ESP32-P4 (BLOCKED), PRG32-QT, PRG32-iOS.
+
+# Requested QEMU runs on other targets (2026-12-02):
+qemu-system-riscv32 -machine help                                    0   installed esp_develop_9.0.0_20240606 lists only esp32c3
+espressif/qemu esp-develop 093b0c3, built from source (riscv32-softmmu;    0   lists esp32c3, esp32c5, esp32c6, esp32c61, esp32h2, esp32h4, esp32p4
+  --disable-gnutls --disable-fuse: both failed to compile on this Mac)
+QEMU -M esp32c6, ESP32-C6 breadboard1 firmware, 30 s                 FAIL  bootloader and app start; prg32_display_init() configures the LCD pins, then the main task
+                                                                              polls the first GP-SPI2 transfer forever and the task watchdog fires every 2.5 s
+                                                                              (qemu_esp32c6_boot.txt). The esp32c6 machine maps SPI1 (flash, 0x60003000) only;
+                                                                              nothing at GP-SPI2 (0x60081000), the ILI9341 bus. Emulator limit, not a firmware change.
+QEMU -M esp32p4                                                      BLOCKED  the machine exists in esp-develop, but this tree has no P4 firmware build
+                                                                              (docs/roadmap/README.md: planned, not supported). No P4 image was run.

@@ -39,8 +39,10 @@ Remote keys follow the buttons. When a `PRG32_BTN_*` button is added, in the
 same change:
 
 1. add it to the `REMOTE_KEYS` table in `components/prg32/prg32_controller.c`
-   and update `PRG32_REMOTE_KEY_COUNT` in `components/prg32/include/prg32.h`;
-   HELLO and the KEY message read that table;
+   and update `PRG32_REMOTE_KEY_COUNT` and `PRG32_INPUT_BUTTONS_MASK` in
+   `components/prg32/include/prg32.h`; HELLO and the KEY message read that
+   table, and `prg32_input_common.c` fails to compile unless the count and the
+   mask cover the same bits (one remote-key hold slot per button);
 2. add its name to `KEYS` in `prg32/usb_protocol.py` and to the `key` help text
    in `prg32/prg32.py`;
 3. update the name list in [Key messages](../software/usb_protocol.md#key-messages)

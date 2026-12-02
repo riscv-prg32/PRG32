@@ -53,6 +53,25 @@ framebuffer means choosing one of these behaviours for every target, which
 changes what existing cartridges show on the other. That choice is open
 ([roadmap](../roadmap/README.md#phase-a-progress)).
 
+## Input Rules
+
+`prg32_input_common.c` and `.h` hold the input rules that need no hardware,
+so new sources (USB and BLE HID on the ESP32-P4, host input on Qt and iOS) can
+reuse them. They were moved unchanged from the controller, the analog stick
+driver, and `prg32_input.c`:
+
+| Function | Rule | Used by |
+|---|---|---|
+| `prg32_input_hold_press`, `_release`, `_read` | A key pressed for a time stays down until its time has passed and it has been read twice, so a press is never lost between two frames; times wrap with the 32-bit millisecond clock | Remote KEY messages (`prg32_controller.c`) |
+| `prg32_input_scale_axis` | Reading to -127..127, each side scaled on its own travel, dead zone cut out and the rest rescaled | Analog stick |
+| `prg32_input_direction_bits` | LEFT/RIGHT/UP/DOWN at the threshold, off below three fifths of it ([joystick](../hardware/joystick.md#adc-range-and-direction-bits)) | Analog stick |
+| `prg32_input_digital_axis` | -127, 0, or 127 from two directions; both pressed gives 0 | `prg32_input_axis_x()`/`_y()` with a centred stick |
+
+The functions do no I/O and take no lock: reading GPIO, the ADC, or a HID
+report, the calibration in NVS, and the critical section around the remote
+keys stay with their callers. The
+[golden controller traces](golden_vectors.md) check them for every pin profile.
+
 Rules:
 
 - The cartridge execution window (`prg32_cart_exec` in `prg32_cart.c`) stays
@@ -61,5 +80,7 @@ Rules:
   [ABI compatibility](../agents/cartridge_abi_compatibility.md).
 - Add a primitive only when common code needs it. Synchronization and DMA
   primitives arrive with the first code that uses them (ESP32-P4 bring-up).
+- New input sources map to the existing button bits and axes through these
+  rules; they add no input ABI.
 - Golden vectors and the ABI freeze ([golden vectors](golden_vectors.md)) must
   pass unchanged after any move into this layer.

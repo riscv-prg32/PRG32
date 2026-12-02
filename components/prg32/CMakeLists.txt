@@ -45,6 +45,7 @@ idf_component_register(
         "prg32_gfx_sync.c"
         ${PRG32_DISPLAY_SRC}
         "prg32_input.c"
+        "prg32_input_common.c"
         "prg32_joystick_digital.c"
         "prg32_joystick_analog.c"
         "prg32_keyboard.c"

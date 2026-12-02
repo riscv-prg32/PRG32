@@ -1,5 +1,6 @@
 #include "prg32.h"
 #include "prg32_config.h"
+#include "prg32_input_common.h"
 #include "driver/gpio.h"
 #include "esp_err.h"
 #include "esp_log.h"
@@ -72,14 +73,7 @@ uint32_t prg32_input_read_player(uint8_t player) {
 
 /* One axis from the digital directions: -127, 0, or 127. */
 static int32_t digital_axis(uint32_t negative, uint32_t positive) {
-    uint32_t input = prg32_input_read();
-    if ((input & negative) && !(input & positive)) {
-        return -127;
-    }
-    if ((input & positive) && !(input & negative)) {
-        return 127;
-    }
-    return 0;
+    return prg32_input_digital_axis(prg32_input_read(), negative, positive);
 }
 
 int32_t prg32_input_axis_x(void) {
