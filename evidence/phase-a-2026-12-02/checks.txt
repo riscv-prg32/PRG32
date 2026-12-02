@@ -1,0 +1,21 @@
+# Phase A, increment 1 (2026-12-02). Base commit b90b28c on development-c6; ESP-IDF v5.4; macOS 26.6.2 arm64.
+# Command                                                          exit  result
+python3 tests/golden/golden.py                                       0   14 vectors, 0 mismatches
+python3 -m unittest discover -s tests -p test_abi_freeze.py          0   5 tests OK (RV32 layouts compiled with riscv32-esp-elf-gcc 14.2.0)
+python3 -m prg32 test --unit-only                                    1   228 tests, 1 failure: the pre-existing Construction Kit parity test (see ../baseline.json)
+python3 -m prg32 test                                                1   stops after the unit stage on that same pre-existing failure
+PYTHONPATH=$PWD python3 prg32/qemu/smoke_test.py                     0   full QEMU build; HELLO, upload+run (pong in cart0), frames advance; see qemu_smoke.txt
+python3 -m prg32 esp32c6 build -p breadboard1 -s -k                  0   incremental (no Kconfig/profile/sdkconfig change)
+riscv32-esp-elf-nm build-esp32c6/PRG32.elf | grep prg32_cart_exec    0   408023a0 (unchanged legacy address)
+QEMU boot console (socket://127.0.0.1:5555)                          -   capability line, see qemu_boot_caps.txt
+
+# Audio extraction equivalence: tests/golden/harness_audio.c was also built against the
+# baseline (b90b28c) audio sources plus a shim holding the baseline bodies of
+# prg32_audio_restore_defaults, the volume/pan setters, and the init state reset
+# (copied verbatim from b90b28c audio.c). All 8 PCM vectors were byte-identical to
+# tests/golden/vectors.json.
+
+# Size against ../baseline-2026-12-02: D/IRAM identical on both targets.
+# ESP32-C6 flash 1417352 -> 1416740 bytes (-612); QEMU flash 918022 -> 918498 (+476).
+
+# NOT RUN: ESP32-C6 hardware (no board flashed, no cartridge slot written), ESP32-P4 (BLOCKED), PRG32-QT, PRG32-iOS.

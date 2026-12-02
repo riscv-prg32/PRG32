@@ -22,6 +22,12 @@ PRG32-iOS). Current status is in the [roadmap](../roadmap/README.md).
   (`rv32imc_zicsr_zifencei`, `ilp32`). Do not add `-march` extensions that one
   of the targets lacks.
 - A portable cartridge is built once. Never add a per-target cartridge build.
+- Before and after a refactoring, run the
+  [golden vectors and the ABI freeze](../software/golden_vectors.md)
+  (`python3 tests/golden/golden.py`, `tests/test_abi_freeze.py`). Never run
+  `golden.py --update` to make a refactoring pass.
+- Target-specific operations go in the
+  [platform primitives](../software/platform_port.md) (`prg32_port.c`).
 - Protocol changes follow the
   [device protocol rules](device_protocol_consistency.md); Store architecture
   strings follow the [Store rules](cartridge_store_consistency.md).

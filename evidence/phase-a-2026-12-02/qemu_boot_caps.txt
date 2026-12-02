@@ -1,0 +1,2 @@
+prg32_init => prg32_cart_init()
+I (1124) prg32_port: target=esp32c3 cores=1 display=qemu-rgb game=320x200 exec=0x40381a80+131072 slots=8 audio=mono voices=8 rate=22050

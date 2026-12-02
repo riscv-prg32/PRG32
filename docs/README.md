@@ -56,6 +56,8 @@ Welcome to the documentation for PRG32! To make it easier to find what you need,
 - [Cartridge Format](software/cartridges.md)
 - [Cartridge Metadata](cartridge_store/cartridge_store.md)
 - [Colophon ABI](software/colophon_abi.md)
+- [Platform Primitives](software/platform_port.md): the target-specific layer under the runtime
+- [Golden Vectors and the ABI Freeze](software/golden_vectors.md): regression fixtures for audio, graphics, input, and the ABI
 - [Multiplayer Protocol in the Firmware](software/multiplayer_protocol.md)
 - [PRG32 Python Language](software/python_language.md)
 

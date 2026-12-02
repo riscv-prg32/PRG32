@@ -26,7 +26,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | Phase | Scope | Status |
 |---|---|---|
 | Baseline freeze | Inventory, builds, tests, hashes | Done: [`baseline.json`](../../evidence/baseline.json) |
-| A | Regression harness, HAL extraction | Not started |
+| A | Regression harness, HAL extraction | In progress: [increment 1](#phase-a-progress) done |
 | B | ESP32-P4 bring-up | Blocked: board revision and hardware not verified |
 | C | Graphics backends, scaling, PPA/DMA | Not started (P4 parts blocked) |
 | D | Portable audio engine, codec, MOD | Not started (codec blocked) |
@@ -69,6 +69,49 @@ Recorded at commit `3ff460a` on `development-c6`; raw data in
 8. **Prior P4 work.** A local, unpushed `development-p4` branch holds an older
    P4 profile prototype on a previous repository layout. It is reference
    material, not a base to merge.
+
+## Phase A Progress
+
+**Increment 1 (2026-12-02)**, evidence in
+[`evidence/phase-a-2026-12-02/`](../../evidence/phase-a-2026-12-02/):
+
+- [Golden vectors](../software/golden_vectors.md): host harnesses run the
+  real audio engine (PCM from the default instrument, PCM samples, and the Bach
+  demo and Blackjack `AUD0` tracks, mono and stereo), the sprite and tile
+  renderers (three 320x200 frames), and the QEMU key decoder (a 2.6 s key
+  trace across the 32-bit clock wrap). 14 vectors recorded.
+- [ABI freeze](../software/golden_vectors.md#abi-freeze): ABI 1.8 entries,
+  hashes, constants, and RV32 layouts of the cartridge headers and the ABI
+  table.
+- [Platform primitives](../software/platform_port.md): `prg32_port.c` now holds
+  the instruction sync after a cartridge copy (was an inline `fence.i` in the
+  loader), the ABI clock `prg32_ticks_ms` (was duplicated in both display
+  backends), and a build capability descriptor printed at boot.
+- Audio engine/platform split: the default instrument, the engine state
+  reset, and the master, channel volume, and pan setters moved unchanged from
+  the audio task file `audio.c` to `audio_assets.c` and `audio_mixer.c`. The
+  same PCM vectors rendered from the baseline sources were byte-identical.
+- QEMU smoke test passes; ESP32-C6 `breadboard1` builds; the legacy window
+  address `0x408023a0` and the IRAM/DRAM sizes did not change.
+
+**Found while doing it** (recorded, not changed):
+
+1. The graphics primitives (clear, pixel, rect, text, palette, bands) are
+   implemented twice, once in each display backend. This is the main ARCH-01
+   gap and the next increment: one common logical framebuffer with the
+   backends reduced to present and panel control. The golden harness covers
+   sprites and tiles but not those primitives yet.
+2. The ESP32-C6 audio task steps the tracker by elapsed wall-clock
+   milliseconds and drops the sub-millisecond remainder of every step, while
+   QEMU steps exactly 20 ms per 441-frame buffer. Music tempo can therefore
+   differ between the two targets; the size of the effect has not been
+   measured. The deterministic logical audio clock belongs to Phase D.
+3. `ESC O` is an SS3 prefix in the QEMU key decoder: without a following
+   letter it produces nothing, unlike a lone `ESC` (B).
+
+**Next increments:** common logical framebuffer (with golden frames captured
+from both backends' code first), input normalization across GPIO, analog,
+QEMU, and remote keys, and a storage HAL ahead of the Phase F save ABI.
 
 ## Working Order
 

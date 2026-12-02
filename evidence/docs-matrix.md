@@ -22,6 +22,19 @@ file reviewed; unchanged files say why.
 | `docs/agents/cartridge_abi_compatibility.md` | Five-target rule and ISA subset note | COMP-02 | Review | ABI rules now span five targets |
 | `docs/agents/cartridge_store_consistency.md` | Note that a P4 or portable architecture string needs a coordinated Store change | COMP-03, NET-01 | Review | Architecture strings are stored in the Store database |
 
+## 2026-12-02: Phase A increment 1
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/golden_vectors.md` | New: golden vectors and ABI freeze | QA-01, COMP-01 | Commands run as documented | Explains fixtures and the update rule |
+| `docs/software/platform_port.md` | New: platform primitives, real QEMU boot line | ARCH-01 | QEMU boot console capture | Documents the new layer |
+| `docs/roadmap/README.md` | Phase A progress and findings | DOC-01 | Review | Status page |
+| `docs/agents/unified_platform.md` | Golden-vector and port rules | DOC-01 | Review | Agents must run the fixtures |
+| `docs/repository_structure.md` | `prg32_port.c`, `tests/golden/`, audio file roles | DOC-01 | Review | Required after every change |
+| `docs/README.md` | Two new software pages | DOC-01 | Relative-link check | Index |
+| `docs/software/audio_*.md`, `docs/usage/qemu.md` | Unchanged | — | Review | They describe the audio task in `audio.c`, which stays there; no public behaviour changed |
+| `docs/software/abi.md` | Unchanged | — | Review | ABI unchanged; the freeze is linked from the ABI agent rules via the golden page |
+
 ## Reviewed and unchanged
 
 | File | Rationale |

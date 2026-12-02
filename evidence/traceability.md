@@ -12,15 +12,15 @@ without an evidence path and a commit.
 
 | ID | Status | Evidence | Commit | Notes |
 |---|---|---|---|---|
-| ARCH-01 | NOT RUN | — | — | Phase A (HAL extraction) not started. |
-| COMP-01 | NOT RUN | [baseline checks](baseline-2026-12-02/checks.txt) | 3ff460a | Baseline frozen; preservation is checked against it once code changes. |
+| ARCH-01 | NOT RUN | [phase-a checks](phase-a-2026-12-02/checks.txt) | Phase A inc. 1 | In progress: platform primitives (`prg32_port.c`) and the audio engine/platform split done; graphics primitives are still duplicated per display backend. |
+| COMP-01 | NOT RUN | [baseline checks](baseline-2026-12-02/checks.txt), [phase-a checks](phase-a-2026-12-02/checks.txt) | Phase A inc. 1 | Golden vectors (audio, sprite/tile, QEMU keys, AUD0) and the ABI 1.8 freeze guard the code changed so far; QEMU smoke passes. Full preservation needs hardware runs. |
 | COMP-02 | NOT RUN | [baseline.json](baseline.json) `cartridge_abi` | 3ff460a | SDK builds `rv32imc_zicsr_zifencei`/`ilp32`, not the RV32IMAC named in the plan; the C3 QEMU target has no `A` extension. Reconcile in Phase A. |
 | COMP-03 | NOT RUN | [corpus hashes](baseline-2026-12-02/cartridge_corpus_SHA256SUMS) | 3ff460a | Core packages are byte-identical on C6 and QEMU; Store packages differ by the per-architecture META block (`architecture`, `display`, `target`). A single-hash store package needs a coordinated CartridgeStore change. |
 | COMP-04 | NOT RUN | [size records](baseline-2026-12-02/) | 3ff460a | Envelope not measured yet; only static firmware sizes recorded. |
 | P4-01 | BLOCKED | — | — | No P4 hardware or verified board revision. |
 | GFX-01 | NOT RUN | — | — | 320x200 logical framebuffer confirmed in `prg32.h`; DSI panel unverified. |
 | GFX-02 | BLOCKED | — | — | Needs P4 hardware for PPA/DMA A/B runs. |
-| AUD-01 | NOT RUN | — | — | `AUD0` magic confirmed in `prg32_audio.h`; no golden PCM yet. |
+| AUD-01 | NOT RUN | [vectors.json](../tests/golden/vectors.json) | Phase A inc. 1 | Golden PCM for the current engine recorded (QEMU cadence). C6 wall-clock tracker stepping differs (roadmap finding). |
 | AUD-02 | NOT RUN | — | — | MOD implementation license not yet chosen. |
 | AUD-03 | BLOCKED | — | — | ES8311 codec needs P4 board verification; external I2S/QEMU parts can start. |
 | IN-01 | BLOCKED | — | — | Needs P4 hardware and HID peripherals. |
@@ -29,7 +29,7 @@ without an evidence path and a commit.
 | SAVE-02 | NOT RUN | — | — | Depends on SAVE-01 and the host repositories. |
 | NET-01 | NOT RUN | [baseline.json](baseline.json) | 3ff460a | Protocols recorded: `prg32-io-1.0`, `prg32-multiplayer-1.0`, Store mDNS `_prg32store._tcp`. |
 | DOC-01 | NOT RUN | [docs matrix](docs-matrix.md) | — | Roadmap and agent rules documented; feature docs follow each phase. |
-| QA-01 | NOT RUN | [baseline checks](baseline-2026-12-02/checks.txt) | 3ff460a | Host and firmware baseline only; no hardware, Qt, or iOS runs. |
+| QA-01 | NOT RUN | [baseline checks](baseline-2026-12-02/checks.txt), [phase-a checks](phase-a-2026-12-02/checks.txt) | Phase A inc. 1 | Golden vectors and ABI freeze in the unit suite; no hardware, Qt, or iOS runs. |
 
 ## Existing Functionality to Preserve (COMP-01)
 
