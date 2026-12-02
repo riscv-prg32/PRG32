@@ -1,0 +1,35 @@
+# Phase A, increment 2 (2026-12-02). Base commit 485b7fc on development-c6; ESP-IDF v5.4; macOS 26.6.2 arm64.
+# Change: golden display vectors for both backends; font, dirty rectangle, and colour cube moved into prg32_gfx_common.c/.h.
+# Command                                                          exit  result
+python3 tests/golden/golden.py --update                              0   before the extraction only: 26 vectors (12 new display outputs, 2 palette texts)
+python3 tests/golden/golden.py                                       0   after the extraction: 26 vectors, 0 mismatches
+python3 -m prg32 qemu build -s -k                                    0   incremental (no Kconfig/profile/sdkconfig change); no warning in the changed files
+PYTHONPATH=$PWD python3 prg32/qemu/smoke_test.py                     1   run 1: "did not answer protocol request 7" (3 s reply timeout during the upload); QEMU log shows only the shutdown
+PYTHONPATH=$PWD python3 prg32/qemu/smoke_test.py                     0   run 2: HELLO, upload+run (pong in cart0), frames advance; both runs in qemu_smoke.txt
+python3 -m prg32 esp32c6 build -p breadboard1 -s -k                  0   incremental; no warning in the changed files
+riscv32-esp-elf-nm build-esp32c6/PRG32.elf | grep prg32_cart_exec    0   408023a0 (unchanged legacy address)
+riscv32-esp-elf-nm ... | grep prg32_gfx_font8                        0   C6 0x4211fa30, QEMU 0x3c0a8bd4: in flash on both targets
+git diff --check                                                     0
+python3 -m compileall -q prg32 tests tools                           0
+python3 -m prg32 doctor                                              0
+python3 -m prg32 test --unit-only                                    1   228 tests, 1 failure: the pre-existing Construction Kit parity test (see ../baseline.json)
+python3 -m prg32 abi check                                           0
+cartridges/devicedemo/tests/check_source.sh                          0
+cartridges/bachdemo/scripts/test.sh                                  0
+cartridges/poing/tests/run.sh                                        0
+cartridges/poingwall/tests/run.sh                                    0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules          0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                0
+
+# Size against ../phase-a-2026-12-02 (python3 -m esp_idf_size <map>): D/IRAM and .rodata identical on both targets.
+# ESP32-C6 flash .text 1026292 -> 1026306 bytes (+14); QEMU flash .text 588622 -> 588582 (-40).
+
+# Backend differences measured on the golden scenes (pixels differing out of 76800, game area rows 20..219 / bands):
+#   primitives     61895 (61895 / 0)       off-cube RGB565 clear and rects quantized on the C6
+#   indexed        19409 (6609 / 12800)    palette edits after drawing; QEMU palette 8..15 = 0
+#   bands          64000 (64000 / 0)       off-cube clear 0x03e0 quantized on the C6
+#   fullscreen      9768 (4800 / 4968)     C6 ignores fullscreen
+#   sprites_tiles  13200 (8232 / 4968)
+#   palette entries 8..15: C6 0x8410 0xc618 0x8000 0x0400 0x0010 0x8400 0x0410 0x8010; QEMU 0x0000.
+
+# NOT RUN: ESP32-C6 hardware (no board flashed, no cartridge slot written), ESP32-P4 (BLOCKED), PRG32-QT, PRG32-iOS.

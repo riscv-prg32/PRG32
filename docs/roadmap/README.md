@@ -94,6 +94,17 @@ Recorded at commit `3ff460a` on `development-c6`; raw data in
 - QEMU smoke test passes; ESP32-C6 `breadboard1` builds; the legacy window
   address `0x408023a0` and the IRAM/DRAM sizes did not change.
 
+**Increment 2 (2026-12-02)**, evidence in
+[`evidence/phase-a-inc2-2026-12-02/`](../../evidence/phase-a-inc2-2026-12-02/):
+
+- [Golden display vectors](../software/golden_vectors.md): both display
+  backends are built on the host and read back as whole 320x240 panels for
+  five scenes, plus their default palettes. 26 vectors in all.
+- The font, the dirty-rectangle tracker, and the colour cube moved from both
+  backends into `prg32_gfx_common.c`/`.h` ([display backends](../software/platform_port.md#display-backends)).
+  All 26 vectors were unchanged; QEMU smoke passes; the C6 `breadboard1`
+  build keeps `0x408023a0`, and RAM and `.rodata` did not change.
+
 **Found while doing it** (recorded, not changed):
 
 1. The graphics primitives (clear, pixel, rect, text, palette, bands) are
@@ -106,11 +117,19 @@ Recorded at commit `3ff460a` on `development-c6`; raw data in
    QEMU steps exactly 20 ms per 441-frame buffer. Music tempo can therefore
    differ between the two targets; the size of the effect has not been
    measured. The deterministic logical audio clock belongs to Phase D.
-3. `ESC O` is an SS3 prefix in the QEMU key decoder: without a following
+3. (Increment 2) The two display backends do not draw the same image.
+   ESP32-C6 stores an 8-bit indexed game framebuffer, so RGB565 colours off
+   the palette are quantized and palette edits recolour pixels already drawn;
+   QEMU stores RGB565 exactly, has black palette entries 8..15, and honours
+   fullscreen. One common logical framebuffer (ARCH-01, GFX-01) means picking
+   one behaviour for all targets, which changes what existing cartridges show
+   on the other (COMP-01). **Decision needed** before that step; the
+   measured differences are in [display backends](../software/platform_port.md#display-backends).
+4. `ESC O` is an SS3 prefix in the QEMU key decoder: without a following
    letter it produces nothing, unlike a lone `ESC` (B).
 
-**Next increments:** common logical framebuffer (with golden frames captured
-from both backends' code first), input normalization across GPIO, analog,
+**Next increments:** the common logical framebuffer, once the behaviour above
+is chosen; input normalization across GPIO, analog,
 QEMU, and remote keys, and a storage HAL ahead of the Phase F save ABI.
 
 ## Working Order

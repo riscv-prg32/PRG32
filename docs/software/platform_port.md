@@ -20,6 +20,39 @@ The boot console shows the descriptor, for example on QEMU:
 I (1124) prg32_port: target=esp32c3 cores=1 display=qemu-rgb game=320x200 exec=0x40381a80+131072 slots=8 audio=mono voices=8 rate=22050
 ```
 
+## Display Backends
+
+Each target has one display backend: `prg32_display_ili9341.c` (ESP32-C6
+panels) or `prg32_display_qemu_rgb.c` (QEMU). Code that was identical in both
+now lives once in `prg32_gfx_common.h` and `prg32_gfx_common.c`:
+
+| Shared item | Use |
+|---|---|
+| `prg32_gfx_font8` | The 8x8 font (ASCII 32..126) in flash, and `prg32_gfx_font8_glyph()`, which draws anything else as `?` |
+| `prg32_gfx_dirty_t` | The dirty rectangle in panel coordinates, clipped to 320x240 |
+| `prg32_gfx_cube_color()`, `prg32_gfx_cube_index()` | Palette entries 16..255 (6x6x6 cube and grey ramp) and the RGB565-to-cube mapping |
+
+The helpers are `static inline` because the backends call them per pixel.
+The rest of each backend still differs, and the
+[golden display vectors](golden_vectors.md) record both as they are:
+
+| Behaviour | ESP32-C6 (ILI9341) | QEMU |
+|---|---|---|
+| Game framebuffer | 320x200, 8-bit indexed; RGB565 calls are quantized ([ILI9341](../hardware/ili9341.md)) | 320x240 RGB565; RGB565 calls are stored exactly |
+| RGB565 to palette index | The 8 named colours first, then the cube | The cube only |
+| Palette entries 8..15 | System colours (`0x8410`, `0xc618`, ...) | `0x0000` |
+| Palette edits after drawing | Recolour pixels already drawn | Recolour only indexed pixels redrawn later |
+| Status bands | Drawn when the frame is sent | Drawn into the framebuffer |
+| `prg32_gfx_set_fullscreen(1)` | Ignored with a warning; stays 320x200 | Draws on all 240 rows |
+
+Measured on the golden scenes, the two backends differ in 61,895 of 76,800
+pixels for RGB565 primitives over an off-cube background, all 64,000 game
+pixels for an off-cube clear, and in 6,609 to 8,232 game pixels for the
+indexed, fullscreen, and sprite/tile scenes. Making one common logical
+framebuffer means choosing one of these behaviours for every target, which
+changes what existing cartridges show on the other. That choice is open
+([roadmap](../roadmap/README.md#phase-a-progress)).
+
 Rules:
 
 - The cartridge execution window (`prg32_cart_exec` in `prg32_cart.c`) stays

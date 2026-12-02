@@ -12,13 +12,13 @@ without an evidence path and a commit.
 
 | ID | Status | Evidence | Commit | Notes |
 |---|---|---|---|---|
-| ARCH-01 | NOT RUN | [phase-a checks](phase-a-2026-12-02/checks.txt) | Phase A inc. 1 | In progress: platform primitives (`prg32_port.c`) and the audio engine/platform split done; graphics primitives are still duplicated per display backend. |
-| COMP-01 | NOT RUN | [baseline checks](baseline-2026-12-02/checks.txt), [phase-a checks](phase-a-2026-12-02/checks.txt) | Phase A inc. 1 | Golden vectors (audio, sprite/tile, QEMU keys, AUD0) and the ABI 1.8 freeze guard the code changed so far; QEMU smoke passes. Full preservation needs hardware runs. |
+| ARCH-01 | NOT RUN | [phase-a checks](phase-a-2026-12-02/checks.txt), [inc. 2 checks](phase-a-inc2-2026-12-02/checks.txt) | Phase A inc. 2 | In progress: platform primitives (`prg32_port.c`), the audio engine/platform split, and the shared font, dirty rectangle, and colour cube (`prg32_gfx_common.c`) done. The rest of the graphics primitives stay per backend because the backends render differently (decision needed, see roadmap). |
+| COMP-01 | NOT RUN | [baseline checks](baseline-2026-12-02/checks.txt), [phase-a checks](phase-a-2026-12-02/checks.txt), [inc. 2 checks](phase-a-inc2-2026-12-02/checks.txt) | Phase A inc. 2 | Golden vectors (audio, sprite/tile, both display backends, QEMU keys, AUD0) and the ABI 1.8 freeze guard the code changed so far; QEMU smoke passes. Full preservation needs hardware runs. |
 | COMP-02 | NOT RUN | [baseline.json](baseline.json) `cartridge_abi` | 3ff460a | SDK builds `rv32imc_zicsr_zifencei`/`ilp32`, not the RV32IMAC named in the plan; the C3 QEMU target has no `A` extension. Reconcile in Phase A. |
 | COMP-03 | NOT RUN | [corpus hashes](baseline-2026-12-02/cartridge_corpus_SHA256SUMS) | 3ff460a | Core packages are byte-identical on C6 and QEMU; Store packages differ by the per-architecture META block (`architecture`, `display`, `target`). A single-hash store package needs a coordinated CartridgeStore change. |
 | COMP-04 | NOT RUN | [size records](baseline-2026-12-02/) | 3ff460a | Envelope not measured yet; only static firmware sizes recorded. |
 | P4-01 | BLOCKED | — | — | No P4 hardware or verified board revision. |
-| GFX-01 | NOT RUN | — | — | 320x200 logical framebuffer confirmed in `prg32.h`; DSI panel unverified. |
+| GFX-01 | NOT RUN | [inc. 2 checks](phase-a-inc2-2026-12-02/checks.txt) | Phase A inc. 2 | 320x200 logical framebuffer confirmed in `prg32.h`, but the C6 (8-bit indexed) and QEMU (RGB565) backends produce different images for the same calls; one behaviour must be chosen. DSI panel unverified. |
 | GFX-02 | BLOCKED | — | — | Needs P4 hardware for PPA/DMA A/B runs. |
 | AUD-01 | NOT RUN | [vectors.json](../tests/golden/vectors.json) | Phase A inc. 1 | Golden PCM for the current engine recorded (QEMU cadence). C6 wall-clock tracker stepping differs (roadmap finding). |
 | AUD-02 | NOT RUN | — | — | MOD implementation license not yet chosen. |
@@ -42,7 +42,7 @@ change that touches the area must keep the listed check passing.
 | Cartridge package | `PRG2` 1.1 header v2, `abi-table` and `legacy-absolute` import models, META/ICON/SCRN/COLO/AUDIO blocks | [Cartridges](../docs/software/cartridges.md) | `python3 -m prg32 cartridge summary`, unit tests |
 | Legacy cartridges | Absolute-import packages bound to `prg32_cart_exec` at `0x408023a0` (C6 `breadboard1`) | [ABI compatibility](../docs/agents/cartridge_abi_compatibility.md) | `riscv32-esp-elf-nm ... | grep prg32_cart_exec` |
 | Cartridge slots | 8 slots of 128 KiB, 128 KiB execution window (64 KiB option) | [Memory](../docs/hardware/memory.md) | Partition table hash in [firmware_SHA256SUMS](baseline-2026-12-02/firmware_SHA256SUMS) |
-| Graphics | 320x200 game area in 320x240 LCD, 256-entry RGB565 palette, indexed and RGB565 paths, sprites, tilemaps, bands | [Framework manual](../docs/software/framework_manual.md) | Cartridge tests (`poing`, `devicedemo`), performance suite |
+| Graphics | 320x200 game area in 320x240 LCD, 256-entry RGB565 palette, indexed and RGB565 paths, sprites, tilemaps, bands | [Framework manual](../docs/software/framework_manual.md), [display backends](../docs/software/platform_port.md#display-backends) | `tests/golden/golden.py` (display vectors per backend), cartridge tests (`poing`, `devicedemo`), performance suite |
 | Audio | I2S mixer, synth/ADSR/noise/filter, PCM samples, tracker, `AUD0` assets, legacy buzzer API | [Audio polyphony](../docs/software/audio_polyphony.md) | `cartridges/bachdemo/scripts/test.sh`, audio unit tests |
 | Input | GPIO joystick and buttons, analog stick, QEMU keyboard, remote KEY messages (UP..R) | [Joystick](../docs/hardware/joystick.md), [key messages](../docs/software/usb_protocol.md#key-messages) | `tests/test_key_protocol.py` |
 | Device protocol | `prg32-io-1.0` over native USB, UART, QEMU socket, Web Serial | [USB protocol](../docs/software/usb_protocol.md) | `tests/test_usb_protocol.py` |

@@ -16,6 +16,7 @@ with `tests/golden/vectors.json`.
 |---|---|---|
 | `harness_audio.c` | `audio_mixer.c`, `audio_synth.c`, `audio_assets.c`, `audio_tracker.c` | PCM, mono and stereo: default instrument notes with release, PCM samples with pitch and pan, and track 0 of the Bach demo and Blackjack `AUD0` blocks for 10 s |
 | `harness_gfx.c` | `prg32_sprite.c`, `prg32_tile.c` | 320x200 RGB565 frames: tile grid, dual playfield with scroll, parallax, and camera, every sprite path with clipping |
+| `harness_display.c` | each display backend (`prg32_display_qemu_rgb.c`, `prg32_display_ili9341.c`) with `prg32_gfx_common.c`, `prg32_sprite.c`, `prg32_tile.c` | Whole 320x240 panel read back after `prg32_gfx_present()` for five scenes per backend: RGB565 primitives and text with clipping, indexed drawing with palette edits, status bands, a fullscreen request, sprites and tiles through the backend's own paths; plus the default palette as text in `tests/golden/expected/` |
 | `harness_input.c` | `prg32_qemu_input.c` | Button mask every 10 ms for a key trace (WASD, HJKL/ZXCV, Q/E, Enter, Space, ANSI and SS3 arrows, lone ESC, unmapped bytes) starting just below the 32-bit clock wrap; kept as text in `tests/golden/expected/` |
 | `tools/prg32audio_pack.py` | — | The `AUD0` blocks packed from `cartridges/bachdemo/assets/audio.json` and `cartridges/blackjack/audio.json` |
 
@@ -23,6 +24,9 @@ The reference configuration is the QEMU one (`profiles/sdkconfig.defaults.qemu`,
 copied in `tests/golden/stubs/sdkconfig.h`): 22050 Hz, 8 voices, master
 volume 96, and the QEMU audio cadence of one 441-frame buffer per 20 ms step.
 That cadence contains no wall clock, so the PCM is the same on every host.
+`harness_gfx.c` replaces the backend primitives with a reference surface that
+follows the QEMU clipping rules; `harness_display.c` builds the real backends,
+whose differences are listed in [platform primitives](platform_port.md#display-backends).
 
 ```bash
 python3 tests/golden/golden.py            # compare; exit 1 on a mismatch
@@ -36,12 +40,9 @@ regression.
 
 ### Not Covered Yet
 
-- The display backends' own primitives (`prg32_gfx_clear`, `_pixel`, `_rect`,
-  text, palette, bands) are implemented separately in
-  `prg32_display_ili9341.c` and `prg32_display_qemu_rgb.c`. The harness
-  replaces them with a reference surface that follows the QEMU clipping rules.
-  Moving them into one common logical framebuffer is the next Phase A step
-  ([roadmap](../roadmap/README.md#phase-a-progress)).
+- The panel drivers themselves: SPI transfers to the ILI9341 and the QEMU
+  RGB panel calls are stubbed. The display vectors stop at the image each
+  backend would send.
 - GPIO, analog, and remote (KEY message) input paths.
 - ESP32-C6 audio timing: its audio task steps the tracker by elapsed
   wall-clock milliseconds, not by 20 ms buffers (see the roadmap findings).

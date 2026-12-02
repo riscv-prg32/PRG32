@@ -38,7 +38,23 @@ AUDIO_BLOCK_SOURCES = {
 }
 
 # Text outputs are also kept in expected/ so that a change shows as a diff.
-TEXT_OUTPUTS = ("input_qemu_keys.txt",)
+TEXT_OUTPUTS = (
+    "input_qemu_keys.txt",
+    "display_qemu_rgb_palette.txt",
+    "display_ili9341_palette.txt",
+)
+
+# The two display backends, each built into its own harness_display. Pin
+# numbers do not affect the image; any valid GPIO works.
+DISPLAY_BACKENDS = {
+    "qemu_rgb": ("prg32_display_qemu_rgb.c", ()),
+    "ili9341": ("prg32_display_ili9341.c", (
+        "CONFIG_PRG32_DISPLAY_ILI9341=1",
+        "PRG32_PIN_LCD_MOSI=1", "PRG32_PIN_LCD_MISO=2", "PRG32_PIN_LCD_SCLK=3",
+        "PRG32_PIN_LCD_CS=4", "PRG32_PIN_LCD_DC=5", "PRG32_PIN_LCD_RST=6",
+        "PRG32_PIN_LCD_BL=7", "PRG32_PIN_SHARED_RGB_LED=-1",
+    )),
+}
 
 CFLAGS = ["-std=c11", "-O1", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function"]
 
@@ -54,8 +70,9 @@ def compiler() -> str:
     return cc
 
 
-def build(cc: str, out: Path, sources: list[Path], includes: list[Path]) -> Path:
-    command = [cc, *CFLAGS]
+def build(cc: str, out: Path, sources: list[Path], includes: list[Path],
+          defines: tuple[str, ...] = ()) -> Path:
+    command = [cc, *CFLAGS, "-DPRG32_FLASH_RODATA=", *[f"-D{define}" for define in defines]]
     command += [f"-I{path}" for path in includes]
     command += [str(path) for path in sources]
     command += ["-o", str(out)]
@@ -102,13 +119,24 @@ def run_harnesses(work: Path) -> dict[str, Path]:
         PRG32 / "prg32_qemu_input.c",
     ], [stubs, PRG32 / "include", AUDIO / "include"])
 
+    displays = []
+    for name, (source, defines) in DISPLAY_BACKENDS.items():
+        displays.append((name, build(cc, work / f"harness_display_{name}", [
+            HERE / "harness_display.c",
+            PRG32 / source,
+            PRG32 / "prg32_gfx_common.c",
+            PRG32 / "prg32_sprite.c",
+            PRG32 / "prg32_tile.c",
+        ], [stubs, PRG32 / "include", PRG32, AUDIO / "include"], defines)))
+
     blocks = pack_audio_blocks(work)
     block_args: list[str] = []
     for name, path in blocks:
         block_args += [name, str(path)]
     for command in ([str(audio), str(outputs), *block_args],
                     [str(gfx), str(outputs)],
-                    [str(keys), str(outputs)]):
+                    [str(keys), str(outputs)],
+                    *[[str(binary), str(outputs), name] for name, binary in displays]):
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode != 0:
             raise HarnessError(f"{Path(command[0]).name} exited {result.returncode}:\n"

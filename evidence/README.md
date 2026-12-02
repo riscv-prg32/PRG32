@@ -9,6 +9,7 @@ file is committed by hand with the change it supports.
 | [`baseline.json`](baseline.json) | Repository, companion repositories, toolchain, targets, ABI, protocols, and test state before any unified-platform change |
 | [`baseline-2026-12-02/`](baseline-2026-12-02/) | Raw baseline records: commands and exit codes (`checks.txt`), unit-test summary, firmware and cartridge SHA-256 sums, firmware sizes |
 | [`phase-a-2026-12-02/`](phase-a-2026-12-02/) | Phase A increment 1: commands and exit codes, QEMU smoke and boot capability line, firmware sizes after the change |
+| [`phase-a-inc2-2026-12-02/`](phase-a-inc2-2026-12-02/) | Phase A increment 2: commands and exit codes, both QEMU smoke runs, firmware sizes, measured display backend differences |
 | [`traceability.md`](traceability.md) | Requirement status (PASS/FAIL/BLOCKED/NOT RUN) and the inventory of existing functionality to preserve |
 | [`docs-matrix.md`](docs-matrix.md) | Every documentation file reviewed, what changed, and why unchanged files stayed |
 

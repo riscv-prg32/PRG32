@@ -43,6 +43,54 @@
       "sha256": "71df3b1233d9770b92d9a1bb8a54b2aef0479deb45198863e28f8354d41d717d",
       "bytes": 38808
     },
+    "display_ili9341_bands.rgb565": {
+      "sha256": "1c42aa5c1f8b5fc90d87907284410a47cd701ab12415f37337205dc06a9de362",
+      "bytes": 153600
+    },
+    "display_ili9341_fullscreen.rgb565": {
+      "sha256": "a8f204bf06bbae43be1fed05db44361c489816c00f03d2b7e777a08ed7f32cc4",
+      "bytes": 153600
+    },
+    "display_ili9341_indexed.rgb565": {
+      "sha256": "a0624c65aa2646bc350a27f9cc7ec785423eaafcd19109e336a942eac229665d",
+      "bytes": 153600
+    },
+    "display_ili9341_palette.txt": {
+      "sha256": "7394687c6480bc41c91e1a4e5e0625dc1459870872034781b57213da33ff8887",
+      "bytes": 2304
+    },
+    "display_ili9341_primitives.rgb565": {
+      "sha256": "dd0eb8803e69e9f9d884f580f19859d6cd70fed8d1f6d4652ff616ed4d4b9701",
+      "bytes": 153600
+    },
+    "display_ili9341_sprites_tiles.rgb565": {
+      "sha256": "1afe95b8318551a87f58228398f251483d81aaf995ce28e9a78e4a82a7aa9769",
+      "bytes": 153600
+    },
+    "display_qemu_rgb_bands.rgb565": {
+      "sha256": "1ab9d55d328a3da12c71517ab82627f3d46ab006e07770b9626c8cc9e459c671",
+      "bytes": 153600
+    },
+    "display_qemu_rgb_fullscreen.rgb565": {
+      "sha256": "a8a30ccdf9811436dbedc4452b26be035adfd286b410d3f7392d03f8bc8545cf",
+      "bytes": 153600
+    },
+    "display_qemu_rgb_indexed.rgb565": {
+      "sha256": "d98007b24a1b01e75e11d40ac837a40f82ba0c4ef0721807172183159d07a039",
+      "bytes": 153600
+    },
+    "display_qemu_rgb_palette.txt": {
+      "sha256": "c60c8ed503888b6f27aa34c923883617dee2cc25d4be75d8cbcd1513c3c7d7f1",
+      "bytes": 2304
+    },
+    "display_qemu_rgb_primitives.rgb565": {
+      "sha256": "acbff353c4cf608013cf6afc9669c1df00f92ff1fa0a164be78179e2372a8bc6",
+      "bytes": 153600
+    },
+    "display_qemu_rgb_sprites_tiles.rgb565": {
+      "sha256": "f9e59de5364295e05097c4348b0003d1dff0c06f6b62bcb5f7d24d3eb20163c5",
+      "bytes": 153600
+    },
     "gfx_playfield.rgb565": {
       "sha256": "b191b7dd689f6585955178b8ebb93db8fbecf4e45429f844ec7bb72cd510fbbe",
       "bytes": 128000

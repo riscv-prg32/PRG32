@@ -35,6 +35,16 @@ file reviewed; unchanged files say why.
 | `docs/software/audio_*.md`, `docs/usage/qemu.md` | Unchanged | — | Review | They describe the audio task in `audio.c`, which stays there; no public behaviour changed |
 | `docs/software/abi.md` | Unchanged | — | Review | ABI unchanged; the freeze is linked from the ABI agent rules via the golden page |
 
+## 2026-12-02: Phase A increment 2
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/platform_port.md` | Display backends: shared code and the measured differences | ARCH-01, GFX-01 | Numbers from the golden scenes ([checks](phase-a-inc2-2026-12-02/checks.txt)); behaviours checked in the backend sources | Records what still differs before the common framebuffer |
+| `docs/software/golden_vectors.md` | Display harness row; panel drivers listed as not covered | QA-01, COMP-01 | `python3 tests/golden/golden.py` | New fixtures |
+| `docs/roadmap/README.md` | Increment 2 and the backend finding (decision needed) | DOC-01 | Review | Status page |
+| `docs/repository_structure.md` | `prg32_gfx_common.c`/`.h`, display harness | DOC-01 | Review | Required after every change |
+| `docs/hardware/ili9341.md`, `docs/software/framework_manual.md` | Unchanged | — | Review | They already describe the C6 quantization, which did not change; linked, not repeated |
+
 ## Reviewed and unchanged
 
 | File | Rationale |
