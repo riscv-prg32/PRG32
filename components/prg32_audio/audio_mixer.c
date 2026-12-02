@@ -1,6 +1,53 @@
 #include "audio_internal.h"
 #include <string.h>
 
+void prg32_audio_engine_reset(const prg32_audio_config_t *config,
+                              uint8_t master_volume) {
+  memset(&g_prg32_audio, 0, sizeof(g_prg32_audio));
+  g_prg32_audio.config = *config;
+  g_prg32_audio.master_volume = master_volume;
+  g_prg32_audio.max_voices = config->max_voices;
+  g_prg32_audio.tracker.tempo_bpm = 120;
+  for (uint8_t i = 0; i < CONFIG_PRG32_AUDIO_MAX_VOICES; ++i) {
+    g_prg32_audio.channel_volume[i] = 255;
+    g_prg32_audio.channel_pan[i] = PRG32_AUDIO_PAN_CENTER;
+  }
+}
+
+/* Moved unchanged from audio.c (Phase A engine/platform split). */
+void prg32_audio_set_master_volume(uint8_t volume) {
+  prg32_audio_lock();
+  g_prg32_audio.master_volume = volume;
+  prg32_audio_unlock();
+}
+
+void prg32_audio_set_channel_volume(uint8_t channel, uint8_t volume) {
+  if (channel >= CONFIG_PRG32_AUDIO_MAX_VOICES) {
+    return;
+  }
+  prg32_audio_lock();
+  g_prg32_audio.channel_volume[channel] = volume;
+  prg32_audio_unlock();
+}
+
+void prg32_audio_set_channel_pan(uint8_t channel, int8_t pan) {
+  if (channel >= CONFIG_PRG32_AUDIO_MAX_VOICES) {
+    return;
+  }
+  if (pan < PRG32_AUDIO_PAN_LEFT) {
+    pan = PRG32_AUDIO_PAN_LEFT;
+  }
+  if (pan > PRG32_AUDIO_PAN_RIGHT) {
+    pan = PRG32_AUDIO_PAN_RIGHT;
+  }
+  prg32_audio_lock();
+  g_prg32_audio.channel_pan[channel] = pan;
+  if (channel < g_prg32_audio.max_voices) {
+    g_prg32_audio.voices[channel].pan = pan;
+  }
+  prg32_audio_unlock();
+}
+
 static int16_t clamp16(int32_t value) {
   if (value > 32767) {
     return 32767;

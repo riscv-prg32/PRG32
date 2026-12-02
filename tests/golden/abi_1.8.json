@@ -1,0 +1,1477 @@
+{
+ "schema": "prg32-abi-freeze-1.0",
+ "note": "Frozen copy of prg32-cart-abi 1.8 (Phase A baseline, 2026-12-02). Never edit: a later ABI adds a new file. tests/test_abi_freeze.py checks that the live manifest keeps every entry here at the same index with the same signature.",
+ "name": "prg32-cart-abi",
+ "major": 1,
+ "minor": 8,
+ "hash": "0x71b93e23",
+ "compatible_hashes": [
+  "0x006427c2",
+  "0x6be6e8d0",
+  "0x260f6136",
+  "0xb3845925"
+ ],
+ "functions": [
+  {
+   "index": 0,
+   "name": "prg32_ticks_ms",
+   "return": "uint32_t",
+   "args": [],
+   "feature": "core"
+  },
+  {
+   "index": 1,
+   "name": "prg32_input_read",
+   "return": "uint32_t",
+   "args": [],
+   "feature": "core"
+  },
+  {
+   "index": 2,
+   "name": "prg32_input_read_player",
+   "return": "uint32_t",
+   "args": [
+    "uint8_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 3,
+   "name": "prg32_input_read_menu",
+   "return": "uint32_t",
+   "args": [],
+   "feature": "core"
+  },
+  {
+   "index": 4,
+   "name": "prg32_controller_read",
+   "return": "uint32_t",
+   "args": [],
+   "feature": "core"
+  },
+  {
+   "index": 5,
+   "name": "prg32_buzzer_tone",
+   "return": "void",
+   "args": [
+    "uint32_t",
+    "uint32_t",
+    "uint16_t"
+   ],
+   "feature": "audio"
+  },
+  {
+   "index": 6,
+   "name": "prg32_audio_note",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "uint8_t",
+    "uint8_t",
+    "uint8_t",
+    "uint32_t"
+   ],
+   "feature": "audio"
+  },
+  {
+   "index": 7,
+   "name": "prg32_buzzer_play_notes",
+   "return": "void",
+   "args": [
+    "const prg32_note_t *",
+    "size_t"
+   ],
+   "feature": "audio"
+  },
+  {
+   "index": 8,
+   "name": "prg32_buzzer_sample_u8",
+   "return": "void",
+   "args": [
+    "const uint8_t *",
+    "size_t",
+    "uint32_t"
+   ],
+   "feature": "audio"
+  },
+  {
+   "index": 9,
+   "name": "prg32_audio_init",
+   "return": "bool",
+   "args": [
+    "const prg32_audio_config_t *"
+   ],
+   "feature": "audio"
+  },
+  {
+   "index": 10,
+   "name": "prg32_audio_shutdown",
+   "return": "void",
+   "args": [],
+   "feature": "audio"
+  },
+  {
+   "index": 11,
+   "name": "prg32_audio_get_mode",
+   "return": "prg32_audio_mode_t",
+   "args": [],
+   "feature": "audio"
+  },
+  {
+   "index": 12,
+   "name": "prg32_audio_play_sample",
+   "return": "int",
+   "args": [
+    "uint16_t",
+    "uint8_t",
+    "uint16_t"
+   ],
+   "feature": "audio"
+  },
+  {
+   "index": 13,
+   "name": "prg32_audio_play_sample_pan",
+   "return": "int",
+   "args": [
+    "uint16_t",
+    "uint8_t",
+    "uint16_t",
+    "int8_t"
+   ],
+   "feature": "audio"
+  },
+  {
+   "index": 14,
+   "name": "prg32_audio_stop_channel",
+   "return": "void",
+   "args": [
+    "int"
+   ],
+   "feature": "audio"
+  },
+  {
+   "index": 15,
+   "name": "prg32_audio_stop_all",
+   "return": "void",
+   "args": [],
+   "feature": "audio"
+  },
+  {
+   "index": 16,
+   "name": "prg32_audio_note_on",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "uint8_t",
+    "uint8_t",
+    "uint8_t"
+   ],
+   "feature": "audio"
+  },
+  {
+   "index": 17,
+   "name": "prg32_audio_note_on_pan",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "uint8_t",
+    "uint8_t",
+    "uint8_t",
+    "int8_t"
+   ],
+   "feature": "audio"
+  },
+  {
+   "index": 18,
+   "name": "prg32_audio_note_off",
+   "return": "void",
+   "args": [
+    "uint8_t"
+   ],
+   "feature": "audio"
+  },
+  {
+   "index": 19,
+   "name": "prg32_audio_notes",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "uint8_t",
+    "uint8_t",
+    "const prg32_midi_note_t *",
+    "size_t"
+   ],
+   "feature": "audio"
+  },
+  {
+   "index": 20,
+   "name": "prg32_audio_play_track",
+   "return": "void",
+   "args": [
+    "uint16_t"
+   ],
+   "feature": "audio"
+  },
+  {
+   "index": 21,
+   "name": "prg32_audio_stop_track",
+   "return": "void",
+   "args": [],
+   "feature": "audio"
+  },
+  {
+   "index": 22,
+   "name": "prg32_audio_set_tempo",
+   "return": "void",
+   "args": [
+    "uint16_t"
+   ],
+   "feature": "audio"
+  },
+  {
+   "index": 23,
+   "name": "prg32_audio_set_master_volume",
+   "return": "void",
+   "args": [
+    "uint8_t"
+   ],
+   "feature": "audio"
+  },
+  {
+   "index": 24,
+   "name": "prg32_audio_set_channel_volume",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "uint8_t"
+   ],
+   "feature": "audio"
+  },
+  {
+   "index": 25,
+   "name": "prg32_audio_set_channel_pan",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "int8_t"
+   ],
+   "feature": "audio"
+  },
+  {
+   "index": 26,
+   "name": "prg32_wifi_start_mode",
+   "return": "int",
+   "args": [
+    "const prg32_wifi_config_t *"
+   ],
+   "feature": "wifi"
+  },
+  {
+   "index": 27,
+   "name": "prg32_wifi_current_mode",
+   "return": "prg32_wifi_mode_t",
+   "args": [],
+   "feature": "wifi"
+  },
+  {
+   "index": 28,
+   "name": "prg32_wifi_current_ip",
+   "return": "const char *",
+   "args": [],
+   "feature": "wifi"
+  },
+  {
+   "index": 29,
+   "name": "prg32_wifi_current_ssid",
+   "return": "const char *",
+   "args": [],
+   "feature": "wifi"
+  },
+  {
+   "index": 30,
+   "name": "prg32_wifi_setup_requested",
+   "return": "int",
+   "args": [],
+   "feature": "wifi"
+  },
+  {
+   "index": 31,
+   "name": "prg32_wifi_setup_run",
+   "return": "int",
+   "args": [],
+   "feature": "wifi"
+  },
+  {
+   "index": 32,
+   "name": "prg32_multiplayer_init",
+   "return": "void",
+   "args": [],
+   "feature": "multiplayer"
+  },
+  {
+   "index": 33,
+   "name": "prg32_multiplayer_available",
+   "return": "bool",
+   "args": [],
+   "feature": "multiplayer"
+  },
+  {
+   "index": 34,
+   "name": "prg32_multiplayer_join",
+   "return": "int",
+   "args": [
+    "const char *",
+    "uint32_t"
+   ],
+   "feature": "multiplayer"
+  },
+  {
+   "index": 35,
+   "name": "prg32_multiplayer_leave",
+   "return": "int",
+   "args": [],
+   "feature": "multiplayer"
+  },
+  {
+   "index": 36,
+   "name": "prg32_multiplayer_tick",
+   "return": "void",
+   "args": [],
+   "feature": "multiplayer"
+  },
+  {
+   "index": 37,
+   "name": "prg32_multiplayer_set_local_state",
+   "return": "int",
+   "args": [
+    "int16_t",
+    "int16_t",
+    "uint16_t",
+    "uint16_t"
+   ],
+   "feature": "multiplayer"
+  },
+  {
+   "index": 38,
+   "name": "prg32_multiplayer_set_input",
+   "return": "int",
+   "args": [
+    "uint32_t"
+   ],
+   "feature": "multiplayer"
+  },
+  {
+   "index": 39,
+   "name": "prg32_multiplayer_get_peer_count",
+   "return": "int",
+   "args": [],
+   "feature": "multiplayer"
+  },
+  {
+   "index": 40,
+   "name": "prg32_multiplayer_get_peer",
+   "return": "int",
+   "args": [
+    "int",
+    "prg32_player_state_t *"
+   ],
+   "feature": "multiplayer"
+  },
+  {
+   "index": 41,
+   "name": "prg32_cart_stored_count",
+   "return": "int",
+   "args": [],
+   "feature": "core"
+  },
+  {
+   "index": 42,
+   "name": "prg32_cart_get_slot_info",
+   "return": "int",
+   "args": [
+    "uint8_t",
+    "prg32_cart_info_t *"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 43,
+   "name": "prg32_cart_select_slot",
+   "return": "int",
+   "args": [
+    "uint8_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 44,
+   "name": "prg32_cart_default_slot",
+   "return": "int",
+   "args": [],
+   "feature": "core"
+  },
+  {
+   "index": 45,
+   "name": "prg32_cart_set_default_slot",
+   "return": "int",
+   "args": [
+    "int"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 46,
+   "name": "prg32_cart_select_default",
+   "return": "int",
+   "args": [],
+   "feature": "core"
+  },
+  {
+   "index": 47,
+   "name": "prg32_console_clear",
+   "return": "void",
+   "args": [],
+   "feature": "core"
+  },
+  {
+   "index": 48,
+   "name": "prg32_console_putc",
+   "return": "void",
+   "args": [
+    "int"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 49,
+   "name": "prg32_console_write",
+   "return": "void",
+   "args": [
+    "const char *"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 50,
+   "name": "prg32_console_hex32",
+   "return": "void",
+   "args": [
+    "uint32_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 51,
+   "name": "prg32_gfx_clear",
+   "return": "void",
+   "args": [
+    "uint16_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 52,
+   "name": "prg32_gfx_present",
+   "return": "void",
+   "args": [],
+   "feature": "core"
+  },
+  {
+   "index": 53,
+   "name": "prg32_gfx_set_fullscreen",
+   "return": "void",
+   "args": [
+    "int"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 54,
+   "name": "prg32_gfx_fullscreen_enabled",
+   "return": "int",
+   "args": [],
+   "feature": "core"
+  },
+  {
+   "index": 55,
+   "name": "prg32_gfx_pixel",
+   "return": "void",
+   "args": [
+    "int",
+    "int",
+    "uint16_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 56,
+   "name": "prg32_gfx_rect",
+   "return": "void",
+   "args": [
+    "int",
+    "int",
+    "int",
+    "int",
+    "uint16_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 57,
+   "name": "prg32_gfx_text8",
+   "return": "void",
+   "args": [
+    "int",
+    "int",
+    "const char *",
+    "uint16_t",
+    "uint16_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 58,
+   "name": "prg32_gfx_snapshot_row_rgb565",
+   "return": "int",
+   "args": [
+    "int",
+    "uint16_t *",
+    "size_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 59,
+   "name": "prg32_band_set_mode",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "prg32_band_mode_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 60,
+   "name": "prg32_band_mode",
+   "return": "prg32_band_mode_t",
+   "args": [
+    "uint8_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 61,
+   "name": "prg32_band_mode_name",
+   "return": "const char *",
+   "args": [
+    "prg32_band_mode_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 62,
+   "name": "prg32_band_set_text",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "const char *"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 63,
+   "name": "prg32_band_set_game_info",
+   "return": "void",
+   "args": [
+    "const char *"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 64,
+   "name": "prg32_band_log",
+   "return": "void",
+   "args": [
+    "const char *"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 65,
+   "name": "prg32_band_set_colors",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "uint16_t",
+    "uint16_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 66,
+   "name": "prg32_band_use_default_colors",
+   "return": "void",
+   "args": [
+    "uint8_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 67,
+   "name": "prg32_band_load_config",
+   "return": "void",
+   "args": [],
+   "feature": "core"
+  },
+  {
+   "index": 68,
+   "name": "prg32_band_save_config",
+   "return": "void",
+   "args": [],
+   "feature": "core"
+  },
+  {
+   "index": 69,
+   "name": "prg32_splash_draw",
+   "return": "void",
+   "args": [
+    "const char *",
+    "const char *",
+    "uint16_t",
+    "uint16_t",
+    "uint16_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 70,
+   "name": "prg32_splash_show",
+   "return": "void",
+   "args": [
+    "const char *",
+    "const char *",
+    "uint32_t",
+    "uint16_t",
+    "uint16_t",
+    "uint16_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 71,
+   "name": "prg32_splash_draw_game",
+   "return": "void",
+   "args": [
+    "const char *",
+    "const char *",
+    "uint16_t",
+    "uint16_t",
+    "uint16_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 72,
+   "name": "prg32_splash_show_game",
+   "return": "void",
+   "args": [
+    "const char *",
+    "const char *",
+    "uint32_t",
+    "uint16_t",
+    "uint16_t",
+    "uint16_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 73,
+   "name": "prg32_splash_show_default",
+   "return": "void",
+   "args": [],
+   "feature": "core"
+  },
+  {
+   "index": 74,
+   "name": "prg32_debug_overlay_draw",
+   "return": "void",
+   "args": [
+    "int",
+    "int",
+    "int",
+    "uint32_t",
+    "uint32_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 75,
+   "name": "prg32_input_wait_released",
+   "return": "void",
+   "args": [
+    "uint32_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 76,
+   "name": "prg32_keyboard_init",
+   "return": "void",
+   "args": [
+    "prg32_keyboard_t *",
+    "char *",
+    "size_t"
+   ],
+   "feature": "keyboard"
+  },
+  {
+   "index": 77,
+   "name": "prg32_keyboard_update",
+   "return": "int",
+   "args": [
+    "prg32_keyboard_t *",
+    "uint32_t"
+   ],
+   "feature": "keyboard"
+  },
+  {
+   "index": 78,
+   "name": "prg32_keyboard_draw",
+   "return": "void",
+   "args": [
+    "const prg32_keyboard_t *",
+    "int",
+    "int"
+   ],
+   "feature": "keyboard"
+  },
+  {
+   "index": 79,
+   "name": "prg32_text_input",
+   "return": "int",
+   "args": [
+    "char *",
+    "size_t",
+    "const char *"
+   ],
+   "feature": "keyboard"
+  },
+  {
+   "index": 80,
+   "name": "prg32_tile_clear",
+   "return": "void",
+   "args": [
+    "uint16_t"
+   ],
+   "feature": "tilemap"
+  },
+  {
+   "index": 81,
+   "name": "prg32_tile_define",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "const uint8_t *",
+    "uint16_t",
+    "uint16_t"
+   ],
+   "feature": "tilemap"
+  },
+  {
+   "index": 82,
+   "name": "prg32_tile_put",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "uint8_t",
+    "uint8_t"
+   ],
+   "feature": "tilemap"
+  },
+  {
+   "index": 83,
+   "name": "prg32_tile_present",
+   "return": "void",
+   "args": [],
+   "feature": "tilemap"
+  },
+  {
+   "index": 84,
+   "name": "prg32_playfield_clear",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "uint8_t"
+   ],
+   "feature": "tilemap"
+  },
+  {
+   "index": 85,
+   "name": "prg32_playfield_put",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "uint8_t",
+    "uint8_t",
+    "uint8_t"
+   ],
+   "feature": "tilemap"
+  },
+  {
+   "index": 86,
+   "name": "prg32_playfield_get",
+   "return": "uint8_t",
+   "args": [
+    "uint8_t",
+    "uint8_t",
+    "uint8_t"
+   ],
+   "feature": "tilemap"
+  },
+  {
+   "index": 87,
+   "name": "prg32_playfield_scroll",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "int",
+    "int"
+   ],
+   "feature": "tilemap"
+  },
+  {
+   "index": 88,
+   "name": "prg32_playfield_scroll_by",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "int",
+    "int"
+   ],
+   "feature": "tilemap"
+  },
+  {
+   "index": 89,
+   "name": "prg32_playfield_parallax",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "int",
+    "int"
+   ],
+   "feature": "tilemap"
+  },
+  {
+   "index": 90,
+   "name": "prg32_playfield_camera",
+   "return": "void",
+   "args": [
+    "int",
+    "int"
+   ],
+   "feature": "tilemap"
+  },
+  {
+   "index": 91,
+   "name": "prg32_playfield_camera_x",
+   "return": "int",
+   "args": [],
+   "feature": "tilemap"
+  },
+  {
+   "index": 92,
+   "name": "prg32_playfield_camera_y",
+   "return": "int",
+   "args": [],
+   "feature": "tilemap"
+  },
+  {
+   "index": 93,
+   "name": "prg32_playfield_draw",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "int"
+   ],
+   "feature": "tilemap"
+  },
+  {
+   "index": 94,
+   "name": "prg32_playfield_draw_dual",
+   "return": "void",
+   "args": [],
+   "feature": "tilemap"
+  },
+  {
+   "index": 95,
+   "name": "prg32_playfield_present",
+   "return": "void",
+   "args": [],
+   "feature": "tilemap"
+  },
+  {
+   "index": 96,
+   "name": "prg32_platform_tile_flags",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "uint8_t"
+   ],
+   "feature": "tilemap"
+  },
+  {
+   "index": 97,
+   "name": "prg32_platform_tile_flags_get",
+   "return": "uint8_t",
+   "args": [
+    "uint8_t"
+   ],
+   "feature": "tilemap"
+  },
+  {
+   "index": 98,
+   "name": "prg32_platform_tile_at",
+   "return": "uint8_t",
+   "args": [
+    "uint8_t",
+    "int",
+    "int"
+   ],
+   "feature": "tilemap"
+  },
+  {
+   "index": 99,
+   "name": "prg32_platform_solid_at",
+   "return": "int",
+   "args": [
+    "uint8_t",
+    "int",
+    "int"
+   ],
+   "feature": "platformer"
+  },
+  {
+   "index": 100,
+   "name": "prg32_platform_actor_init",
+   "return": "void",
+   "args": [
+    "prg32_platform_actor_t *",
+    "uint8_t",
+    "int",
+    "int",
+    "int",
+    "int"
+   ],
+   "feature": "platformer"
+  },
+  {
+   "index": 101,
+   "name": "prg32_platform_actor_move",
+   "return": "uint16_t",
+   "args": [
+    "prg32_platform_actor_t *",
+    "int",
+    "int"
+   ],
+   "feature": "platformer"
+  },
+  {
+   "index": 102,
+   "name": "prg32_platform_actor_step",
+   "return": "uint16_t",
+   "args": [
+    "prg32_platform_actor_t *",
+    "uint32_t",
+    "int",
+    "int",
+    "int",
+    "int"
+   ],
+   "feature": "platformer"
+  },
+  {
+   "index": 103,
+   "name": "prg32_platform_camera_follow",
+   "return": "void",
+   "args": [
+    "const prg32_platform_actor_t *",
+    "int",
+    "int"
+   ],
+   "feature": "platformer"
+  },
+  {
+   "index": 104,
+   "name": "prg32_sprite_hitbox",
+   "return": "int",
+   "args": [
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int",
+    "int"
+   ],
+   "feature": "sprites"
+  },
+  {
+   "index": 105,
+   "name": "prg32_sprite_draw_8x8",
+   "return": "void",
+   "args": [
+    "int",
+    "int",
+    "const uint8_t *",
+    "uint16_t",
+    "uint16_t"
+   ],
+   "feature": "sprites"
+  },
+  {
+   "index": 106,
+   "name": "prg32_sprite_draw_16x16",
+   "return": "void",
+   "args": [
+    "int",
+    "int",
+    "const uint16_t *"
+   ],
+   "feature": "sprites"
+  },
+  {
+   "index": 107,
+   "name": "prg32_sprite_anim_frame",
+   "return": "uint32_t",
+   "args": [
+    "uint32_t",
+    "uint32_t",
+    "uint32_t"
+   ],
+   "feature": "sprites"
+  },
+  {
+   "index": 108,
+   "name": "prg32_sprite_draw_frame",
+   "return": "void",
+   "args": [
+    "int",
+    "int",
+    "int",
+    "int",
+    "const uint16_t *",
+    "uint32_t",
+    "uint16_t"
+   ],
+   "feature": "sprites"
+  },
+  {
+   "index": 109,
+   "name": "prg32_sprite_anim_init",
+   "return": "void",
+   "args": [
+    "prg32_anim_sprite_t *",
+    "const uint16_t *",
+    "uint16_t",
+    "uint16_t",
+    "uint16_t",
+    "uint16_t",
+    "uint16_t"
+   ],
+   "feature": "sprites"
+  },
+  {
+   "index": 110,
+   "name": "prg32_sprite_anim_update",
+   "return": "void",
+   "args": [
+    "prg32_anim_sprite_t *",
+    "uint32_t"
+   ],
+   "feature": "sprites"
+  },
+  {
+   "index": 111,
+   "name": "prg32_sprite_anim_draw",
+   "return": "void",
+   "args": [
+    "const prg32_anim_sprite_t *",
+    "int",
+    "int"
+   ],
+   "feature": "sprites"
+  },
+  {
+   "index": 112,
+   "name": "prg32_score_submit",
+   "return": "int",
+   "args": [
+    "const char *",
+    "const char *",
+    "uint32_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 113,
+   "name": "prg32_sprite_draw_24x24",
+   "return": "void",
+   "args": [
+    "int",
+    "int",
+    "const uint16_t *"
+   ],
+   "feature": "sprites"
+  },
+  {
+   "index": 114,
+   "name": "prg32_score_player_get",
+   "return": "int",
+   "args": [
+    "char *",
+    "size_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 115,
+   "name": "prg32_score_player_set",
+   "return": "int",
+   "args": [
+    "const char *"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 116,
+   "name": "prg32_score_player_prompt",
+   "return": "int",
+   "args": [],
+   "feature": "core"
+  },
+  {
+   "index": 117,
+   "name": "prg32_score_submit_current_player",
+   "return": "int",
+   "args": [
+    "const char *",
+    "uint32_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 118,
+   "name": "prg32_score_sync_remote",
+   "return": "int",
+   "args": [],
+   "feature": "core"
+  },
+  {
+   "index": 119,
+   "name": "prg32_score_count",
+   "return": "int",
+   "args": [
+    "const char *"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 120,
+   "name": "prg32_score_get",
+   "return": "int",
+   "args": [
+    "const char *",
+    "int",
+    "prg32_score_t *"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 121,
+   "name": "prg32_scoreboard_show",
+   "return": "int",
+   "args": [
+    "const char *",
+    "const char *"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 122,
+   "name": "prg32_sprite_draw_indexed",
+   "return": "void",
+   "args": [
+    "int",
+    "int",
+    "const prg32_indexed_sprite_t *",
+    "uint32_t"
+   ],
+   "feature": "sprites"
+  },
+  {
+   "index": 123,
+   "name": "prg32_sprite_draw_bitplanes",
+   "return": "void",
+   "args": [
+    "int",
+    "int",
+    "const prg32_indexed_sprite_t *",
+    "uint32_t"
+   ],
+   "feature": "sprites"
+  },
+  {
+   "index": 124,
+   "name": "prg32_perf_now_us",
+   "return": "uint64_t",
+   "args": [],
+   "feature": "metrics"
+  },
+  {
+   "index": 125,
+   "name": "prg32_perf_begin",
+   "return": "int",
+   "args": [
+    "const prg32_perf_suite_desc_t *"
+   ],
+   "feature": "metrics"
+  },
+  {
+   "index": 126,
+   "name": "prg32_perf_case_begin",
+   "return": "int",
+   "args": [
+    "const prg32_perf_case_desc_t *",
+    "uint32_t"
+   ],
+   "feature": "metrics"
+  },
+  {
+   "index": 127,
+   "name": "prg32_perf_record",
+   "return": "int",
+   "args": [
+    "const prg32_perf_sample_t *"
+   ],
+   "feature": "metrics"
+  },
+  {
+   "index": 128,
+   "name": "prg32_perf_case_end",
+   "return": "int",
+   "args": [],
+   "feature": "metrics"
+  },
+  {
+   "index": 129,
+   "name": "prg32_perf_end",
+   "return": "int",
+   "args": [],
+   "feature": "metrics"
+  },
+  {
+   "index": 130,
+   "name": "prg32_perf_abort",
+   "return": "int",
+   "args": [],
+   "feature": "metrics"
+  },
+  {
+   "index": 131,
+   "name": "prg32_perf_get_state",
+   "return": "int",
+   "args": [
+    "prg32_perf_state_t *"
+   ],
+   "feature": "metrics"
+  },
+  {
+   "index": 132,
+   "name": "prg32_perf_get_summary",
+   "return": "int",
+   "args": [
+    "prg32_performance_summary_t *"
+   ],
+   "feature": "metrics"
+  },
+  {
+   "index": 133,
+   "name": "prg32_palette_set",
+   "return": "void",
+   "args": [
+    "uint8_t",
+    "uint16_t"
+   ],
+   "feature": "graphics"
+  },
+  {
+   "index": 134,
+   "name": "prg32_palette_get",
+   "return": "uint16_t",
+   "args": [
+    "uint8_t"
+   ],
+   "feature": "graphics"
+  },
+  {
+   "index": 135,
+   "name": "prg32_gfx_pixel_indexed",
+   "return": "void",
+   "args": [
+    "int",
+    "int",
+    "uint8_t"
+   ],
+   "feature": "graphics"
+  },
+  {
+   "index": 136,
+   "name": "prg32_gfx_rect_indexed",
+   "return": "void",
+   "args": [
+    "int",
+    "int",
+    "int",
+    "int",
+    "uint8_t"
+   ],
+   "feature": "graphics"
+  },
+  {
+   "index": 137,
+   "name": "prg32_gfx_clear_indexed",
+   "return": "void",
+   "args": [
+    "uint8_t"
+   ],
+   "feature": "graphics"
+  },
+  {
+   "index": 138,
+   "name": "prg32_random_number",
+   "return": "uint32_t",
+   "args": [
+    "uint32_t",
+    "uint32_t"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 139,
+   "name": "prg32_multiplayer_local_player_id",
+   "return": "uint32_t",
+   "args": [],
+   "feature": "multiplayer"
+  },
+  {
+   "index": 140,
+   "name": "prg32_input_axis_x",
+   "return": "int32_t",
+   "args": [],
+   "feature": "core"
+  },
+  {
+   "index": 141,
+   "name": "prg32_input_axis_y",
+   "return": "int32_t",
+   "args": [],
+   "feature": "core"
+  },
+  {
+   "index": 142,
+   "name": "prg32_input_axes_raw",
+   "return": "int",
+   "args": [
+    "int *",
+    "int *"
+   ],
+   "feature": "core"
+  },
+  {
+   "index": 143,
+   "name": "prg32_input_has_analog",
+   "return": "int",
+   "args": [],
+   "feature": "core"
+  }
+ ],
+ "constants": {
+  "PRG32_ABI_MAGIC": "0x49424150",
+  "PRG32_CART_MAGIC": "PRG2",
+  "PRG32_IMPORT_MODEL_LEGACY_ABSOLUTE": 0,
+  "PRG32_IMPORT_MODEL_ABI_TABLE": 1,
+  "PRG32_FEATURE_AUDIO": 1,
+  "PRG32_FEATURE_WIFI": 2,
+  "PRG32_FEATURE_MULTIPLAYER": 4,
+  "PRG32_FEATURE_METRICS": 8,
+  "PRG32_FEATURE_AUDIO_PLUS": 16,
+  "PRG32_FEATURE_KEYBOARD": 32,
+  "PRG32_FEATURE_TILEMAP": 64,
+  "PRG32_FEATURE_PLATFORMER": 128,
+  "PRG32_FEATURE_SPRITES": 256,
+  "PRG32_BTN_LEFT": 1,
+  "PRG32_BTN_RIGHT": 2,
+  "PRG32_BTN_UP": 4,
+  "PRG32_BTN_DOWN": 8,
+  "PRG32_BTN_A": 16,
+  "PRG32_BTN_B": 32,
+  "PRG32_BTN_START": 64,
+  "PRG32_BTN_C": 128,
+  "PRG32_BTN_D": 256,
+  "PRG32_BTN_L": 512,
+  "PRG32_BTN_R": 1024,
+  "PRG32_GAME_W": 320,
+  "PRG32_GAME_H": 200,
+  "PRG32_LCD_W": 320,
+  "PRG32_LCD_H": 240
+ },
+ "layouts_rv32": {
+  "prg32_cart_header_t": {
+   "sizeof": 72,
+   "offsets": {
+    "magic": 0,
+    "abi_major": 4,
+    "abi_minor": 6,
+    "header_size": 8,
+    "flags": 10,
+    "load_addr": 12,
+    "code_size": 16,
+    "mem_size": 20,
+    "init_offset": 24,
+    "update_offset": 28,
+    "draw_offset": 32,
+    "payload_crc32": 36,
+    "name": 40
+   }
+  },
+  "prg32_cart_header_v2_t": {
+   "sizeof": 100,
+   "offsets": {
+    "magic": 0,
+    "load_addr": 12,
+    "name": 40,
+    "abi_hash": 72,
+    "required_features": 76,
+    "optional_features": 80,
+    "isa_flags": 84,
+    "relocation_offset": 88,
+    "relocation_count": 92,
+    "import_model": 96
+   }
+  },
+  "prg32_abi_table_t": {
+   "sizeof": 596,
+   "offsets": {
+    "magic": 0,
+    "abi_major": 4,
+    "abi_minor": 6,
+    "struct_size": 8,
+    "fn_count": 10,
+    "abi_hash": 12,
+    "provided_features": 16,
+    "functions": 20
+   }
+  }
+ }
+}

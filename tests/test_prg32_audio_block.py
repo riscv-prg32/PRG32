@@ -31,7 +31,7 @@ prg32_audio_state_t g_prg32_audio;
 
 void prg32_audio_lock(void) {}
 void prg32_audio_unlock(void) {}
-void prg32_audio_restore_defaults(void) {}
+/* prg32_audio_restore_defaults() is the real one from audio_assets.c. */
 
 /* A track offset that the old wrapped capacity accepted: four times this value
  * is 0x10000000 bytes, far outside any cartridge image. */

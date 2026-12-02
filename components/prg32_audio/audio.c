@@ -252,26 +252,9 @@ void prg32_audio_unlock(void) {
   }
 }
 
-// TODO: This could be turned into a dynamically generated
-// PRG32_AUDIO_SYNTH_PULSE instead of being hard-saved.
-void prg32_audio_restore_defaults(void) {
-  static const uint8_t default_wave[] = {
-      128, 166, 202, 231, 250, 255, 246, 224, 192, 154, 114, 76,  44,  20,  6,
-      0,   6,   20,  44,  76,  114, 154, 192, 224, 246, 255, 250, 231, 202, 166,
-  };
-
-  prg32_audio_register_sample(62, default_wave, sizeof(default_wave), 60,
-                              PRG32_AUDIO_SAMPLE_LOOP, 0, sizeof(default_wave));
-
-  prg32_instrument_desc_t default_inst = {
-      .sample_id = 62,
-      .default_volume = 150,
-      .default_pan = PRG32_AUDIO_PAN_CENTER,
-      .sustain = 255,
-  };
-  prg32_audio_register_instrument(PRG32_DEFAULT_INSTRUMENT_ID, &default_inst);
-  prg32_audio_register_instrument(31, &default_inst);
-}
+/* prg32_audio_restore_defaults() lives in audio_assets.c, with the other
+ * platform-independent engine code, so that host tests render the same default
+ * instrument as the firmware. */
 
 bool prg32_audio_init(const prg32_audio_config_t *config) {
 #if !CONFIG_PRG32_AUDIO_ENABLED
@@ -295,16 +278,8 @@ bool prg32_audio_init(const prg32_audio_config_t *config) {
   }
 
   prg32_audio_shutdown();
-  memset(&g_prg32_audio, 0, sizeof(g_prg32_audio));
+  prg32_audio_engine_reset(&chosen, g_default_master_volume);
   g_prg32_audio.lock = xSemaphoreCreateMutex();
-  g_prg32_audio.config = chosen;
-  g_prg32_audio.master_volume = g_default_master_volume;
-  g_prg32_audio.max_voices = chosen.max_voices;
-  g_prg32_audio.tracker.tempo_bpm = 120;
-  for (uint8_t i = 0; i < CONFIG_PRG32_AUDIO_MAX_VOICES; ++i) {
-    g_prg32_audio.channel_volume[i] = 255;
-    g_prg32_audio.channel_pan[i] = PRG32_AUDIO_PAN_CENTER;
-  }
 
 #if PRG32_QEMU_AUDIO_REDIRECT
   prg32_qemu_audio_init();
@@ -388,35 +363,5 @@ void prg32_audio_set_mode(prg32_audio_mode_t mode) {
 
 int prg32_audio_is_ready(void) { return g_prg32_audio.initialized ? 1 : 0; }
 
-void prg32_audio_set_master_volume(uint8_t volume) {
-  prg32_audio_lock();
-  g_prg32_audio.master_volume = volume;
-  prg32_audio_unlock();
-}
-
-void prg32_audio_set_channel_volume(uint8_t channel, uint8_t volume) {
-  if (channel >= CONFIG_PRG32_AUDIO_MAX_VOICES) {
-    return;
-  }
-  prg32_audio_lock();
-  g_prg32_audio.channel_volume[channel] = volume;
-  prg32_audio_unlock();
-}
-
-void prg32_audio_set_channel_pan(uint8_t channel, int8_t pan) {
-  if (channel >= CONFIG_PRG32_AUDIO_MAX_VOICES) {
-    return;
-  }
-  if (pan < PRG32_AUDIO_PAN_LEFT) {
-    pan = PRG32_AUDIO_PAN_LEFT;
-  }
-  if (pan > PRG32_AUDIO_PAN_RIGHT) {
-    pan = PRG32_AUDIO_PAN_RIGHT;
-  }
-  prg32_audio_lock();
-  g_prg32_audio.channel_pan[channel] = pan;
-  if (channel < g_prg32_audio.max_voices) {
-    g_prg32_audio.voices[channel].pan = pan;
-  }
-  prg32_audio_unlock();
-}
+/* The master, channel volume, and channel pan setters live in audio_mixer.c
+ * with the rest of the platform-independent engine. */

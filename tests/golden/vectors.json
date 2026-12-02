@@ -1,0 +1,63 @@
+{
+  "schema": "prg32-golden-vectors-1.0",
+  "generator": "tests/golden/golden.py",
+  "reference": "QEMU configuration: 22050 Hz, 441-frame 20 ms audio buffers, 8 voices, master volume 96; 320x200 RGB565 logical framebuffer",
+  "vectors": {
+    "aud0_bachdemo.bin": {
+      "sha256": "ff5558f33ad2b80942a05df58eda107f25fe4a061038dd3f917752bf196c1071",
+      "bytes": 11652
+    },
+    "aud0_blackjack.bin": {
+      "sha256": "e30b6066ffa265f4850c2445ce2b05b0c7648ceec1c342cbd26214854e862609",
+      "bytes": 208
+    },
+    "audio_bachdemo_mono.pcm": {
+      "sha256": "fac1dd53385a974de112bed8f1733b452526be86ec7cc0391629700e04d87470",
+      "bytes": 441000
+    },
+    "audio_bachdemo_stereo.pcm": {
+      "sha256": "14eb866d24a285824fd8552cf7309b0a2c930e1fd5d69376e7f66b14498d44f2",
+      "bytes": 882000
+    },
+    "audio_blackjack_mono.pcm": {
+      "sha256": "bacb82c205c97ee623713872d0913ba8d7abcb65e969cf7ea93a2d048d4f7fab",
+      "bytes": 441000
+    },
+    "audio_blackjack_stereo.pcm": {
+      "sha256": "4862363c6b013ddc4f70b02b5473000759df1cb627fb66f0b158e3a3d8ffc1f5",
+      "bytes": 882000
+    },
+    "audio_default_notes_mono.pcm": {
+      "sha256": "bfcbf0268b442cfca7908c756c5f40717344a9d1e9e510b2217669527ad23605",
+      "bytes": 35280
+    },
+    "audio_default_notes_stereo.pcm": {
+      "sha256": "a35093969601b33bad6faac98904aed2fde50cf498128520a8c3cfa846749f2a",
+      "bytes": 70560
+    },
+    "audio_samples_mono.pcm": {
+      "sha256": "8f085e5b378da5584bae3bc32c44b2f47326767f0dbf8738abd860f29d6f0606",
+      "bytes": 19404
+    },
+    "audio_samples_stereo.pcm": {
+      "sha256": "71df3b1233d9770b92d9a1bb8a54b2aef0479deb45198863e28f8354d41d717d",
+      "bytes": 38808
+    },
+    "gfx_playfield.rgb565": {
+      "sha256": "b191b7dd689f6585955178b8ebb93db8fbecf4e45429f844ec7bb72cd510fbbe",
+      "bytes": 128000
+    },
+    "gfx_sprites.rgb565": {
+      "sha256": "0b2fcc2ff96d1eb3e9c1ebac58c31b179fbf5a4a192c0144a56f4dbe59053666",
+      "bytes": 128000
+    },
+    "gfx_tiles.rgb565": {
+      "sha256": "edb2cfe1cafed12d1e79c43b1b445ac1042cf25e48497b4c2e3dfc5a86896dcc",
+      "bytes": 128000
+    },
+    "input_qemu_keys.txt": {
+      "sha256": "872641faabcee1b4c829c68070e020a3fdff08802b2df9aed7c4479c056d35dc",
+      "bytes": 2238
+    }
+  }
+}

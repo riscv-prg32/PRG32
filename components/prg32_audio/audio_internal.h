@@ -89,6 +89,12 @@ typedef struct {
 extern prg32_audio_state_t g_prg32_audio;
 
 void prg32_audio_restore_defaults(void);
+/* Clear the whole engine state and set the power-on values: the given
+ * configuration and master volume, 120 BPM, full channel volume, centred pan.
+ * Platform-independent; the host golden vectors call it too. Leaves `lock`,
+ * `task`, `initialized`, and `i2s_ready` zero for the caller to set. */
+void prg32_audio_engine_reset(const prg32_audio_config_t *config,
+                              uint8_t master_volume);
 void prg32_audio_lock(void);
 void prg32_audio_unlock(void);
 void prg32_audio_tracker_step(uint32_t elapsed_ms);
