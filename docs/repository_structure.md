@@ -57,7 +57,7 @@ This document outlines the high-level layout of the PRG32 repository.
 |   |   |-- external_controllers.md Local input architecture and Wi-Fi multiplayer frame exchange
 |   |   |-- AGENTS.md               Hardware and purchasing-document maintenance rules
 |   |   |-- images/                 Electrical schematics (Fritzing exports, including the pcb1 board) and breadboard prototype figures
-|   |   |-- profiles/               Self-contained pin profile documents (breadboard1, breadboard2, pcb1) and the rules for writing them
+|   |   |-- profiles/               Self-contained pin profile documents (breadboard1, breadboard2, pcb1, prg32-pad) and the rules for writing them
 |   |   |-- pcb/                    Fritzing PCB reference design, layout status, and fabrication notes
 |   |   `-- where_to_buy.md         Central bill of materials and country-specific supplier links
 |   |-- learn/                      Classroom tutorials, lab handouts, and educational material
@@ -95,7 +95,7 @@ This document outlines the high-level layout of the PRG32 repository.
 |-- profiles/                       Default configuration files, pin profiles, and partition tables
 |   |-- partitions_prg32.csv        Partition table defining resident firmware layout and eight cartridge slots
 |   |-- sdkconfig.defaults*         Default configuration files for ESP32-C6 hardware and QEMU emulator builds (128 KiB cartridge window; ESP32-C6 IRAM and Wi-Fi buffer trimming for free heap; optional 64 KiB fragment, `sdkconfig.defaults.cart_64k`)
-|   `-- sdkconfig.pins.*            Hardware pin configuration profiles (breadboard1, breadboard2, pcb1); each sets `CONFIG_PRG32_ENABLE_LR_BUTTONS` (L/R bumpers, only on breadboard2)
+|   `-- sdkconfig.pins.*            Hardware pin configuration profiles (breadboard1, breadboard2, pcb1, prg32-pad); each sets `CONFIG_PRG32_ENABLE_LR_BUTTONS` (L/R bumpers, only on breadboard2 and prg32-pad)
 |-- tests/                          Host-side unit tests for Python tooling, PRG32 Python, the device protocol (including Wi-Fi and key messages, and finding the board's port), firmware release packaging and the stand-alone flasher, the multiplayer wire format and session rules, the Cartridge Store catalog keeping ids and versions whole, setup-screen takeover (including screens a cartridge opens), performance suites stopping with their cartridge, cartridge switches and band reset, firmware AUDIO block parsing, the per-profile L/R bumper option and shared RGB LED settings, the QEMU audio task never blocking a cartridge start and audio shutdown waiting for the task to exit, and documentation validation
 |   `-- key_gameplay/               Deterministic game and script that plays it with key commands on a running target
 |-- tools/                          Developer scripts, including real QEMU cartridge preview capture, media validation, and the multiplayer wall test against a real server

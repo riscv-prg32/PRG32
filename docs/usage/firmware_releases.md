@@ -43,7 +43,7 @@ python3 prg32_flash_release.py --release v1.8.0 --profile breadboard1 --yes
 |---|---|
 | `--list` | List the firmware releases, their ABI, and their profiles |
 | `--release TAG` | Flash this release; `latest` is the newest non-pre-release |
-| `--profile NAME` | `breadboard1`, `breadboard2`, or `pcb1` |
+| `--profile NAME` | `breadboard1`, `breadboard2`, `pcb1`, or `prg32-pad` |
 | `--port PORT` | Serial port, when several boards are connected |
 | `--manifest FILE_OR_URL` | Use a `prg32-firmware.json` from a folder or a mirror instead of GitHub (offline classrooms) |
 | `--download-only` | Download and verify, do not flash |
@@ -76,7 +76,7 @@ prg32_flash_release.py                                     the stand-alone flash
 SHA256SUMS                                                 checksums of every file
 ```
 
-with `<profile>` one of `breadboard1`, `breadboard2`, and `pcb1`.
+with `<profile>` one of `breadboard1`, `breadboard2`, `pcb1`, and `prg32-pad`.
 
 ```text
 flash offset   partition          written by a release

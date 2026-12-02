@@ -27,11 +27,12 @@ class LrButtonsOptionTests(unittest.TestCase):
         for pin in ("PRG32_PIN_BTN_L", "PRG32_PIN_BTN_R"):
             self.assertIn("depends on PRG32_ENABLE_LR_BUTTONS", kconfig_entry(pin))
 
-    def test_only_breadboard2_enables_the_bumpers(self):
-        text = profile("breadboard2")
-        self.assertIn("CONFIG_PRG32_ENABLE_LR_BUTTONS=y", text)
-        self.assertIn("CONFIG_PRG32_PIN_BTN_L=21", text)
-        self.assertIn("CONFIG_PRG32_PIN_BTN_R=22", text)
+    def test_only_bumper_boards_enable_the_bumpers(self):
+        for name in ("breadboard2", "prg32-pad"):
+            text = profile(name)
+            self.assertIn("CONFIG_PRG32_ENABLE_LR_BUTTONS=y", text)
+            self.assertIn("CONFIG_PRG32_PIN_BTN_L=21", text)
+            self.assertIn("CONFIG_PRG32_PIN_BTN_R=22", text)
         for name in ("breadboard1", "pcb1"):
             text = profile(name)
             self.assertIn("CONFIG_PRG32_ENABLE_LR_BUTTONS=n", text)
