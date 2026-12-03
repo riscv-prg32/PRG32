@@ -25,7 +25,7 @@ This document outlines the high-level layout of the PRG32 repository.
 |   |   |-- prg32_bands.c           Status bands and the reset before each cartridge: saved developer-menu band choice, default palette, game viewport
 |   |   |-- prg32_controller.c      Joins GPIO, QEMU keyboard, diagnostic, and remote input; the table of remote key names lives here
 |   |   |-- prg32_input_common.c / .h Input rules with no hardware: remote key hold, axis scaling with dead zone, direction hysteresis, digital axis
-|   |   |-- prg32_cart.c            Cartridge slots and loader, over `prg32_storage.h`: execution window filled from a flash mapping, streamed-upload validation (the image magic is written only after the check passes, so a failed upload reads as empty), aborting a running performance suite when its cartridge stops, a cartridge selecting another slot (the switch waits for its entry point to return), and counting the tasks waiting to unload or replace the running cartridge so modal screens it opened give way
+|   |   |-- prg32_cart.c            Cartridge slots and loader, over `prg32_storage.h`: execution window filled from a flash mapping, streamed-upload validation (the image magic is written only after the check passes, so a failed upload reads as empty), the application identity that keys saves (`prg32_cart_app_id()`), aborting a running performance suite when its cartridge stops, a cartridge selecting another slot (the switch waits for its entry point to return), and counting the tasks waiting to unload or replace the running cartridge so modal screens it opened give way
 |   |   |-- prg32_display_ili9341.c ILI9341 panel driver (SPI bus, reset, orientation, strip transfer) for the common framebuffer
 |   |   |-- prg32_display_qemu_rgb.c QEMU panel driver (ESP32-C3 and ESP32-C6 machines) for the common framebuffer
 |   |   |-- prg32_qemu_rgb_panel.c / .h Espressif QEMU's virtual RGB panel, driven through its registers (replaces the ESP32-C3-only `esp_lcd_qemu_rgb` component)
@@ -37,7 +37,8 @@ This document outlines the high-level layout of the PRG32 repository.
 |   |   |-- prg32_setup_multiplayer.c  SETUP > MULTIPLAYER SETUP: type an address and its port, search for a local server (shown as LOCAL), turn the local server on or off, or reset to the default
 |   |   |-- prg32_performance.c     Bounded performance collection and streamed JSON result serialization
 |   |   |-- prg32_port.c / .h       Platform primitives: instruction sync after a cartridge copy, clocks (including the ABI `prg32_ticks_ms`), and the build capability descriptor logged at boot
-|   |   |-- prg32_storage.c / .h    Storage primitives: cartridge slot read, erase, write, and map (the `cartN` partitions), and the settings store (NVS), used by `prg32_cart.c`
+|   |   |-- prg32_save.c            Cartridge saves (ABI 1.9, docs/software/save_abi.md): `.prg32sav` containers in two flash banks, a RAM index, compaction, and the magic-last commit
+|   |   |-- prg32_storage.c / .h    Storage primitives: cartridge slot read, erase, write, and map (the `cartN` partitions), the save region (partition `saves`), and the settings store (NVS), used by `prg32_cart.c` and `prg32_save.c`
 |   |   |-- prg32_joystick_analog.c Analog stick: ADC one-shot sampling, -127..127 axes, and the joystick calibration kept in NVS
 |   |   |-- prg32_system.c          Boot sequence and setup menus (including joystick calibration and the ABOUT PRG32 firmware colophon), and `prg32_setup_interrupted()`, which brings every setup screen back to the top-level menu when an upload starts or a cartridge is loaded
 |   |   |-- prg32_usb_protocol.c    Automatic framed USB/UART upload, run, performance, Wi-Fi, and key-command protocol with upload timeout, failed-slot erase, HELLO heap reporting, and whole-frame writes that console logs cannot split; USB Serial/JTAG on the board, UART0 on both QEMU machines
@@ -73,7 +74,7 @@ This document outlines the high-level layout of the PRG32 repository.
 |   |-- performance_test.md         Canonical performance-test execution, interpretation, and extension guide
 |   |-- roadmap/                    Planned work: README.md (status and baseline findings) and unified_platform_plan.md (normative five-target plan)
 |   |-- measurement/                Scientific methodology, metrics schema, ABI, and validation records
-|   |-- software/                   Firmware manuals, C framework details, and ABI definitions (Note: the framework manual is for cartridge users, not framework developers)
+|   |-- software/                   Firmware manuals, C framework details, and ABI definitions (Note: the framework manual is for cartridge users, not framework developers); `save_abi.md` specifies the save calls and the `.prg32sav` format
 |   |   |-- multiplayer_protocol.md  How the firmware implements prg32-multiplayer-1.0, its limits, and its test record
 |   |   |-- python_language.md      PRG32 Python language, commands, and alignment with the Construction Kit
 |   |   |-- usb_protocol.md         Versioned offline device-protocol wire format, transport rules, and SDK workflow
@@ -82,7 +83,7 @@ This document outlines the high-level layout of the PRG32 repository.
 |   `-- usage/                      Getting started, tooling, QEMU, and troubleshooting guides
 |-- evidence/                       Audit evidence for the unified platform plan: baseline.json, raw baseline records, requirement traceability, and the documentation matrix
 |-- examples/
-|   |-- features/                   Focused rendering and firmware feature demos (audio, sprites, dual playfield)
+|   |-- features/                   Focused rendering and firmware feature demos (audio, sprites, dual playfield, save data)
 |   |   `-- random_number/          C and assembly bounded-random examples
 |   `-- games/                      Full game examples in RISC-V assembly and C (asteroids, breakout, pacman, etc.)
 |       `-- pong/python/game.py     PRG32 Python version of Pong
@@ -97,17 +98,18 @@ This document outlines the high-level layout of the PRG32 repository.
 |   |-- multiplayer/                Optional multiplayer server address compiled into local builds
 |   |-- esp32c6/                    Hardware build, HTTP/USB cartridge upload, firmware flashing, verification, and USB Wi-Fi network and key commands
 |   |   `-- find_port.py            Finds a connected ESP32-C6 native USB port by USB ID, so device-protocol commands need no `--port`
+|   |-- save/                       `.prg32sav` reader and writer, and the application identity of a cartridge image, byte-for-byte as the firmware does them
 |   |-- python/                     PRG32 Python compiler shared with PRG32-Construction-Kit (game.py -> game IR -> C/assembly) and the `python` command
 |   |-- qemu/                       Emulator launch (including several independent instances), staging, key commands, and automated smoke testing, for the ESP32-C3 machine or, with `--chip esp32c6`, the patched ESP32-C6 machine
 |   |-- usb_protocol.py             Shared framed device-protocol client and stream decoder
 |   |-- store/                      CartridgeStore integration (publishing, formatting, metadata)
 |   `-- utilities/                  Common utility functions for logging, environment checks, and partitions
 |-- profiles/                       Default configuration files, pin profiles, and partition tables
-|   |-- partitions_prg32.csv        Partition table defining resident firmware layout and eight cartridge slots
+|   |-- partitions_prg32.csv        Partition table defining resident firmware layout, eight cartridge slots, scores, and the 512 KiB `saves` partition
 |   |-- sdkconfig.defaults*         Default configuration files for ESP32-C6 hardware and QEMU emulator builds (128 KiB cartridge window; ESP32-C6 IRAM and Wi-Fi buffer trimming for free heap; optional 64 KiB fragment, `sdkconfig.defaults.cart_64k`)
 |   `-- sdkconfig.pins.*            Hardware pin configuration profiles (breadboard1, breadboard2, pcb1); each sets `CONFIG_PRG32_ENABLE_LR_BUTTONS` (L/R bumpers, only on breadboard2)
-|-- tests/                          Host-side unit tests for Python tooling, PRG32 Python, the device protocol (including Wi-Fi and key messages, and finding the board's port), firmware release packaging and the stand-alone flasher, the multiplayer wire format and session rules, the Cartridge Store catalog keeping ids and versions whole, setup-screen takeover (including screens a cartridge opens), performance suites stopping with their cartridge, cartridge switches and band reset, firmware AUDIO block parsing, the per-profile L/R bumper option and shared RGB LED settings, the QEMU audio task never blocking a cartridge start and audio shutdown waiting for the task to exit, and documentation validation; `test_abi_freeze.py` keeps the frozen ABI 1.8 entries, constants, and RV32 layouts
-|   |-- golden/                     Phase A golden vectors: host harnesses compiling firmware audio, sprite/tile, the common framebuffer through both panel drivers, the controller input path per pin profile, QEMU key sources, and the cartridge runtime over RAM-backed flash and NVS (`harness_cart.c`), `golden.py` (compare or `--update`), `vectors.json`, `expected/`, stub headers, and the frozen `abi_1.8.json`; the QEMU panel's host stand-in is `stubs/prg32_qemu_rgb_panel_host.c`
+|-- tests/                          Host-side unit tests for Python tooling, PRG32 Python, the device protocol (including Wi-Fi and key messages, and finding the board's port), firmware release packaging and the stand-alone flasher, the multiplayer wire format and session rules, the Cartridge Store catalog keeping ids and versions whole, setup-screen takeover (including screens a cartridge opens), performance suites stopping with their cartridge, cartridge switches and band reset, firmware AUDIO block parsing, the per-profile L/R bumper option and shared RGB LED settings, the QEMU audio task never blocking a cartridge start and audio shutdown waiting for the task to exit, and documentation validation; `test_abi_freeze.py` keeps the frozen ABI 1.8 entries, constants, and RV32 layouts; `test_prg32_save.py` checks the `.prg32sav` writer against the firmware's bytes and the application identity
+|   |-- golden/                     Phase A golden vectors: host harnesses compiling firmware audio, sprite/tile, the common framebuffer through both panel drivers, the controller input path per pin profile, QEMU key sources, the cartridge runtime over RAM-backed flash and NVS (`harness_cart.c`), and the save store with power cuts before every flash operation (`harness_save.c`), `golden.py` (compare or `--update`), `vectors.json`, `expected/`, stub headers, and the frozen `abi_1.8.json`; the QEMU panel's host stand-in is `stubs/prg32_qemu_rgb_panel_host.c`
 |   `-- key_gameplay/               Deterministic game and script that plays it with key commands on a running target
 |-- tools/                          Developer scripts, including real QEMU cartridge preview capture, media validation, and the multiplayer wall test against a real server
 |   |-- qemu/esp32c6-prg32.patch    Patch for Espressif QEMU `esp-develop`: the virtual RGB panel and the UART receive timeout on the esp32c6 machine (docs/usage/qemu.md#esp32-c6-machine)

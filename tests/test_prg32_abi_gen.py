@@ -91,13 +91,28 @@ class AbiGeneratorTests(unittest.TestCase):
             ["prg32_input_axis_x", "prg32_input_axis_y",
              "prg32_input_axes_raw", "prg32_input_has_analog"],
         )
-        self.assertEqual((abi["major"], abi["minor"]), (1, 8))
+        self.assertEqual(abi["major"], 1)
+        self.assertGreaterEqual(abi["minor"], 8)
         # ABI 1.6 and 1.7 cartridges declare 0x260f6136 and 0xb3845925; their
         # 139 and 140 entries are unchanged prefixes of this table.
         self.assertEqual(names[139], "prg32_multiplayer_local_player_id")
         self.assertIn("0x260f6136", abi["compatible_hashes"])
         self.assertIn("0xb3845925", abi["compatible_hashes"])
         self.assertNotEqual(abi_hash(abi), 0x260F6136)
+
+    def test_save_functions_are_appended_as_abi_1_9(self) -> None:
+        abi = load_abi(ABI_JSON)
+        names = [fn["name"] for fn in abi["functions"]]
+        self.assertEqual(
+            names[144:151],
+            ["prg32_save_write", "prg32_save_read", "prg32_save_exists",
+             "prg32_save_size", "prg32_save_delete", "prg32_save_info",
+             "prg32_save_caps"],
+        )
+        self.assertEqual((abi["major"], abi["minor"]), (1, 9))
+        self.assertTrue(all(fn["feature"] == "saves" for fn in abi["functions"][144:151]))
+        # ABI 1.8 cartridges declare 0x71b93e23, the unchanged 144-entry prefix.
+        self.assertIn("0x71b93e23", abi["compatible_hashes"])
 
 
 if __name__ == "__main__":

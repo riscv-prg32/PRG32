@@ -90,7 +90,7 @@ store_slot -> -1 "unsupported cartridge ABI major=9 expected=1"
 > store_slot(5, header size)
 store_slot -> -1 "invalid cartridge header size"
 > store_slot(5, ABI hash)
-store_slot -> -1 "cartridge ABI hash mismatch expected=0x71b93e23 got=0x12345678"
+store_slot -> -1 "cartridge ABI hash mismatch expected=0x37657de4 got=0x12345678"
 > store_slot(5, missing feature)
 store_slot -> -1 "cartridge requires missing feature bits 0x40000000"
 > store_slot(5, import model)
@@ -537,10 +537,100 @@ slot_info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loade
   flash find cart7 -> none
 slot_info slot=7 cart7 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=15 exec=yes
 flash cart0 fnv1a=472cf8acb0eecbb9 last_written=0
-flash cart1 fnv1a=f42daebad115936f last_written=164
-flash cart2 fnv1a=51d0715b76eaa602 last_written=60100
-flash cart3 fnv1a=7af43a2534af3d5b last_written=2796
+flash cart1 fnv1a=09e0debf7cc0bed7 last_written=164
+flash cart2 fnv1a=98f4e89d0f5db892 last_written=60100
+flash cart3 fnv1a=eaa838288c1904ef last_written=2796
 flash cart4 fnv1a=5861598b3e2f20f3 last_written=200
-flash cart5 fnv1a=1f25a7c9281996f2 last_written=1164
-flash cart6 fnv1a=f42daebad115936f last_written=164
+flash cart5 fnv1a=ad8dfa5211310982 last_written=1164
+flash cart6 fnv1a=09e0debf7cc0bed7 last_written=164
 flash cart7 fnv1a=472cf8acb0eecbb9 last_written=0
+
+== application identity for saves
+  app_id -> -1 ''
+> prg32_cart_install(g_image, size, 0)
+  perf abort
+  multiplayer leave
+  port exec_sync exec+64
+  audio clear_assets
+prg32_cart_install(g_image, size, 0) -> 0 "ok"
+  app_id -> 0 'name:small'
+> install, META with nested ids
+  perf abort
+  multiplayer leave
+  port exec_sync exec+64
+  audio clear_assets
+prg32_cart_install -> 0 "ok"
+  app_id -> 0 'org.example.game'
+> install, META with spaces and an escaped title
+  perf abort
+  multiplayer leave
+  port exec_sync exec+64
+  audio clear_assets
+prg32_cart_install -> 0 "ok"
+  app_id -> 0 'org.example.spaced'
+> install, META id with an escape
+  perf abort
+  multiplayer leave
+  port exec_sync exec+64
+  audio clear_assets
+prg32_cart_install -> 0 "ok"
+  app_id -> 0 'name:small'
+> install, META empty id
+  perf abort
+  multiplayer leave
+  port exec_sync exec+64
+  audio clear_assets
+prg32_cart_install -> 0 "ok"
+  app_id -> 0 'name:small'
+> install, META numeric id
+  perf abort
+  multiplayer leave
+  port exec_sync exec+64
+  audio clear_assets
+prg32_cart_install -> 0 "ok"
+  app_id -> 0 'name:small'
+> install, META no id
+  perf abort
+  multiplayer leave
+  port exec_sync exec+64
+  audio clear_assets
+prg32_cart_install -> 0 "ok"
+  app_id -> 0 'name:small'
+> install, META 63-byte id
+  perf abort
+  multiplayer leave
+  port exec_sync exec+64
+  audio clear_assets
+prg32_cart_install -> 0 "ok"
+  app_id -> 0 'a23456789b123456789c123456789d123456789e123456789f123456789g123'
+> install, META 64-byte id
+  perf abort
+  multiplayer leave
+  port exec_sync exec+64
+  audio clear_assets
+prg32_cart_install -> 0 "ok"
+  app_id -> 0 'name:small'
+> install, META not JSON
+  perf abort
+  multiplayer leave
+  port exec_sync exec+64
+  audio clear_assets
+prg32_cart_install -> 0 "ok"
+  app_id -> 0 'name:small'
+> store in cart2, META after an ICON block, select cart2
+  flash erase cart2 0x00000+0x20000
+  flash write cart2 0x00000+231
+prg32_cart_store_slot -> 0 "ok"
+> prg32_cart_select_slot(2)
+  flash mmap cart2 0x00000+164 -> map10
+  perf abort
+  multiplayer leave
+  port exec_sync exec+64
+  audio clear_assets
+prg32_cart_select_slot(2) -> 0 "ok"
+  app_id -> 0 'org.example.second'
+> prg32_cart_unload()
+  perf abort
+  multiplayer leave
+  audio stop_all
+  app_id -> -1 ''

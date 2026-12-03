@@ -51,6 +51,20 @@ void prg32_storage_unmap(prg32_storage_map_t map);
 
 const char *prg32_storage_err_name(int err);
 
+/* ---- Save region ----
+ *
+ * One flash region for the cartridge saves (prg32_save.c, docs/software/save_abi.md),
+ * partition "saves" on ESP32-C6 and QEMU. Same NOR rules as the slots. */
+
+/* Size of the save region in bytes, or 0 when there is none. */
+size_t prg32_storage_saves_size(void);
+size_t prg32_storage_saves_erase_unit(void);
+int prg32_storage_saves_read(size_t offset, void *dst, size_t len);
+/* offset and len must be multiples of prg32_storage_saves_erase_unit(). */
+int prg32_storage_saves_erase(size_t offset, size_t len);
+/* Write into erased bytes only. */
+int prg32_storage_saves_write(size_t offset, const void *src, size_t len);
+
 /* ---- Settings ----
  *
  * Small named values, grouped in namespaces (NVS on ESP32-C6 and QEMU).

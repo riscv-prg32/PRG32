@@ -11,7 +11,7 @@ be flashed without ESP-IDF and without the PRG32 SDK:
 
 Flashing a release writes only the bootloader, the partition table, and the
 application. Wi-Fi settings, joystick calibration, the default cartridge, the
-eight cartridge slots, and scores stay on the board.
+eight cartridge slots, scores, and cartridge saves stay on the board.
 
 ## Flash a release from a terminal
 
@@ -48,7 +48,7 @@ python3 prg32_flash_release.py --release v1.8.0 --profile breadboard1 --yes
 | `--manifest FILE_OR_URL` | Use a `prg32-firmware.json` from a folder or a mirror instead of GitHub (offline classrooms) |
 | `--download-only` | Download and verify, do not flash |
 | `--dry-run` | Print the `esptool` commands |
-| `--erase-all` | Erase the whole flash first. **Deletes Wi-Fi settings, all cartridges, and scores** |
+| `--erase-all` | Erase the whole flash first. **Deletes Wi-Fi settings, all cartridges, scores, and saves** |
 | `--yes` | Answer yes to every question |
 
 Set `GITHUB_TOKEN` if GitHub's limit of 60 anonymous API requests per hour is
@@ -87,6 +87,7 @@ flash offset   partition          written by a release
 0x010000       factory app        yes
 0x210000       cart0 ... cart7    no   (8 x 128 KiB cartridge slots)
 0x310000       scores             no
+0x330000       saves              no   (cartridge saves, docs/software/save_abi.md)
 ```
 
 The parts are separate on purpose. A merged single image fills the gap from
@@ -107,7 +108,7 @@ The parts are separate on purpose. A merged single image fills the gap from
   "chip": "esp32c6",
   "abi": { "major": 1, "minor": 8, "hash": "0x71b93e23" },
   "flash": { "flash_mode": "dio", "flash_size": "4MB", "flash_freq": "80m" },
-  "preserves": ["nvs", "phy_init", "cart0", "...", "cart7", "scores"],
+  "preserves": ["nvs", "phy_init", "cart0", "...", "cart7", "scores", "saves"],
   "profiles": [
     {
       "name": "breadboard1",

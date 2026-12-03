@@ -31,7 +31,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | C | Graphics backends, scaling, PPA/DMA | Not started (P4 parts blocked) |
 | D | Portable audio engine, codec, MOD | Not started (codec blocked) |
 | E | USB and BLE HID input | Not started (P4 parts blocked) |
-| F | Save/load ABI and `.prg32sav` | Not started |
+| F | Save/load ABI and `.prg32sav` | In progress: [increment 1](#phase-f-progress) done (ESP32-C6 and QEMU) |
 | G | SDK, Construction Kit, Qt, iOS, Store integration | Not started |
 
 Phases A, D (engine and golden vectors), E (shared mapping), and F can advance
@@ -220,6 +220,41 @@ needs a framebuffer mode for firmware screens, not a cartridge change.
 **Next increments:** moving the remaining NVS users onto the settings store
 when they are next changed; the Phase F save ABI on top of the storage HAL;
 and the Phase D logical audio clock (finding 2).
+
+## Phase F Progress
+
+**Increment 1 (2026-12-03)**, evidence in
+[`evidence/phase-f-inc1-2026-12-03/`](../../evidence/phase-f-inc1-2026-12-03/checks.txt):
+
+- [Save ABI](../software/save_abi.md): ABI 1.9 appends seven `prg32_save_*`
+  calls and the feature bit `saves`; ABI 1.8 cartridges stay loadable. Saves
+  are keyed by the application identity (metadata `id`, or `name:` and the
+  header name), nine slots of up to 16 KiB, 64 KiB per application, 64 saves
+  per console.
+- `prg32_save.c` keeps `.prg32sav` containers in a new 512 KiB `saves`
+  partition at `0x330000` (two banks); a container's magic and a bank's header
+  are written last, so a power loss leaves every save old or new. The golden
+  save trace cuts power before every flash operation of a format, an
+  overwrite, a delete, and a compaction (33 vectors in all).
+- `prg32/save/prg32sav.py` reads and writes the same bytes as the firmware
+  (checked against the recorded container) and names applications as the
+  console does.
+- [`examples/features/save_data`](../../examples/features/save_data/README.md)
+  ran on the QEMU ESP32-C3 and ESP32-C6 machines: its saves survived a QEMU
+  restart. The `breadboard1` build keeps `0x408023a0`; `.bss` +1,896 bytes.
+
+**Found while doing it:**
+
+1. Compaction erases a 256 KiB bank, which stalls code running from flash for
+   seconds on real hardware; audio may stutter (not measured; Phase D's "never
+   block the audio task" applies). Erasing in smaller steps between frames is
+   a possible later improvement.
+2. The firmware has no wall clock, so `timestamp` is always 0.
+
+**Next increments:** export and import of saves through the device protocol
+and the CLI; real ESP32-C6 flash runs, including a power cut during
+compaction and the time compaction takes; then PRG32-QT, PRG32-iOS, the
+Construction Kit, and the SDK helpers in their own repositories (Phase G).
 
 ## Working Order
 

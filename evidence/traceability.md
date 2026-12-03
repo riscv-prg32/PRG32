@@ -25,11 +25,11 @@ without an evidence path and a commit.
 | AUD-03 | BLOCKED | — | — | ES8311 codec needs P4 board verification; external I2S/QEMU parts can start. |
 | IN-01 | BLOCKED | — | — | Needs P4 hardware and HID peripherals. |
 | IN-02 | NOT RUN | [inc. 3 checks](phase-a-inc3-2026-12-02/checks.txt) | Phase A inc. 3 | Shared rules extracted (`prg32_input_common.c`: hold, axis scaling, dead zone, hysteresis, opposing-direction cancellation) and traced for every pin profile; no HID source uses them yet. BLE feasibility on C6 unmeasured. |
-| SAVE-01 | NOT RUN | [inc. 4 checks](phase-a-inc4-2026-12-03/checks.txt), [inc. 5](phase-a-inc5-2026-12-03/checks.txt) | Phase A inc. 5 | No save ABI exists today (only the `scores` NVS partition). The storage HAL it will use exists (`prg32_storage.h`: slot regions and settings); no save atomic commit or recovery yet. Streamed cartridge uploads now commit by writing the image magic last, so a partial or failed upload reads as empty. |
-| SAVE-02 | NOT RUN | — | — | Depends on SAVE-01 and the host repositories. |
+| SAVE-01 | NOT RUN | [inc. 4 checks](phase-a-inc4-2026-12-03/checks.txt), [inc. 5](phase-a-inc5-2026-12-03/checks.txt), [Phase F inc. 1](phase-f-inc1-2026-12-03/checks.txt) | Phase F inc. 1 | Save ABI 1.9 ([save ABI](../docs/software/save_abi.md)): write, read, exists, size, delete, info, caps; `.prg32sav` container; identity from metadata `id` or the header name; magic-last commit and two-bank compaction in a 512 KiB `saves` partition. Power cuts before every flash operation recover in the golden trace; saves survive a QEMU restart on both machines. Not run: real ESP32-C6 flash, export and import, Qt, iOS. |
+| SAVE-02 | NOT RUN | [Phase F inc. 1](phase-f-inc1-2026-12-03/checks.txt) | Phase F inc. 1 | The container is the export format and `prg32/save/prg32sav.py` reads and writes it byte for byte as the firmware; transfers between targets (device protocol, Qt, iOS) are not done. |
 | NET-01 | NOT RUN | [baseline.json](baseline.json) | 3ff460a | Protocols recorded: `prg32-io-1.0`, `prg32-multiplayer-1.0`, Store mDNS `_prg32store._tcp`. |
 | DOC-01 | NOT RUN | [docs matrix](docs-matrix.md) | — | Roadmap and agent rules documented; feature docs follow each phase. |
-| QA-01 | NOT RUN | [baseline checks](baseline-2026-12-02/checks.txt), [phase-a checks](phase-a-2026-12-02/checks.txt), [inc. 4 checks](phase-a-inc4-2026-12-03/checks.txt), [inc. 5 checks](phase-a-inc5-2026-12-03/checks.txt) | Phase A inc. 5 | Golden vectors (31, including the cartridge storage trace with injected flash and NVS faults and an aborted upload) and ABI freeze in the unit suite; no hardware, Qt, or iOS runs. |
+| QA-01 | NOT RUN | [baseline checks](baseline-2026-12-02/checks.txt), [phase-a checks](phase-a-2026-12-02/checks.txt), [inc. 4 checks](phase-a-inc4-2026-12-03/checks.txt), [inc. 5 checks](phase-a-inc5-2026-12-03/checks.txt), [Phase F inc. 1](phase-f-inc1-2026-12-03/checks.txt) | Phase F inc. 1 | Golden vectors (33, including the cartridge storage trace with injected flash and NVS faults and an aborted upload, and the save trace with power-cut sweeps) and ABI freeze in the unit suite; no hardware, Qt, or iOS runs. |
 
 ## Existing Functionality to Preserve (COMP-01)
 
@@ -38,7 +38,7 @@ change that touches the area must keep the listed check passing.
 
 | Area | What exists | Reference | Current check |
 |---|---|---|---|
-| Cartridge ABI | `prg32-cart-abi` 1.8, 144 append-only entries, feature bits, compatible hashes | [ABI](../docs/software/abi.md) | `python3 -m prg32 abi check`, `tests/test_prg32_abi_gen.py` |
+| Cartridge ABI | `prg32-cart-abi` 1.9, 151 append-only entries (1.8 cartridges still accepted), feature bits, compatible hashes | [ABI](../docs/software/abi.md) | `python3 -m prg32 abi check`, `tests/test_prg32_abi_gen.py` |
 | Cartridge package | `PRG2` 1.1 header v2, `abi-table` and `legacy-absolute` import models, META/ICON/SCRN/COLO/AUDIO blocks | [Cartridges](../docs/software/cartridges.md) | `python3 -m prg32 cartridge summary`, unit tests |
 | Legacy cartridges | Absolute-import packages bound to `prg32_cart_exec` at `0x408023a0` (C6 `breadboard1`) | [ABI compatibility](../docs/agents/cartridge_abi_compatibility.md) | `riscv32-esp-elf-nm ... | grep prg32_cart_exec` |
 | Cartridge slots | 8 slots of 128 KiB, 128 KiB execution window (64 KiB option), store, streamed upload, default slot | [Memory](../docs/hardware/memory.md), [storage](../docs/software/platform_port.md#storage-prg32_storage) | Partition table hash in [firmware_SHA256SUMS](baseline-2026-12-02/firmware_SHA256SUMS); `tests/golden/golden.py` (cartridge storage trace) |

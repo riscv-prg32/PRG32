@@ -60,7 +60,7 @@ Compatibility rules:
   builds are rejected
 
 Feature bits currently cover audio, Wi-Fi, multiplayer, metrics, audio-plus,
-keyboard, tilemap, platformer, and sprites.
+keyboard, tilemap, platformer, sprites, and saves.
 
 ## Cartridge Package ABI
 
@@ -119,6 +119,15 @@ moved or changed its function; ABI 1.6 and 1.7 cartridges (hashes `0x260f6136`
 and `0xb3845925`) remain loadable alongside the earlier compatible hashes.
 Restoring the old `void` records reproduces all four compatible hashes exactly
 (`tests/test_prg32.py`).
+
+ABI minor `9` appends indices 144 through 150 for cartridge saves:
+`prg32_save_write`, `prg32_save_read`, `prg32_save_exists`,
+`prg32_save_size`, `prg32_save_delete`, `prg32_save_info`, and
+`prg32_save_caps`, with the feature bit `PRG32_FEATURE_SAVES` (`1 << 9`). The
+calls, errors, limits, and the `.prg32sav` format are in
+[Save ABI](save_abi.md). ABI 1.8 cartridges (hash `0x71b93e23`) remain
+loadable. The ABI table grows by one pointer per appended entry; the
+[ABI freeze](golden_vectors.md#abi-freeze) allows exactly that.
 
 `python3 -m prg32 abi gen` and `abi check` reject a function without a note,
 and `tests/test_prg32_abi_gen.py` fails when a JSON signature differs from the

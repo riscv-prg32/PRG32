@@ -140,9 +140,13 @@ class PortableHeaderTests(unittest.TestCase):
         ):
             prior = {**abi, "minor": minor, "functions": recorded[:count]}
             self.assertEqual(abi_hash(prior), hash_value)
+        # ABI 1.8 already recorded real prototypes: its 144 entries hash as is.
+        prior = {**abi, "minor": 8, "functions": abi["functions"][:144]}
+        self.assertEqual(abi_hash(prior), 0x71B93E23)
 
     def test_runtime_rejects_old_hashes_with_reassigned_audio_slots(self) -> None:
-        self.assertEqual(COMPATIBLE_ABI_HASHES, [0x006427C2, 0x6BE6E8D0, 0x260F6136, 0xB3845925])
+        self.assertEqual(COMPATIBLE_ABI_HASHES,
+                         [0x006427C2, 0x6BE6E8D0, 0x260F6136, 0xB3845925, 0x71B93E23])
         payload = b"\0\0\0\0"
         for old_hash in (0xEC21EFE2, 0x5626CB8A):
             header = env_variables.CART_HEADER_V2.pack(

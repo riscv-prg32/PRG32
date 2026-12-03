@@ -62,6 +62,9 @@ static uint8_t g_current_slot;
 static bool g_loaded;
 static bool g_stored;
 static char g_error[96] = "no cartridge loaded";
+/* The application identity of the loaded cartridge (docs/software/save_abi.md):
+ * the META block's "id", or "name:" and the header name. Saves are keyed by it. */
+static char g_app_id[PRG32_SAVE_APP_ID_SIZE];
 
 /* The task running cartridge code, or NULL. While it is set that task holds the
  * cartridge lock, and firmware functions it calls were called by the cartridge. */
@@ -409,6 +412,187 @@ static int validate_header(const prg32_cart_header_t *h,
     return 0;
 }
 
+/* ---- Application identity ----
+ *
+ * The identity is read from the cartridge's metadata trailer, which follows
+ * the header, the code, and the AUDIO block. The trailer may be in RAM (an
+ * installed image) or in a slot (a stored one), so it is read through a small
+ * reader; nothing larger than a 64-byte chunk is copied. */
+
+typedef struct {
+    const uint8_t *ram;   /* image in RAM, or NULL to read the slot */
+    size_t size;          /* bytes that may be read */
+    uint8_t slot;
+} image_reader_t;
+
+static int reader_read(const image_reader_t *r, size_t offset, void *dst, size_t len) {
+    if (offset > r->size || len > r->size - offset) {
+        return -1;
+    }
+    if (r->ram) {
+        memcpy(dst, r->ram + offset, len);
+        return 0;
+    }
+    return prg32_storage_slot_read(r->slot, offset, dst, len) == 0 ? 0 : -1;
+}
+
+/* Find the top-level "id" string of the JSON object at [offset, offset+len).
+ * The scanner tracks nesting and strings, so "id" keys inside nested objects
+ * (the colophon's architectures, authors) are ignored. Returns 0 and the id
+ * when it is 1..PRG32_SAVE_APP_ID_SIZE-1 bytes of printable ASCII without
+ * escapes, -1 otherwise. */
+static int meta_json_id(const image_reader_t *r, size_t offset, size_t len,
+                        char *out, size_t out_size) {
+    enum { EXPECT_KEY, IN_KEY, EXPECT_COLON, EXPECT_VALUE, IN_ID, OTHER } state = OTHER;
+    int depth = 0;
+    bool in_string = false;
+    bool escape = false;
+    char key[4];
+    size_t key_len = 0;
+    bool key_is_id = false;
+    size_t id_len = 0;
+    uint8_t chunk[64];
+
+    for (size_t pos = 0; pos < len; pos += sizeof(chunk)) {
+        size_t n = len - pos < sizeof(chunk) ? len - pos : sizeof(chunk);
+        if (reader_read(r, offset + pos, chunk, n) != 0) {
+            return -1;
+        }
+        for (size_t i = 0; i < n; ++i) {
+            char ch = (char)chunk[i];
+            if (state == IN_ID) {
+                if (ch == '"') {
+                    if (id_len == 0) {
+                        return -1;
+                    }
+                    out[id_len] = '\0';
+                    return 0;
+                }
+                if (ch == '\\' || ch < 0x20 || ch > 0x7e || id_len + 1 >= out_size) {
+                    return -1;
+                }
+                out[id_len++] = ch;
+                continue;
+            }
+            if (state == IN_KEY) {
+                if (escape) {
+                    escape = false;
+                    key_is_id = false;
+                } else if (ch == '\\') {
+                    escape = true;
+                } else if (ch == '"') {
+                    key_is_id = key_is_id && key_len == 2 && key[0] == 'i' && key[1] == 'd';
+                    state = EXPECT_COLON;
+                } else if (key_len < sizeof(key)) {
+                    key[key_len++] = ch;
+                } else {
+                    key_is_id = false;
+                }
+                continue;
+            }
+            if (in_string) {
+                if (escape) {
+                    escape = false;
+                } else if (ch == '\\') {
+                    escape = true;
+                } else if (ch == '"') {
+                    in_string = false;
+                }
+                continue;
+            }
+            if (ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t') {
+                continue;
+            }
+            if (depth == 1 && state == EXPECT_KEY && ch == '"') {
+                state = IN_KEY;
+                key_len = 0;
+                key_is_id = true;
+                continue;
+            }
+            if (depth == 1 && state == EXPECT_COLON) {
+                state = ch == ':' ? EXPECT_VALUE : OTHER;
+                continue;
+            }
+            if (depth == 1 && state == EXPECT_VALUE) {
+                if (key_is_id) {
+                    if (ch != '"') {
+                        return -1;
+                    }
+                    state = IN_ID;
+                    id_len = 0;
+                    continue;
+                }
+                state = OTHER;
+            }
+            if (ch == '"') {
+                in_string = true;
+            } else if (ch == '{' || ch == '[') {
+                depth++;
+                if (depth == 1 && ch == '{') {
+                    state = EXPECT_KEY;
+                }
+            } else if (ch == '}' || ch == ']') {
+                if (--depth <= 0) {
+                    return -1;
+                }
+            } else if (ch == ',' && depth == 1) {
+                state = EXPECT_KEY;
+            }
+        }
+    }
+    return -1;
+}
+
+/* Set g_app_id for the cartridge whose header is g_header and whose trailer
+ * starts at trailer_offset, read through r. */
+static void set_app_id_locked(const image_reader_t *r, size_t trailer_offset) {
+    prg32_cart_meta_header_t header;
+    if (reader_read(r, trailer_offset, &header, sizeof(header)) == 0 &&
+        memcmp(header.magic, PRG32_CART_META_MAGIC, PRG32_CART_META_MAGIC_LEN) == 0 &&
+        header.version == PRG32_CART_META_VERSION &&
+        header.trailer_size >= sizeof(header) &&
+        header.trailer_size <= r->size - trailer_offset) {
+        size_t pos = sizeof(header);
+        for (uint16_t i = 0; i < header.entry_count; ++i) {
+            prg32_cart_meta_tlv_header_t tlv;
+            if (pos + sizeof(tlv) > header.trailer_size ||
+                reader_read(r, trailer_offset + pos, &tlv, sizeof(tlv)) != 0) {
+                break;
+            }
+            pos += sizeof(tlv);
+            if (tlv.length > header.trailer_size - pos) {
+                break;
+            }
+            if (memcmp(tlv.block_type, PRG32_CART_META_BLOCK_META, 4) == 0) {
+                if (meta_json_id(r, trailer_offset + pos, tlv.length,
+                                 g_app_id, sizeof(g_app_id)) == 0) {
+                    return;
+                }
+                break;
+            }
+            pos += tlv.length;
+        }
+    }
+    /* No usable metadata: the header name, which a rebuild keeps. */
+    size_t name_len = strnlen(g_header.name, sizeof(g_header.name));
+    memcpy(g_app_id, "name:", 5);
+    memcpy(g_app_id + 5, g_header.name, name_len);
+    g_app_id[5 + name_len] = '\0';
+}
+
+int prg32_cart_app_id(char *out, size_t out_size) {
+    if (!out || out_size < sizeof(g_app_id) || lock_cart() != 0) {
+        return -1;
+    }
+    int rc = -1;
+    if (g_loaded) {
+        memcpy(out, g_app_id, sizeof(g_app_id));
+        rc = 0;
+    }
+    unlock_cart();
+    return rc;
+}
+
 static int load_image_locked(const void *image, size_t image_size) {
     const prg32_cart_header_t *h = (const prg32_cart_header_t *)image;
     const uint8_t *payload = NULL;
@@ -445,6 +629,8 @@ static int load_image_locked(const void *image, size_t image_size) {
         prg32_audio_clear_assets();
         g_audio_size = 0;
     }
+    image_reader_t reader = { .ram = (const uint8_t *)image, .size = image_size };
+    set_app_id_locked(&reader, (size_t)h->header_size + h->code_size + g_audio_size);
     g_init = (prg32_cart_entry_t)(void *)(prg32_cart_exec + h->init_offset);
     g_update = (prg32_cart_entry_t)(void *)(prg32_cart_exec + h->update_offset);
     g_draw = (prg32_cart_entry_t)(void *)(prg32_cart_exec + h->draw_offset);
@@ -556,6 +742,9 @@ int prg32_cart_load_stored(void) {
     int rc = load_image_locked(image, load_size);
     if (rc == 0) {
         g_stored = true;
+        /* The mapping stops before the metadata trailer; read it from flash. */
+        image_reader_t reader = { .size = stored_size, .slot = g_current_slot };
+        set_app_id_locked(&reader, load_size);
         /* The new cartridge's audio now references the new mapping only. */
         if (g_image_mapped) {
             prg32_storage_unmap(g_image_map);

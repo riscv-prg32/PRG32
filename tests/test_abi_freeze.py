@@ -60,12 +60,22 @@ def riscv_gcc() -> str | None:
     return str(candidates[-1]) if candidates else None
 
 
+def appended_entries() -> int:
+    """Entries appended to the live manifest since the frozen snapshot."""
+    return len(load_abi(MANIFEST)["functions"]) - len(frozen()["functions"])
+
+
 def layout_source(layouts: dict, only: tuple[str, ...] | None = None) -> str:
     lines = ['#include <stddef.h>', '#include "prg32.h"', '#include "prg32_abi.h"']
     for struct, layout in layouts.items():
         if only and struct not in only:
             continue
-        lines.append(f'_Static_assert(sizeof({struct}) == {layout["sizeof"]}, "{struct} size");')
+        size = layout["sizeof"]
+        if struct == "prg32_abi_table_t":
+            # The table ends with one pointer per entry (RV32: 4 bytes), so
+            # every appended entry grows it; the fields before it must not move.
+            size += 4 * appended_entries()
+        lines.append(f'_Static_assert(sizeof({struct}) == {size}, "{struct} size");')
         for field, offset in layout["offsets"].items():
             lines.append(f'_Static_assert(offsetof({struct}, {field}) == {offset}, '
                          f'"{struct}.{field} offset");')

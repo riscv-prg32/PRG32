@@ -19,7 +19,7 @@ Why separate parts instead of one merged image: a merged image fills the gap
 between the partition table (0x8000) and the application (0x10000) with 0xFF,
 which erases the NVS partition at 0x9000 (Wi-Fi networks, joystick calibration,
 default cartridge). Writing the three parts at their own offsets leaves NVS,
-the eight cartridge slots, and the scores partition untouched.
+the eight cartridge slots, the scores partition, and the cartridge saves untouched.
 """
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ PROFILE_WARNINGS = {
 # tell users what is kept.
 PRESERVED_PARTITIONS = [
     "nvs", "phy_init", "cart0", "cart1", "cart2", "cart3",
-    "cart4", "cart5", "cart6", "cart7", "scores",
+    "cart4", "cart5", "cart6", "cart7", "scores", "saves",
 ]
 
 PART_ROLES = {

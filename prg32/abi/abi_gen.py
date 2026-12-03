@@ -27,6 +27,7 @@ FEATURE_BITS = {
     "tilemap": "PRG32_FEATURE_TILEMAP",
     "platformer": "PRG32_FEATURE_PLATFORMER",
     "sprites": "PRG32_FEATURE_SPRITES",
+    "saves": "PRG32_FEATURE_SAVES",
 }
 
 
@@ -128,7 +129,7 @@ def generated_files(abi: dict) -> dict[Path, str]:
         "                         PRG32_FEATURE_MULTIPLAYER | PRG32_FEATURE_METRICS |",
         "                         PRG32_FEATURE_AUDIO_PLUS | PRG32_FEATURE_KEYBOARD |",
         "                         PRG32_FEATURE_TILEMAP | PRG32_FEATURE_PLATFORMER |",
-        "                         PRG32_FEATURE_SPRITES,",
+        "                         PRG32_FEATURE_SPRITES | PRG32_FEATURE_SAVES,",
         "    .functions = {",
     ]
     for fn in functions:
@@ -171,6 +172,7 @@ def feature_value(name: str) -> int:
         "tilemap",
         "platformer",
         "sprites",
+        "saves",
     ]
     return 1 << order.index(name)
 

@@ -1,7 +1,8 @@
 /* Storage primitives for ESP32-C6 and QEMU; see prg32_storage.h.
  *
  * Cartridge slots are the data partitions cart0..cart7 of
- * profiles/partitions_prg32.csv (subtypes 0x40..0x47); settings are NVS. */
+ * profiles/partitions_prg32.csv (subtypes 0x40..0x47), the save region is
+ * partition "saves" (subtype 0x50); settings are NVS. */
 #include "prg32_storage.h"
 #include "prg32.h"
 #include "esp_err.h"
@@ -84,6 +85,45 @@ int prg32_storage_slot_map(uint8_t slot, size_t offset, size_t len,
 
 void prg32_storage_unmap(prg32_storage_map_t map) {
     esp_partition_munmap((esp_partition_mmap_handle_t)map);
+}
+
+#define PRG32_SAVES_SUBTYPE 0x50
+
+static const esp_partition_t *g_saves_partition;
+
+static const esp_partition_t *saves_partition(void) {
+    if (!g_saves_partition) {
+        g_saves_partition = esp_partition_find_first(
+            ESP_PARTITION_TYPE_DATA,
+            (esp_partition_subtype_t)PRG32_SAVES_SUBTYPE,
+            "saves");
+    }
+    return g_saves_partition;
+}
+
+size_t prg32_storage_saves_size(void) {
+    const esp_partition_t *part = saves_partition();
+    return part ? part->size : 0;
+}
+
+size_t prg32_storage_saves_erase_unit(void) {
+    const esp_partition_t *part = saves_partition();
+    return part ? part->erase_size : 0;
+}
+
+int prg32_storage_saves_read(size_t offset, void *dst, size_t len) {
+    const esp_partition_t *part = saves_partition();
+    return part ? esp_partition_read(part, offset, dst, len) : ESP_ERR_NOT_FOUND;
+}
+
+int prg32_storage_saves_erase(size_t offset, size_t len) {
+    const esp_partition_t *part = saves_partition();
+    return part ? esp_partition_erase_range(part, offset, len) : ESP_ERR_NOT_FOUND;
+}
+
+int prg32_storage_saves_write(size_t offset, const void *src, size_t len) {
+    const esp_partition_t *part = saves_partition();
+    return part ? esp_partition_write(part, offset, src, len) : ESP_ERR_NOT_FOUND;
 }
 
 const char *prg32_storage_err_name(int err) {

@@ -1335,6 +1335,7 @@ void prg32_init(void) {
   prg32_abi_exports_keep();
   printf("prg32_init => prg32_cart_init()\n");
   prg32_cart_init();
+  prg32_save_init();
   printf("prg32_init => prg32_usb_protocol_start()\n");
   prg32_usb_protocol_start();
   PRG32_MEM_CHECKPOINT("prg32_cart");

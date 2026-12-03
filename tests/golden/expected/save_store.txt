@@ -1,0 +1,156 @@
+# Golden save trace (tests/golden/harness_save.c)
+# Partition "saves": 512 KiB, 4 KiB sectors, two banks of 256 KiB.
+
+## no cartridge, then no save partition
+> prg32_save_exists(0)                                     -> -7
+> write_pattern(0, 16, 1)                                  -> -7
+> prg32_save_exists(0)                                     -> -7
+> write_pattern(0, 16, 1)                                  -> -7
+  flash untouched: 1
+
+## first use, write, read, info, sizes, errors
+> prg32_save_exists(1)                                     -> 0
+  store: bank 0 generation 1 end 32 saves 0 next_sequence 1
+> write_pattern(1, 100, 11)                                -> 0
+  store: bank 0 generation 1 end 244 saves 1 next_sequence 2
+> prg32_save_exists(1)                                     -> 1
+> prg32_save_size(1)                                       -> 100
+  read matches: 1
+> prg32_save_info(1, &info)                                -> 0
+  info: size 100 schema 11 sequence 1 timestamp 0
+  caps -> 0: slots 9 max 16384 quota 65536 used 212 free 261900
+> prg32_save_read(1, g_buf, 99)                            -> -3
+  buffer untouched after TOO_SMALL: 1
+> prg32_save_write(0, 5, NULL, 0)                          -> 0
+> prg32_save_size(0)                                       -> 0
+> prg32_save_read(0, NULL, 0)                              -> 0
+> prg32_save_exists(2)                                     -> 0
+> prg32_save_size(2)                                       -> -2
+> prg32_save_read(2, g_buf, sizeof(g_buf))                 -> -2
+> prg32_save_info(2, &info)                                -> -2
+> prg32_save_write(9, 0, g_data, 4)                        -> -1
+> prg32_save_write(1, 0, NULL, 4)                          -> -1
+> prg32_save_write(1, 0, g_data, PRG32_SAVE_MAX_SIZE + 1u) -> -1
+> prg32_save_write(1, 0, (const void *)(uintptr_t)(UINTPTR_MAX - 2u), 8) -> -1
+> prg32_save_read(9, g_buf, 4)                             -> -1
+> prg32_save_read(1, NULL, 4)                              -> -1
+> prg32_save_info(1, NULL)                                 -> -1
+> prg32_save_caps(NULL)                                    -> -1
+> prg32_save_delete(9)                                     -> -1
+
+## overwrite, delete, isolation between applications
+> write_pattern(1, 300, 12)                                -> 0
+  read matches new: 1
+> write_pattern(8, PRG32_SAVE_MAX_SIZE, 13)                -> 0
+  slot 8 full size matches: 1
+> prg32_save_exists(1)                                     -> 0
+> write_pattern(1, 40, 21)                                 -> 0
+  caps -> 0: slots 9 max 16384 quota 65536 used 152 free 244940
+  alpha slot 1 still its own: 1
+> prg32_save_delete(1)                                     -> 0
+> prg32_save_exists(1)                                     -> 0
+> prg32_save_delete(1)                                     -> 0
+> prg32_save_delete(3)                                     -> 0
+  beta slot 1 kept: 1
+> prg32_save_exists(1)                                     -> 0
+  store: bank 0 generation 1 end 17528 saves 4 next_sequence 7
+
+## reboot: the same saves from flash
+> prg32_save_exists(1)                                     -> 0
+  alpha slot 8 matches: 1
+> prg32_save_size(0)                                       -> 0
+  beta slot 1 matches: 1
+  store: bank 0 generation 1 end 17528 saves 4 next_sequence 7
+  flash digest cc2b2272
+
+## quota per application
+> write_pattern(slot, PRG32_SAVE_MAX_SIZE, 30 + slot)      -> 0
+> write_pattern(slot, PRG32_SAVE_MAX_SIZE, 30 + slot)      -> 0
+> write_pattern(slot, PRG32_SAVE_MAX_SIZE, 30 + slot)      -> 0
+> write_pattern(slot, PRG32_SAVE_MAX_SIZE, 30 + slot)      -> -4
+> write_pattern(slot, PRG32_SAVE_MAX_SIZE, 30 + slot)      -> -4
+  caps -> 0: slots 9 max 16384 quota 65536 used 49488 free 212624
+  overwrite within the quota:
+> write_pattern(2, PRG32_SAVE_MAX_SIZE, 40)                -> 0
+> write_pattern(3, 1000, 41)                               -> 0
+
+## storage full: all applications together
+> app.one slot 0 16 KiB -> 0
+> app.one slot 1 16 KiB -> 0
+> app.one slot 2 16 KiB -> 0
+> app.two slot 0 16 KiB -> 0
+> app.two slot 1 16 KiB -> 0
+> app.two slot 2 16 KiB -> 0
+> app.three slot 0 16 KiB -> 0
+> app.three slot 1 16 KiB -> 0
+> app.three slot 2 16 KiB -> 0
+> app.four slot 0 16 KiB -> 0
+> app.four slot 1 16 KiB -> 0
+> app.four slot 2 16 KiB -> 0
+> app.five slot 0 16 KiB -> 0
+> app.five slot 1 16 KiB -> 0
+> app.five slot 2 16 KiB -> 0
+> app.six slot 0 16 KiB -> -5
+> app.six slot 1 16 KiB -> -5
+> app.six slot 2 16 KiB -> -5
+  caps -> 0: slots 9 max 16384 quota 65536 used 0 free 14672
+  store: bank 0 generation 1 end 247472 saves 15 next_sequence 16
+  app.one slot 0 still readable: 1
+> prg32_save_delete(0)                                     -> 0
+> write_pattern(2, PRG32_SAVE_MAX_SIZE, 99)                -> 0
+  store: bank 1 generation 2 end 247472 saves 15 next_sequence 18
+
+## at most 64 saves on one console
+  first refusal: app.n7 slot 1 -> -5
+  saves written: 64
+> write_pattern(0, 8, 200)                                 -> 0
+> prg32_save_delete(1)                                     -> 0
+> write_pattern(8, 8, 201)                                 -> 0
+  store: bank 1 generation 2 end 7712 saves 64 next_sequence 68
+
+## compaction when the bank is full of old versions
+> write_pattern(7, 500, 70)                                -> 0
+> write 15 of slot 0 -> 0, generation 1 -> 2
+  store: bank 1 generation 2 end 33636 saves 2 next_sequence 18
+  slot 0 is the last write: 1
+  slot 7 survived: 1
+  after reboot, slot 0: 1, slot 7: 1
+  store: bank 1 generation 2 end 99620 saves 2 next_sequence 22
+  flash digest 0db53a66
+
+## a damaged save falls back to its previous version
+> write_pattern(4, 64, 80)                                 -> 0
+> write_pattern(4, 64, 81)                                 -> 0
+  slot 4 reads the older save: 1
+  store: bank 0 generation 1 end 384 saves 1 next_sequence 3
+
+## an unfinished write is compacted away before the next one
+> write_pattern(5, 64, 82)                                 -> 0
+> prg32_save_exists(5)                                     -> 1
+  store: bank 0 generation 1 end 208 saves 1 next_sequence 2 dirty
+> write_pattern(6, 64, 83)                                 -> 0
+  store: bank 1 generation 2 end 384 saves 2 next_sequence 3
+  slot 5: 1, slot 6: 1
+
+## both bank headers damaged: an empty store
+> prg32_save_exists(5)                                     -> 0
+  store: bank 0 generation 1 end 32 saves 0 next_sequence 1
+  NOR misuse (writes over unerased bytes): 0
+
+## power loss: first use of an empty partition
+> format and write: uncut -> 0, 69 flash operations
+  cuts 69: recovered 69
+
+## power loss: overwrite
+> overwrite 100 -> 600 bytes: uncut -> 0, 5 flash operations
+  cuts 5: old 5, new 0, wrong 0, writes afterwards ok 5
+
+## power loss: delete
+> delete: uncut -> 0, 2 flash operations
+  cuts 2: old 2, new 0, wrong 0, writes afterwards ok 2
+
+## power loss: overwrite that compacts the bank
+  store: bank 0 generation 1 end 260120 saves 5 next_sequence 71
+> overwrite 100 -> 2048 bytes with compaction: uncut -> 0, 93 flash operations
+  cuts 93: old 93, new 0, wrong 0, writes afterwards ok 93
+  NOR misuse (writes over unerased bytes): 0

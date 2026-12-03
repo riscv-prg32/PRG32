@@ -45,6 +45,7 @@ TEXT_OUTPUTS = (
     "display_qemu_rgb_palette.txt",
     "display_ili9341_palette.txt",
     "cart_storage.txt",
+    "save_store.txt",
 )
 
 # The two display backends, each built into its own harness_display with its
@@ -62,6 +63,8 @@ DISPLAY_BACKENDS = {
 
 # The firmware sources harness_cart.c drives.
 CART_SOURCES = ("prg32_cart.c", "prg32_storage.c")
+# harness_save.c includes prg32_save.c itself; it links the storage primitives.
+SAVE_SOURCES = ("prg32_storage.c",)
 
 # Pin profiles whose input path harness_controller.c records, with the
 # defaults files the firmware build applies to each (prg32/utilities/env_variables.py).
@@ -246,6 +249,12 @@ def run_harnesses(work: Path) -> dict[str, Path]:
     ], [stubs, PRG32 / "include", PRG32, AUDIO / "include"],
         ("section(name)=aligned(16)",))
 
+    # The save store over a RAM-backed "saves" partition, with power cuts.
+    save = build(cc, work / "harness_save", [
+        HERE / "harness_save.c",
+        *[PRG32 / source for source in SAVE_SOURCES],
+    ], [stubs, PRG32 / "include", PRG32, AUDIO / "include"])
+
     displays = []
     for name, (source, host_sources, defines) in DISPLAY_BACKENDS.items():
         displays.append((name, build(cc, work / f"harness_display_{name}", [
@@ -284,6 +293,7 @@ def run_harnesses(work: Path) -> dict[str, Path]:
                     [str(gfx), str(outputs)],
                     [str(keys), str(outputs)],
                     [str(cart), str(outputs)],
+                    [str(save), str(outputs)],
                     *[[str(binary), str(outputs), name] for name, binary in displays],
                     *[[str(binary), str(outputs), name] for name, binary in controllers]):
         result = subprocess.run(command, capture_output=True, text=True)

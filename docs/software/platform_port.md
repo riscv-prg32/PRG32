@@ -96,6 +96,7 @@ target's error code, which `prg32_storage_err_name()` turns into text.
 | `prg32_storage_slot_erase_unit(slot)` | Smallest erasable unit | Partition erase size (4 KiB) |
 | `prg32_storage_slot_read`, `_erase`, `_write` | NOR flash access: erase whole units, then write erased bytes | `esp_partition_read`, `_erase_range`, `_write` |
 | `prg32_storage_slot_map`, `prg32_storage_unmap` | Read-only view of a slot; the loaded cartridge keeps its view open for its AUDIO block ([memory](../hardware/memory.md)) | `esp_partition_mmap`, `_munmap` |
+| `prg32_storage_saves_size`, `_erase_unit`, `_read`, `_erase`, `_write` | The region of the [cartridge saves](save_abi.md), same NOR rules; size 0 when there is none | Partition `saves` (subtype `0x50`), 512 KiB |
 | `prg32_settings_init` | Make the store usable; a full or newer-format store is erased and started again | `nvs_flash_init`, `nvs_flash_erase` |
 | `prg32_settings_open`, `_get_u8`, `_set_u8`, `_erase_key`, `_commit`, `_close` | Small named values in namespaces; erasing a missing key succeeds | NVS |
 

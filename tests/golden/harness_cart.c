@@ -768,6 +768,81 @@ static void scenario_corrupt_flash(void) {
     flash_digest();
 }
 
+/* Append a metadata trailer with the given blocks to the image in g_image. */
+static size_t add_trailer(size_t size, const char *const *types,
+                          const char *const *values, int count) {
+    uint8_t *meta = g_image + size;
+    uint32_t trailer = 16u;
+    for (int i = 0; i < count; ++i) {
+        trailer += 8u + (uint32_t)strlen(values[i]);
+    }
+    memcpy(meta, PRG32_CART_META_MAGIC, 9);
+    meta[9] = PRG32_CART_META_VERSION;
+    meta[10] = (uint8_t)count;
+    meta[11] = 0;
+    memcpy(meta + 12, &trailer, 4);
+    size_t pos = 16;
+    for (int i = 0; i < count; ++i) {
+        uint32_t len = (uint32_t)strlen(values[i]);
+        memcpy(meta + pos, types[i], 4);
+        memcpy(meta + pos + 4, &len, 4);
+        memcpy(meta + pos + 8, values[i], len);
+        pos += 8u + len;
+    }
+    return size + trailer;
+}
+
+static void print_app_id(void) {
+    char id[PRG32_SAVE_APP_ID_SIZE];
+    memset(id, 0, sizeof(id));
+    int rc = prg32_cart_app_id(id, sizeof(id));
+    out("  app_id -> %d '%s'", rc, rc == 0 ? id : "");
+}
+
+static void install_with_meta(const char *label, const char *json) {
+    static const char *const types[] = {"META"};
+    const char *values[] = {json};
+    size_t size = make_image(&k_small);
+    size = add_trailer(size, types, values, 1);
+    out("> install, META %s", label);
+    result("prg32_cart_install", prg32_cart_install(g_image, size, 0));
+    print_app_id();
+}
+
+/* The application identity that keys saves (docs/software/save_abi.md). */
+static void scenario_identity(void) {
+    heading("application identity for saves");
+    print_app_id();
+    size_t size = make_image(&k_small);
+    CALL(prg32_cart_install(g_image, size, 0));
+    print_app_id();
+    install_with_meta("with nested ids",
+        "{\"abi\":\"prg32-metadata-1.0\",\"authors\":[{\"id\":\"a1\",\"name\":\"A\"}],"
+        "\"colophon\":{\"id\":\"nested\"},\"id\":\"org.example.game\",\"title\":\"T\"}");
+    install_with_meta("with spaces and an escaped title",
+        "{ \"title\" : \"say \\\"hi\\\"\" ,\n \"id\" : \"org.example.spaced\" }");
+    install_with_meta("id with an escape", "{\"id\":\"org\\u0041\"}");
+    install_with_meta("empty id", "{\"id\":\"\"}");
+    install_with_meta("numeric id", "{\"id\":42}");
+    install_with_meta("no id", "{\"title\":\"T\",\"x\":{\"id\":\"inner\"}}");
+    install_with_meta("63-byte id",
+        "{\"id\":\"a23456789b123456789c123456789d123456789e123456789f123456789g123\"}");
+    install_with_meta("64-byte id",
+        "{\"id\":\"a23456789b123456789c123456789d123456789e123456789f123456789g1234\"}");
+    install_with_meta("not JSON", "mmmmmmmm");
+
+    static const char *const types[] = {"ICON", "META"};
+    static const char *const values[] = {"\x89PNG....", "{\"id\":\"org.example.second\"}"};
+    size = add_trailer(make_image(&k_small), types, values, 2);
+    out("> store in cart2, META after an ICON block, select cart2");
+    result("prg32_cart_store_slot", prg32_cart_store_slot(2, g_image, size));
+    CALL(prg32_cart_select_slot(2));
+    print_app_id();
+    out("> prg32_cart_unload()");
+    prg32_cart_unload();
+    print_app_id();
+}
+
 int main(int argc, char **argv) {
     if (argc != 2) {
         fprintf(stderr, "usage: %s <out_dir>\n", argv[0]);
@@ -800,6 +875,7 @@ int main(int argc, char **argv) {
     scenario_default();
     scenario_install();
     scenario_corrupt_flash();
+    scenario_identity();
     fclose(g_out);
     return 0;
 }

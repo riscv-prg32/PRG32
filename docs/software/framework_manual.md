@@ -389,6 +389,31 @@ activated, before the player starts a new play. See
 [colophon_abi.md](colophon_abi.md), and
 [setup_mode_cartridge_store.md](/docs/cartridge_store/cartridge_store.md).
 
+## Saves
+
+Since ABI 1.9 a cartridge can keep data across power cycles: nine slots per
+application (0 is the autosave), up to 16 KiB each. Saves belong to the
+application, named by the metadata `id` or the cartridge name, so an updated
+cartridge keeps them.
+
+```c
+typedef struct { uint32_t level; uint32_t score; } progress_t;
+progress_t p;
+if (prg32_save_read(0, &p, sizeof(p)) != (int)sizeof(p)) {
+    p.level = 1;                       /* no save yet */
+    p.score = 0;
+}
+/* ... later ... */
+prg32_save_write(0, 1, &p, sizeof(p)); /* 1: this game's data version */
+```
+
+Every call returns a negative `PRG32_SAVE_ERR_*` value on failure, and a
+failed write keeps the previous save. Build such a cartridge with
+`--required-feature saves`, or with `--optional-feature saves` and a check of
+`prg32_save_caps()`. Calls, limits, the file format, and what happens on a
+power loss: [Save ABI](save_abi.md). Example:
+[`examples/features/save_data`](../../examples/features/save_data/README.md).
+
 ## Wi-Fi Modes and Setup
 
 For a full guide on connecting the board to a network, see the [Network Setup and Wi-Fi Modes](/docs/usage/network.md) documentation. 

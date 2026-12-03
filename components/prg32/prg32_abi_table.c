@@ -14,7 +14,7 @@ const prg32_abi_table_t prg32_abi_table = {
                          PRG32_FEATURE_MULTIPLAYER | PRG32_FEATURE_METRICS |
                          PRG32_FEATURE_AUDIO_PLUS | PRG32_FEATURE_KEYBOARD |
                          PRG32_FEATURE_TILEMAP | PRG32_FEATURE_PLATFORMER |
-                         PRG32_FEATURE_SPRITES,
+                         PRG32_FEATURE_SPRITES | PRG32_FEATURE_SAVES,
     .functions = {
         [PRG32_ABI_FN_PRG32_TICKS_MS] = (const void *)prg32_ticks_ms,
         [PRG32_ABI_FN_PRG32_INPUT_READ] = (const void *)prg32_input_read,
@@ -160,5 +160,12 @@ const prg32_abi_table_t prg32_abi_table = {
         [PRG32_ABI_FN_PRG32_INPUT_AXIS_Y] = (const void *)prg32_input_axis_y,
         [PRG32_ABI_FN_PRG32_INPUT_AXES_RAW] = (const void *)prg32_input_axes_raw,
         [PRG32_ABI_FN_PRG32_INPUT_HAS_ANALOG] = (const void *)prg32_input_has_analog,
+        [PRG32_ABI_FN_PRG32_SAVE_WRITE] = (const void *)prg32_save_write,
+        [PRG32_ABI_FN_PRG32_SAVE_READ] = (const void *)prg32_save_read,
+        [PRG32_ABI_FN_PRG32_SAVE_EXISTS] = (const void *)prg32_save_exists,
+        [PRG32_ABI_FN_PRG32_SAVE_SIZE] = (const void *)prg32_save_size,
+        [PRG32_ABI_FN_PRG32_SAVE_DELETE] = (const void *)prg32_save_delete,
+        [PRG32_ABI_FN_PRG32_SAVE_INFO] = (const void *)prg32_save_info,
+        [PRG32_ABI_FN_PRG32_SAVE_CAPS] = (const void *)prg32_save_caps,
     },
 };

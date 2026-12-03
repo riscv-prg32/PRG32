@@ -104,6 +104,26 @@ file reviewed; unchanged files say why.
 | `docs/usage/qemu.md` | Unchanged: it describes the virtual panel and commands, which did not change | — | Review | — |
 | `docs/software/web_usb_deployment.md` | Unchanged: the upload protocol and messages it lists did not change | — | Review | — |
 | `README.md` | Unchanged (not requested) | — | — | AGENTS.md |
+## 2026-12-03: Phase F increment 1 (save ABI 1.9)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/save_abi.md` | New: identity, calls, errors, limits, `.prg32sav` offsets, flash layout, commit and compaction, costs, tests, increments | SAVE-01, SAVE-02 | Golden save trace, `tests/test_prg32_save.py`, QEMU runs | Plan section 5 asks for exact offsets and guarantees |
+| `docs/software/abi.md` | ABI minor 9 entry; `saves` feature bit | COMP-02 | `prg32 abi check`, ABI tests | Append-only record |
+| `docs/software/framework_manual.md` | "Saves" section with an example, linking the specification | SAVE-01 | Review; example built | Cartridge-author entry point |
+| `docs/software/platform_port.md` | Save region rows in the storage table | ARCH-01 | Build | New storage primitives |
+| `docs/software/golden_vectors.md` | `harness_save.c` row; identity section of `harness_cart.c`; ABI table growth in the freeze | QA-01 | `golden.py` | Fixture description |
+| `docs/roadmap/README.md` | Phase F status and progress section, findings, next increments | QA-01 | Relative-link check | Progress record |
+| `docs/repository_structure.md` | `prg32_save.c`, storage, identity, `prg32/save/`, tests, harness, demos, partition table | DOC-01 | Review | Required after every change |
+| `docs/README.md` | Save ABI link | DOC-01 | Relative-link check | Index |
+| `docs/usage/firmware_releases.md` | `saves` partition in the flash map, kept by releases, deleted by `--erase-all` | SAVE-01 | Review; `tools/prg32_firmware_release.py` lists it in `preserves` | Users must know releases keep saves |
+| `examples/features/README.md`, `examples/features/save_data/README.md` | New demo row and its README with build command and checkpoint | DOC-01 | Built and run on QEMU | Teachable example |
+| `evidence/*` | New increment folder, traceability, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `docs/hardware/memory.md` | Unchanged: the RAM and flash cost is stated once, in `save_abi.md` | — | — | DRY |
+| `docs/software/cartridges.md` | Unchanged: the metadata format did not change; the identity rule links to it | — | — | DRY |
+| `docs/software/usb_protocol.md`, `web_usb_deployment.md` | Unchanged: no protocol change in this increment | — | — | Export and import come in increment 2 |
+| `README.md` | Unchanged (not requested) | — | — | AGENTS.md |
+
 ## Reviewed and unchanged
 
 | File | Rationale |

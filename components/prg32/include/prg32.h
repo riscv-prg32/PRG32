@@ -523,6 +523,55 @@ int prg32_cart_call_init(void);
 int prg32_cart_call_update(void);
 int prg32_cart_call_draw(void);
 const char *prg32_cart_last_error(void);
+/* Copy the loaded cartridge's application identity (PRG32_SAVE_APP_ID_SIZE
+ * bytes, NUL-terminated) into out; -1 when no cartridge is loaded.
+ * See docs/software/save_abi.md. Firmware service, not in the ABI table. */
+int prg32_cart_app_id(char *out, size_t out_size);
+/** @} */
+
+/** @name Saves (ABI 1.9, feature PRG32_FEATURE_SAVES)
+ * Data a cartridge keeps across power cycles, per application and slot.
+ * Slot 0 is the autosave, 1..8 are manual saves. Every call returns a
+ * negative PRG32_SAVE_ERR_* value on failure; a failed write keeps the
+ * previous save. Writes return only once the save is committed to storage.
+ * Format, limits, and guarantees: docs/software/save_abi.md.
+ * @{ */
+#define PRG32_SAVE_SLOT_COUNT 9u
+#define PRG32_SAVE_MAX_SIZE 16384u
+#define PRG32_SAVE_APP_QUOTA 65536u
+#define PRG32_SAVE_APP_ID_SIZE 64u
+#define PRG32_SAVE_ERR_INVALID (-1)
+#define PRG32_SAVE_ERR_NOT_FOUND (-2)
+#define PRG32_SAVE_ERR_TOO_SMALL (-3)
+#define PRG32_SAVE_ERR_QUOTA (-4)
+#define PRG32_SAVE_ERR_FULL (-5)
+#define PRG32_SAVE_ERR_IO (-6)
+#define PRG32_SAVE_ERR_UNAVAILABLE (-7)
+
+typedef struct {
+  uint32_t size;       /* payload bytes */
+  uint32_t schema;     /* the cartridge's own data version, as written */
+  uint32_t sequence;   /* increases with every write on this console */
+  uint32_t timestamp;  /* Unix seconds, 0 when the target has no clock */
+} prg32_save_info_t;
+
+typedef struct {
+  uint32_t slot_count;  /* PRG32_SAVE_SLOT_COUNT */
+  uint32_t max_size;    /* largest payload of one save */
+  uint32_t app_quota;   /* stored bytes allowed for this application */
+  uint32_t app_used;    /* stored bytes this application uses now */
+  uint32_t free_bytes;  /* stored bytes still free for all applications */
+} prg32_save_caps_t;
+
+/* Firmware service, not in the ABI table: call once at boot. */
+void prg32_save_init(void);
+int prg32_save_write(uint32_t slot, uint32_t schema, const void *data, uint32_t size);
+int prg32_save_read(uint32_t slot, void *buffer, uint32_t capacity);
+int prg32_save_exists(uint32_t slot);
+int prg32_save_size(uint32_t slot);
+int prg32_save_delete(uint32_t slot);
+int prg32_save_info(uint32_t slot, prg32_save_info_t *info);
+int prg32_save_caps(prg32_save_caps_t *caps);
 /** @} */
 
 /** @name Resident setup and host transport

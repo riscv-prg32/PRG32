@@ -1,0 +1,659 @@
+/* Golden save trace: drives the real save store (components/prg32/prg32_save.c,
+ * over prg32_storage.c) on a host, over a RAM-backed "saves" partition.
+ *
+ * The partition is 512 KiB of RAM with NOR flash rules: an erase sets whole
+ * 4 KiB sectors to 0xff, a write can only clear bits. prg32_save.c is
+ * included rather than linked, so the harness can "reboot" the store: it
+ * clears the store's RAM state and the next call mounts it from flash again.
+ *
+ * Power loss is injected by cutting power before the Nth flash operation
+ * (each erased sector and each write call is one operation): the operation
+ * that is cut does half its work, and nothing after it reaches flash. The
+ * sweeps cut at every operation of a write, a delete, a compaction, and the
+ * first format, reboot, and check that every save reads as its old or its new
+ * value and that the store still accepts writes.
+ *
+ * Usage: harness_save <out_dir>
+ * Writes <out_dir>/save_store.txt. */
+#include "../../components/prg32/prg32_save.c"
+
+#include "esp_partition.h"
+#include "nvs.h"
+#include "nvs_flash.h"
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+static FILE *g_out;
+static const char *g_out_dir;
+
+static void out(const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(g_out, fmt, ap);
+    va_end(ap);
+    fputc('\n', g_out);
+}
+
+/* ---- RAM-backed "saves" partition (profiles/partitions_prg32.csv) ---- */
+
+#define REGION_SIZE (512u * 1024u)
+#define SECTOR_SIZE 4096u
+
+static uint8_t g_flash[REGION_SIZE];
+static uint8_t g_snapshot[REGION_SIZE];
+static esp_partition_t g_part = {
+    .type = ESP_PARTITION_TYPE_DATA,
+    .subtype = 0x50,
+    .address = 0x330000u,
+    .size = REGION_SIZE,
+    .erase_size = SECTOR_SIZE,
+    .label = "saves",
+};
+static int g_present = 1;          /* the partition is in the table */
+static long g_budget = -1;         /* operations before the power cut, -1: none */
+static int g_off;                  /* power is cut: nothing reaches flash */
+static long g_ops;                 /* operations since the counter was reset */
+static long g_unerased_writes;     /* writes that tried to set a bit: a NOR misuse */
+
+/* Count one operation and say how much of it reaches flash. */
+enum { OP_FULL, OP_HALF, OP_NONE };
+
+static int power(void) {
+    g_ops++;
+    if (g_off) {
+        return OP_NONE;      /* power is already off */
+    }
+    if (g_budget == 0) {
+        g_off = 1;
+        return OP_HALF;      /* the operation the cut interrupts */
+    }
+    if (g_budget > 0) {
+        g_budget--;
+    }
+    return OP_FULL;
+}
+
+const esp_partition_t *esp_partition_find_first(esp_partition_type_t type,
+                                                esp_partition_subtype_t subtype,
+                                                const char *label) {
+    if (g_present && type == ESP_PARTITION_TYPE_DATA && subtype == 0x50 &&
+        strcmp(label, "saves") == 0) {
+        return &g_part;
+    }
+    return NULL;
+}
+
+esp_err_t esp_partition_read(const esp_partition_t *part, size_t offset, void *dst, size_t size) {
+    if (part != &g_part || offset > REGION_SIZE || size > REGION_SIZE - offset) {
+        return ESP_ERR_INVALID_SIZE;
+    }
+    memcpy(dst, &g_flash[offset], size);
+    return ESP_OK;
+}
+
+esp_err_t esp_partition_write(const esp_partition_t *part, size_t offset, const void *src, size_t size) {
+    if (part != &g_part || offset > REGION_SIZE || size > REGION_SIZE - offset) {
+        return ESP_ERR_INVALID_SIZE;
+    }
+    int how = power();
+    if (how == OP_NONE) {
+        return ESP_FAIL;
+    }
+    size_t done = how == OP_HALF ? size / 2u : size;   /* a cut write programs half */
+    const uint8_t *bytes = src;
+    for (size_t n = 0; n < done; ++n) {
+        if ((bytes[n] & ~g_flash[offset + n]) != 0) {
+            g_unerased_writes++;
+        }
+        g_flash[offset + n] &= bytes[n];
+    }
+    return done == size ? ESP_OK : ESP_FAIL;
+}
+
+esp_err_t esp_partition_erase_range(const esp_partition_t *part, size_t offset, size_t size) {
+    if (part != &g_part || offset % SECTOR_SIZE || size % SECTOR_SIZE ||
+        offset > REGION_SIZE || size > REGION_SIZE - offset) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    for (size_t at = offset; at < offset + size; at += SECTOR_SIZE) {
+        int how = power();
+        if (how != OP_FULL) {
+            if (how == OP_HALF) {
+                /* The cut sector is half erased: its first half reads 0xff. */
+                memset(&g_flash[at], 0xff, SECTOR_SIZE / 2u);
+            }
+            return ESP_FAIL;
+        }
+        memset(&g_flash[at], 0xff, SECTOR_SIZE);
+    }
+    return ESP_OK;
+}
+
+esp_err_t esp_partition_mmap(const esp_partition_t *part, size_t offset, size_t size,
+                             esp_partition_mmap_memory_t memory, const void **out_ptr,
+                             esp_partition_mmap_handle_t *out_handle) {
+    (void)part; (void)offset; (void)size; (void)memory; (void)out_ptr; (void)out_handle;
+    return ESP_FAIL;
+}
+void esp_partition_munmap(esp_partition_mmap_handle_t handle) { (void)handle; }
+
+/* prg32_storage.c also holds the settings store; the save store never uses it. */
+esp_err_t nvs_flash_init(void) { return ESP_FAIL; }
+esp_err_t nvs_flash_erase(void) { return ESP_FAIL; }
+esp_err_t nvs_open(const char *name, nvs_open_mode_t mode, nvs_handle_t *handle) {
+    (void)name; (void)mode; (void)handle;
+    return ESP_FAIL;
+}
+esp_err_t nvs_get_u8(nvs_handle_t h, const char *key, uint8_t *v) { (void)h; (void)key; (void)v; return ESP_FAIL; }
+esp_err_t nvs_set_u8(nvs_handle_t h, const char *key, uint8_t v) { (void)h; (void)key; (void)v; return ESP_FAIL; }
+esp_err_t nvs_erase_key(nvs_handle_t h, const char *key) { (void)h; (void)key; return ESP_FAIL; }
+esp_err_t nvs_commit(nvs_handle_t h) { (void)h; return ESP_FAIL; }
+void nvs_close(nvs_handle_t h) { (void)h; }
+
+/* ---- FreeRTOS: one task, a plain mutex whose state is checked ---- */
+
+static int g_mutex_token;
+static int g_mutex_held;
+
+SemaphoreHandle_t xSemaphoreCreateMutex(void) { return &g_mutex_token; }
+
+BaseType_t xSemaphoreTake(SemaphoreHandle_t mutex, TickType_t ticks) {
+    (void)mutex; (void)ticks;
+    if (g_mutex_held) {
+        out("  MUTEX TAKEN TWICE");
+    }
+    g_mutex_held = 1;
+    return pdTRUE;
+}
+
+BaseType_t xSemaphoreGive(SemaphoreHandle_t mutex) {
+    (void)mutex;
+    g_mutex_held = 0;
+    return pdTRUE;
+}
+
+/* ---- The running cartridge's identity (prg32_cart.c on the firmware) ---- */
+
+static const char *g_app;   /* NULL: no cartridge loaded */
+
+int prg32_cart_app_id(char *app_out, size_t out_size) {
+    if (!g_app || out_size < PRG32_SAVE_APP_ID_SIZE) {
+        return -1;
+    }
+    memset(app_out, 0, out_size);
+    strncpy(app_out, g_app, out_size - 1u);
+    return 0;
+}
+
+/* ---- Helpers ---- */
+
+static uint8_t g_data[PRG32_SAVE_MAX_SIZE + 16];
+static uint8_t g_buf[PRG32_SAVE_MAX_SIZE + 16];
+
+static void pattern(uint8_t *dst, uint32_t size, uint32_t seed) {
+    for (uint32_t i = 0; i < size; ++i) {
+        dst[i] = (uint8_t)(seed * 31u + i * 7u + (i >> 8));
+    }
+}
+
+/* Forget the store's RAM state: the next call mounts from flash. */
+static void reboot(void) {
+    g_off = 0;
+    g_budget = -1;
+    g_mounted = false;
+    g_bank_size = 0;
+    g_index_count = 0;
+    g_end = 0;
+    g_dirty = false;
+}
+
+static void fresh_flash(void) {
+    memset(g_flash, 0xff, sizeof(g_flash));
+    reboot();
+}
+
+static uint32_t flash_digest(void) {
+    uint32_t hash = 2166136261u;
+    for (size_t i = 0; i < sizeof(g_flash); ++i) {
+        hash = (hash ^ g_flash[i]) * 16777619u;
+    }
+    return hash;
+}
+
+static void state(void) {
+    out("  store: bank %u generation %lu end %lu saves %lu next_sequence %lu%s",
+        (unsigned)g_active, (unsigned long)g_generation, (unsigned long)g_end,
+        (unsigned long)g_index_count, (unsigned long)g_next_sequence,
+        g_dirty ? " dirty" : "");
+}
+
+#define CALL(expr) do { int rc_ = (expr); out("> %-56s -> %d", #expr, rc_); } while (0)
+
+static void heading(const char *name) {
+    out("");
+    out("## %s", name);
+}
+
+/* Write a patterned save and report it. */
+static int write_pattern(uint32_t slot, uint32_t size, uint32_t seed) {
+    pattern(g_data, size, seed);
+    return prg32_save_write(slot, seed, g_data, size);
+}
+
+/* 1 when the slot reads back exactly the pattern (size, seed). */
+static int reads_pattern(uint32_t slot, uint32_t size, uint32_t seed) {
+    pattern(g_data, size, seed);
+    int n = prg32_save_read(slot, g_buf, sizeof(g_buf));
+    return n == (int)size && memcmp(g_buf, g_data, size) == 0;
+}
+
+static void caps(void) {
+    prg32_save_caps_t c;
+    int rc = prg32_save_caps(&c);
+    out("  caps -> %d: slots %lu max %lu quota %lu used %lu free %lu", rc,
+        (unsigned long)c.slot_count, (unsigned long)c.max_size,
+        (unsigned long)c.app_quota, (unsigned long)c.app_used,
+        (unsigned long)c.free_bytes);
+}
+
+/* ---- Scenarios ---- */
+
+static void scenario_unavailable(void) {
+    heading("no cartridge, then no save partition");
+    fresh_flash();
+    uint32_t blank = flash_digest();
+    g_app = NULL;
+    CALL(prg32_save_exists(0));
+    CALL(write_pattern(0, 16, 1));
+    g_app = "org.example.alpha";
+    g_present = 0;
+    reboot();
+    CALL(prg32_save_exists(0));
+    CALL(write_pattern(0, 16, 1));
+    g_present = 1;
+    reboot();
+    out("  flash untouched: %d", flash_digest() == blank);
+}
+
+static void scenario_basics(void) {
+    heading("first use, write, read, info, sizes, errors");
+    fresh_flash();
+    g_app = "org.example.alpha";
+    CALL(prg32_save_exists(1));
+    state();
+    CALL(write_pattern(1, 100, 11));
+    state();
+    /* The container exactly as stored: tests/test_prg32_save.py rebuilds it
+     * with the Python writer and compares the recorded hash. */
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/save_container.bin", g_out_dir);
+    FILE *bin = fopen(path, "wb");
+    if (bin) {
+        fwrite(&g_flash[bank_base(g_active) + BANK_FIRST_CONTAINER], 1,
+               sizeof(save_header_t) + 100u, bin);
+        fclose(bin);
+    }
+    CALL(prg32_save_exists(1));
+    CALL(prg32_save_size(1));
+    out("  read matches: %d", reads_pattern(1, 100, 11));
+    prg32_save_info_t info;
+    CALL(prg32_save_info(1, &info));
+    out("  info: size %lu schema %lu sequence %lu timestamp %lu",
+        (unsigned long)info.size, (unsigned long)info.schema,
+        (unsigned long)info.sequence, (unsigned long)info.timestamp);
+    caps();
+
+    memset(g_buf, 0xaa, sizeof(g_buf));
+    CALL(prg32_save_read(1, g_buf, 99));
+    int untouched = 1;
+    for (size_t i = 0; i < 128; ++i) {
+        untouched = untouched && g_buf[i] == 0xaa;
+    }
+    out("  buffer untouched after TOO_SMALL: %d", untouched);
+
+    CALL(prg32_save_write(0, 5, NULL, 0));
+    CALL(prg32_save_size(0));
+    CALL(prg32_save_read(0, NULL, 0));
+    CALL(prg32_save_exists(2));
+    CALL(prg32_save_size(2));
+    CALL(prg32_save_read(2, g_buf, sizeof(g_buf)));
+    CALL(prg32_save_info(2, &info));
+
+    CALL(prg32_save_write(9, 0, g_data, 4));
+    CALL(prg32_save_write(1, 0, NULL, 4));
+    CALL(prg32_save_write(1, 0, g_data, PRG32_SAVE_MAX_SIZE + 1u));
+    CALL(prg32_save_write(1, 0, (const void *)(uintptr_t)(UINTPTR_MAX - 2u), 8));
+    CALL(prg32_save_read(9, g_buf, 4));
+    CALL(prg32_save_read(1, NULL, 4));
+    CALL(prg32_save_info(1, NULL));
+    CALL(prg32_save_caps(NULL));
+    CALL(prg32_save_delete(9));
+
+    heading("overwrite, delete, isolation between applications");
+    CALL(write_pattern(1, 300, 12));
+    out("  read matches new: %d", reads_pattern(1, 300, 12));
+    CALL(write_pattern(8, PRG32_SAVE_MAX_SIZE, 13));
+    out("  slot 8 full size matches: %d", reads_pattern(8, PRG32_SAVE_MAX_SIZE, 13));
+    g_app = "org.example.beta";
+    CALL(prg32_save_exists(1));
+    CALL(write_pattern(1, 40, 21));
+    caps();
+    g_app = "org.example.alpha";
+    out("  alpha slot 1 still its own: %d", reads_pattern(1, 300, 12));
+    CALL(prg32_save_delete(1));
+    CALL(prg32_save_exists(1));
+    CALL(prg32_save_delete(1));
+    CALL(prg32_save_delete(3));
+    g_app = "org.example.beta";
+    out("  beta slot 1 kept: %d", reads_pattern(1, 40, 21));
+    g_app = "name:Untitled";
+    CALL(prg32_save_exists(1));
+    state();
+
+    heading("reboot: the same saves from flash");
+    reboot();
+    g_app = "org.example.alpha";
+    CALL(prg32_save_exists(1));
+    out("  alpha slot 8 matches: %d", reads_pattern(8, PRG32_SAVE_MAX_SIZE, 13));
+    CALL(prg32_save_size(0));
+    g_app = "org.example.beta";
+    out("  beta slot 1 matches: %d", reads_pattern(1, 40, 21));
+    state();
+    out("  flash digest %08lx", (unsigned long)flash_digest());
+}
+
+static void scenario_quota_and_full(void) {
+    heading("quota per application");
+    fresh_flash();
+    g_app = "org.example.alpha";
+    for (uint32_t slot = 0; slot < 5; ++slot) {
+        CALL(write_pattern(slot, PRG32_SAVE_MAX_SIZE, 30 + slot));
+    }
+    caps();
+    out("  overwrite within the quota:");
+    CALL(write_pattern(2, PRG32_SAVE_MAX_SIZE, 40));
+    CALL(write_pattern(3, 1000, 41));
+
+    heading("storage full: all applications together");
+    fresh_flash();
+    static const char *apps[] = {
+        "app.one", "app.two", "app.three", "app.four", "app.five", "app.six",
+    };
+    for (size_t a = 0; a < sizeof(apps) / sizeof(apps[0]); ++a) {
+        g_app = apps[a];
+        for (uint32_t slot = 0; slot < 3; ++slot) {
+            int rc = write_pattern(slot, PRG32_SAVE_MAX_SIZE, (uint32_t)(50 + a * 3 + slot));
+            out("> %s slot %lu 16 KiB -> %d", apps[a], (unsigned long)slot, rc);
+        }
+    }
+    caps();
+    state();
+    g_app = "app.one";
+    out("  app.one slot 0 still readable: %d", reads_pattern(0, PRG32_SAVE_MAX_SIZE, 50));
+    CALL(prg32_save_delete(0));
+    g_app = "app.six";
+    CALL(write_pattern(2, PRG32_SAVE_MAX_SIZE, 99));
+    state();
+
+    heading("at most 64 saves on one console");
+    fresh_flash();
+    static char names[8][16];
+    int written = 0;
+    int first_refusal = 0;
+    for (int a = 0; a < 8; ++a) {
+        snprintf(names[a], sizeof(names[a]), "app.n%d", a);
+        g_app = names[a];
+        for (uint32_t slot = 0; slot < PRG32_SAVE_SLOT_COUNT; ++slot) {
+            int rc = write_pattern(slot, 8, (uint32_t)(a * 16 + (int)slot));
+            if (rc == 0) {
+                written++;
+            } else if (!first_refusal) {
+                first_refusal = rc;
+                out("  first refusal: %s slot %lu -> %d", names[a], (unsigned long)slot, rc);
+            }
+        }
+    }
+    out("  saves written: %d", written);
+    g_app = names[0];
+    CALL(write_pattern(0, 8, 200));
+    CALL(prg32_save_delete(1));
+    g_app = names[7];
+    CALL(write_pattern(8, 8, 201));
+    state();
+}
+
+static void scenario_compaction(void) {
+    heading("compaction when the bank is full of old versions");
+    fresh_flash();
+    g_app = "org.example.alpha";
+    CALL(write_pattern(7, 500, 70));
+    for (uint32_t i = 0; i < 20; ++i) {
+        uint32_t generation = g_generation;
+        int rc = write_pattern(0, PRG32_SAVE_MAX_SIZE, 100 + i);
+        if (rc != 0 || g_generation != generation) {
+            out("> write %lu of slot 0 -> %d, generation %lu -> %lu",
+                (unsigned long)i, rc, (unsigned long)generation,
+                (unsigned long)g_generation);
+            state();
+        }
+    }
+    out("  slot 0 is the last write: %d", reads_pattern(0, PRG32_SAVE_MAX_SIZE, 119));
+    out("  slot 7 survived: %d", reads_pattern(7, 500, 70));
+    reboot();
+    out("  after reboot, slot 0: %d, slot 7: %d",
+        reads_pattern(0, PRG32_SAVE_MAX_SIZE, 119), reads_pattern(7, 500, 70));
+    state();
+    out("  flash digest %08lx", (unsigned long)flash_digest());
+}
+
+static void scenario_damage(void) {
+    heading("a damaged save falls back to its previous version");
+    fresh_flash();
+    g_app = "org.example.alpha";
+    CALL(write_pattern(4, 64, 80));
+    uint32_t second = g_end;
+    CALL(write_pattern(4, 64, 81));
+    g_flash[bank_base(g_active) + second + sizeof(save_header_t) + 10] ^= 0x01u;
+    reboot();
+    out("  slot 4 reads the older save: %d", reads_pattern(4, 64, 80));
+    state();
+
+    heading("an unfinished write is compacted away before the next one");
+    fresh_flash();
+    CALL(write_pattern(5, 64, 82));
+    /* A header without its magic: what a power cut leaves after a write began. */
+    save_header_t torn;
+    memset(&torn, 0xff, sizeof(torn));
+    torn.version = SAVE_VERSION;
+    torn.length = 40;
+    memcpy(&g_flash[bank_base(g_active) + g_end + 8], (uint8_t *)&torn + 8, sizeof(torn) - 8);
+    reboot();
+    CALL(prg32_save_exists(5));
+    state();
+    CALL(write_pattern(6, 64, 83));
+    state();
+    out("  slot 5: %d, slot 6: %d", reads_pattern(5, 64, 82), reads_pattern(6, 64, 83));
+
+    heading("both bank headers damaged: an empty store");
+    g_flash[0] ^= 0xffu;
+    g_flash[bank_base(1)] ^= 0xffu;
+    reboot();
+    CALL(prg32_save_exists(5));
+    state();
+    out("  NOR misuse (writes over unerased bytes): %ld", g_unerased_writes);
+}
+
+/* ---- Power-loss sweeps ---- */
+
+typedef struct {
+    const char *app;
+    uint32_t slot;
+    uint32_t size;
+    uint32_t seed;
+} save_t;
+
+/* A save that must survive unchanged. */
+static const save_t k_kept[] = {
+    {"org.example.alpha", 2, 50, 2},
+    {"org.example.beta", 1, 70, 3},
+    {"org.example.beta", 8, 3000, 4},
+};
+
+static int kept_saves_intact(void) {
+    for (size_t i = 0; i < sizeof(k_kept) / sizeof(k_kept[0]); ++i) {
+        g_app = k_kept[i].app;
+        if (!reads_pattern(k_kept[i].slot, k_kept[i].size, k_kept[i].seed)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void write_kept(void) {
+    for (size_t i = 0; i < sizeof(k_kept) / sizeof(k_kept[0]); ++i) {
+        g_app = k_kept[i].app;
+        write_pattern(k_kept[i].slot, k_kept[i].size, k_kept[i].seed);
+    }
+}
+
+typedef enum { OP_WRITE, OP_DELETE } op_kind_t;
+
+/* Cut power before every flash operation of one call on alpha slot 1, from
+ * the flash in g_snapshot; after each cut reboot and check that slot 1 is
+ * old (old_size/old_seed, or absent when old_size is 0 and old_seed is 0) or
+ * new, that the kept saves are intact, and that a later write works. */
+static void sweep(const char *name, op_kind_t kind, uint32_t old_size, uint32_t old_seed,
+                  uint32_t new_size, uint32_t new_seed, int kept) {
+    memcpy(g_flash, g_snapshot, sizeof(g_flash));
+    reboot();
+    g_app = "org.example.alpha";
+    (void)prg32_save_exists(1);   /* mount before counting */
+    g_ops = 0;
+    int rc = kind == OP_WRITE ? write_pattern(1, new_size, new_seed) : prg32_save_delete(1);
+    long total = g_ops;
+    out("> %s: uncut -> %d, %ld flash operations", name, rc, total);
+
+    long old_count = 0, new_count = 0, bad = 0, write_after = 0;
+    for (long cut = 0; cut < total; ++cut) {
+        memcpy(g_flash, g_snapshot, sizeof(g_flash));
+        reboot();
+        g_app = "org.example.alpha";
+        (void)prg32_save_exists(1);
+        g_budget = cut;
+        g_ops = 0;
+        if (kind == OP_WRITE) {
+            (void)write_pattern(1, new_size, new_seed);
+        } else {
+            (void)prg32_save_delete(1);
+        }
+        reboot();
+        g_app = "org.example.alpha";
+        int is_new = kind == OP_WRITE ? reads_pattern(1, new_size, new_seed)
+                                      : prg32_save_exists(1) == 0;
+        int is_old = (old_size == 0 && old_seed == 0) ? prg32_save_exists(1) == 0
+                                                     : reads_pattern(1, old_size, old_seed);
+        if (is_new) {
+            new_count++;
+        } else if (is_old) {
+            old_count++;
+        } else {
+            bad++;
+            out("  cut %ld: slot 1 is neither old nor new", cut);
+        }
+        if (kept && !kept_saves_intact()) {
+            bad++;
+            out("  cut %ld: a kept save changed", cut);
+        }
+        g_app = "org.example.alpha";
+        if (write_pattern(3, 32, 9) == 0 && reads_pattern(3, 32, 9)) {
+            write_after++;
+        } else {
+            out("  cut %ld: no write possible afterwards", cut);
+        }
+    }
+    out("  cuts %ld: old %ld, new %ld, wrong %ld, writes afterwards ok %ld",
+        total, old_count, new_count, bad, write_after);
+}
+
+static void scenario_power_loss(void) {
+    heading("power loss: first use of an empty partition");
+    fresh_flash();
+    memcpy(g_snapshot, g_flash, sizeof(g_flash));
+    /* Count from the very first call: the sweep's mount would format first. */
+    g_app = "org.example.alpha";
+    g_ops = 0;
+    int rc = write_pattern(1, 100, 5);
+    long total = g_ops;
+    out("> format and write: uncut -> %d, %ld flash operations", rc, total);
+    long ok = 0;
+    for (long cut = 0; cut < total; ++cut) {
+        memcpy(g_flash, g_snapshot, sizeof(g_flash));
+        reboot();
+        g_budget = cut;
+        (void)write_pattern(1, 100, 5);
+        reboot();
+        int state_ok = reads_pattern(1, 100, 5) || prg32_save_exists(1) == 0;
+        int later = write_pattern(2, 16, 6) == 0 && reads_pattern(2, 16, 6);
+        ok += state_ok && later;
+        if (!(state_ok && later)) {
+            out("  cut %ld: state %d, write afterwards %d", cut, state_ok, later);
+        }
+    }
+    out("  cuts %ld: recovered %ld", total, ok);
+
+    heading("power loss: overwrite");
+    fresh_flash();
+    write_kept();
+    g_app = "org.example.alpha";
+    write_pattern(1, 100, 10);
+    memcpy(g_snapshot, g_flash, sizeof(g_flash));
+    sweep("overwrite 100 -> 600 bytes", OP_WRITE, 100, 10, 600, 11, 1);
+
+    heading("power loss: delete");
+    sweep("delete", OP_DELETE, 100, 10, 0, 0, 1);
+
+    heading("power loss: overwrite that compacts the bank");
+    fresh_flash();
+    write_kept();
+    g_app = "org.example.alpha";
+    write_pattern(1, 100, 10);
+    /* Fill the bank with old versions of slot 4 until a 2 KiB write no longer fits. */
+    uint32_t seed = 0;
+    while (g_bank_size - g_end >= stored_size(PRG32_SAVE_MAX_SIZE) + stored_size(2048)) {
+        write_pattern(4, PRG32_SAVE_MAX_SIZE, 200 + seed++);
+    }
+    while (g_bank_size - g_end >= stored_size(2048)) {
+        write_pattern(4, 64, 300 + seed++);
+    }
+    state();
+    memcpy(g_snapshot, g_flash, sizeof(g_flash));
+    sweep("overwrite 100 -> 2048 bytes with compaction", OP_WRITE, 100, 10, 2048, 12, 1);
+    out("  NOR misuse (writes over unerased bytes): %ld", g_unerased_writes);
+}
+
+int main(int argc, char **argv) {
+    if (argc != 2) {
+        fprintf(stderr, "usage: %s <out_dir>\n", argv[0]);
+        return 2;
+    }
+    g_out_dir = argv[1];
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/save_store.txt", argv[1]);
+    g_out = fopen(path, "w");
+    if (!g_out) {
+        perror(path);
+        return 1;
+    }
+    prg32_save_init();
+    out("# Golden save trace (tests/golden/harness_save.c)");
+    out("# Partition \"saves\": 512 KiB, 4 KiB sectors, two banks of 256 KiB.");
+    scenario_unavailable();
+    scenario_basics();
+    scenario_quota_and_full();
+    scenario_compaction();
+    scenario_damage();
+    scenario_power_loss();
+    fclose(g_out);
+    return 0;
+}

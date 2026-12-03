@@ -19,6 +19,7 @@ sketches through the same cartridge workflow students use for games.
 | Wi-Fi setup | - | `wifi_setup/c/demo.c` | `wifi_setup_c` | setup mode and AP/STA choice |
 | Audio synth | - | `audio_synth/c/demo.c` | `audio_synth_c` | SID-like oscillators, ADSR, filtering, tracker playback, and stereo pan |
 | Random number | `random_number/demo.S` | `random_number/c/demo.c` | `random_number` / `_c` | inclusive bounded random numbers and button edge detection |
+| Save data | - | `save_data/c/demo.c` | `save_data_c` | saves that survive a power cycle (ABI 1.9) |
 
 Each demo exports:
 

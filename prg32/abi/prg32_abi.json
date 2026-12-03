@@ -1,8 +1,8 @@
 {
   "name": "prg32-cart-abi",
   "major": 1,
-  "minor": 8,
-  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925"],
+  "minor": 9,
+  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23"],
   "functions": [
     {
       "name": "prg32_ticks_ms",
@@ -1011,6 +1011,55 @@
       "args": [],
       "feature": "core",
       "notes": "Return 1 when an analog stick is sampled, 0 when axis values come from digital directions."
+    },
+    {
+      "name": "prg32_save_write",
+      "return": "int",
+      "args": ["uint32_t", "uint32_t", "const void *", "uint32_t"],
+      "feature": "saves",
+      "notes": "Store size bytes (0 to 16384) as save slot 0..8 of the running application with the cartridge's schema number; return 0 once committed, or a negative PRG32_SAVE_ERR_* value and the previous save is kept."
+    },
+    {
+      "name": "prg32_save_read",
+      "return": "int",
+      "args": ["uint32_t", "void *", "uint32_t"],
+      "feature": "saves",
+      "notes": "Copy save slot 0..8 into the buffer; return the byte count, or a negative PRG32_SAVE_ERR_* value (TOO_SMALL copies nothing)."
+    },
+    {
+      "name": "prg32_save_exists",
+      "return": "int",
+      "args": ["uint32_t"],
+      "feature": "saves",
+      "notes": "Return 1 when save slot 0..8 holds a save of the running application, 0 when not, or a negative PRG32_SAVE_ERR_* value."
+    },
+    {
+      "name": "prg32_save_size",
+      "return": "int",
+      "args": ["uint32_t"],
+      "feature": "saves",
+      "notes": "Return the byte count of save slot 0..8, or a negative PRG32_SAVE_ERR_* value (NOT_FOUND when empty)."
+    },
+    {
+      "name": "prg32_save_delete",
+      "return": "int",
+      "args": ["uint32_t"],
+      "feature": "saves",
+      "notes": "Delete save slot 0..8 of the running application; return 0, also when it was empty, or a negative PRG32_SAVE_ERR_* value."
+    },
+    {
+      "name": "prg32_save_info",
+      "return": "int",
+      "args": ["uint32_t", "prg32_save_info_t *"],
+      "feature": "saves",
+      "notes": "Fill size, schema, sequence, and timestamp of save slot 0..8; return 0 or a negative PRG32_SAVE_ERR_* value."
+    },
+    {
+      "name": "prg32_save_caps",
+      "return": "int",
+      "args": ["prg32_save_caps_t *"],
+      "feature": "saves",
+      "notes": "Fill the slot count, largest save, the application's quota and use, and the free space; return 0 or a negative PRG32_SAVE_ERR_* value."
     }
   ]
 }

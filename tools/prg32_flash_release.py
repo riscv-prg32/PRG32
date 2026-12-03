@@ -14,8 +14,8 @@ Typical use, with the board on its connector labelled USB:
     python3 prg32_flash_release.py --release v1.8.0 --profile breadboard1
 
 Only the bootloader, the partition table, and the application are written.
-Wi-Fi settings, joystick calibration, the eight cartridge slots, and scores
-are kept, unless --erase-all is given.
+Wi-Fi settings, joystick calibration, the eight cartridge slots, scores, and
+cartridge saves are kept, unless --erase-all is given.
 
 Release format: docs/usage/firmware_releases.md (prg32-firmware-release-1.0).
 """
@@ -318,7 +318,7 @@ def ask_choice(label: str, count: int) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Download a PRG32 firmware release from GitHub and flash it on an ESP32-C6.",
-        epilog="Wi-Fi settings, calibration, cartridges, and scores are kept unless --erase-all is given.",
+        epilog="Wi-Fi settings, calibration, cartridges, scores, and saves are kept unless --erase-all is given.",
     )
     parser.add_argument("--list", action="store_true", help="list the firmware releases and their profiles, then stop")
     parser.add_argument("--release", help="release tag to flash, or 'latest' (default: ask, or the newest)")
@@ -330,7 +330,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--prereleases", action="store_true", help="also offer pre-releases")
     parser.add_argument("--cache-dir", default=str(DEFAULT_CACHE_DIR), help="where downloads are kept")
     parser.add_argument("--erase-all", action="store_true",
-                        help="erase the whole flash first: deletes Wi-Fi settings, ALL cartridges, and scores")
+                        help="erase the whole flash first: deletes Wi-Fi settings, ALL cartridges, scores, and saves")
     parser.add_argument("--download-only", action="store_true", help="download and verify, do not flash")
     parser.add_argument("--dry-run", action="store_true", help="print the esptool commands instead of running them")
     parser.add_argument("-y", "--yes", action="store_true", help="answer yes to every question")
@@ -381,7 +381,7 @@ def run(args: argparse.Namespace) -> int:
 
     commands = []
     if args.erase_all:
-        print("\n--erase-all deletes Wi-Fi settings, joystick calibration, ALL eight cartridges, and scores.")
+        print("\n--erase-all deletes Wi-Fi settings, joystick calibration, ALL eight cartridges, scores, and saves.")
         if not args.yes and not ask_yes_no("Erase the whole flash?", default=False):
             return 1
         commands.append(erase_command(python, port, args.baud, manifest["chip"]))

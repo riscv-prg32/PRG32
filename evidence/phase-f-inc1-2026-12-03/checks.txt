@@ -1,0 +1,85 @@
+# Phase F increment 1: save ABI 1.9 (2026-12-03). Base commit c9f31bd on development-c6; ESP-IDF v5.4;
+# macOS 26.6.2 arm64.
+# Request: "Commit and proceed to the next phase"; the user chose Phase F (save ABI) and approved the design in
+# docs/software/save_abi.md before any ABI entry was appended.
+#
+# Command                                                              exit  result
+python3 -m prg32 abi gen && python3 -m prg32 abi check                  0   ABI 1.9: 151 entries, hash 0x37657de4; 0x71b93e23 (1.8)
+                                                                            added to compatible_hashes; prg32_abi.json diff is the
+                                                                            7 appended entries, minor 8 -> 9, and the hash list
+tests: test_prg32, test_prg32_abi_gen, test_abi_freeze                  0   after three updates: the 1.8 prefix hashes as recorded;
+                                                                            the axis test no longer pins minor 8; the freeze test
+                                                                            expects the ABI table to grow 4 bytes per appended entry
+                                                                            (frozen abi_1.8.json not edited)
+python3 tests/golden/golden.py (before --update)                        1   save_store.txt and save_container.bin new;
+                                                                            cart_storage.txt differs; the other 30 vectors match
+diff <recorded cart_storage.txt> <new>                                  1   reviewed: the ABI hash in one error text and in the
+                                                                            slot digests of images carrying it; the new section
+                                                                            "application identity for saves" at the end
+python3 tests/golden/golden.py --update                                 0   33 vectors
+python3 tests/golden/golden.py                                          0   33 vectors, 0 mismatches
+python3 -m unittest test_prg32_save (tests/)                            0   7 tests: the Python writer gives the firmware's
+                                                                            container byte for byte (save_container.bin hash);
+                                                                            identity answers equal the firmware scanner's
+#
+# Golden save trace (tests/golden/expected/save_store.txt), power-cut sweeps, every cut followed by a reboot:
+#   first format and write   69 cuts: 69 recovered (no save or the new one), later writes work
+#   overwrite 100 -> 600 B     5 cuts: old 5, new 0, wrong 0, later writes ok 5
+#   delete                     2 cuts: old 2, new 0, wrong 0, later writes ok 2
+#   compacting overwrite      93 cuts: old 93, new 0, wrong 0, later writes ok 93
+#   writes over unerased bytes (NOR misuse): 0
+# Found and fixed while recording: a write refused for lack of room compacted the bank anyway (one 256 KiB erase
+# per refused write; generation 10 in the 64-save section). It is now refused before erasing (generation 2).
+#
+python3 -m prg32.qemu.smoke_test                                        0   ESP32-C3 machine, full build: qemu_smoke_esp32c3.txt;
+                                                                            HELLO heap_free 72,332 (largest 53,248), was 74,364
+PRG32_QEMU=<qemu> python3 -m prg32.qemu.smoke_test --chip esp32c6       0   ESP32-C6 machine, full build: qemu_smoke_esp32c6.txt;
+                                                                            heap_free 214,368, was 216,416
+python3 -m prg32 cartridge build examples/features/save_data/c/demo.c   0   SaveDataC, --portable --required-feature saves,
+  --name SaveDataC --entry-prefix save_data_c                               code 3676 bytes
+PRG32_QEMU=<qemu> python3 save_e2e.py esp32c3 save_data_c.prg32 ...     0   two QEMU runs, A pressed twice in the first:
+                                                                            save_data_esp32c3_run1.png STARTS 3 COINS 4,
+                                                                            run2.png STARTS 4 COINS 4 (a first attempt with the
+                                                                            prebuilt QEMU, which took no screendump, ran it twice
+                                                                            before); FREE BYTES 261880 = 262112 - 2 x 116
+PRG32_QEMU=<qemu> python3 save_e2e.py esp32c6 save_data_c.prg32 ...     0   fresh flash from the smoke build: run1 STARTS 1 COINS 2,
+                                                                            run2 STARTS 2 COINS 2
+python3 -m prg32 esp32c6 build -p breadboard1                           0   full build (profiles/partitions_prg32.csv changed),
+                                                                            no warnings
+riscv32-esp-elf-nm build-esp32c6/PRG32.elf | grep prg32_cart_exec       0   408023a0 (unchanged legacy address)
+gen_esp32part.py build-esp32c6/partition_table/partition-table.bin      0   saves,data,80,0x330000,512K (ends 0x3b0000 of 4 MB)
+esp_idf_size, before (c9f31bd) and after:
+  text 1235891 data 406941 bss 1154897 -> text 1243189 data 407477 bss 1156801; PRG32.bin 1630304 -> 1638128
+  D/IRAM 319254 -> 321150 (+1,896: index 1,536, copy buffer 256, identity 64, state); flash 1417230 -> 1425064
+  (size_esp32c6_breadboard1.txt). QEMU ESP32-C3 D/IRAM free 42766 -> 40870 (size_qemu_esp32c3.txt)
+git checkout -- dependencies.lock                                       0   restored after the builds
+git diff --check                                                        0
+python3 -m compileall -q prg32 tests tools                              0
+python3 -m prg32 doctor                                                 0
+python3 -m prg32 test --unit-only                                       1   241 tests, 1 failure: the Construction Kit parity test,
+                                                                            the same pre-existing failure as ../qemu-c6-2026-12-03
+python3 -m prg32 abi check                                              0
+cartridges/devicedemo/tests/check_source.sh                             0
+cartridges/bachdemo/scripts/test.sh                                     0
+cartridges/poing/tests/run.sh                                           0
+cartridges/poingwall/tests/run.sh                                       0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules             0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                   0
+#
+# python3 -m prg32 test was not run as a whole: its unit step stops on the parity failure before the smoke step,
+# so the smoke tests ran on their own (above).
+#
+# Firmware and cartridge SHA-256 (machine-dependent):
+# c97f06006c875af946f1640f99d2eaeb9aed7553bbfe28297890ba8ea62467de  build-qemu/PRG32.bin
+# 6db0975520d75dbadf91b99eeb6e9e77e5f81c9c6b36941d95649557c0895ccc  build-qemu-esp32c6/PRG32.bin
+# daf853b93b76431981d3a487d485454d43a52cb205c52ac95becef198f8b04db  build-esp32c6/PRG32.bin
+# 02aee3d1388126837f4265baec3e9f8c76abebedfaeb680b677fa9fc431259e1  save_data_c.prg32
+#
+# Cartridge slots and saves: none on a board (no board flashed). QEMU flash images only, in build-qemu/ and
+# build-qemu-esp32c6/qemu_flash.bin: cart0 (pong, smoke tests), cart1 (SaveDataC), and the saves partition
+# (two saves of application name:SaveDataC).
+#
+# NOT RUN: ESP32-C6 hardware (saves on real flash, a power cut on a board, compaction time and its effect on
+# audio); breadboard2 and pcb1 builds; save export and import (increment 2); PRG32-QT and PRG32-iOS saves;
+# Construction Kit and SDK save helpers (companion repositories, not edited here).
+# BLOCKED: ESP32-P4 (no P4 build, docs/roadmap/README.md).
