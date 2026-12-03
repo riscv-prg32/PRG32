@@ -12,6 +12,7 @@ file is committed by hand with the change it supports.
 | [`phase-a-inc2-2026-12-02/`](phase-a-inc2-2026-12-02/) | Phase A increment 2: commands and exit codes, both QEMU smoke runs, firmware sizes, measured display backend differences |
 | [`phase-a-inc3-2026-12-02/`](phase-a-inc3-2026-12-02/) | Phase A increment 3: commands and exit codes, QEMU smoke, A/B firmware sizes for the input extraction, the ESP32-C6 firmware on QEMU `esp32c6` |
 | [`qemu-c6-2026-12-03/`](qemu-c6-2026-12-03/) | QEMU's ESP32-C6 machine: the QEMU patch, both smoke runs, screenshots, the board build unchanged symbol for symbol, the `dependencies.lock` note, and what a QEMU ESP32-P4 build would need |
+| [`phase-a-inc4-2026-12-03/`](phase-a-inc4-2026-12-03/) | Phase A increment 4 (storage HAL): commands and exit codes, the storage trace recorded before the refactor, both QEMU smoke runs, board sizes and the symbol diff |
 | [`traceability.md`](traceability.md) | Requirement status (PASS/FAIL/BLOCKED/NOT RUN) and the inventory of existing functionality to preserve |
 | [`docs-matrix.md`](docs-matrix.md) | Every documentation file reviewed, what changed, and why unchanged files stayed |
 

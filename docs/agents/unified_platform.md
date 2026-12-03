@@ -27,7 +27,10 @@ PRG32-iOS). Current status is in the [roadmap](../roadmap/README.md).
   (`python3 tests/golden/golden.py`, `tests/test_abi_freeze.py`). Never run
   `golden.py --update` to make a refactoring pass.
 - Target-specific operations go in the
-  [platform primitives](../software/platform_port.md) (`prg32_port.c`).
+  [platform primitives](../software/platform_port.md) (`prg32_port.c`);
+  flash and settings access goes through the
+  [storage primitives](../software/platform_port.md#storage-prg32_storage)
+  (`prg32_storage.c`), not `esp_partition` or NVS in common code.
 - Protocol changes follow the
   [device protocol rules](device_protocol_consistency.md); Store architecture
   strings follow the [Store rules](cartridge_store_consistency.md).

@@ -18,6 +18,7 @@ with `tests/golden/vectors.json`.
 | `harness_gfx.c` | `prg32_sprite.c`, `prg32_tile.c` | 320x200 RGB565 frames: tile grid, dual playfield with scroll, parallax, and camera, every sprite path with clipping |
 | `harness_display.c` | each display backend (`prg32_display_qemu_rgb.c`, `prg32_display_ili9341.c`) with `prg32_gfx_common.c`, `prg32_sprite.c`, `prg32_tile.c` | Whole 320x240 panel read back after `prg32_gfx_present()` for five scenes per backend: RGB565 primitives and text with clipping, indexed drawing with palette edits, status bands, a fullscreen request, sprites and tiles through the backend's own paths; plus the default palette as text in `tests/golden/expected/` |
 | `harness_controller.c` | `prg32_controller.c`, `prg32_input.c`, `prg32_input_common.c`, `prg32_joystick_analog.c`, `prg32_joystick_digital.c`, `prg32_diag.c`, and the real `main/prg32_config.h`, once per pin profile (QEMU, `breadboard1`, `breadboard2`, `pcb1`) | Text trace: the GPIO-to-button map, sources combined, the restart hotkey, the remote key hold rule (including the clock wrap), the axis and player calls; for the analog stick also sweeps, dead zone, hysteresis, a failed conversion, the rest position measured at boot or held, and saved, invalid, and partial calibrations |
+| `harness_cart.c` | `prg32_cart.c`, `prg32_storage.c` | Text trace of the cartridge runtime over RAM-backed flash (eight 128 KiB slots, 4 KiB sectors, NOR rules: erase to `0xff`, writes only clear bits) and in-memory NVS: every result and error text of store, stream, select, default slot, install, erase, slot info, and unload; every flash, NVS, audio, and runtime hook call they make; validation of 17 damaged images; injected faults (a missing `cart7`, failing erase, write, and map, a full NVS); a damaged metadata trailer; and a digest of each slot at the end. Kept in `tests/golden/expected/` |
 | `harness_input.c` | `prg32_qemu_input.c` | Button mask every 10 ms for a key trace (WASD, HJKL/ZXCV, Q/E, Enter, Space, ANSI and SS3 arrows, lone ESC, unmapped bytes) starting just below the 32-bit clock wrap; kept as text in `tests/golden/expected/` |
 | `tools/prg32audio_pack.py` | — | The `AUD0` blocks packed from `cartridges/bachdemo/assets/audio.json` and `cartridges/blackjack/audio.json` |
 
@@ -33,6 +34,10 @@ profile's `sdkconfig.h` input settings as the firmware build does, from the
 Kconfig defaults and the profile's defaults files
 (`profiles/sdkconfig.defaults`, then `.esp32c6` and `sdkconfig.pins.<profile>`,
 or `.qemu`). The untracked `sdkconfig.defaults.local` is left out.
+`harness_cart.c` builds `prg32_cart.c` with its execution window's ESP-IDF
+linker section turned into a plain alignment (a macOS host rejects the
+section name), and leaves the header's `load_addr` out of the slot digests,
+because a legacy image stores the host address of the window there.
 
 ```bash
 python3 tests/golden/golden.py            # compare; exit 1 on a mismatch
@@ -53,6 +58,11 @@ regression.
 - The drivers under the input path: GPIO levels, ADC conversions, and NVS
   are scripted by the controller harness, and the QEMU keyboard by the key
   trace.
+- Running cartridge code: the storage trace loads cartridges but never calls
+  their entry points (they are RISC-V code at host addresses), so it covers
+  only the calls that refuse to run, and not a cartridge switching slots.
+- NVS users other than the cartridge runtime, and the real flash driver
+  (timing, wear, power loss).
 - ESP32-C6 audio timing: its audio task steps the tracker by elapsed
   wall-clock milliseconds, not by 20 ms buffers (see the roadmap findings).
 

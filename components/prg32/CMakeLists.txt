@@ -66,6 +66,7 @@ idf_component_register(
         "prg32_setup_multiplayer.c"
         "prg32_setup_store.c"
         "prg32_splash.c"
+        "prg32_storage.c"
         "prg32_store.c"
         "prg32_system.c"
         "prg32_tile.c"

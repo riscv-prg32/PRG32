@@ -1,6 +1,7 @@
 #include "prg32.h"
 #include "prg32_config.h"
 #include "prg32_port.h"
+#include "prg32_storage.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdarg.h>
@@ -8,12 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "esp_attr.h"
-#include "esp_err.h"
 #include "esp_log.h"
-#include "nvs.h"
-#include "nvs_flash.h"
 #include "esp_heap_caps.h"
-#include "esp_partition.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -40,6 +37,9 @@ static const char *TAG = "prg32_cart";
 
 uint8_t prg32_cart_exec[PRG32_CART_RAM_SIZE] __attribute__((section(".iram1.data"))) __attribute__((aligned(16)));
 
+/* Slot names shown to users and in errors. The flash behind each slot is
+ * reached through prg32_storage.h; on ESP32-C6 and QEMU the partitions carry
+ * the same names (prg32_storage.c). */
 static const char *const g_cart_labels[PRG32_CART_SLOT_COUNT] = {
     "cart0",
     "cart1",
@@ -50,18 +50,6 @@ static const char *const g_cart_labels[PRG32_CART_SLOT_COUNT] = {
     "cart6",
     "cart7",
 };
-static const uint8_t g_cart_subtypes[PRG32_CART_SLOT_COUNT] = {
-    0x40,
-    0x41,
-    0x42,
-    0x43,
-    0x44,
-    0x45,
-    0x46,
-    0x47,
-};
-
-static const esp_partition_t *g_cart_partitions[PRG32_CART_SLOT_COUNT];
 static SemaphoreHandle_t g_cart_lock;
 static prg32_cart_header_t g_header;
 static uint32_t g_import_model;
@@ -88,19 +76,9 @@ static uint32_t g_init_generation;
 /* A stored cartridge is read through a flash memory mapping instead of a heap
  * copy. The mapping stays open while the cartridge is loaded because the
  * AUDIO block's samples and tracker events are played directly from it. */
-static esp_partition_mmap_handle_t g_image_map;
+static prg32_storage_map_t g_image_map;
 static bool g_image_mapped;
 static uint8_t g_image_map_slot;
-
-static esp_err_t cart_nvs_init(void) {
-    esp_err_t err = nvs_flash_init();
-    if (err == ESP_ERR_NVS_NO_FREE_PAGES ||
-        err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        ESP_ERROR_CHECK(nvs_flash_erase());
-        err = nvs_flash_init();
-    }
-    return err;
-}
 
 static void set_error(const char *msg) {
     if (!msg) {
@@ -185,23 +163,6 @@ static const char *slot_name(uint8_t slot) {
     return g_cart_labels[slot];
 }
 
-static const esp_partition_t *cart_partition_by_slot(uint8_t slot) {
-    if (slot >= PRG32_CART_SLOT_COUNT) {
-        return NULL;
-    }
-    if (!g_cart_partitions[slot]) {
-        g_cart_partitions[slot] = esp_partition_find_first(
-            ESP_PARTITION_TYPE_DATA,
-            (esp_partition_subtype_t)g_cart_subtypes[slot],
-            g_cart_labels[slot]);
-    }
-    return g_cart_partitions[slot];
-}
-
-static const esp_partition_t *cart_partition(void) {
-    return cart_partition_by_slot(g_current_slot);
-}
-
 /* Called with the cartridge lock held before a slot is erased or rewritten.
  * The audio assets of a cartridge loaded from that slot point into its flash
  * mapping, so they are cleared before the flash under them changes. */
@@ -212,23 +173,24 @@ static void release_image_map_for_slot(uint8_t slot) {
     prg32_audio_stop_all();
     prg32_audio_clear_assets();
     g_audio_size = 0;
-    esp_partition_munmap(g_image_map);
+    prg32_storage_unmap(g_image_map);
     g_image_mapped = false;
 }
 
-static int read_metadata_trailer_size(const esp_partition_t *part,
+static int read_metadata_trailer_size(uint8_t slot,
+                                      size_t slot_size,
                                       size_t offset,
                                       uint32_t *trailer_size) {
-    if (!part || !trailer_size) {
+    if (slot_size == 0 || !trailer_size) {
         return -1;
     }
     *trailer_size = 0;
-    if (offset + sizeof(prg32_cart_meta_header_t) > part->size) {
+    if (offset + sizeof(prg32_cart_meta_header_t) > slot_size) {
         return 0;
     }
 
     prg32_cart_meta_header_t header;
-    if (esp_partition_read(part, offset, &header, sizeof(header)) != ESP_OK) {
+    if (prg32_storage_slot_read(slot, offset, &header, sizeof(header)) != 0) {
         return -1;
     }
     if (memcmp(header.magic,
@@ -238,7 +200,7 @@ static int read_metadata_trailer_size(const esp_partition_t *part,
     }
     if (header.version != PRG32_CART_META_VERSION ||
         header.trailer_size < sizeof(header) ||
-        offset + header.trailer_size > part->size) {
+        offset + header.trailer_size > slot_size) {
         return -1;
     }
 
@@ -246,7 +208,7 @@ static int read_metadata_trailer_size(const esp_partition_t *part,
     for (uint16_t i = 0; i < header.entry_count; ++i) {
         prg32_cart_meta_tlv_header_t tlv;
         if (pos + sizeof(tlv) > header.trailer_size ||
-            esp_partition_read(part, offset + pos, &tlv, sizeof(tlv)) != ESP_OK) {
+            prg32_storage_slot_read(slot, offset + pos, &tlv, sizeof(tlv)) != 0) {
             return -1;
         }
         pos += sizeof(tlv);
@@ -266,16 +228,16 @@ static int read_stored_header(uint8_t slot,
                               prg32_cart_header_t *header,
                               size_t *image_size,
                               uint32_t *audio_size) {
-    const esp_partition_t *part = cart_partition_by_slot(slot);
-    if (!part || !header) {
+    size_t slot_size = prg32_storage_slot_size(slot);
+    if (slot_size == 0 || !header) {
         return -1;
     }
-    esp_err_t err = esp_partition_read(part, 0, header, sizeof(*header));
-    if (err != ESP_OK ||
+    int err = prg32_storage_slot_read(slot, 0, header, sizeof(*header));
+    if (err != 0 ||
         memcmp(header->magic, PRG32_CART_MAGIC, sizeof(header->magic)) != 0 ||
         header->header_size < PRG32_CART_HEADER_MIN_SIZE ||
         header->code_size == 0 ||
-        (size_t)header->header_size + header->code_size > part->size) {
+        (size_t)header->header_size + header->code_size > slot_size) {
         return -1;
     }
 
@@ -283,18 +245,18 @@ static int read_stored_header(uint8_t slot,
     uint32_t audio = 0;
     if ((header->flags & PRG32_CART_FLAG_AUDIO_BLOCK) != 0u) {
         prg32_audio_block_header_t block;
-        if (total + sizeof(block) > part->size ||
-            esp_partition_read(part, total, &block, sizeof(block)) != ESP_OK ||
+        if (total + sizeof(block) > slot_size ||
+            prg32_storage_slot_read(slot, total, &block, sizeof(block)) != 0 ||
             memcmp(block.magic, PRG32_AUDIO_BLOCK_MAGIC, 4) != 0 ||
             block.block_size < sizeof(block) ||
-            total + block.block_size > part->size) {
+            total + block.block_size > slot_size) {
             return -1;
         }
         audio = block.block_size;
         total += block.block_size;
     }
     uint32_t metadata_size = 0;
-    int meta = read_metadata_trailer_size(part, total, &metadata_size);
+    int meta = read_metadata_trailer_size(slot, slot_size, total, &metadata_size);
     if (meta < 0) {
         return -1;
     }
@@ -493,7 +455,7 @@ void prg32_cart_init(void) {
     }
     bool any_partition = false;
     for (uint8_t slot = 0; slot < PRG32_CART_SLOT_COUNT; ++slot) {
-        if (cart_partition_by_slot(slot)) {
+        if (prg32_storage_slot_size(slot) > 0) {
             any_partition = true;
         }
     }
@@ -543,8 +505,7 @@ void prg32_cart_unload(void) {
 }
 
 int prg32_cart_load_stored(void) {
-    const esp_partition_t *part = cart_partition();
-    if (!part) {
+    if (prg32_storage_slot_size(g_current_slot) == 0) {
         set_errorf("%s partition not found", slot_name(g_current_slot));
         return -1;
     }
@@ -569,16 +530,15 @@ int prg32_cart_load_stored(void) {
      * is copied once, from flash straight into prg32_cart_exec, so loading a
      * cartridge as large as the execution window needs no extra heap. */
     const void *image = NULL;
-    esp_partition_mmap_handle_t map;
-    esp_err_t err = esp_partition_mmap(part, 0, load_size,
-                                       ESP_PARTITION_MMAP_DATA, &image, &map);
-    if (err != ESP_OK) {
-        set_errorf("failed to map stored cartridge: %s", esp_err_to_name(err));
+    prg32_storage_map_t map;
+    int err = prg32_storage_slot_map(g_current_slot, 0, load_size, &image, &map);
+    if (err != 0) {
+        set_errorf("failed to map stored cartridge: %s", prg32_storage_err_name(err));
         return -1;
     }
 
     if (lock_cart_for_takeover() != 0) {
-        esp_partition_munmap(map);
+        prg32_storage_unmap(map);
         set_error("failed to lock cartridge runtime");
         return -1;
     }
@@ -587,14 +547,14 @@ int prg32_cart_load_stored(void) {
         g_stored = true;
         /* The new cartridge's audio now references the new mapping only. */
         if (g_image_mapped) {
-            esp_partition_munmap(g_image_map);
+            prg32_storage_unmap(g_image_map);
         }
         g_image_map = map;
         g_image_map_slot = g_current_slot;
         g_image_mapped = true;
     } else {
         /* Audio that is still playing may reference the previous mapping. */
-        esp_partition_munmap(map);
+        prg32_storage_unmap(map);
     }
     unlock_cart();
     return rc;
@@ -612,7 +572,7 @@ int prg32_cart_install(const void *image, size_t image_size, int persist) {
     int rc = load_image_locked(image, image_size);
     if (rc == 0 && g_image_mapped) {
         /* The installed cartridge's audio references the caller's image. */
-        esp_partition_munmap(g_image_map);
+        prg32_storage_unmap(g_image_map);
         g_image_mapped = false;
     }
     unlock_cart();
@@ -622,21 +582,21 @@ int prg32_cart_install(const void *image, size_t image_size, int persist) {
 
     if (persist) {
         g_stored = false;
-        const esp_partition_t *part = cart_partition();
-        if (!part) {
+        size_t slot_size = prg32_storage_slot_size(g_current_slot);
+        if (slot_size == 0) {
             set_errorf("%s partition not found", slot_name(g_current_slot));
             return -1;
         }
-        if (image_size > part->size) {
+        if (image_size > slot_size) {
             set_errorf("cartridge is larger than %s partition",
                        slot_name(g_current_slot));
             return -1;
         }
-        esp_err_t err = esp_partition_erase_range(part, 0, part->size);
-        if (err == ESP_OK) {
-            err = esp_partition_write(part, 0, image, image_size);
+        int err = prg32_storage_slot_erase(g_current_slot, 0, slot_size);
+        if (err == 0) {
+            err = prg32_storage_slot_write(g_current_slot, 0, image, image_size);
         }
-        if (err != ESP_OK) {
+        if (err != 0) {
             set_error("failed to persist cartridge");
             return -1;
         }
@@ -686,12 +646,12 @@ int prg32_cart_store_slot(uint8_t slot, const void *image, size_t image_size) {
         return -1;
     }
 
-    const esp_partition_t *part = cart_partition_by_slot(slot);
-    if (!part) {
+    size_t slot_size = prg32_storage_slot_size(slot);
+    if (slot_size == 0) {
         set_errorf("%s partition not found", slot_name(slot));
         return -1;
     }
-    if (image_size > part->size) {
+    if (image_size > slot_size) {
         set_errorf("cartridge is larger than %s partition", slot_name(slot));
         return -1;
     }
@@ -704,19 +664,19 @@ int prg32_cart_store_slot(uint8_t slot, const void *image, size_t image_size) {
     ESP_LOGI(TAG,
              "cart store: erase %s size=%lu",
              slot_name(slot),
-             (unsigned long)part->size);
-    esp_err_t err = esp_partition_erase_range(part, 0, part->size);
-    if (err == ESP_OK) {
+             (unsigned long)slot_size);
+    int err = prg32_storage_slot_erase(slot, 0, slot_size);
+    if (err == 0) {
         ESP_LOGI(TAG,
                  "cart store: write %lu bytes to %s",
                  (unsigned long)image_size,
                  slot_name(slot));
-        err = esp_partition_write(part, 0, image, image_size);
+        err = prg32_storage_slot_write(slot, 0, image, image_size);
     }
     unlock_cart();
 
-    if (err != ESP_OK) {
-        set_errorf("failed to persist cartridge: %s", esp_err_to_name(err));
+    if (err != 0) {
+        set_errorf("failed to persist cartridge: %s", prg32_storage_err_name(err));
         return -1;
     }
 
@@ -736,8 +696,8 @@ int prg32_cart_erase_slot(uint8_t slot) {
         set_error("invalid cartridge slot");
         return -1;
     }
-    const esp_partition_t *part = cart_partition_by_slot(slot);
-    if (!part) {
+    size_t slot_size = prg32_storage_slot_size(slot);
+    if (slot_size == 0) {
         set_errorf("%s partition not found", slot_name(slot));
         return -1;
     }
@@ -746,13 +706,13 @@ int prg32_cart_erase_slot(uint8_t slot) {
         return -1;
     }
     release_image_map_for_slot(slot);
-    esp_err_t err = esp_partition_erase_range(part, 0, part->size);
-    if (err == ESP_OK && g_current_slot == slot) {
+    int err = prg32_storage_slot_erase(slot, 0, slot_size);
+    if (err == 0 && g_current_slot == slot) {
         g_stored = false;
     }
     unlock_cart();
-    if (err != ESP_OK) {
-        set_errorf("failed to erase cartridge slot: %s", esp_err_to_name(err));
+    if (err != 0) {
+        set_errorf("failed to erase cartridge slot: %s", prg32_storage_err_name(err));
         return -1;
     }
     if (prg32_cart_default_slot() == (int)slot) {
@@ -764,8 +724,7 @@ int prg32_cart_erase_slot(uint8_t slot) {
 }
 
 size_t prg32_cart_slot_size(uint8_t slot) {
-    const esp_partition_t *part = cart_partition_by_slot(slot);
-    return part ? part->size : 0;
+    return prg32_storage_slot_size(slot);
 }
 
 int prg32_cart_stream_begin(uint8_t slot, size_t image_size) {
@@ -773,13 +732,13 @@ int prg32_cart_stream_begin(uint8_t slot, size_t image_size) {
         set_error("invalid cartridge slot");
         return -1;
     }
-    const esp_partition_t *part = cart_partition_by_slot(slot);
-    if (!part) {
+    size_t slot_size = prg32_storage_slot_size(slot);
+    if (slot_size == 0) {
         set_errorf("%s partition not found", slot_name(slot));
         return -1;
     }
     if (image_size == 0 || image_size > PRG32_CART_MAX_SIZE ||
-        image_size > part->size) {
+        image_size > slot_size) {
         set_errorf("cartridge is larger than %s partition", slot_name(slot));
         return -1;
     }
@@ -787,20 +746,21 @@ int prg32_cart_stream_begin(uint8_t slot, size_t image_size) {
      * read_stored_header() probes for a metadata trailer at the image end, so
      * that position must read as erased flash rather than an older cartridge.
      * Erasing a whole 128 KiB slot for a small game took several seconds. */
-    size_t sector = part->erase_size ? part->erase_size : 4096u;
+    size_t erase_unit = prg32_storage_slot_erase_unit(slot);
+    size_t sector = erase_unit ? erase_unit : 4096u;
     size_t erase_size = ((image_size + sector - 1u) / sector + 1u) * sector;
-    if (erase_size > part->size) {
-        erase_size = part->size;
+    if (erase_size > slot_size) {
+        erase_size = slot_size;
     }
     if (lock_cart() != 0) {
         set_error("failed to lock cartridge storage");
         return -1;
     }
     release_image_map_for_slot(slot);
-    esp_err_t err = esp_partition_erase_range(part, 0, erase_size);
+    int err = prg32_storage_slot_erase(slot, 0, erase_size);
     unlock_cart();
-    if (err != ESP_OK) {
-        set_errorf("failed to erase cartridge slot: %s", esp_err_to_name(err));
+    if (err != 0) {
+        set_errorf("failed to erase cartridge slot: %s", prg32_storage_err_name(err));
         return -1;
     }
     set_error("ok");
@@ -812,8 +772,8 @@ int prg32_cart_stream_write(uint8_t slot, size_t offset, const void *data, size_
         set_error("invalid cartridge stream write");
         return -1;
     }
-    const esp_partition_t *part = cart_partition_by_slot(slot);
-    if (!part || offset > part->size || len > part->size - offset) {
+    size_t slot_size = prg32_storage_slot_size(slot);
+    if (slot_size == 0 || offset > slot_size || len > slot_size - offset) {
         set_error("cartridge stream write outside slot");
         return -1;
     }
@@ -821,10 +781,10 @@ int prg32_cart_stream_write(uint8_t slot, size_t offset, const void *data, size_
         set_error("failed to lock cartridge storage");
         return -1;
     }
-    esp_err_t err = esp_partition_write(part, offset, data, len);
+    int err = prg32_storage_slot_write(slot, offset, data, len);
     unlock_cart();
-    if (err != ESP_OK) {
-        set_errorf("failed to write cartridge chunk: %s", esp_err_to_name(err));
+    if (err != 0) {
+        set_errorf("failed to write cartridge chunk: %s", prg32_storage_err_name(err));
         return -1;
     }
     set_error("ok");
@@ -845,9 +805,8 @@ int prg32_cart_stream_end(uint8_t slot, size_t image_size) {
     size_t load_size = (size_t)stored_header.header_size +
                        stored_header.code_size + audio_size;
     const void *image = NULL;
-    esp_partition_mmap_handle_t map;
-    if (esp_partition_mmap(cart_partition_by_slot(slot), 0, load_size,
-                           ESP_PARTITION_MMAP_DATA, &image, &map) != ESP_OK) {
+    prg32_storage_map_t map;
+    if (prg32_storage_slot_map(slot, 0, load_size, &image, &map) != 0) {
         set_error("failed to map streamed cartridge");
         return -1;
     }
@@ -856,7 +815,7 @@ int prg32_cart_stream_end(uint8_t slot, size_t image_size) {
     size_t mapped_audio_size = 0;
     int rc = validate_header((const prg32_cart_header_t *)image, load_size,
                              &payload, &audio_block, &mapped_audio_size);
-    esp_partition_munmap(map);
+    prg32_storage_unmap(map);
     if (rc != 0) {
         return -1;
     }
@@ -900,18 +859,18 @@ int prg32_cart_select_slot(uint8_t slot) {
 }
 
 int prg32_cart_default_slot(void) {
-    if (cart_nvs_init() != ESP_OK) {
+    if (prg32_settings_init() != 0) {
         return -1;
     }
 
-    nvs_handle_t nvs;
-    if (nvs_open("prg32cart", NVS_READONLY, &nvs) != ESP_OK) {
+    prg32_settings_t settings;
+    if (prg32_settings_open("prg32cart", false, &settings) != 0) {
         return -1;
     }
     uint8_t slot = 0xff;
-    esp_err_t err = nvs_get_u8(nvs, "default", &slot);
-    nvs_close(nvs);
-    if (err != ESP_OK || slot >= PRG32_CART_SLOT_COUNT) {
+    int err = prg32_settings_get_u8(settings, "default", &slot);
+    prg32_settings_close(settings);
+    if (err != 0 || slot >= PRG32_CART_SLOT_COUNT) {
         return -1;
     }
 
@@ -923,7 +882,7 @@ int prg32_cart_default_slot(void) {
 }
 
 int prg32_cart_set_default_slot(int slot) {
-    if (cart_nvs_init() != ESP_OK) {
+    if (prg32_settings_init() != 0) {
         set_error("failed to initialize cartridge settings");
         return -1;
     }
@@ -939,22 +898,19 @@ int prg32_cart_set_default_slot(int slot) {
         }
     }
 
-    nvs_handle_t nvs;
-    if (nvs_open("prg32cart", NVS_READWRITE, &nvs) != ESP_OK) {
+    prg32_settings_t settings;
+    if (prg32_settings_open("prg32cart", true, &settings) != 0) {
         set_error("failed to open cartridge settings");
         return -1;
     }
-    esp_err_t err = slot < 0
-        ? nvs_erase_key(nvs, "default")
-        : nvs_set_u8(nvs, "default", (uint8_t)slot);
-    if (err == ESP_ERR_NVS_NOT_FOUND) {
-        err = ESP_OK;
+    int err = slot < 0
+        ? prg32_settings_erase_key(settings, "default")
+        : prg32_settings_set_u8(settings, "default", (uint8_t)slot);
+    if (err == 0) {
+        err = prg32_settings_commit(settings);
     }
-    if (err == ESP_OK) {
-        err = nvs_commit(nvs);
-    }
-    nvs_close(nvs);
-    if (err != ESP_OK) {
+    prg32_settings_close(settings);
+    if (err != 0) {
         set_error("failed to save default cartridge");
         return -1;
     }

@@ -1,0 +1,68 @@
+# Phase A increment 4: storage HAL (2026-12-03). Base commit d43cdef on development-c6; ESP-IDF v5.4; macOS 26.6.2 arm64.
+# Request: "continue Phase A". Chosen increment: the storage HAL ahead of the Phase F save ABI (the common
+# framebuffer waits for the backend decision, docs/roadmap/README.md finding 3).
+#
+# Order: the golden storage trace was written and recorded on the unchanged d43cdef sources first; only then
+# was prg32_storage.c/.h added and prg32_cart.c switched to it.
+#
+# Command                                                              exit  result
+python3 tests/golden/golden.py (with harness_cart.c added, d43cdef sources)  1  30 vectors match; cart_storage.txt new, unrecorded
+python3 tests/golden/golden.py --update                                 0   recorded 31 vectors; vectors.json diff is +4 lines
+                                                                            (cart_storage.txt only), the 30 existing entries unchanged
+python3 tests/golden/golden.py, 5 runs                                  0   31 vectors, 0 mismatches each time (the first recording
+                                                                            hashed a legacy header's host load_addr, which ASLR moves;
+                                                                            the slot digest now skips that field, then re-recorded)
+# --- refactor: prg32_storage.c/.h, prg32_cart.c over it, golden.py CART_SOURCES += prg32_storage.c ---
+python3 tests/golden/golden.py                                          0   31 vectors, 0 mismatches (not updated)
+diff <before cart_storage.txt> <after cart_storage.txt>                 0   byte-identical: same results, error texts, and the same
+                                                                            flash/NVS calls in the same order
+python3 -m prg32 esp32c6 build -p breadboard1 -s -k                     0   incremental (no Kconfig, profiles or sdkconfig change)
+riscv32-esp-elf-nm build-esp32c6/PRG32.elf | grep prg32_cart_exec       0   408023a0 (unchanged legacy address)
+riscv32-esp-elf-size, before (d43cdef build) and after:
+  text 1235529 data 406805 bss 1154897 -> text 1235875 data 406845 bss 1154897; PRG32.bin 1629808 -> 1630192 bytes
+  esp_idf_size: D/IRAM 319246 -> 319246 bytes (unchanged); flash 1416732 -> 1417118 (+386: the storage calls are
+  now out of line, and the slot labels exist in prg32_cart.c and prg32_storage.c); symbols_esp32c6_breadboard1.diff
+python3 -m prg32.qemu.smoke_test                                        0   ESP32-C3 machine, full build: qemu_smoke_esp32c3.txt
+PRG32_QEMU=<patched> python3 -m prg32.qemu.smoke_test --chip esp32c6    0   ESP32-C6 machine, full build: qemu_smoke_esp32c6.txt
+git checkout -- dependencies.lock                                       0   the builds wrote "idf: 5.4.0"; restored
+git diff --check                                                        0
+python3 -m compileall -q prg32 tests tools                              0
+python3 -m prg32 doctor                                                 0
+python3 -m prg32 test --unit-only                                       1   233 tests, 1 failure: the Construction Kit parity test,
+                                                                            the same pre-existing failure as ../qemu-c6-2026-12-03
+python3 -m prg32 abi check                                              0
+cartridges/devicedemo/tests/check_source.sh                             0
+cartridges/bachdemo/scripts/test.sh                                     0
+cartridges/poing/tests/run.sh                                           0
+cartridges/poingwall/tests/run.sh                                       0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules             0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                   0
+#
+# python3 -m prg32 test was not run as a whole: its unit step stops on the parity failure before the smoke step,
+# so the smoke tests ran on their own (above).
+#
+# What the storage trace covers (tests/golden/expected/cart_storage.txt): boot with a missing cart7 partition;
+# store into slots (META trailer, AUDIO block, legacy v1 image); 17 damaged images refused with their exact
+# error texts; failing erase, write and map; select and load from a flash mapping, with the mapping released
+# when another slot loads or the mapped slot is rewritten; streamed uploads (full and partial erase, size
+# mismatch, CRC failure, map failure, writes outside the slot); default slot set, cleared, erased, and a full
+# NVS store recovered; install from RAM with and without persist; a damaged metadata trailer; unload; and an
+# FNV-1a digest of all eight slots at the end. Cartridge entry points never run on the host.
+#
+# Behaviour found and frozen as it is (roadmap findings 7 to 9): the default-slot key survives erasing that
+# slot; a streamed image that fails its final check stays in the slot and counts as stored; slot info for a
+# rewritten running cartridge keeps the old values; persist into a slot without a partition still loads and
+# switches to it; stream_begin(size 0) reports "cartridge is larger than ... partition".
+#
+# Firmware SHA-256 (machine-dependent):
+# 112d2c44f409eedb421fa5e9f84d17173f0f77e546caf8ad42f6561f29ce1782  build-qemu/PRG32.bin
+# 8c95b3f635e860bd9dec124260b127cb923b7e0730a41cc05bdefb5949972b20  build-qemu-esp32c6/PRG32.bin
+# 0d6b2663369d08a6cd9cbb6181693174f05f4966a58db2e825f0fa50ebc45782  build-esp32c6/PRG32.bin
+#
+# Cartridge slots: none on a board (no board flashed). QEMU flash images only: cart0 of
+# build-qemu/qemu_flash.bin and build-qemu-esp32c6/qemu_flash.bin (pong, written by the smoke tests).
+#
+# NOT RUN: ESP32-C6 hardware (store, erase, default slot, and uploads on real flash); breadboard2 and pcb1
+# builds; slot erase and default-slot commands through the device protocol on QEMU (covered by the host trace
+# only); PRG32-QT; PRG32-iOS.
+# BLOCKED: ESP32-P4 (no P4 build, docs/roadmap/README.md).

@@ -1,0 +1,523 @@
+# Golden cartridge storage trace (tests/golden/harness_cart.c)
+# Cartridge partitions: 8 x 128 KiB, 4 KiB sectors; cart7 is missing.
+
+== boot: cart7 partition missing, empty flash, empty NVS
+> prg32_cart_init()
+  flash find cart0 -> found
+  flash find cart1 -> found
+  flash find cart2 -> found
+  flash find cart3 -> found
+  flash find cart4 -> found
+  flash find cart5 -> found
+  flash find cart6 -> found
+  flash find cart7 -> none
+  port log_caps
+prg32_cart_init() -> 0 "cartridge runtime ready"
+  flash find cart7 -> none
+stored_count -> 0
+  nvs init
+  nvs open prg32cart ro -> NOT_FOUND
+default_slot -> -1
+loaded=0 generation=0 live_maps=0
+info slot=0 cart0 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=0 exec=yes
+> prg32_cart_select_stored()
+  flash find cart7 -> none
+  perf abort
+  multiplayer leave
+  audio stop_all
+prg32_cart_select_stored() -> -1 "no stored cartridge"
+> prg32_cart_select_default()
+  nvs init
+  nvs open prg32cart ro -> NOT_FOUND
+prg32_cart_select_default() -> -1 "no default cartridge"
+> prg32_cart_load_stored()
+  perf abort
+  multiplayer leave
+  audio stop_all
+prg32_cart_load_stored() -> -1 "no stored cartridge in cart0"
+> prg32_cart_call_init()
+prg32_cart_call_init() -> -1 "no stored cartridge in cart0"
+> prg32_cart_call_update()
+prg32_cart_call_update() -> -1 "no stored cartridge in cart0"
+> prg32_cart_call_draw()
+prg32_cart_call_draw() -> -1 "no stored cartridge in cart0"
+
+== store into slots
+> prg32_cart_store_slot(0, g_image, size)
+  flash erase cart0 0x00000+0x20000
+  flash write cart0 0x00000+1164
+prg32_cart_store_slot(0, g_image, size) -> 0 "ok"
+> prg32_cart_store_slot(1, g_image, size)
+  flash erase cart1 0x00000+0x20000
+  flash write cart1 0x00000+2796
+prg32_cart_store_slot(1, g_image, size) -> 0 "ok"
+> prg32_cart_store_slot(4, g_image, size)
+  flash erase cart4 0x00000+0x20000
+  flash write cart4 0x00000+200
+prg32_cart_store_slot(4, g_image, size) -> 0 "ok"
+> prg32_cart_store_slot(8, g_image, size)
+prg32_cart_store_slot(8, g_image, size) -> -1 "invalid cartridge slot"
+> prg32_cart_store_slot(7, g_image, size)
+  flash find cart7 -> none
+prg32_cart_store_slot(7, g_image, size) -> -1 "cart7 partition not found"
+> prg32_cart_store_slot(3, NULL, size)
+prg32_cart_store_slot(3, NULL, size) -> -1 "missing cartridge image"
+> prg32_cart_store_slot(3, g_image, 8)
+prg32_cart_store_slot(3, g_image, 8) -> -1 "missing cartridge image"
+  flash find cart7 -> none
+stored_count -> 3
+  nvs init
+  nvs open prg32cart ro -> NOT_FOUND
+default_slot -> -1
+loaded=0 generation=2 live_maps=0
+slot_info slot=0 cart0 name="with-meta" code=1000 mem=2048 audio_size=0 flags=0x4 loaded=0 stored=1 audio=0 gen=2 exec=yes
+slot_info slot=1 cart1 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 loaded=0 stored=1 audio=1 gen=2 exec=yes
+slot_info slot=2 cart2 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=2 exec=yes
+slot_info slot=3 cart3 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=2 exec=yes
+slot_info slot=4 cart4 name="legacy" code=128 mem=128 audio_size=0 flags=0x0 loaded=0 stored=1 audio=0 gen=2 exec=yes
+slot_info slot=5 cart5 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=2 exec=yes
+slot_info slot=6 cart6 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=2 exec=yes
+  flash find cart7 -> none
+slot_info slot=7 cart7 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=2 exec=yes
+
+== store refuses invalid images
+> store_slot(5, image smaller than a header)
+store_slot -> -1 "missing cartridge image"
+> store_slot(5, bad magic)
+store_slot -> -1 "bad cartridge magic"
+> store_slot(5, ABI major)
+store_slot -> -1 "unsupported cartridge ABI major=9 expected=1"
+> store_slot(5, header size)
+store_slot -> -1 "invalid cartridge header size"
+> store_slot(5, ABI hash)
+store_slot -> -1 "cartridge ABI hash mismatch expected=0x71b93e23 got=0x12345678"
+> store_slot(5, missing feature)
+store_slot -> -1 "cartridge requires missing feature bits 0x40000000"
+> store_slot(5, import model)
+store_slot -> -1 "unsupported cartridge import model 7"
+> store_slot(5, ABI flag)
+store_slot -> -1 "ABI-table cartridge is missing ABI flag"
+> store_slot(5, legacy absolute load address)
+store_slot -> -1 "legacy cartridge uses firmware-specific absolute imports; rebuild it with --portable"
+> store_slot(5, too large)
+store_slot -> -1 "cartridge image is too large image=131088 max=131072"
+> store_slot(5, code larger than memory)
+store_slot -> -1 "invalid cartridge size code=64 mem=63 ram=131072"
+> store_slot(5, truncated payload)
+store_slot -> -1 "truncated cartridge payload image=163 needed=164"
+> store_slot(5, entry offset outside code)
+store_slot -> -1 "entry offset outside code init=0 update=4 draw=64 code=64"
+> store_slot(5, odd entry offset)
+store_slot -> -1 "entry offsets must be 2-byte aligned"
+> store_slot(5, payload CRC)
+store_slot -> -1 "cartridge payload CRC mismatch expected=0x6beb2561 got=0x1626685e"
+> store_slot(5, AUDIO block truncated)
+store_slot -> -1 "cartridge AUDIO block is truncated"
+> store_slot(5, AUDIO block magic)
+store_slot -> -1 "cartridge AUDIO block header is invalid"
+  flash find cart7 -> none
+stored_count -> 3
+  nvs init
+  nvs open prg32cart ro -> NOT_FOUND
+default_slot -> -1
+loaded=0 generation=2 live_maps=0
+
+== store with flash faults
+> prg32_cart_store_slot(5, g_image, size)
+  flash erase cart5 0x00000+0x20000 -> FAIL
+prg32_cart_store_slot(5, g_image, size) -> -1 "failed to persist cartridge: host"
+> prg32_cart_store_slot(5, g_image, size)
+  flash erase cart5 0x00000+0x20000
+  flash write cart5 0x00000+164 -> FAIL
+prg32_cart_store_slot(5, g_image, size) -> -1 "failed to persist cartridge: host"
+  flash find cart7 -> none
+stored_count -> 3
+  nvs init
+  nvs open prg32cart ro -> NOT_FOUND
+default_slot -> -1
+loaded=0 generation=2 live_maps=0
+> prg32_cart_erase_slot(5)
+  flash erase cart5 0x00000+0x20000 -> FAIL
+prg32_cart_erase_slot(5) -> -1 "failed to erase cartridge slot: host"
+
+== select and load from flash
+> prg32_cart_select_slot(1)
+  flash mmap cart1 0x00000+2748 -> map1
+  perf abort
+  multiplayer leave
+  port exec_sync exec+2048
+  audio load_block 600
+prg32_cart_select_slot(1) -> 0 "ok"
+info slot=1 cart1 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 loaded=1 stored=1 audio=1 gen=3 exec=yes
+> prg32_cart_select_slot(0)
+  flash mmap cart0 0x00000+1100 -> map2
+  perf abort
+  multiplayer leave
+  port exec_sync exec+1000
+  audio clear_assets
+  flash munmap map1
+prg32_cart_select_slot(0) -> 0 "ok"
+info slot=0 cart0 name="with-meta" code=1000 mem=2048 audio_size=0 flags=0x4 loaded=1 stored=1 audio=0 gen=4 exec=yes
+> prg32_cart_select_slot(4)
+  flash mmap cart4 0x00000+200 -> map3
+  perf abort
+  multiplayer leave
+  port exec_sync exec+128
+  audio clear_assets
+  flash munmap map2
+prg32_cart_select_slot(4) -> 0 "ok"
+> prg32_cart_select_slot(2)
+  perf abort
+  multiplayer leave
+  audio stop_all
+prg32_cart_select_slot(2) -> -1 "no stored cartridge in cart2"
+info slot=2 cart2 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=6 exec=yes
+> prg32_cart_select_slot(8)
+prg32_cart_select_slot(8) -> -1 "invalid cartridge slot"
+> prg32_cart_select_slot(1)
+  flash mmap cart1 0x00000+2748 -> FAIL
+prg32_cart_select_slot(1) -> -1 "failed to map stored cartridge: host"
+> prg32_cart_select_stored()
+  flash mmap cart0 0x00000+1100 -> map4
+  perf abort
+  multiplayer leave
+  port exec_sync exec+1000
+  audio clear_assets
+  flash munmap map3
+prg32_cart_select_stored() -> 0 "ok"
+  flash find cart7 -> none
+stored_count -> 3
+  nvs init
+  nvs open prg32cart ro -> NOT_FOUND
+default_slot -> -1
+loaded=1 generation=7 live_maps=1
+slot_info slot=0 cart0 name="with-meta" code=1000 mem=2048 audio_size=0 flags=0x4 loaded=1 stored=1 audio=0 gen=7 exec=yes
+slot_info slot=1 cart1 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 loaded=0 stored=1 audio=1 gen=7 exec=yes
+slot_info slot=2 cart2 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=7 exec=yes
+slot_info slot=3 cart3 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=7 exec=yes
+slot_info slot=4 cart4 name="legacy" code=128 mem=128 audio_size=0 flags=0x0 loaded=0 stored=1 audio=0 gen=7 exec=yes
+slot_info slot=5 cart5 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=7 exec=yes
+slot_info slot=6 cart6 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=7 exec=yes
+  flash find cart7 -> none
+slot_info slot=7 cart7 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=7 exec=yes
+
+== rewrite the slot the loaded cartridge is mapped from
+> prg32_cart_select_slot(1)
+  flash mmap cart1 0x00000+2748 -> map5
+  perf abort
+  multiplayer leave
+  port exec_sync exec+2048
+  audio load_block 600
+  flash munmap map4
+prg32_cart_select_slot(1) -> 0 "ok"
+> prg32_cart_store_slot(1, g_image, size)
+  audio stop_all
+  audio clear_assets
+  flash munmap map5
+  flash erase cart1 0x00000+0x20000
+  flash write cart1 0x00000+164
+prg32_cart_store_slot(1, g_image, size) -> 0 "ok"
+info slot=1 cart1 name="with-audio" code=2048 mem=4096 audio_size=0 flags=0x5 loaded=1 stored=1 audio=0 gen=8 exec=yes
+  flash find cart7 -> none
+stored_count -> 3
+  nvs init
+  nvs open prg32cart ro -> NOT_FOUND
+default_slot -> -1
+loaded=1 generation=8 live_maps=0
+
+== stream a large image into slot 2
+> prg32_cart_stream_begin(2, size)
+  flash erase cart2 0x00000+0x10000
+prg32_cart_stream_begin(2, size) -> 0 "ok"
+> stream_write(2, 0x0, 16384)
+  flash write cart2 0x00000+16384
+stream_write -> 0 "ok"
+> stream_write(2, 0x4000, 16384)
+  flash write cart2 0x04000+16384
+stream_write -> 0 "ok"
+> stream_write(2, 0x8000, 16384)
+  flash write cart2 0x08000+16384
+stream_write -> 0 "ok"
+> stream_write(2, 0xc000, 10948)
+  flash write cart2 0x0c000+10948
+stream_write -> 0 "ok"
+> prg32_cart_stream_end(2, size)
+  flash mmap cart2 0x00000+60100 -> map6
+  flash munmap map6
+prg32_cart_stream_end(2, size) -> 0 "ok"
+  flash find cart7 -> none
+stored_count -> 4
+  nvs init
+  nvs open prg32cart ro -> NOT_FOUND
+default_slot -> -1
+loaded=1 generation=8 live_maps=0
+
+== stream a small image over it: partial erase
+> prg32_cart_stream_begin(2, size)
+  flash erase cart2 0x00000+0x2000
+prg32_cart_stream_begin(2, size) -> 0 "ok"
+> prg32_cart_stream_write(2, 0, g_image, size)
+  flash write cart2 0x00000+1164
+prg32_cart_stream_write(2, 0, g_image, size) -> 0 "ok"
+> prg32_cart_stream_end(2, size)
+  flash mmap cart2 0x00000+1100 -> map7
+  flash munmap map7
+prg32_cart_stream_end(2, size) -> 0 "ok"
+> prg32_cart_stream_end(2, size + 4)
+prg32_cart_stream_end(2, size + 4) -> -1 "failed to verify streamed cartridge"
+
+== stream errors
+> prg32_cart_stream_begin(8, 100)
+prg32_cart_stream_begin(8, 100) -> -1 "invalid cartridge slot"
+> prg32_cart_stream_begin(7, 100)
+  flash find cart7 -> none
+prg32_cart_stream_begin(7, 100) -> -1 "cart7 partition not found"
+> prg32_cart_stream_begin(3, 0)
+prg32_cart_stream_begin(3, 0) -> -1 "cartridge is larger than cart3 partition"
+> prg32_cart_stream_begin(3, SLOT_SIZE + 1)
+prg32_cart_stream_begin(3, SLOT_SIZE + 1) -> -1 "cartridge is larger than cart3 partition"
+> prg32_cart_stream_write(3, 0, NULL, 4)
+prg32_cart_stream_write(3, 0, NULL, 4) -> -1 "invalid cartridge stream write"
+> prg32_cart_stream_write(3, SLOT_SIZE - 2, g_image, 4)
+prg32_cart_stream_write(3, SLOT_SIZE - 2, g_image, 4) -> -1 "cartridge stream write outside slot"
+> prg32_cart_stream_write(7, 0, g_image, 4)
+  flash find cart7 -> none
+prg32_cart_stream_write(7, 0, g_image, 4) -> -1 "cartridge stream write outside slot"
+> prg32_cart_stream_begin(3, size)
+  flash erase cart3 0x00000+0x2000 -> FAIL
+prg32_cart_stream_begin(3, size) -> -1 "failed to erase cartridge slot: host"
+> prg32_cart_stream_begin(3, size)
+  flash erase cart3 0x00000+0x2000
+prg32_cart_stream_begin(3, size) -> 0 "ok"
+> prg32_cart_stream_write(3, 0, g_image, size)
+  flash write cart3 0x00000+1164 -> FAIL
+prg32_cart_stream_write(3, 0, g_image, size) -> -1 "failed to write cartridge chunk: host"
+> prg32_cart_stream_end(3, size)
+prg32_cart_stream_end(3, size) -> -1 "failed to verify streamed cartridge"
+
+== stream an image whose payload CRC is wrong
+> prg32_cart_stream_begin(3, size)
+  flash erase cart3 0x00000+0x2000
+prg32_cart_stream_begin(3, size) -> 0 "ok"
+> prg32_cart_stream_write(3, 0, g_image, size)
+  flash write cart3 0x00000+164
+prg32_cart_stream_write(3, 0, g_image, size) -> 0 "ok"
+> prg32_cart_stream_end(3, size)
+  flash mmap cart3 0x00000+164 -> map8
+  flash munmap map8
+prg32_cart_stream_end(3, size) -> -1 "cartridge payload CRC mismatch expected=0x6beb2561 got=0x1626685e"
+> prg32_cart_stream_begin(6, size)
+  flash erase cart6 0x00000+0x2000
+prg32_cart_stream_begin(6, size) -> 0 "ok"
+> prg32_cart_stream_write(6, 0, g_image, size)
+  flash write cart6 0x00000+164
+prg32_cart_stream_write(6, 0, g_image, size) -> 0 "ok"
+> prg32_cart_stream_end(6, size)
+  flash mmap cart6 0x00000+164 -> FAIL
+prg32_cart_stream_end(6, size) -> -1 "failed to map streamed cartridge"
+  flash find cart7 -> none
+stored_count -> 6
+  nvs init
+  nvs open prg32cart ro -> NOT_FOUND
+default_slot -> -1
+loaded=1 generation=8 live_maps=0
+
+== default slot
+> prg32_cart_set_default_slot(2)
+  nvs init
+  nvs open prg32cart rw
+  nvs set_u8 default 2
+  nvs commit prg32cart
+prg32_cart_set_default_slot(2) -> 0 "ok"
+  nvs init
+  nvs open prg32cart ro
+  nvs get_u8 default -> 2
+default_slot -> 2
+> prg32_cart_select_default()
+  nvs init
+  nvs open prg32cart ro
+  nvs get_u8 default -> 2
+  flash mmap cart2 0x00000+1100 -> map9
+  perf abort
+  multiplayer leave
+  port exec_sync exec+1000
+  audio clear_assets
+prg32_cart_select_default() -> 0 "ok"
+info slot=2 cart2 name="with-meta" code=1000 mem=2048 audio_size=0 flags=0x4 loaded=1 stored=1 audio=0 gen=9 exec=yes
+> prg32_cart_set_default_slot(8)
+  nvs init
+prg32_cart_set_default_slot(8) -> -1 "invalid default cartridge slot"
+> prg32_cart_set_default_slot(5)
+  nvs init
+prg32_cart_set_default_slot(5) -> -1 "default cartridge slot is empty"
+> prg32_cart_set_default_slot(-1)
+  nvs init
+  nvs open prg32cart rw
+  nvs erase_key default
+  nvs commit prg32cart
+prg32_cart_set_default_slot(-1) -> 0 "ok"
+  nvs init
+  nvs open prg32cart ro
+  nvs get_u8 default -> NOT_FOUND
+default_slot -> -1
+> prg32_cart_set_default_slot(-1)
+  nvs init
+  nvs open prg32cart rw
+  nvs erase_key default -> NOT_FOUND
+  nvs commit prg32cart
+prg32_cart_set_default_slot(-1) -> 0 "ok"
+> prg32_cart_set_default_slot(0)
+  nvs init
+  nvs open prg32cart rw
+  nvs set_u8 default 0
+  nvs commit prg32cart
+prg32_cart_set_default_slot(0) -> 0 "ok"
+> prg32_cart_erase_slot(0)
+  flash erase cart0 0x00000+0x20000
+  nvs init
+  nvs open prg32cart ro
+  nvs get_u8 default -> 0
+prg32_cart_erase_slot(0) -> 0 "ok"
+  nvs init
+  nvs open prg32cart ro
+  nvs get_u8 default -> 0
+default_slot -> -1
+> prg32_cart_erase_slot(8)
+prg32_cart_erase_slot(8) -> -1 "invalid cartridge slot"
+> prg32_cart_erase_slot(7)
+  flash find cart7 -> none
+prg32_cart_erase_slot(7) -> -1 "cart7 partition not found"
+
+== full NVS is erased and initialized again
+> prg32_cart_set_default_slot(2)
+  nvs init -> NO_FREE_PAGES
+  nvs erase
+  nvs init
+  nvs open prg32cart rw
+  nvs set_u8 default 2
+  nvs commit prg32cart
+prg32_cart_set_default_slot(2) -> 0 "ok"
+  nvs init
+  nvs open prg32cart ro
+  nvs get_u8 default -> 2
+default_slot -> 2
+  flash find cart7 -> none
+stored_count -> 5
+  nvs init
+  nvs open prg32cart ro
+  nvs get_u8 default -> 2
+default_slot -> 2
+loaded=1 generation=9 live_maps=1
+
+== install from RAM
+> prg32_cart_install(g_image, size, 0)
+  perf abort
+  multiplayer leave
+  port exec_sync exec+64
+  audio clear_assets
+  flash munmap map9
+prg32_cart_install(g_image, size, 0) -> 0 "ok"
+info slot=2 cart2 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 stored=1 audio=0 gen=10 exec=yes
+> prg32_cart_install_slot(3, g_image, size, 1)
+  perf abort
+  multiplayer leave
+  port exec_sync exec+2048
+  audio load_block 600
+  flash erase cart3 0x00000+0x20000
+  flash write cart3 0x00000+2796
+prg32_cart_install_slot(3, g_image, size, 1) -> 0 "ok"
+info slot=3 cart3 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 loaded=1 stored=1 audio=1 gen=11 exec=yes
+> prg32_cart_install_slot(6, g_image, size, 1)
+prg32_cart_install_slot(6, g_image, size, 1) -> -1 "cartridge payload CRC mismatch expected=0x6beb2561 got=0x1626685e"
+info slot=3 cart3 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 loaded=1 stored=1 audio=1 gen=11 exec=yes
+> prg32_cart_install_slot(8, g_image, size, 1)
+prg32_cart_install_slot(8, g_image, size, 1) -> -1 "invalid cartridge slot"
+> prg32_cart_install(NULL, size, 1)
+prg32_cart_install(NULL, size, 1) -> -1 "missing cartridge image"
+> prg32_cart_install_slot(7, g_image, size, 1)
+  perf abort
+  multiplayer leave
+  port exec_sync exec+64
+  audio clear_assets
+  flash find cart7 -> none
+prg32_cart_install_slot(7, g_image, size, 1) -> -1 "cart7 partition not found"
+info slot=7 cart7 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 stored=0 audio=0 gen=12 exec=yes
+> prg32_cart_install_slot(6, g_image, size, 1)
+  perf abort
+  multiplayer leave
+  port exec_sync exec+64
+  audio clear_assets
+  flash erase cart6 0x00000+0x20000 -> FAIL
+prg32_cart_install_slot(6, g_image, size, 1) -> -1 "failed to persist cartridge"
+info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 stored=0 audio=0 gen=13 exec=yes
+> prg32_cart_install_slot(6, g_image, size, 1)
+  perf abort
+  multiplayer leave
+  port exec_sync exec+64
+  audio clear_assets
+  flash erase cart6 0x00000+0x20000
+  flash write cart6 0x00000+164
+prg32_cart_install_slot(6, g_image, size, 1) -> 0 "ok"
+info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 stored=1 audio=0 gen=14 exec=yes
+  flash find cart7 -> none
+stored_count -> 5
+  nvs init
+  nvs open prg32cart ro
+  nvs get_u8 default -> 2
+default_slot -> 2
+loaded=1 generation=14 live_maps=0
+
+== damaged flash: a slot with a bad metadata trailer reads as empty
+> prg32_cart_store_slot(5, g_image, size)
+  flash erase cart5 0x00000+0x20000
+  flash write cart5 0x00000+1164
+prg32_cart_store_slot(5, g_image, size) -> 0 "ok"
+  flash find cart7 -> none
+stored_count -> 5
+  nvs init
+  nvs open prg32cart ro
+  nvs get_u8 default -> 2
+default_slot -> 2
+loaded=1 generation=14 live_maps=0
+> prg32_cart_select_slot(5)
+  perf abort
+  multiplayer leave
+  audio stop_all
+prg32_cart_select_slot(5) -> -1 "no stored cartridge in cart5"
+> prg32_cart_set_default_slot(5)
+  nvs init
+prg32_cart_set_default_slot(5) -> -1 "default cartridge slot is empty"
+
+== unload
+> prg32_cart_unload()
+  perf abort
+  multiplayer leave
+  audio stop_all
+prg32_cart_unload() -> 0 "default cartridge slot is empty"
+info slot=5 cart5 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=16 exec=yes
+> prg32_cart_call_init()
+prg32_cart_call_init() -> -1 "default cartridge slot is empty"
+  flash find cart7 -> none
+stored_count -> 5
+  nvs init
+  nvs open prg32cart ro
+  nvs get_u8 default -> 2
+default_slot -> 2
+loaded=0 generation=16 live_maps=0
+slot_info slot=0 cart0 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=16 exec=yes
+slot_info slot=1 cart1 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=0 stored=1 audio=0 gen=16 exec=yes
+slot_info slot=2 cart2 name="with-meta" code=1000 mem=2048 audio_size=0 flags=0x4 loaded=0 stored=1 audio=0 gen=16 exec=yes
+slot_info slot=3 cart3 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 loaded=0 stored=1 audio=1 gen=16 exec=yes
+slot_info slot=4 cart4 name="legacy" code=128 mem=128 audio_size=0 flags=0x0 loaded=0 stored=1 audio=0 gen=16 exec=yes
+slot_info slot=5 cart5 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=16 exec=yes
+slot_info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=0 stored=1 audio=0 gen=16 exec=yes
+  flash find cart7 -> none
+slot_info slot=7 cart7 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=16 exec=yes
+flash cart0 fnv1a=472cf8acb0eecbb9 last_written=0
+flash cart1 fnv1a=f42daebad115936f last_written=164
+flash cart2 fnv1a=51d0715b76eaa602 last_written=60100
+flash cart3 fnv1a=7af43a2534af3d5b last_written=2796
+flash cart4 fnv1a=5861598b3e2f20f3 last_written=200
+flash cart5 fnv1a=1f25a7c9281996f2 last_written=1164
+flash cart6 fnv1a=f42daebad115936f last_written=164
+flash cart7 fnv1a=472cf8acb0eecbb9 last_written=0

@@ -1,9 +1,10 @@
-"""Phase A golden vectors: audio PCM, logical framebuffers, and an input trace.
+"""Phase A golden vectors: audio PCM, framebuffers, input and storage traces.
 
 tests/golden/golden.py compiles real firmware sources on the host and hashes
 their deterministic outputs. A mismatch means a behaviour change in the audio
-engine, the sprite and tile renderers, the QEMU key decoder, or the AUD0
-packer. See docs/roadmap/README.md for how to update the vectors.
+engine, the renderers and display backends, the input path, the cartridge
+runtime and its storage calls, or the AUD0 packer. See docs/roadmap/README.md
+for how to update the vectors.
 """
 
 from __future__ import annotations

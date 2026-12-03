@@ -1,0 +1,36 @@
+[OK] idf.py found
+[OK] riscv32-esp-elf-gcc found
+[OK] partitions file found: <repo>/profiles/partitions_prg32.csv
+[OK] partition cart0 parsed (offset=0x210000, size=131072)
+[INFO] no ESP32-C6 connected on a native USB port (needed only for uploads)
+[STEP] Configuring QEMU target (esp32c3)...
+[STEP] Building QEMU...
+[OK] Created build-qemu directory.
+[OK] Firmware build ready
+[STEP] Generating QEMU flash_image and efuse...
+[OK] Created build-qemu/qemu_flash.bin.
+[STEP] Ensuring QEMU efuse image exists (build-qemu/qemu_efuse.bin)
+[INFO] QEMU efuse image ready
+[INFO] Building for architecture: None
+[INFO] Using Firmware ELF: None
+[INFO] Portable: True
+[INFO] Building cartridge: build-qemu/pong (Prefix: pong_graphics)
+[INFO] Cartridge RAM limit: 131072 bytes (default firmware profile)
+[OK] built build-qemu/pong.prg32 name=pong load=0x40800000
+[INFO] code=3124 mem=3124 audio=0
+[INFO] Cartridge RAM limit: 131072 bytes (build-qemu/sdkconfig)
+[STEP] Injecting cartridge 'pong.prg32' into QEMU flash...
+[OK] 'build-qemu/pong.prg32' successfully staged into build-qemu/qemu_flash.bin at cart0
+[INFO] (offset=0x210000, size=131072)
+[OK] doctor
+[OK] build-firmware
+[OK] firmware-artifact
+[OK] build-demo-cartridge
+[OK] cartridge-artifact
+[OK] stage-cartridge-qemu
+[STEP] Booting QEMU and checking the device protocol
+[OK] qemu-hello (target esp32c3, firmware v1.8.1-8-gd43cdef-dirty)
+[OK] qemu-upload-run (pong in cart0)
+[OK] qemu-frames-advance
+[OK] smoke-test-complete
+=== SMOKE TEST PASSED ===

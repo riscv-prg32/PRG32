@@ -24,7 +24,9 @@ next to the static 128 KiB cartridge window, `prg32_cart_exec`
 ESP32-C6 prototype and in QEMU.
 
 1. **No heap copy when a cartridge starts.** `prg32_cart_load_stored()` maps
-   the stored image with `esp_partition_mmap()`, validates it in place, and
+   the stored image (`prg32_storage_slot_map()`, which is `esp_partition_mmap()`
+   on ESP32-C6 and QEMU; see [storage](../software/platform_port.md#storage-prg32_storage)),
+   validates it in place, and
    copies the code/data payload once, from flash into `prg32_cart_exec`.
    Store artwork and metadata stay in flash and are never mapped. The mapping
    stays open while the cartridge is loaded because its AUDIO samples and

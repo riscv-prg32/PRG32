@@ -73,6 +73,18 @@ file reviewed; unchanged files say why.
 | `docs/hardware/memory.md` | Unchanged | — | Review | "QEMU frame in panel memory" holds on both machines |
 | `docs/software/usb_protocol.md` | Unchanged | — | Review | The protocol is the same; only the QEMU ESP32-C6 transport (UART0, as on the C3 machine) is new, documented in QEMU |
 
+## 2026-12-03: Phase A increment 4 (storage HAL)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/platform_port.md` | Storage section: slot and settings functions, their ESP-IDF calls, what is not covered (atomic commit, other NVS users) | ARCH-01, SAVE-01 | `python3 tests/golden/golden.py` ([checks](phase-a-inc4-2026-12-03/checks.txt)) | Documents the new layer |
+| `docs/software/golden_vectors.md` | Cartridge storage harness row, its two host adaptations, not-covered list | QA-01, COMP-01 | `python3 tests/golden/golden.py` | New fixtures |
+| `docs/hardware/memory.md` | The stored image is mapped through the storage layer | DOC-01 | Review | It named `esp_partition_mmap()` as the caller; behaviour unchanged |
+| `docs/agents/unified_platform.md` | Flash and settings access goes through the storage primitives | DOC-01 | Review | Keeps new common code off `esp_partition` and NVS |
+| `docs/roadmap/README.md` | Increment 4, findings 7 to 9, next increments; status row said only increment 1 | DOC-01 | Review | Status page |
+| `docs/repository_structure.md` | `prg32_storage.c`/`.h`, `prg32_cart.c` over it, the storage harness | DOC-01 | Review | Required after every change |
+| `docs/software/cartridges.md`, `docs/software/usb_protocol.md`, `docs/cartridge_store/*` | Unchanged | — | Review | Slots, uploads, and the default slot behave the same; the storage trace shows it |
+
 ## Reviewed and unchanged
 
 | File | Rationale |

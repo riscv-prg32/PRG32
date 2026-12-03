@@ -73,6 +73,31 @@ report, the calibration in NVS, and the critical section around the remote
 keys stay with their callers. The
 [golden controller traces](golden_vectors.md) check them for every pin profile.
 
+## Storage (`prg32_storage`)
+
+`components/prg32/prg32_storage.h` and `prg32_storage.c` hold the cartridge
+slots and the settings store, so the cartridge runtime (`prg32_cart.c`) no
+longer names `esp_partition` or NVS. This is the storage HAL that the Phase F
+save ABI and the host sandboxes of PRG32-QT and PRG32-iOS will build on. The
+calls take the slot number; every int-returning call returns 0 or the
+target's error code, which `prg32_storage_err_name()` turns into text.
+
+| Function | Purpose | ESP32-C6 and QEMU |
+|---|---|---|
+| `prg32_storage_slot_size(slot)` | Bytes in the slot's region; 0 when the slot has none | Partition `cartN` (subtype `0x40`+N) of [`partitions_prg32.csv`](../../profiles/partitions_prg32.csv); found partitions are remembered, a missing one is looked up again |
+| `prg32_storage_slot_erase_unit(slot)` | Smallest erasable unit | Partition erase size (4 KiB) |
+| `prg32_storage_slot_read`, `_erase`, `_write` | NOR flash access: erase whole units, then write erased bytes | `esp_partition_read`, `_erase_range`, `_write` |
+| `prg32_storage_slot_map`, `prg32_storage_unmap` | Read-only view of a slot; the loaded cartridge keeps its view open for its AUDIO block ([memory](../hardware/memory.md)) | `esp_partition_mmap`, `_munmap` |
+| `prg32_settings_init` | Make the store usable; a full or newer-format store is erased and started again | `nvs_flash_init`, `nvs_flash_erase` |
+| `prg32_settings_open`, `_get_u8`, `_set_u8`, `_erase_key`, `_commit`, `_close` | Small named values in namespaces; erasing a missing key succeeds | NVS |
+
+The layer adds no behaviour: the [golden cartridge storage trace](golden_vectors.md)
+recorded every flash and NVS call of the runtime before the move and is
+byte-identical after it. It also adds no atomic commit or recovery, which
+Phase F still needs. Only the cartridge runtime uses it so far. The bands,
+scores, analog stick calibration, multiplayer, Store, system, and Wi-Fi code
+still call NVS directly, and move when they are next changed.
+
 Rules:
 
 - The cartridge execution window (`prg32_cart_exec` in `prg32_cart.c`) stays

@@ -26,7 +26,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | Phase | Scope | Status |
 |---|---|---|
 | Baseline freeze | Inventory, builds, tests, hashes | Done: [`baseline.json`](../../evidence/baseline.json) |
-| A | Regression harness, HAL extraction | In progress: [increment 1](#phase-a-progress) done |
+| A | Regression harness, HAL extraction | In progress: [increments 1 to 4](#phase-a-progress) done |
 | B | ESP32-P4 bring-up | Blocked: board revision and hardware not verified |
 | C | Graphics backends, scaling, PPA/DMA | Not started (P4 parts blocked) |
 | D | Portable audio engine, codec, MOD | Not started (codec blocked) |
@@ -118,6 +118,20 @@ Recorded at commit `3ff460a` on `development-c6`; raw data in
   Phase E HID sources. All 30 vectors were unchanged; QEMU smoke passes; the
   C6 `breadboard1` build keeps `0x408023a0` (flash -22 bytes, `.bss` +8).
 
+**Increment 4 (2026-12-03)**, evidence in
+[`evidence/phase-a-inc4-2026-12-03/`](../../evidence/phase-a-inc4-2026-12-03/checks.txt):
+
+- [Golden cartridge storage trace](../software/golden_vectors.md): the real
+  cartridge runtime runs on the host over RAM-backed flash and NVS, with
+  injected faults; the trace records every result, error text, and flash and
+  NVS call. Recorded on the unchanged sources: 31 vectors in all.
+- [Storage HAL](../software/platform_port.md#storage-prg32_storage):
+  `prg32_storage.c`/`.h` now hold the cartridge slot partitions and the
+  settings store; `prg32_cart.c` no longer names `esp_partition` or NVS. All
+  31 vectors were unchanged; QEMU smoke passes on the ESP32-C3 and ESP32-C6
+  machines; the C6 `breadboard1` build keeps `0x408023a0` (flash +384 bytes,
+  the storage calls being out of line now).
+
 **Found while doing it** (recorded, not changed):
 
 1. The graphics primitives (clear, pixel, rect, text, palette, bands) are
@@ -157,9 +171,25 @@ Recorded at commit `3ff460a` on `development-c6`; raw data in
    cartridge-window cache sync checked there.
 6. `ESC O` is an SS3 prefix in the QEMU key decoder: without a following
    letter it produces nothing, unlike a lone `ESC` (B).
+7. (Increment 4) Erasing the default slot leaves the saved default in NVS:
+   `prg32_cart_erase_slot()` asks `prg32_cart_default_slot()`, which already
+   answers -1 for an empty slot, so the key is never erased. The next
+   cartridge stored in that slot becomes the boot default again.
+8. (Increment 4) A streamed upload whose final check fails (payload CRC, or
+   the flash mapping) stays in its slot, and the slot then counts as stored
+   (stored count, slot info, `select_stored`), because the stored-slot test
+   reads the header only. The Phase F atomic commit and recovery should cover
+   cartridge slots too.
+9. (Increment 4) Rewriting the slot of the loaded cartridge stops its audio,
+   but slot info for the running cartridge still shows the old name and
+   sizes as stored until another load. Installing with `persist` into a slot
+   without a partition loads the cartridge and switches to that slot while
+   reporting the failure. `stream_begin` with size 0 reports "cartridge is
+   larger than ... partition".
 
 **Next increments:** the common logical framebuffer, once the behaviour above
-is chosen, and a storage HAL ahead of the Phase F save ABI.
+is chosen; moving the remaining NVS users onto the settings store when they
+are next changed; and the Phase F save ABI on top of the storage HAL.
 
 ## Working Order
 

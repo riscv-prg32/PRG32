@@ -2,7 +2,7 @@
 
 The harnesses (tests/golden/harness_*.c) compile real firmware sources with a
 host C compiler and write deterministic outputs: audio PCM, logical
-framebuffers, and an input trace. This module hashes those outputs and
+framebuffers, input traces, and a cartridge storage trace. This module hashes those outputs and
 compares them with tests/golden/vectors.json, the frozen baseline of Phase A
 of the unified platform plan (docs/roadmap/unified_platform_plan.md).
 
@@ -44,6 +44,7 @@ TEXT_OUTPUTS = (
         "qemu", "breadboard1", "breadboard2", "pcb1")],
     "display_qemu_rgb_palette.txt",
     "display_ili9341_palette.txt",
+    "cart_storage.txt",
 )
 
 # The two display backends, each built into its own harness_display with its
@@ -58,6 +59,9 @@ DISPLAY_BACKENDS = {
         "PRG32_PIN_LCD_BL=7", "PRG32_PIN_SHARED_RGB_LED=-1",
     )),
 }
+
+# The firmware sources harness_cart.c drives.
+CART_SOURCES = ("prg32_cart.c", "prg32_storage.c")
 
 # Pin profiles whose input path harness_controller.c records, with the
 # defaults files the firmware build applies to each (prg32/utilities/env_variables.py).
@@ -233,6 +237,15 @@ def run_harnesses(work: Path) -> dict[str, Path]:
         PRG32 / "prg32_qemu_input.c",
     ], [stubs, PRG32 / "include", AUDIO / "include"])
 
+    # The cartridge runtime over RAM-backed flash and NVS. Its execution window
+    # carries an ESP-IDF linker section that a Mach-O host rejects, so the
+    # section attribute becomes a plain alignment here.
+    cart = build(cc, work / "harness_cart", [
+        HERE / "harness_cart.c",
+        *[PRG32 / source for source in CART_SOURCES],
+    ], [stubs, PRG32 / "include", PRG32, AUDIO / "include"],
+        ("section(name)=aligned(16)",))
+
     displays = []
     for name, (source, host_sources, defines) in DISPLAY_BACKENDS.items():
         displays.append((name, build(cc, work / f"harness_display_{name}", [
@@ -269,6 +282,7 @@ def run_harnesses(work: Path) -> dict[str, Path]:
     for command in ([str(audio), str(outputs), *block_args],
                     [str(gfx), str(outputs)],
                     [str(keys), str(outputs)],
+                    [str(cart), str(outputs)],
                     *[[str(binary), str(outputs), name] for name, binary in displays],
                     *[[str(binary), str(outputs), name] for name, binary in controllers]):
         result = subprocess.run(command, capture_output=True, text=True)
