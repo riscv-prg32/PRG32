@@ -1,0 +1,25 @@
+run 1: esp32c6 firmware v1.8.1-11-g29d977b-dirty heap_free 214272
+PASS run 1: HELLO lists the saves capability
+PASS empty store lists no saves: {"count": 0, "capacity": 262112, "used": 0, "slots": 9, "max_size": 16384, "app_quota": 65536}
+PASS save_data demo running
+PASS demo made slots 0 and 1: [{"app": "name:SaveDataC", "slot": 0, "size": 4, "schema": 1, "sequence": 1, "timestamp": 0}, {"app": "name:SaveDataC", "slot": 1, "size": 4, "schema": 1, "sequence": 3, "timestamp": 0}]
+PASS export: STARTS 1, COINS 2, schema 1: starts 1 coins 2 sequence 3
+PASS delete slot 1
+PASS delete slot 1 again: nothing to delete
+PASS import COINS 41 into the running demo's slot 1: {"app": "name:SaveDataC", "slot": 1, "size": 4, "schema": 1, "sequence": 5, "timestamp": 0}
+PASS 16 KiB save of another application: import and export: 16496 bytes, sequence 6
+PASS resent final chunk answers without storing again: {"ok": true, "received": 16496, "total": 16496, "stored": {"app": "org.example.transfer", "slot": 8, "size": 16384, "schema": 3, "sequence": 6, "timestamp": 1764720000}}
+PASS damaged save refused: {"ok": false, "error": "save CRC mismatch"}
+PASS short first chunk refused: {"ok": false, "error": "first save chunk must hold the 112-byte header"}
+PASS slot 9 refused: {"ok": false, "error": "save slot out of range"}
+PASS chunk without an import refused: {"ok": false, "error": "no save import in progress"}
+PASS export naming an old sequence refused: {"ok": false, "error": "save changed during export"}
+PASS export of a missing save refused: {"ok": false, "error": "save not found"}
+PASS fourth 16 KiB save over the 64 KiB quota refused: save quota exceeded
+run 2: esp32c6 firmware v1.8.1-11-g29d977b-dirty heap_free 214272
+PASS run 2: HELLO lists the saves capability
+PASS saves listed after a QEMU restart: [{"app": "name:SaveDataC", "slot": 0, "size": 4, "schema": 1, "sequence": 1, "timestamp": 0}, {"app": "name:SaveDataC", "slot": 1, "size": 4, "schema": 1, "sequence": 5, "timestamp": 0}, {"app": "org.example.transfer", "slot": 8, "size": 16384, "schema": 3, "sequence": 6, "timestamp": 1764720000}]
+PASS RUN cart1: {"ok": true, "message": "cartridge selected"}
+PASS the demo read the imported coins (STARTS 2, COINS 41 kept): starts 2 coins 41
+PASS HELLO still answers
+0 failures

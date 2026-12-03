@@ -124,6 +124,25 @@ file reviewed; unchanged files say why.
 | `docs/software/usb_protocol.md`, `web_usb_deployment.md` | Unchanged: no protocol change in this increment | — | — | Export and import come in increment 2 |
 | `README.md` | Unchanged (not requested) | — | — | AGENTS.md |
 
+## 2026-12-03: Phase F increment 2 (save export and import)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/usb_protocol.md` | Message table, flag bit 1, `saves` capability, "Save messages" section, SDK examples, dated validation record | SAVE-02, NET-01 | `tests/test_save_protocol.py`; QEMU end-to-end 22/22 on both machines | Single wire-format reference ([device protocol rules](../docs/agents/device_protocol_consistency.md)) |
+| `docs/software/save_abi.md` | Status, parts table, "Export and Import" section (what is copied, what changes, validation, security note), tests, increment 2 done | SAVE-01, SAVE-02 | Golden transfer trace, QEMU runs | Plan section 5: save binary specification and import handling |
+| `docs/software/web_usb_deployment.md` | Follow-ups for the web clients and PRG32-Qt (`saves` capability) | SAVE-02 | Review | Companion repositories are not edited here |
+| `docs/software/framework_manual.md` | Link from "Saves" to export and import | DOC-01 | Relative-link check | Cartridge authors look here first |
+| `docs/software/golden_vectors.md` | Transfer trace and `save_export.bin` in the `harness_save.c` row | QA-01 | `golden.py` | Fixture description |
+| `docs/usage/tooling.md` | `save-*` commands under `esp32c6` and `qemu`; port detection covers them | DOC-01 | `--help`; CLI run in [`save_cli_c3_to_c6.txt`](phase-f-inc2-2026-12-03/save_cli_c3_to_c6.txt) | Plan section 5: SDK CLI help |
+| `docs/roadmap/README.md` | Phase F status and increment 2 progress, next increments | QA-01 | Relative-link check | Progress record |
+| `docs/repository_structure.md` | `prg32_save_host.h`, `prg32_save.c`, protocol, `saves_esp32c6.py`, tests, harness | DOC-01 | Review | Required after every change |
+| `evidence/*` | New increment folder, traceability, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `docs/hardware/memory.md` | Unchanged: the 16 KiB import buffer is heap held only during an import, stated in `save_abi.md`; static RAM +112 bytes | — | Size records | DRY |
+| `docs/software/abi.md`, `docs/software/cartridges.md` | Unchanged: no ABI or package change | — | `prg32 abi check` | Host transfers are not cartridge calls |
+| `docs/usage/qemu.md` | Unchanged: the `qemu save-*` commands are in the tooling guide with the other `qemu` commands | — | — | DRY |
+| `examples/features/save_data/README.md` | Unchanged: the demo did not change (same SHA-256 as increment 1) | — | Built and run | — |
+| `README.md` | Unchanged (not requested) | — | — | AGENTS.md |
+
 ## Reviewed and unchanged
 
 | File | Rationale |

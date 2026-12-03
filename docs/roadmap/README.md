@@ -31,7 +31,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | C | Graphics backends, scaling, PPA/DMA | Not started (P4 parts blocked) |
 | D | Portable audio engine, codec, MOD | Not started (codec blocked) |
 | E | USB and BLE HID input | Not started (P4 parts blocked) |
-| F | Save/load ABI and `.prg32sav` | In progress: [increment 1](#phase-f-progress) done (ESP32-C6 and QEMU) |
+| F | Save/load ABI and `.prg32sav` | In progress: [increments 1 and 2](#phase-f-progress) done (ESP32-C6 and QEMU) |
 | G | SDK, Construction Kit, Qt, iOS, Store integration | Not started |
 
 Phases A, D (engine and golden vectors), E (shared mapping), and F can advance
@@ -251,10 +251,33 @@ and the Phase D logical audio clock (finding 2).
    a possible later improvement.
 2. The firmware has no wall clock, so `timestamp` is always 0.
 
-**Next increments:** export and import of saves through the device protocol
-and the CLI; real ESP32-C6 flash runs, including a power cut during
-compaction and the time compaction takes; then PRG32-QT, PRG32-iOS, the
-Construction Kit, and the SDK helpers in their own repositories (Phase G).
+**Increment 2 (2026-12-03)**, evidence in
+[`evidence/phase-f-inc2-2026-12-03/`](../../evidence/phase-f-inc2-2026-12-03/checks.txt):
+
+- [Export and import](../software/save_abi.md#export-and-import): the device
+  protocol gains SAVE_LIST, SAVE_EXPORT, SAVE_IMPORT, SAVE_DELETE, and
+  SAVE_DATA behind a `saves` HELLO capability
+  ([save messages](../software/usb_protocol.md#save-messages)); older hosts and
+  firmware are unaffected. The CLI has `save-list`, `save-export`,
+  `save-import`, and `save-delete` under `esp32c6` and `qemu`.
+- The firmware side is `prg32_save_host_*()` in `prg32_save.c`: it names the
+  application, so saves move with or without a cartridge loaded. An import is
+  validated whole, in RAM, before any flash operation, then takes the same
+  quota, room, and magic-last commit as a cartridge's write.
+- The golden transfer trace (`save_transfer.txt`, `save_export.bin`; 35
+  vectors in all) covers 20 malformed containers, quota and room, a copy of
+  every save to a second console, and a power cut before every flash
+  operation of an import; the 33 earlier vectors did not change. Compaction
+  now keeps only a 256-byte table on the stack, for the protocol task.
+- On both QEMU machines the end-to-end check passed 22/22, and a save
+  exported on the ESP32-C3 machine imported on the ESP32-C6 machine. The
+  `pcb1` firmware builds with `prg32_cart_exec` at `0x408023a0`: RAM +112
+  bytes, flash +6,516 bytes.
+
+**Next increments:** real ESP32-C6 flash runs, including a power cut during
+compaction, the time compaction takes, and save transfers over USB; then
+PRG32-QT, PRG32-iOS, the Construction Kit, and the SDK helpers in their own
+repositories (Phase G).
 
 ## Working Order
 

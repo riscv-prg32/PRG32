@@ -131,9 +131,17 @@
       "sha256": "8037b69b372c822d5f06b5f5bb02318d18d6bb3191026bcb7d804c6151789d84",
       "bytes": 212
     },
+    "save_export.bin": {
+      "sha256": "e8700952cc2655d5ae64d38b6eb71af1777fec6847d7dbf65b841447d9939ce5",
+      "bytes": 2112
+    },
     "save_store.txt": {
       "sha256": "a4b3dbaf57d4abaaeb328519968430e5d1b1845a67d6a7741c2350c6dd57e02b",
       "bytes": 7222
+    },
+    "save_transfer.txt": {
+      "sha256": "785a66044d4e35fc26d6324c6eef6616806f49e5a23294459b9446c34fa88584",
+      "bytes": 6502
     }
   }
 }

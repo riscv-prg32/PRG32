@@ -1,0 +1,36 @@
+# ESP32-C6 pcb1, full builds, ESP-IDF v5.4. Before: 29d977b (git worktree). After: this change.
+# idf.py -B build-esp32c6 size
+## before
+                            Memory Type Usage Summary
+┏━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓
+┃ Memory Type/Section ┃ Used [bytes] ┃ Used [%] ┃ Remain [bytes] ┃ Total [bytes] ┃
+┡━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━┩
+│ Flash Code          │      1424148 │          │                │               │
+│    .text            │      1033076 │          │                │               │
+│    .rodata          │       390816 │          │                │               │
+│    .appdesc         │          256 │          │                │               │
+│ DIRAM               │       321143 │    71.03 │         130969 │        452112 │
+│    .text            │       196346 │    43.43 │                │               │
+│    .bss             │       108184 │    23.93 │                │               │
+│    .data            │        16613 │     3.67 │                │               │
+│ LP SRAM             │           24 │     0.15 │          16360 │         16384 │
+│    .rtc_reserved    │           24 │     0.15 │                │               │
+└─────────────────────┴──────────────┴──────────┴────────────────┴───────────────┘
+Total image size: 1637107 bytes (.bin may be padded larger)
+## after
+                            Memory Type Usage Summary
+┏━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓
+┃ Memory Type/Section ┃ Used [bytes] ┃ Used [%] ┃ Remain [bytes] ┃ Total [bytes] ┃
+┡━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━┩
+│ Flash Code          │      1430664 │          │                │               │
+│    .text            │      1038632 │          │                │               │
+│    .rodata          │       391776 │          │                │               │
+│    .appdesc         │          256 │          │                │               │
+│ DIRAM               │       321255 │    71.06 │         130857 │        452112 │
+│    .text            │       196346 │    43.43 │                │               │
+│    .bss             │       108296 │    23.95 │                │               │
+│    .data            │        16613 │     3.67 │                │               │
+│ LP SRAM             │           24 │     0.15 │          16360 │         16384 │
+│    .rtc_reserved    │           24 │     0.15 │                │               │
+└─────────────────────┴──────────────┴──────────┴────────────────┴───────────────┘
+Total image size: 1643623 bytes (.bin may be padded larger)

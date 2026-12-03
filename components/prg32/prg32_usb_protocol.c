@@ -1,5 +1,6 @@
 #include "prg32.h"
 #include "prg32_config.h"
+#include "prg32_save_host.h"
 
 #include "cJSON.h"
 #include "driver/uart.h"
@@ -59,6 +60,15 @@
  * redrawn at most this often while chunks keep arriving. */
 #define PROTOCOL_PROGRESS_REDRAW_MS 200u
 
+/* SAVE_DATA: a 12-byte position prefix and up to this many container bytes
+ * fit in one reply frame. */
+#define PROTOCOL_SAVE_CHUNK 960u
+/* A save import that receives no chunk for this long is abandoned and its
+ * buffer freed. Nothing was stored, so nothing has to be undone. */
+#define PROTOCOL_SAVE_IMPORT_IDLE_MS 10000u
+/* SAVE_LIST replies are cut to leave room for the closing fields. */
+#define PROTOCOL_SAVE_LIST_MAX (PROTOCOL_TX_FRAME_MAX - 64u)
+
 /* Joining a network waits this long for an address before the previous
  * Wi-Fi configuration is restored. */
 #define PROTOCOL_WIFI_JOIN_TIMEOUT_MS 20000u
@@ -80,6 +90,9 @@
 /* Header flag bit 0: final chunk on responses, restart on PERFORMANCE_GET. */
 #define PROTOCOL_FLAG_FINAL 0x0001u
 #define PROTOCOL_FLAG_RESTART 0x0001u
+/* Header flag bit 1 on SAVE_IMPORT: this chunk repeats one whose reply was
+ * lost. Without it, offset 0 always starts a new import. */
+#define PROTOCOL_FLAG_RESEND 0x0002u
 
 enum {
   MESSAGE_HELLO = 0x01,
@@ -93,8 +106,13 @@ enum {
   MESSAGE_WIFI_SET = 0x09,
   MESSAGE_WIFI_FORGET = 0x0A,
   MESSAGE_KEY = 0x0B,
+  MESSAGE_SAVE_LIST = 0x0C,
+  MESSAGE_SAVE_EXPORT = 0x0D,
+  MESSAGE_SAVE_IMPORT = 0x0E,
+  MESSAGE_SAVE_DELETE = 0x0F,
   MESSAGE_STATUS = 0x80,
   MESSAGE_RESULT_DATA = 0x81,
+  MESSAGE_SAVE_DATA = 0x82,
 };
 
 typedef struct __attribute__((packed)) {
@@ -120,6 +138,22 @@ typedef struct {
   char command[16];
 } upload_state_t;
 
+/* A save import in progress: the whole container is collected in RAM and
+ * validated before anything is written, then stored in one call. After it
+ * is stored, `done` keeps the result so a host that lost the last reply and
+ * resends the last chunk (flag PROTOCOL_FLAG_RESEND) gets the same answer
+ * instead of storing the save twice. */
+typedef struct {
+  bool active;
+  bool done;
+  uint8_t *buffer;
+  uint32_t total;
+  uint32_t received;
+  uint32_t last_chunk_crc32;
+  uint32_t last_frame_ms;
+  prg32_save_entry_t stored;
+} save_import_state_t;
+
 static const char *TAG = "prg32_usb";
 static const uint8_t PROTOCOL_MAGIC[8] = {'P', 'R', 'G', '3', '2', 'I', 'O', 0};
 static upload_state_t g_upload;
@@ -128,6 +162,7 @@ static volatile bool g_upload_busy;
 static bool g_transport_ready;
 static char *g_performance_json;
 static size_t g_performance_offset;
+static save_import_state_t g_save_import;
 
 bool prg32_usb_protocol_busy(void) { return g_upload_busy; }
 
@@ -327,8 +362,8 @@ static void handle_hello(uint32_t request_id) {
   }
   snprintf(json, sizeof(json),
            "{\"ok\":true,\"protocol\":\"prg32-io-1.0\","
-           "\"capabilities\":[\"upload\",\"run\",\"performance\",\"keys\""
-           PROTOCOL_WIFI_CAPABILITY "],\"keys\":[%s],"
+           "\"capabilities\":[\"upload\",\"run\",\"performance\",\"keys\","
+           "\"saves\"" PROTOCOL_WIFI_CAPABILITY "],\"keys\":[%s],"
            "\"debug_supported\":false,\"firmware\":\"%s\",\"target\":\"%s\","
            "\"slots\":%u,\"max_chunk\":%u,\"max_payload\":%u,"
            "\"runtime\":{\"cart_ram_size\":%lu,\"cart_max_size\":%lu,"
@@ -819,6 +854,307 @@ static void handle_key(uint32_t request_id, const uint8_t *payload,
   }
 }
 
+/* ---- Saves (docs/software/usb_protocol.md, "Save messages") ---- */
+
+static const char *save_error_text(int rc) {
+  switch (rc) {
+  case PRG32_SAVE_ERR_INVALID:
+    return "invalid save request";
+  case PRG32_SAVE_ERR_NOT_FOUND:
+    return "save not found";
+  case PRG32_SAVE_ERR_QUOTA:
+    return "save quota exceeded";
+  case PRG32_SAVE_ERR_FULL:
+    return "save storage full";
+  case PRG32_SAVE_ERR_IO:
+    return "save storage error";
+  case PRG32_SAVE_ERR_UNAVAILABLE:
+  default:
+    return "save storage unavailable";
+  }
+}
+
+static void send_json(uint32_t request_id, cJSON *root, const char *fallback) {
+  char *json = root ? cJSON_PrintUnformatted(root) : NULL;
+  if (json) {
+    send_frame(MESSAGE_STATUS, PROTOCOL_FLAG_FINAL, request_id, json,
+               strlen(json));
+    cJSON_free(json);
+  } else {
+    send_status(request_id, false, fallback);
+  }
+}
+
+static void add_save_entry(cJSON *object, const prg32_save_entry_t *entry) {
+  cJSON_AddStringToObject(object, "app", entry->app_id);
+  cJSON_AddNumberToObject(object, "slot", entry->slot);
+  cJSON_AddNumberToObject(object, "size", entry->size);
+  cJSON_AddNumberToObject(object, "schema", entry->schema);
+  cJSON_AddNumberToObject(object, "sequence", entry->sequence);
+  cJSON_AddNumberToObject(object, "timestamp", entry->timestamp);
+}
+
+/* Read "app" and "slot" from a request. */
+static bool save_target(cJSON *request, const char **app, uint32_t *slot) {
+  *app = request ? json_string(request, "app") : NULL;
+  return *app && json_u32(request, "slot", slot);
+}
+
+/* SAVE_LIST {"start":n,"app":"..."}: one page of saves, as many as fit in a
+ * frame; "next" names the index of the next page when there is one. */
+static void handle_save_list(uint32_t request_id, const uint8_t *payload,
+                             size_t payload_size) {
+  cJSON *request = payload_size
+                       ? cJSON_ParseWithLength((const char *)payload, payload_size)
+                       : NULL;
+  uint32_t start = 0;
+  const char *filter = request ? json_string(request, "app") : NULL;
+  if ((payload_size && !request) ||
+      (request && cJSON_GetObjectItemCaseSensitive(request, "start") &&
+       !json_u32(request, "start", &start))) {
+    cJSON_Delete(request);
+    send_status(request_id, false, "invalid save request");
+    return;
+  }
+  prg32_save_usage_t usage;
+  int rc = prg32_save_host_usage(&usage);
+  if (rc != 0) {
+    cJSON_Delete(request);
+    send_status(request_id, false, save_error_text(rc));
+    return;
+  }
+  cJSON *root = cJSON_CreateObject();
+  cJSON *list = root ? cJSON_AddArrayToObject(root, "saves") : NULL;
+  if (!list) {
+    cJSON_Delete(root);
+    cJSON_Delete(request);
+    send_status(request_id, false, "out of memory");
+    return;
+  }
+  cJSON_AddBoolToObject(root, "ok", true);
+  cJSON_AddNumberToObject(root, "count", usage.count);
+  cJSON_AddNumberToObject(root, "capacity", usage.capacity);
+  cJSON_AddNumberToObject(root, "used", usage.used);
+  cJSON_AddNumberToObject(root, "slots", PRG32_SAVE_SLOT_COUNT);
+  cJSON_AddNumberToObject(root, "max_size", PRG32_SAVE_MAX_SIZE);
+  cJSON_AddNumberToObject(root, "app_quota", PRG32_SAVE_APP_QUOTA);
+  uint32_t next = UINT32_MAX;
+  for (uint32_t index = start; index < usage.count; ++index) {
+    prg32_save_entry_t entry;
+    if (prg32_save_host_entry(index, &entry) != 0) {
+      break;   /* a save was deleted meanwhile: the list ends here */
+    }
+    if (filter && strcmp(filter, entry.app_id) != 0) {
+      continue;
+    }
+    cJSON *item = cJSON_CreateObject();
+    if (!item) {
+      next = index;
+      break;
+    }
+    add_save_entry(item, &entry);
+    cJSON_AddItemToArray(list, item);
+    char *json = cJSON_PrintUnformatted(root);
+    size_t length = json ? strlen(json) : SIZE_MAX;
+    cJSON_free(json);
+    if (length > PROTOCOL_SAVE_LIST_MAX) {
+      cJSON_DeleteItemFromArray(list, cJSON_GetArraySize(list) - 1);
+      next = index;
+      break;
+    }
+  }
+  if (next != UINT32_MAX) {
+    cJSON_AddNumberToObject(root, "next", next);
+  }
+  cJSON_Delete(request);
+  send_json(request_id, root, "out of memory");
+  cJSON_Delete(root);
+}
+
+/* SAVE_EXPORT {"app","slot","offset","sequence"}: SAVE_DATA with the bytes of
+ * the container from offset, after a 12-byte prefix (offset, total size,
+ * sequence). A request naming a sequence is refused when the save changed. */
+static void handle_save_export(uint32_t request_id, const uint8_t *payload,
+                               size_t payload_size) {
+  cJSON *request = cJSON_ParseWithLength((const char *)payload, payload_size);
+  const char *app = NULL;
+  uint32_t slot = 0;
+  uint32_t offset = 0;
+  uint32_t sequence = 0;
+  bool want_sequence = request &&
+                       cJSON_GetObjectItemCaseSensitive(request, "sequence");
+  if (!save_target(request, &app, &slot) ||
+      (cJSON_GetObjectItemCaseSensitive(request, "offset") &&
+       !json_u32(request, "offset", &offset)) ||
+      (want_sequence && !json_u32(request, "sequence", &sequence))) {
+    cJSON_Delete(request);
+    send_status(request_id, false, "invalid save request");
+    return;
+  }
+  uint8_t *frame = malloc(3u * sizeof(uint32_t) + PROTOCOL_SAVE_CHUNK);
+  if (!frame) {
+    cJSON_Delete(request);
+    send_status(request_id, false, "device out of memory");
+    return;
+  }
+  prg32_save_entry_t entry;
+  int rc = prg32_save_host_export(app, slot, offset,
+                                  frame + 3u * sizeof(uint32_t),
+                                  PROTOCOL_SAVE_CHUNK, &entry);
+  cJSON_Delete(request);
+  if (rc >= 0 && want_sequence && entry.sequence != sequence) {
+    send_status(request_id, false, "save changed during export");
+  } else if (rc >= 0) {
+    uint32_t total = PRG32_SAVE_HEADER_SIZE + entry.size;
+    uint32_t prefix[3] = {offset, total, entry.sequence};
+    memcpy(frame, prefix, sizeof(prefix));
+    bool final = offset + (uint32_t)rc == total;
+    send_frame(MESSAGE_SAVE_DATA, final ? PROTOCOL_FLAG_FINAL : 0, request_id,
+               frame, sizeof(prefix) + (size_t)rc);
+  } else {
+    send_status(request_id, false, save_error_text(rc));
+  }
+  free(frame);
+}
+
+static void save_import_reset(void) {
+  free(g_save_import.buffer);
+  memset(&g_save_import, 0, sizeof(g_save_import));
+}
+
+static void send_import_progress(uint32_t request_id) {
+  cJSON *root = cJSON_CreateObject();
+  if (root) {
+    cJSON_AddBoolToObject(root, "ok", true);
+    cJSON_AddNumberToObject(root, "received", g_save_import.received);
+    cJSON_AddNumberToObject(root, "total", g_save_import.total);
+    if (g_save_import.done) {
+      cJSON *saved = cJSON_AddObjectToObject(root, "stored");
+      if (saved) {
+        add_save_entry(saved, &g_save_import.stored);
+      }
+    }
+  }
+  send_json(request_id, root, "out of memory");
+  cJSON_Delete(root);
+}
+
+/* SAVE_IMPORT: uint32 offset, then 1 to PROTOCOL_CHUNK_MAX bytes of a
+ * container. Offset 0 starts a new import and must hold the whole 112-byte
+ * header, which is checked at once; the last chunk stores the save. */
+static void handle_save_import(uint32_t request_id, uint16_t flags,
+                               const uint8_t *payload, size_t payload_size) {
+  if (payload_size <= sizeof(uint32_t) ||
+      payload_size - sizeof(uint32_t) > PROTOCOL_CHUNK_MAX) {
+    send_status(request_id, false, "invalid save chunk");
+    return;
+  }
+  uint32_t offset = 0;
+  memcpy(&offset, payload, sizeof(offset));
+  const uint8_t *data = payload + sizeof(offset);
+  uint32_t size = (uint32_t)(payload_size - sizeof(offset));
+  uint32_t chunk_crc = crc32_update(0, data, size);
+
+  /* A host that lost a reply resends the same chunk: answer it again. */
+  if ((flags & PROTOCOL_FLAG_RESEND) &&
+      (g_save_import.active || g_save_import.done) &&
+      offset + size == g_save_import.received &&
+      chunk_crc == g_save_import.last_chunk_crc32) {
+    g_save_import.last_frame_ms = prg32_ticks_ms();
+    send_import_progress(request_id);
+    return;
+  }
+  if (offset == 0) {
+    save_import_reset();
+    const char *why = size < PRG32_SAVE_HEADER_SIZE
+                          ? "first save chunk must hold the 112-byte header"
+                          : prg32_save_host_check_header(data, size);
+    if (why) {
+      send_status(request_id, false, why);
+      return;
+    }
+    uint32_t length = 0;
+    memcpy(&length, data + 12, sizeof(length));
+    g_save_import.total = PRG32_SAVE_HEADER_SIZE + length;
+    g_save_import.buffer = malloc(g_save_import.total);
+    if (!g_save_import.buffer) {
+      save_import_reset();
+      send_status(request_id, false, "device out of memory");
+      return;
+    }
+    g_save_import.active = true;
+  } else if (!g_save_import.active) {
+    send_status(request_id, false, "no save import in progress");
+    return;
+  }
+  if (offset != g_save_import.received ||
+      size > g_save_import.total - g_save_import.received) {
+    /* Nothing is stored before the last chunk, so a bad chunk only ends
+     * the import. */
+    save_import_reset();
+    send_status(request_id, false, "out-of-order save chunk");
+    return;
+  }
+  memcpy(g_save_import.buffer + offset, data, size);
+  g_save_import.received += size;
+  g_save_import.last_chunk_crc32 = chunk_crc;
+  g_save_import.last_frame_ms = prg32_ticks_ms();
+  if (g_save_import.received < g_save_import.total) {
+    send_import_progress(request_id);
+    return;
+  }
+  const char *why = NULL;
+  int rc = prg32_save_host_import(g_save_import.buffer, g_save_import.total,
+                                  &g_save_import.stored, &why);
+  free(g_save_import.buffer);
+  g_save_import.buffer = NULL;
+  g_save_import.active = false;
+  if (rc != 0) {
+    send_status(request_id, false, why ? why : save_error_text(rc));
+    save_import_reset();
+    return;
+  }
+  g_save_import.done = true;
+  ESP_LOGI(TAG, "save imported: %s slot %lu, %lu bytes",
+           g_save_import.stored.app_id, (unsigned long)g_save_import.stored.slot,
+           (unsigned long)g_save_import.stored.size);
+  send_import_progress(request_id);
+}
+
+/* Free the buffer of an import whose host went away. */
+static void check_save_import_timeout(void) {
+  if (g_save_import.active &&
+      prg32_ticks_ms() - g_save_import.last_frame_ms > PROTOCOL_SAVE_IMPORT_IDLE_MS) {
+    ESP_LOGW(TAG, "save import abandoned after %lu of %lu bytes",
+             (unsigned long)g_save_import.received,
+             (unsigned long)g_save_import.total);
+    save_import_reset();
+  }
+}
+
+/* SAVE_DELETE {"app","slot"}: "deleted" is false when there was no save. */
+static void handle_save_delete(uint32_t request_id, const uint8_t *payload,
+                               size_t payload_size) {
+  cJSON *request = cJSON_ParseWithLength((const char *)payload, payload_size);
+  const char *app = NULL;
+  uint32_t slot = 0;
+  int rc = save_target(request, &app, &slot)
+               ? prg32_save_host_delete(app, slot)
+               : PRG32_SAVE_ERR_INVALID;
+  cJSON_Delete(request);
+  if (rc < 0) {
+    send_status(request_id, false, save_error_text(rc));
+    return;
+  }
+  cJSON *root = cJSON_CreateObject();
+  if (root) {
+    cJSON_AddBoolToObject(root, "ok", true);
+    cJSON_AddBoolToObject(root, "deleted", rc == 1);
+  }
+  send_json(request_id, root, "out of memory");
+  cJSON_Delete(root);
+}
+
 static void dispatch_frame(const protocol_header_t *header,
                            const uint8_t *payload) {
   switch (header->type) {
@@ -862,6 +1198,19 @@ static void dispatch_frame(const protocol_header_t *header,
     break;
   case MESSAGE_KEY:
     handle_key(header->request_id, payload, header->payload_size);
+    break;
+  case MESSAGE_SAVE_LIST:
+    handle_save_list(header->request_id, payload, header->payload_size);
+    break;
+  case MESSAGE_SAVE_EXPORT:
+    handle_save_export(header->request_id, payload, header->payload_size);
+    break;
+  case MESSAGE_SAVE_IMPORT:
+    handle_save_import(header->request_id, header->flags, payload,
+                       header->payload_size);
+    break;
+  case MESSAGE_SAVE_DELETE:
+    handle_save_delete(header->request_id, payload, header->payload_size);
     break;
   default:
     send_status(header->request_id, false, "unsupported protocol message");
@@ -917,6 +1266,7 @@ static bool find_magic(void) {
 static void protocol_task(void *unused) {
   (void)unused;
   while (true) {
+    check_save_import_timeout();
     if (!find_magic()) {
       check_upload_timeout();
       continue;

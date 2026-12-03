@@ -1,0 +1,32 @@
+$ python3 -m prg32 qemu save-list
+APPLICATION                              SLOT  BYTES SCHEMA SEQUENCE
+name:SaveDataC                              0      4      1       13
+name:SaveDataC                              1      4      1        5
+org.example.transfer                        8  16384      3        6
+3 saves listed; 3 on the device, 16728 of 262112 bytes used
+(exit 0)
+$ python3 -m prg32 qemu save-delete --app name:SaveDataC --slot 0
+[OK] deleted name:SaveDataC slot 0
+(exit 0)
+$ python3 -m prg32 qemu save-import <scratch>/e2e/c3/esp32c3_slot0.prg32sav
+[OK] <scratch>/e2e/c3/esp32c3_slot0.prg32sav: stored name:SaveDataC slot 0 (4 bytes, sequence 15)
+(exit 0)
+$ python3 -m prg32 qemu save-export --app name:SaveDataC --slot 0 --out <scratch>/e2e/cli/from_c6.prg32sav
+[OK] exported name:SaveDataC slot 0 (4 bytes, schema 1) to <scratch>/e2e/cli/from_c6.prg32sav
+(exit 0)
+$ python3 -m prg32 qemu save-export --all --out-dir <scratch>/e2e/cli/all
+name:SaveDataC slot 0: 116 bytes -> <scratch>/e2e/cli/all/name_SaveDataC.slot0.prg32sav
+name:SaveDataC slot 1: 116 bytes -> <scratch>/e2e/cli/all/name_SaveDataC.slot1.prg32sav
+org.example.transfer slot 8: 16496 bytes -> <scratch>/e2e/cli/all/org.example.transfer.slot8.prg32sav
+[OK] exported 3 saves to <scratch>/e2e/cli/all
+(exit 0)
+$ python3 -m prg32 qemu save-list --app name:SaveDataC
+APPLICATION                              SLOT  BYTES SCHEMA SEQUENCE
+name:SaveDataC                              0      4      1       15
+name:SaveDataC                              1      4      1        5
+2 saves listed; 3 on the device, 16728 of 262112 bytes used
+(exit 0)
+C3 save on C6: same app, slot, schema, timestamp, payload: True sequence 1 -> 15
+$ python3 -m prg32 qemu save-import <scratch>/e2e/cli/bad.prg32sav
+<scratch>/e2e/cli/bad.prg32sav: not a valid save: CRC mismatch: stored 0x714b868a, computed 0x064cb61c
+(exit 1)

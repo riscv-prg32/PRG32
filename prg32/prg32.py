@@ -20,6 +20,7 @@ from prg32.esp32c6.screenshot_esp32c6 import screenshot_esp32c6
 from prg32.esp32c6.performance_esp32c6 import get_performance_esp32c6
 from prg32.esp32c6.wifi_esp32c6 import wifi_scan_esp32c6, wifi_set_esp32c6, wifi_forget_esp32c6
 from prg32.esp32c6.key_esp32c6 import key_esp32c6
+from prg32.esp32c6.saves_esp32c6 import save_list_cli, save_export_cli, save_import_cli, save_delete_cli
 from prg32.esp32c6.find_port import list_ports_esp32c6
 
 from prg32.qemu.launch_qemu import launch_qemu
@@ -208,6 +209,44 @@ def main(argv: list[str]) -> int:
     p = esp32c6_sub.add_parser("key", help="press controller keys on a running board over the device protocol")
     add_key_command(p, None)
 
+    # Save transfers through the device protocol, shared by both targets.
+    def add_save_commands(subparsers, target, default_port):
+        def transport(parser):
+            if default_port:
+                parser.add_argument("--port", default=default_port, help="Device protocol endpoint of the running emulator")
+            else:
+                parser.add_argument("--port", help="Running-device USB serial port, or socket://HOST:PORT for an emulator "
+                                    "(default: the only connected ESP32-C6)")
+            parser.add_argument("--baud", default="115200", help="Device protocol baud rate")
+            parser.add_argument("--timeout", type=float, default=10.0, help="Protocol response timeout")
+
+        p = subparsers.add_parser("save-list", help=f"list the cartridge saves stored on the {target}")
+        transport(p)
+        p.add_argument("--app", help="Only the saves of this application identity")
+        p.set_defaults(func=save_list_cli)
+
+        p = subparsers.add_parser("save-export", help=f"copy cartridge saves from the {target} to .prg32sav files")
+        transport(p)
+        p.add_argument("--app", help="Application identity, as save-list shows it (e.g. org.example.game or name:Pong)")
+        p.add_argument("--slot", type=int, help="Save slot, 0 (autosave) to 8")
+        p.add_argument("--out", help="Output file (default: <app>.slot<N>.prg32sav)")
+        p.add_argument("--all", action="store_true", help="Export every save on the device")
+        p.add_argument("--out-dir", help="Directory for --all (default: the current directory)")
+        p.set_defaults(func=save_export_cli)
+
+        p = subparsers.add_parser("save-import", help=f"store .prg32sav files on the {target}, replacing the same application's slot")
+        transport(p)
+        p.add_argument("files", nargs="+", metavar="FILE", help="Save files (.prg32sav)")
+        p.set_defaults(func=save_import_cli)
+
+        p = subparsers.add_parser("save-delete", help=f"delete one cartridge save on the {target}")
+        transport(p)
+        p.add_argument("--app", required=True, help="Application identity, as save-list shows it")
+        p.add_argument("--slot", type=int, required=True, help="Save slot, 0 (autosave) to 8")
+        p.set_defaults(func=save_delete_cli)
+
+    add_save_commands(esp32c6_sub, "board", None)
+
     p = esp32c6_sub.add_parser("screenshot", help="Get screenshot of ESP32C6 over HTTP")
     p.add_argument("--url", required=True, help="URL of the ESP32C6 device (must include scheme, e.g., http://192.168.4.1)")
     p.add_argument("--out", default="screenshot.bmp", help="Path to save the screenshot")
@@ -279,6 +318,8 @@ def main(argv: list[str]) -> int:
 
     p = qemu_sub.add_parser("key", help="press controller keys on the running emulator over the device protocol")
     add_key_command(p, "socket://127.0.0.1:5555")
+
+    add_save_commands(qemu_sub, "emulator", "socket://127.0.0.1:5555")
 
 
 

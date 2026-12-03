@@ -44,7 +44,7 @@ All commands interacting with physical ESP32-C6 hardware fall under the `esp32c6
 - `ports`: list the connected ESP32-C6 boards and, separately, the other serial
   ports, which cannot receive cartridges.
 
-`upload`, `run`, `performance`, `key`, and the `wifi-*` commands find the board themselves when
+`upload`, `run`, `performance`, `key`, and the `wifi-*` and `save-*` commands find the board themselves when
 neither `--url` nor `--port` is given: they use the only serial port that reports
 the ESP32-C6 native USB ID (`303A:1001`), on Windows, Linux, and macOS alike.
 With no board connected they explain the usual causes; with several boards they
@@ -76,6 +76,21 @@ These scripts are used to prepare and flashing single-file firmwares. They are u
   three keys in turn, `key A+B` presses two together, `--hold-ms` and `--gap-ms`
   set the timing, and `--release` ends a long press early. See
   [Key messages](../software/usb_protocol.md#key-messages).
+- `save-list`, `save-export`, `save-import`, `save-delete`: copy cartridge
+  saves between a running board and `.prg32sav` files over `--port`, whether
+  or not a cartridge is running. `save-list` shows every save with its
+  application identity and slot (`--app` keeps one application);
+  `save-export --app name:Pong --slot 0` writes one file, `--all --out-dir DIR`
+  backs up every save; `save-import FILE...` stores files, replacing the same
+  application's slot; `save-delete --app ... --slot N` removes one. A save
+  exported from one PRG32 imports on any other. See
+  [Export and Import](../software/save_abi.md#export-and-import).
+
+```bash
+python3 -m prg32 esp32c6 save-list
+python3 -m prg32 esp32c6 save-export --all --out-dir saves/
+python3 -m prg32 esp32c6 save-import saves/name_Pong.slot0.prg32sav
+```
 ## QEMU Emulator Tasks (`qemu`)
 - `build`: build QEMU and generate the flash image. Cleans `./sdkconfig` and `build-qemu/sdkconfig` before configuring to guarantee local default configurations (`profiles/sdkconfig.defaults.local`) are always applied. Use `-k` / `--keep-sdkconfig` (or `--no-erase-sdkconfig`) to disable erasing `sdkconfig` files and preserve existing manual menuconfig changes. Use `-s` / `--skip-target` to decrease compilation time if the QEMU target chip was already set (e.g. from a previous build).
 - `run`: run the QEMU emulator environment
@@ -89,6 +104,10 @@ These scripts are used to prepare and flashing single-file firmwares. They are u
   [ESP32-C6 machine](qemu.md#esp32-c6-machine).
 - `key`: press controller keys on the running emulator, like `esp32c6 key`;
   `--port` defaults to `socket://127.0.0.1:5555`.
+- `save-list`, `save-export`, `save-import`, `save-delete`: the save commands
+  of `esp32c6` for the running emulator, `--port` defaulting to
+  `socket://127.0.0.1:5555`. Saves exported from QEMU import on a board and
+  back.
 
 Two interactive helpers wrap `cartridge build` and QEMU staging for the
 graphics versions of the example games in `examples/games/`:

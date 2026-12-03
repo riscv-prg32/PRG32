@@ -46,6 +46,7 @@ TEXT_OUTPUTS = (
     "display_ili9341_palette.txt",
     "cart_storage.txt",
     "save_store.txt",
+    "save_transfer.txt",
 )
 
 # The two display backends, each built into its own harness_display with its

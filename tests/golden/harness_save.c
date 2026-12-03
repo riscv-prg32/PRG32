@@ -13,8 +13,15 @@
  * first format, reboot, and check that every save reads as its old or its new
  * value and that the store still accepts writes.
  *
+ * The host transfers (prg32_save_host.h: list, export, import, delete, used by
+ * the device protocol) have their own trace: an import from a cartridge-less
+ * console, export in protocol-sized pieces, every malformed container
+ * refused without touching flash, quota and room, a copy of every save to a
+ * second console, and power cuts before every flash operation of an import.
+ *
  * Usage: harness_save <out_dir>
- * Writes <out_dir>/save_store.txt. */
+ * Writes <out_dir>/save_store.txt, save_container.bin, save_transfer.txt,
+ * and save_export.bin. */
 #include "../../components/prg32/prg32_save.c"
 
 #include "esp_partition.h"
@@ -632,6 +639,395 @@ static void scenario_power_loss(void) {
     out("  NOR misuse (writes over unerased bytes): %ld", g_unerased_writes);
 }
 
+/* ---- Host transfers (prg32_save_host.h) ---- */
+
+/* A container as a host would send it, with a correct CRC. */
+static uint32_t make_container(uint8_t *out_buf, const char *app, uint32_t slot,
+                               uint32_t schema, uint32_t sequence, uint32_t timestamp,
+                               uint32_t size, uint32_t seed) {
+    save_header_t h;
+    memset(&h, 0, sizeof(h));
+    memcpy(h.magic, SAVE_MAGIC, sizeof(h.magic));
+    h.version = SAVE_VERSION;
+    h.header_size = sizeof(h);
+    h.length = size;
+    h.slot = slot;
+    h.schema = schema;
+    h.sequence = sequence;
+    h.timestamp = timestamp;
+    strncpy(h.app_id, app, sizeof(h.app_id) - 1u);
+    memcpy(out_buf, &h, sizeof(h));
+    pattern(out_buf + sizeof(h), size, seed);
+    uint32_t crc = crc32_update(0, out_buf + SAVE_CRC_START, sizeof(h) - SAVE_CRC_START + size);
+    memcpy(out_buf + 16, &crc, sizeof(crc));
+    return (uint32_t)sizeof(h) + size;
+}
+
+static void fix_crc(uint8_t *buf, uint32_t total) {
+    uint32_t crc = crc32_update(0, buf + SAVE_CRC_START, total - SAVE_CRC_START);
+    memcpy(buf + 16, &crc, sizeof(crc));
+}
+
+static uint8_t g_container[PRG32_SAVE_HEADER_SIZE + PRG32_SAVE_MAX_SIZE + 16];
+static uint8_t g_export[PRG32_SAVE_HEADER_SIZE + PRG32_SAVE_MAX_SIZE + 16];
+
+/* Export a whole container the way the protocol does, in 960-byte pieces.
+ * Returns its size, or a negative error. */
+static int export_all(const char *app, uint32_t slot, prg32_save_entry_t *entry, int *pieces) {
+    uint32_t offset = 0;
+    *pieces = 0;
+    while (1) {
+        int n = prg32_save_host_export(app, slot, offset, g_export + offset, 960, entry);
+        if (n < 0) {
+            return n;
+        }
+        ++*pieces;
+        offset += (uint32_t)n;
+        if (offset == PRG32_SAVE_HEADER_SIZE + entry->size) {
+            return (int)offset;
+        }
+        if (n == 0) {
+            return PRG32_SAVE_ERR_IO;
+        }
+    }
+}
+
+static void print_entry(const char *label, const prg32_save_entry_t *e) {
+    out("  %s: app %s slot %lu size %lu schema %lu sequence %lu timestamp %lu", label,
+        e->app_id, (unsigned long)e->slot, (unsigned long)e->size,
+        (unsigned long)e->schema, (unsigned long)e->sequence, (unsigned long)e->timestamp);
+}
+
+static void list_saves(void) {
+    prg32_save_usage_t usage;
+    int rc = prg32_save_host_usage(&usage);
+    out("  usage -> %d: count %lu capacity %lu used %lu", rc, (unsigned long)usage.count,
+        (unsigned long)usage.capacity, (unsigned long)usage.used);
+    for (uint32_t i = 0; rc == 0 && i <= usage.count; ++i) {
+        prg32_save_entry_t e;
+        int r = prg32_save_host_entry(i, &e);
+        if (r != 0) {
+            out("  entry %lu -> %d", (unsigned long)i, r);
+        } else {
+            char label[16];
+            snprintf(label, sizeof(label), "entry %lu", (unsigned long)i);
+            print_entry(label, &e);
+        }
+    }
+}
+
+static void import_case(const char *name, const uint8_t *buf, uint32_t size) {
+    uint32_t before = flash_digest();
+    const char *why = NULL;
+    prg32_save_entry_t e;
+    int rc = prg32_save_host_import(buf, size, &e, &why);
+    out("> import %-40s -> %d (%s), flash unchanged %d", name, rc, why ? why : "-",
+        flash_digest() == before);
+}
+
+/* prg32_storage.c keeps the partition once it found it, as the firmware may:
+ * the table never changes while it runs. This runs before any lookup. */
+static void scenario_transfer_no_partition(void) {
+    heading("no save partition");
+    fresh_flash();
+    uint32_t blank = flash_digest();
+    g_present = 0;
+    reboot();
+    prg32_save_usage_t usage;
+    prg32_save_entry_t e;
+    CALL(prg32_save_host_usage(&usage));
+    CALL(prg32_save_host_entry(0, &e));
+    CALL(prg32_save_host_export("org.example.alpha", 1, 0, g_export, 960, &e));
+    CALL(prg32_save_host_delete("org.example.alpha", 1));
+    uint32_t size = make_container(g_container, "org.example.alpha", 1, 3, 9, 0, 16, 1);
+    CALL(prg32_save_host_import(g_container, size, &e, NULL));
+    g_present = 1;
+    reboot();
+    out("  flash untouched: %d", flash_digest() == blank);
+}
+
+static void scenario_transfer_basics(void) {
+    heading("import on a console with no cartridge loaded");
+    fresh_flash();
+    g_app = NULL;
+    prg32_save_entry_t e;
+    uint32_t size;
+    list_saves();
+    /* A save made elsewhere: sequence 77 there, timestamp from a host clock. */
+    size = make_container(g_container, "org.example.alpha", 2, 7, 77, 1764720000u, 2000, 61);
+    const char *why = NULL;
+    CALL(prg32_save_host_import(g_container, size, &e, &why));
+    print_entry("stored", &e);
+    size = make_container(g_container, "name:Untitled", 0, 1, 5, 0, 0, 0);
+    CALL(prg32_save_host_import(g_container, size, &e, &why));
+    print_entry("stored", &e);
+    list_saves();
+    state();
+
+    heading("the cartridge reads the imported save");
+    g_app = "org.example.alpha";
+    CALL(prg32_save_exists(2));
+    out("  read matches: %d", reads_pattern(2, 2000, 61));
+    prg32_save_info_t info;
+    CALL(prg32_save_info(2, &info));
+    out("  info: size %lu schema %lu sequence %lu timestamp %lu", (unsigned long)info.size,
+        (unsigned long)info.schema, (unsigned long)info.sequence, (unsigned long)info.timestamp);
+    g_app = "name:Untitled";
+    CALL(prg32_save_size(0));
+
+    heading("export in 960-byte pieces");
+    g_app = NULL;
+    int pieces = 0;
+    int total = export_all("org.example.alpha", 2, &e, &pieces);
+    out("> export org.example.alpha slot 2 -> %d bytes in %d pieces", total, pieces);
+    print_entry("exported", &e);
+    out("  exported bytes are the stored container: %d",
+        total > 0 && memcmp(g_export, &g_flash[bank_base(g_active) + BANK_FIRST_CONTAINER],
+                            (size_t)total) == 0);
+    /* The same save as sent, except the console's sequence and its CRC. */
+    size = make_container(g_container, "org.example.alpha", 2, 7, 1, 1764720000u, 2000, 61);
+    out("  equals the sent save with the console's sequence: %d",
+        total == (int)size && memcmp(g_export, g_container, size) == 0);
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/save_export.bin", g_out_dir);
+    FILE *bin = fopen(path, "wb");
+    if (bin && total > 0) {
+        fwrite(g_export, 1, (size_t)total, bin);
+    }
+    if (bin) {
+        fclose(bin);
+    }
+    out("  piece at the end -> %d", prg32_save_host_export("org.example.alpha", 2, (uint32_t)total,
+                                                          g_export, 960, &e));
+    out("  piece past the end -> %d", prg32_save_host_export("org.example.alpha", 2,
+                                                            (uint32_t)total + 1u, g_export, 960, &e));
+    out("  empty save -> %d", export_all("name:Untitled", 0, &e, &pieces));
+    out("  missing save -> %d", prg32_save_host_export("org.example.alpha", 3, 0, g_export, 960, &e));
+    out("  other application -> %d", prg32_save_host_export("org.example.beta", 2, 0, g_export, 960, &e));
+    out("  slot 9 -> %d", prg32_save_host_export("org.example.alpha", 9, 0, g_export, 960, &e));
+    out("  empty identity -> %d", prg32_save_host_export("", 2, 0, g_export, 960, &e));
+    out("  NULL identity -> %d", prg32_save_host_export(NULL, 2, 0, g_export, 960, &e));
+
+    heading("delete by a host");
+    CALL(prg32_save_host_delete("name:Untitled", 0));
+    CALL(prg32_save_host_delete("name:Untitled", 0));
+    CALL(prg32_save_host_delete("org.example.alpha", 9));
+    CALL(prg32_save_host_delete("bad\x7fid", 0));
+    g_app = "name:Untitled";
+    CALL(prg32_save_exists(0));
+    g_app = NULL;
+    list_saves();
+
+    heading("reboot: the imported save from flash");
+    reboot();
+    list_saves();
+    g_app = "org.example.alpha";
+    out("  read matches: %d", reads_pattern(2, 2000, 61));
+}
+
+static void scenario_transfer_invalid(void) {
+    heading("malformed containers are refused before any flash operation");
+    fresh_flash();
+    g_app = NULL;
+    prg32_save_usage_t usage;
+    (void)prg32_save_host_usage(&usage);   /* mount (format) before the digests */
+    uint32_t size = make_container(g_container, "org.example.alpha", 1, 1, 1, 0, 64, 5);
+    import_case("NULL", NULL, size);
+    import_case("111 bytes", g_container, 111);
+    import_case("header only, payload missing", g_container, PRG32_SAVE_HEADER_SIZE);
+    import_case("one byte too many", g_container, size + 1u);
+
+    struct {
+        const char *name;
+        uint32_t at;
+        uint8_t value;
+        int fix;   /* recompute the CRC, so only the field is wrong */
+    } k_cases[] = {
+        {"bad magic", 0, 'X', 1},
+        {"version 2", 8, 2, 1},
+        {"header size 113", 10, 113, 1},
+        {"slot 9", 24, 9, 1},
+        {"deleted flag", 20, 1, 1},
+        {"flag bit 31", 23, 0x80, 1},
+        {"reserved byte", 40, 1, 1},
+        {"empty identity", 48, 0, 1},
+        {"identity with DEL", 49, 0x7f, 1},
+        {"identity with a newline", 49, '\n', 1},
+        {"byte after the identity's NUL", 100, 'x', 1},
+        {"payload byte changed", 112 + 10, 0x55, 0},
+        {"header byte changed (schema)", 28, 0x42, 0},
+    };
+    for (size_t i = 0; i < sizeof(k_cases) / sizeof(k_cases[0]); ++i) {
+        memcpy(g_export, g_container, size);
+        g_export[k_cases[i].at] = k_cases[i].value;
+        if (k_cases[i].fix) {
+            fix_crc(g_export, size);
+        }
+        import_case(k_cases[i].name, g_export, size);
+    }
+    /* 64 identity bytes and no NUL. */
+    memcpy(g_export, g_container, size);
+    memset(g_export + 48, 'a', PRG32_SAVE_APP_ID_SIZE);
+    fix_crc(g_export, size);
+    import_case("identity without a NUL", g_export, size);
+    /* A length over the maximum, with a buffer that large. */
+    uint32_t big = make_container(g_export, "org.example.alpha", 1, 1, 1, 0, PRG32_SAVE_MAX_SIZE, 6);
+    uint32_t over = PRG32_SAVE_MAX_SIZE + 1u;
+    memcpy(g_export + 12, &over, sizeof(over));
+    g_export[big] = 0x11;
+    fix_crc(g_export, big + 1u);
+    import_case("length 16385", g_export, big + 1u);
+    /* A length that does not match the bytes sent. */
+    memcpy(g_export, g_container, size);
+    uint32_t wrong = 63;
+    memcpy(g_export + 12, &wrong, sizeof(wrong));
+    fix_crc(g_export, size);
+    import_case("length 63 for 64 bytes", g_export, size);
+    out("  header check, short buffer: %s", prg32_save_host_check_header(g_container, 100));
+    out("  header check, valid header: %s",
+        prg32_save_host_check_header(g_container, PRG32_SAVE_HEADER_SIZE) ? "refused" : "accepted");
+    import_case("the valid container", g_container, size);
+    list_saves();
+}
+
+static void scenario_transfer_limits(void) {
+    heading("import: quota per application and room");
+    fresh_flash();
+    g_app = NULL;
+    for (uint32_t slot = 0; slot < 5; ++slot) {
+        uint32_t size = make_container(g_container, "org.example.alpha", slot, 1, 1, 0,
+                                       PRG32_SAVE_MAX_SIZE, 30 + slot);
+        int rc = prg32_save_host_import(g_container, size, NULL, NULL);
+        out("> import alpha slot %lu 16 KiB -> %d", (unsigned long)slot, rc);
+    }
+    uint32_t size = make_container(g_container, "org.example.alpha", 2, 1, 1, 0, 1000, 40);
+    CALL(prg32_save_host_import(g_container, size, NULL, NULL));
+    static const char *apps[] = {"app.one", "app.two", "app.three", "app.four", "app.five"};
+    for (size_t a = 0; a < sizeof(apps) / sizeof(apps[0]); ++a) {
+        for (uint32_t slot = 0; slot < 3; ++slot) {
+            size = make_container(g_container, apps[a], slot, 1, 1, 0, PRG32_SAVE_MAX_SIZE,
+                                  (uint32_t)(50 + a * 3 + slot));
+            int rc = prg32_save_host_import(g_container, size, NULL, NULL);
+            if (rc != 0) {
+                out("> import %s slot %lu 16 KiB -> %d", apps[a], (unsigned long)slot, rc);
+            }
+        }
+    }
+    prg32_save_usage_t usage;
+    CALL(prg32_save_host_usage(&usage));
+    out("  count %lu capacity %lu used %lu", (unsigned long)usage.count,
+        (unsigned long)usage.capacity, (unsigned long)usage.used);
+    state();
+}
+
+/* Console A's saves, copied to console B through export and import. */
+static void scenario_transfer_copy(void) {
+    heading("copy every save to a second console");
+    fresh_flash();
+    static const save_t k_saves[] = {
+        {"org.example.alpha", 0, 4, 1},
+        {"org.example.alpha", 8, PRG32_SAVE_MAX_SIZE, 2},
+        {"org.example.beta", 1, 0, 3},
+        {"name:Pong", 3, 999, 4},
+    };
+    for (size_t i = 0; i < sizeof(k_saves) / sizeof(k_saves[0]); ++i) {
+        g_app = k_saves[i].app;
+        write_pattern(k_saves[i].slot, k_saves[i].size, k_saves[i].seed);
+    }
+    g_app = "org.example.alpha";
+    write_pattern(0, 4, 5);   /* a second version: only the newest is exported */
+    static uint8_t copies[4][PRG32_SAVE_HEADER_SIZE + PRG32_SAVE_MAX_SIZE];
+    static int sizes[4];
+    prg32_save_usage_t usage;
+    (void)prg32_save_host_usage(&usage);
+    out("  console A: %lu saves", (unsigned long)usage.count);
+    for (uint32_t i = 0; i < usage.count && i < 4; ++i) {
+        prg32_save_entry_t e;
+        int pieces = 0;
+        (void)prg32_save_host_entry(i, &e);
+        sizes[i] = export_all(e.app_id, e.slot, &e, &pieces);
+        memcpy(copies[i], g_export, sizes[i] > 0 ? (size_t)sizes[i] : 0u);
+        out("  exported %s slot %lu: %d bytes, %d pieces", e.app_id, (unsigned long)e.slot,
+            sizes[i], pieces);
+    }
+    fresh_flash();
+    for (uint32_t i = 0; i < usage.count && i < 4; ++i) {
+        prg32_save_entry_t e;
+        int rc = prg32_save_host_import(copies[i], (uint32_t)sizes[i], &e, NULL);
+        out("> import on console B -> %d, sequence %lu", rc, (unsigned long)e.sequence);
+    }
+    int same = 1;
+    for (size_t i = 0; i < sizeof(k_saves) / sizeof(k_saves[0]); ++i) {
+        g_app = k_saves[i].app;
+        uint32_t seed = (i == 0) ? 5u : k_saves[i].seed;
+        same = same && reads_pattern(k_saves[i].slot, k_saves[i].size, seed);
+    }
+    out("  console B reads every save as console A: %d", same);
+    /* Exported again from B, each container differs from A's only in the
+     * sequence and the CRC. */
+    int equal_payloads = 1;
+    for (uint32_t i = 0; i < usage.count && i < 4; ++i) {
+        save_header_t a;
+        memcpy(&a, copies[i], sizeof(a));
+        prg32_save_entry_t e;
+        int pieces = 0;
+        int n = export_all(a.app_id, a.slot, &e, &pieces);
+        equal_payloads = equal_payloads && n == sizes[i] &&
+                         memcmp(g_export, copies[i], 16) == 0 &&
+                         memcmp(g_export + 20, copies[i] + 20, 12) == 0 &&
+                         memcmp(g_export + 36, copies[i] + 36, (size_t)n - 36u) == 0;
+    }
+    out("  re-exported containers differ only in sequence and CRC: %d", equal_payloads);
+}
+
+static void scenario_transfer_power_loss(void) {
+    heading("power loss: import over an existing save");
+    fresh_flash();
+    write_kept();
+    g_app = "org.example.alpha";
+    write_pattern(1, 100, 10);
+    memcpy(g_snapshot, g_flash, sizeof(g_flash));
+    uint32_t size = make_container(g_container, "org.example.alpha", 1, 2, 500, 0, 600, 11);
+    g_app = NULL;
+    reboot();
+    prg32_save_usage_t usage;
+    (void)prg32_save_host_usage(&usage);
+    g_ops = 0;
+    int rc = prg32_save_host_import(g_container, size, NULL, NULL);
+    long total = g_ops;
+    out("> import 600 bytes over 100: uncut -> %d, %ld flash operations", rc, total);
+    long old_count = 0, new_count = 0, bad = 0, write_after = 0;
+    for (long cut = 0; cut < total; ++cut) {
+        memcpy(g_flash, g_snapshot, sizeof(g_flash));
+        reboot();
+        g_app = NULL;
+        (void)prg32_save_host_usage(&usage);
+        g_budget = cut;
+        (void)prg32_save_host_import(g_container, size, NULL, NULL);
+        reboot();
+        g_app = "org.example.alpha";
+        if (reads_pattern(1, 600, 11)) {
+            new_count++;
+        } else if (reads_pattern(1, 100, 10)) {
+            old_count++;
+        } else {
+            bad++;
+            out("  cut %ld: slot 1 is neither old nor new", cut);
+        }
+        if (!kept_saves_intact()) {
+            bad++;
+            out("  cut %ld: a kept save changed", cut);
+        }
+        g_app = "org.example.alpha";
+        if (write_pattern(3, 32, 9) == 0 && reads_pattern(3, 32, 9)) {
+            write_after++;
+        }
+    }
+    out("  cuts %ld: old %ld, new %ld, wrong %ld, writes afterwards ok %ld",
+        total, old_count, new_count, bad, write_after);
+    out("  NOR misuse (writes over unerased bytes): %ld", g_unerased_writes);
+}
+
 int main(int argc, char **argv) {
     if (argc != 2) {
         fprintf(stderr, "usage: %s <out_dir>\n", argv[0]);
@@ -639,13 +1035,23 @@ int main(int argc, char **argv) {
     }
     g_out_dir = argv[1];
     char path[1024];
+    snprintf(path, sizeof(path), "%s/save_transfer.txt", argv[1]);
+    FILE *transfer = fopen(path, "w");
     snprintf(path, sizeof(path), "%s/save_store.txt", argv[1]);
     g_out = fopen(path, "w");
-    if (!g_out) {
+    if (!g_out || !transfer) {
         perror(path);
         return 1;
     }
     prg32_save_init();
+
+    FILE *store = g_out;
+    g_out = transfer;
+    out("# Golden save transfer trace (tests/golden/harness_save.c): prg32_save_host.h,");
+    out("# the calls behind the device protocol's SAVE_LIST, SAVE_EXPORT, SAVE_IMPORT, SAVE_DELETE.");
+    scenario_transfer_no_partition();
+    g_out = store;
+
     out("# Golden save trace (tests/golden/harness_save.c)");
     out("# Partition \"saves\": 512 KiB, 4 KiB sectors, two banks of 256 KiB.");
     scenario_unavailable();
@@ -654,6 +1060,14 @@ int main(int argc, char **argv) {
     scenario_compaction();
     scenario_damage();
     scenario_power_loss();
+    fclose(store);
+
+    g_out = transfer;
+    scenario_transfer_basics();
+    scenario_transfer_invalid();
+    scenario_transfer_limits();
+    scenario_transfer_copy();
+    scenario_transfer_power_loss();
     fclose(g_out);
     return 0;
 }

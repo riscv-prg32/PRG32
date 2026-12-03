@@ -32,13 +32,20 @@ WIFI_SCAN = 0x08
 WIFI_SET = 0x09
 WIFI_FORGET = 0x0A
 KEY = 0x0B
+SAVE_LIST = 0x0C
+SAVE_EXPORT = 0x0D
+SAVE_IMPORT = 0x0E
+SAVE_DELETE = 0x0F
 STATUS = 0x80
 RESULT_DATA = 0x81
+SAVE_DATA = 0x82
 
 # Header flag bit 0 marks the final response chunk.  On PERFORMANCE_GET
 # requests the same bit asks the firmware to restart the result stream.
 FLAG_FINAL = 0x0001
 FLAG_RESTART = 0x0001
+# Header flag bit 1 on SAVE_IMPORT: the chunk repeats one whose reply was lost.
+FLAG_RESEND = 0x0002
 MAX_CHUNK = 4096
 COMMANDS = ("store", "run", "debug", "performance")
 
@@ -48,6 +55,12 @@ KEYS = ("LEFT", "RIGHT", "UP", "DOWN", "A", "B", "START", "C", "D", "L", "R")
 KEY_ALIASES = {"SELECT": "START"}
 KEY_HOLD_DEFAULT_MS = 200
 KEY_HOLD_MAX_MS = 60000
+
+# SAVE_DATA payloads start with offset, total size, and sequence.
+SAVE_DATA_PREFIX = struct.Struct("<III")
+# Saves are stored in flash; a write may first compact the save region, which
+# erases a 256 KiB bank on the ESP32-C6 and can take seconds.
+SAVE_TIMEOUT = 30.0
 
 
 @dataclass(frozen=True)
@@ -371,3 +384,129 @@ def key_sequence(
         key_press(client, keys, hold_ms)
         if index + 1 < len(steps):
             time.sleep((hold_ms + gap_ms) / 1000.0)
+
+
+# ---- Saves (docs/software/usb_protocol.md, "Save messages") ----
+
+def require_saves(client: ProtocolClient) -> dict:
+    """Return HELLO, or stop when the firmware has no save messages."""
+    info = hello(client)
+    if "saves" not in info.get("capabilities", []):
+        raise SystemExit(
+            "this PRG32 firmware does not transfer saves over the device protocol "
+            "(firmware before save ABI 1.9 increment 2, and PRG32-Qt, do not)"
+        )
+    return info
+
+
+def save_list(client: ProtocolClient, app: str | None = None) -> dict:
+    """Return every save on the device, one page per request.
+
+    The result is the first reply with ``saves`` holding the entries of every
+    page. A save written between two pages can be missed or listed twice;
+    an export checks the sequence, so that never mixes two versions.
+    """
+    request: dict = {}
+    if app:
+        request["app"] = app
+    result: dict | None = None
+    saves: list[dict] = []
+    start = 0
+    while True:
+        reply = client.request_json(SAVE_LIST, {**request, "start": start}, timeout=SAVE_TIMEOUT)
+        if result is None:
+            result = reply
+        saves.extend(reply.get("saves", []))
+        if "next" not in reply:
+            break
+        if int(reply["next"]) <= start:
+            raise SystemExit("device returned an invalid save list page")
+        start = int(reply["next"])
+    result["saves"] = saves
+    result.pop("next", None)
+    return result
+
+
+def save_export(client: ProtocolClient, app: str, slot: int) -> bytes:
+    """Read one save as its `.prg32sav` container bytes.
+
+    The first piece names the save's sequence and every later request asks
+    for it, so a save that changes during the export is refused instead of
+    returned half old and half new; the export then starts again once.
+    """
+    for attempt in range(2):
+        output = bytearray()
+        sequence: int | None = None
+        while True:
+            request = {"app": app, "slot": slot, "offset": len(output)}
+            if sequence is not None:
+                request["sequence"] = sequence
+            frame = client.request(SAVE_EXPORT, json.dumps(request, separators=(",", ":")).encode("utf-8"),
+                                   timeout=SAVE_TIMEOUT)
+            if frame.message_type == STATUS:
+                status = json.loads(frame.payload.decode("utf-8") or "{}")
+                if status.get("error") == "save changed during export" and attempt == 0:
+                    break
+                client.require_status(frame)
+                raise SystemExit("device returned a status instead of save data")
+            if frame.message_type != SAVE_DATA or len(frame.payload) < SAVE_DATA_PREFIX.size:
+                raise SystemExit("device returned an unexpected save response")
+            offset, total, piece_sequence = SAVE_DATA_PREFIX.unpack_from(frame.payload)
+            data = frame.payload[SAVE_DATA_PREFIX.size:]
+            if offset != len(output) or (sequence is not None and piece_sequence != sequence) \
+                    or len(output) + len(data) > total:
+                raise SystemExit("device returned save data out of order")
+            sequence = piece_sequence
+            output.extend(data)
+            if frame.flags & FLAG_FINAL:
+                if len(output) != total:
+                    raise SystemExit("device ended a save export early")
+                return bytes(output)
+            if not data:
+                raise SystemExit("device returned an empty save piece")
+    raise SystemExit("the save kept changing during the export; try again")
+
+
+def save_import(
+    client: ProtocolClient,
+    container: bytes,
+    chunk_size: int = MAX_CHUNK,
+    progress: Callable[[int, int], None] | None = None,
+) -> dict:
+    """Store a `.prg32sav` container on the device and return the stored save.
+
+    The container is validated here first (prg32.save.prg32sav.unpack); the
+    device validates it again before writing. A chunk whose reply is lost is
+    sent once more with FLAG_RESEND, which the device answers without storing
+    the save twice.
+    """
+    from prg32.save.prg32sav import HEADER_SIZE, SaveFormatError, unpack
+
+    try:
+        unpack(container)
+    except SaveFormatError as exc:
+        raise SystemExit(f"not a valid save: {exc}") from exc
+    if not HEADER_SIZE <= chunk_size <= MAX_CHUNK:
+        raise SystemExit(f"save chunk size must be {HEADER_SIZE}..{MAX_CHUNK} bytes")
+    status: dict = {}
+    for offset in range(0, len(container), chunk_size):
+        payload = struct.pack("<I", offset) + container[offset:offset + chunk_size]
+        try:
+            frame = client.request(SAVE_IMPORT, payload)
+        except SystemExit:
+            # The device may still be storing (a compaction erases a bank):
+            # the resend waits longer and is answered once the save is in.
+            frame = client.request(SAVE_IMPORT, payload, timeout=SAVE_TIMEOUT, flags=FLAG_RESEND)
+        status = client.require_status(frame)
+        if progress is not None:
+            progress(int(status.get("received", offset)), len(container))
+    stored = status.get("stored")
+    if not isinstance(stored, dict):
+        raise SystemExit("device did not confirm the stored save")
+    return stored
+
+
+def save_delete(client: ProtocolClient, app: str, slot: int) -> bool:
+    """Delete one save; False when there was none."""
+    reply = client.request_json(SAVE_DELETE, {"app": app, "slot": slot}, timeout=SAVE_TIMEOUT)
+    return bool(reply.get("deleted", False))

@@ -44,6 +44,16 @@ joined the list. A virtual controller should take the names from the HELLO `keys
 field instead of copying the list. PRG32-Qt implements the message on its
 `feat/firmware-abi-1.8-alignment` branch (2026-11-01, not yet merged).
 
+Firmware from 2026-12-03 onward adds the SAVE_LIST, SAVE_EXPORT, SAVE_IMPORT,
+and SAVE_DELETE messages behind a `saves` HELLO capability
+([Save messages](usb_protocol.md#save-messages)). The web client needs no
+change. Open follow-ups, recorded here because those repositories are changed
+in their own projects: a save backup and restore page in the Construction-Kit
+or CartridgeStore would be optional, and should take its message numbers and
+limits from the protocol page; PRG32-Qt must keep `saves` out of its HELLO
+capabilities until it implements the messages over its own save storage
+(Phase F increment 3).
+
 Firmware from 2026-10-30 onward adds the WIFI_SCAN, WIFI_SET, and WIFI_FORGET
 messages behind a `wifi` HELLO capability
 ([Wi-Fi messages](usb_protocol.md#wi-fi-messages)). The web client needs no

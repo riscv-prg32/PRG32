@@ -1,11 +1,12 @@
 # Save ABI and `.prg32sav`
 
-**Status (2026-12-03):** ABI 1.9 on ESP32-C6 and QEMU, Phase F increment 1
-([roadmap](../roadmap/README.md#phase-f-progress)). This page fixes the
-decisions that Phase F of the
+**Status (2026-12-03):** ABI 1.9 on ESP32-C6 and QEMU, Phase F increments 1
+and 2 ([roadmap](../roadmap/README.md#phase-f-progress)): the cartridge calls,
+and [export and import](#export-and-import) through the device protocol and
+the CLI. This page fixes the decisions that Phase F of the
 [unified platform plan](../roadmap/unified_platform_plan.md#phase-f-persistence-abi)
-leaves open. Export and import, and the PRG32-QT and PRG32-iOS hosts, are not
-done yet (see [Increments](#increments)).
+leaves open. The PRG32-QT and PRG32-iOS hosts are not done yet (see
+[Increments](#increments)).
 
 | Part | File |
 |---|---|
@@ -13,8 +14,11 @@ done yet (see [Increments](#increments)).
 | Application identity | `prg32_cart_app_id()` in `components/prg32/prg32_cart.c` |
 | Flash region | `prg32_storage_saves_*()` in [`prg32_storage.c`](platform_port.md#storage-prg32_storage) |
 | Host reader and writer | `prg32/save/prg32sav.py` |
+| Host transfers in the firmware | `prg32_save_host_*()` in `prg32_save.c`, declared in `components/prg32/prg32_save_host.h` |
+| Device protocol messages | [Save messages](usb_protocol.md#save-messages) in `prg32_usb_protocol.c` and `prg32/usb_protocol.py` |
+| CLI | `prg32 esp32c6` and `prg32 qemu` `save-list`, `save-export`, `save-import`, `save-delete` ([tooling](../usage/tooling.md)) |
 | Example | [`examples/features/save_data`](../../examples/features/save_data/README.md) |
-| Tests | [golden save trace](golden_vectors.md), `tests/test_prg32_save.py` |
+| Tests | [golden save and transfer traces](golden_vectors.md), `tests/test_prg32_save.py`, `tests/test_save_protocol.py` |
 
 A save is data the cartridge chooses to keep: a level reached, an inventory, a
 settings byte. It is not a snapshot of the machine. Saves belong to an
@@ -166,11 +170,56 @@ firmware: the 1,536-byte index, a 256-byte copy buffer (cartridge memory is
 copied through it, so the flash driver never touches the execution window),
 the 64-byte identity, and the store's state.
 
+## Export and Import
+
+A host copies saves out of a console and into one through the device
+protocol's [save messages](usb_protocol.md#save-messages), whether a cartridge
+runs or not; the CLI wraps them:
+
+```bash
+python3 -m prg32 qemu save-list
+python3 -m prg32 qemu save-export --app name:SaveDataC --slot 1 --out coins.prg32sav
+python3 -m prg32 esp32c6 save-import coins.prg32sav
+```
+
+**Export** copies the stored container unchanged: the exported file is the
+bytes on flash (a live save never has the deleted flag). The host asks for the
+container in pieces of 960 bytes; every piece names the save's sequence, and
+a piece whose save was rewritten meanwhile is refused, so an export is never
+half old and half new (the CLI then starts once more).
+
+**Import** stores a container as the save of the application and slot it
+names, replacing that slot's save. The console collects the whole container
+in RAM (at most 16,496 bytes, from the heap, only during the import) and
+checks it as untrusted input before writing anything: the magic, version,
+header size, a length of at most 16 KiB that matches the bytes received, the
+slot, flags and reserved bytes of zero, an identity of 1 to 63 printable
+ASCII bytes padded with NULs, and the CRC. It then applies the same
+[quota and room](#limits) as a cartridge's write and the same
+[commit](#on-flash), so a power loss during an import leaves the old save.
+The stored save keeps the container's application, slot, schema, timestamp,
+and payload; the console gives it its own next sequence number (and the CRC
+that covers it). Exported again, it differs from the imported file only in
+those two fields. The SDK checks a file with `prg32sav.unpack()` before
+sending it.
+
+A running cartridge whose save is replaced reads the new one on its next
+call. Importing for an application that is not installed is allowed: its
+saves wait for it. Identity is not authentication: anyone who can reach the
+device protocol (USB, or the QEMU socket) can read and replace any
+application's saves, as they can replace its cartridge.
+
 **Tested.** The [golden save trace](golden_vectors.md) cuts power before every
 flash operation of a first format, an overwrite, a delete, and an overwrite
 that compacts, and checks that every save is old or new afterwards and that
-the store still accepts writes. The `save_data` example was run on both QEMU
-machines across a QEMU restart. Real ESP32-C6 flash has not been tested yet.
+the store still accepts writes. The golden transfer trace imports on a
+console with no cartridge, exports in protocol-sized pieces, refuses 20
+malformed containers without a flash operation, applies quota and room to
+imports, copies every save to a second console, and cuts power before every
+flash operation of an import. The `save_data` example was run on both QEMU
+machines across a QEMU restart, and its saves were exported, deleted, and
+imported there through the protocol. Real ESP32-C6 flash has not been tested
+yet.
 
 ## Increments
 
@@ -178,9 +227,11 @@ machines across a QEMU restart. Real ESP32-C6 flash has not been tested yet.
    [storage primitives](platform_port.md#storage-prg32_storage), the ABI
    entries, a golden trace with power loss injected before every flash
    operation, and a Python reader and writer for `.prg32sav`.
-2. Export and import through the device protocol and the CLI
+2. Done 2026-12-03: [export and import](#export-and-import) through the
+   device protocol and the CLI
    ([device protocol rules](../agents/device_protocol_consistency.md)), old
-   clients unaffected.
+   clients unaffected: the messages are new and announced by the HELLO
+   capability `saves`.
 3. PRG32-QT and PRG32-iOS: a sandbox directory behind the same calls; the
    Construction Kit and the SDK helpers (Phase G). These repositories are
    changed in their own projects.

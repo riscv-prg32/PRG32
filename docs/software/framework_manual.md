@@ -413,6 +413,8 @@ failed write keeps the previous save. Build such a cartridge with
 `prg32_save_caps()`. Calls, limits, the file format, and what happens on a
 power loss: [Save ABI](save_abi.md). Example:
 [`examples/features/save_data`](../../examples/features/save_data/README.md).
+To back up saves or move them to another console, see
+[Export and Import](save_abi.md#export-and-import).
 
 ## Wi-Fi Modes and Setup
 

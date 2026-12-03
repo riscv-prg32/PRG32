@@ -1,0 +1,119 @@
+# Golden save transfer trace (tests/golden/harness_save.c): prg32_save_host.h,
+# the calls behind the device protocol's SAVE_LIST, SAVE_EXPORT, SAVE_IMPORT, SAVE_DELETE.
+
+## no save partition
+> prg32_save_host_usage(&usage)                            -> -7
+> prg32_save_host_entry(0, &e)                             -> -7
+> prg32_save_host_export("org.example.alpha", 1, 0, g_export, 960, &e) -> -7
+> prg32_save_host_delete("org.example.alpha", 1)           -> -7
+> prg32_save_host_import(g_container, size, &e, NULL)      -> -7
+  flash untouched: 1
+
+## import on a console with no cartridge loaded
+  usage -> 0: count 0 capacity 262112 used 0
+  entry 0 -> -2
+> prg32_save_host_import(g_container, size, &e, &why)      -> 0
+  stored: app org.example.alpha slot 2 size 2000 schema 7 sequence 1 timestamp 1764720000
+> prg32_save_host_import(g_container, size, &e, &why)      -> 0
+  stored: app name:Untitled slot 0 size 0 schema 1 sequence 2 timestamp 0
+  usage -> 0: count 2 capacity 262112 used 2224
+  entry 0: app org.example.alpha slot 2 size 2000 schema 7 sequence 1 timestamp 1764720000
+  entry 1: app name:Untitled slot 0 size 0 schema 1 sequence 2 timestamp 0
+  entry 2 -> -2
+  store: bank 0 generation 1 end 2256 saves 2 next_sequence 3
+
+## the cartridge reads the imported save
+> prg32_save_exists(2)                                     -> 1
+  read matches: 1
+> prg32_save_info(2, &info)                                -> 0
+  info: size 2000 schema 7 sequence 1 timestamp 1764720000
+> prg32_save_size(0)                                       -> 0
+
+## export in 960-byte pieces
+> export org.example.alpha slot 2 -> 2112 bytes in 3 pieces
+  exported: app org.example.alpha slot 2 size 2000 schema 7 sequence 1 timestamp 1764720000
+  exported bytes are the stored container: 1
+  equals the sent save with the console's sequence: 1
+  piece at the end -> 0
+  piece past the end -> -1
+  empty save -> 112
+  missing save -> -2
+  other application -> -2
+  slot 9 -> -1
+  empty identity -> -1
+  NULL identity -> -1
+
+## delete by a host
+> prg32_save_host_delete("name:Untitled", 0)               -> 1
+> prg32_save_host_delete("name:Untitled", 0)               -> 0
+> prg32_save_host_delete("org.example.alpha", 9)           -> -1
+> prg32_save_host_delete("bad\x7fid", 0)                   -> -1
+> prg32_save_exists(0)                                     -> 0
+  usage -> 0: count 1 capacity 262112 used 2112
+  entry 0: app org.example.alpha slot 2 size 2000 schema 7 sequence 1 timestamp 1764720000
+  entry 1 -> -2
+
+## reboot: the imported save from flash
+  usage -> 0: count 1 capacity 262112 used 2112
+  entry 0: app org.example.alpha slot 2 size 2000 schema 7 sequence 1 timestamp 1764720000
+  entry 1 -> -2
+  read matches: 1
+
+## malformed containers are refused before any flash operation
+> import NULL                                     -> -1 (shorter than a save header), flash unchanged 1
+> import 111 bytes                                -> -1 (shorter than a save header), flash unchanged 1
+> import header only, payload missing             -> -1 (save length does not match the container), flash unchanged 1
+> import one byte too many                        -> -1 (save length does not match the container), flash unchanged 1
+> import bad magic                                -> -1 (not a .prg32sav container), flash unchanged 1
+> import version 2                                -> -1 (unsupported save container version), flash unchanged 1
+> import header size 113                          -> -1 (unsupported save container version), flash unchanged 1
+> import slot 9                                   -> -1 (save slot out of range), flash unchanged 1
+> import deleted flag                             -> -1 (save flags are not zero), flash unchanged 1
+> import flag bit 31                              -> -1 (save flags are not zero), flash unchanged 1
+> import reserved byte                            -> -1 (reserved bytes are not zero), flash unchanged 1
+> import empty identity                           -> -1 (invalid application identity), flash unchanged 1
+> import identity with DEL                        -> -1 (invalid application identity), flash unchanged 1
+> import identity with a newline                  -> -1 (invalid application identity), flash unchanged 1
+> import byte after the identity's NUL            -> -1 (invalid application identity), flash unchanged 1
+> import payload byte changed                     -> -1 (save CRC mismatch), flash unchanged 1
+> import header byte changed (schema)             -> -1 (save CRC mismatch), flash unchanged 1
+> import identity without a NUL                   -> -1 (invalid application identity), flash unchanged 1
+> import length 16385                             -> -1 (save is larger than 16 KiB), flash unchanged 1
+> import length 63 for 64 bytes                   -> -1 (save length does not match the container), flash unchanged 1
+  header check, short buffer: shorter than a save header
+  header check, valid header: accepted
+> import the valid container                      -> 0 (-), flash unchanged 0
+  usage -> 0: count 1 capacity 262112 used 176
+  entry 0: app org.example.alpha slot 1 size 64 schema 1 sequence 1 timestamp 0
+  entry 1 -> -2
+
+## import: quota per application and room
+> import alpha slot 0 16 KiB -> 0
+> import alpha slot 1 16 KiB -> 0
+> import alpha slot 2 16 KiB -> 0
+> import alpha slot 3 16 KiB -> -4
+> import alpha slot 4 16 KiB -> -4
+> prg32_save_host_import(g_container, size, NULL, NULL)    -> 0
+> import app.five slot 1 16 KiB -> -5
+> import app.five slot 2 16 KiB -> -5
+> prg32_save_host_usage(&usage)                            -> 0
+  count 16 capacity 262112 used 248552
+  store: bank 1 generation 2 end 248584 saves 16 next_sequence 18
+
+## copy every save to a second console
+  console A: 4 saves
+  exported org.example.alpha slot 0: 116 bytes, 1 pieces
+  exported org.example.alpha slot 8: 16496 bytes, 18 pieces
+  exported org.example.beta slot 1: 112 bytes, 1 pieces
+  exported name:Pong slot 3: 1111 bytes, 2 pieces
+> import on console B -> 0, sequence 1
+> import on console B -> 0, sequence 2
+> import on console B -> 0, sequence 3
+> import on console B -> 0, sequence 4
+  console B reads every save as console A: 1
+  re-exported containers differ only in sequence and CRC: 1
+
+## power loss: import over an existing save
+> import 600 bytes over 100: uncut -> 0, 5 flash operations
+  cuts 5: old 5, new 0, wrong 0, writes afterwards ok 5
+  NOR misuse (writes over unerased bytes): 0

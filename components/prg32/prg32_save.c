@@ -14,8 +14,13 @@
  *
  * A RAM index holds the newest container of every pair in the active bank,
  * so no call rescans the bank. It is rebuilt from flash when the store is
- * first used. */
+ * first used.
+ *
+ * The prg32_save_host_* calls at the end serve the device protocol: they name
+ * the application instead of taking the running cartridge's, so a host can
+ * export and import the saves of any application (prg32_save_host.h). */
 #include "prg32.h"
+#include "prg32_save_host.h"
 #include "prg32_storage.h"
 #include <stdbool.h>
 #include <stdint.h>
@@ -371,7 +376,10 @@ static int copy_container(uint32_t from, uint32_t to, uint32_t size) {
 }
 
 /* Copy every live save into the other bank, oldest first, and make it the
- * active bank. On failure the active bank is unchanged. */
+ * active bank. On failure the active bank is unchanged.
+ *
+ * Only the 256-byte order table is on the stack: the device protocol task
+ * also compacts (save import), and its stack is small. */
 static int compact_locked(void) {
     uint8_t target = (uint8_t)(1u - g_active);
     ESP_LOGI(TAG, "compacting saves into bank %u", (unsigned)target);
@@ -394,27 +402,33 @@ static int compact_locked(void) {
         order[j] = i;
     }
     uint32_t pos = BANK_FIRST_CONTAINER;
-    uint32_t new_offsets[SAVE_INDEX_SIZE];
     for (uint32_t k = 0; k < live; ++k) {
         const save_entry_t *e = &g_index[order[k]];
         if (copy_container(bank_base(g_active) + e->offset,
                            bank_base(target) + pos, e->stored) != 0) {
             return -1;
         }
-        new_offsets[k] = pos;
         pos += e->stored;
     }
     if (write_bank_header(target, g_generation + 1u, g_next_sequence) != 0) {
         return -1;
     }
-    /* The new bank is active from here on. */
-    save_entry_t kept[SAVE_INDEX_SIZE];
+    /* The new bank is active from here on. Its containers were laid out in
+     * `order`, so walking it again gives each entry its new offset. */
+    uint32_t at = BANK_FIRST_CONTAINER;
     for (uint32_t k = 0; k < live; ++k) {
-        kept[k] = g_index[order[k]];
-        kept[k].offset = new_offsets[k];
+        save_entry_t *e = &g_index[order[k]];
+        e->offset = at;
+        at += e->stored;
     }
-    memcpy(g_index, kept, live * sizeof(kept[0]));
-    g_index_count = live;
+    /* Drop the deleted entries; the order of the rest does not matter. */
+    uint32_t kept = 0;
+    for (uint32_t i = 0; i < g_index_count; ++i) {
+        if (!g_index[i].deleted) {
+            g_index[kept++] = g_index[i];
+        }
+    }
+    g_index_count = kept;
     g_active = target;
     g_generation++;
     g_end = pos;
@@ -427,7 +441,8 @@ static int compact_locked(void) {
 /* Append a container and index it. The caller checked the room. data may be
  * NULL when length is 0. */
 static int append_locked(const char *app_id, uint32_t slot, uint32_t schema,
-                         uint32_t flags, const uint8_t *data, uint32_t length) {
+                         uint32_t timestamp, uint32_t flags,
+                         const uint8_t *data, uint32_t length) {
     save_header_t h;
     memset(&h, 0, sizeof(h));
     memcpy(h.magic, SAVE_MAGIC, sizeof(h.magic));
@@ -438,7 +453,7 @@ static int append_locked(const char *app_id, uint32_t slot, uint32_t schema,
     h.slot = slot;
     h.schema = schema;
     h.sequence = g_next_sequence;
-    h.timestamp = 0;   /* no wall clock on the firmware targets yet */
+    h.timestamp = timestamp;
     strncpy(h.app_id, app_id, sizeof(h.app_id) - 1u);
 
     uint32_t crc = crc32_update(0, (const uint8_t *)&h + SAVE_CRC_START,
@@ -478,7 +493,7 @@ static int append_locked(const char *app_id, uint32_t slot, uint32_t schema,
 /* Make room for a container of `length` payload bytes for (app, slot), then
  * append it. `replaced` is the entry it supersedes, or NULL. */
 static int write_container_locked(const char *app_id, uint32_t app_hash, uint32_t slot,
-                                  uint32_t schema, uint32_t flags,
+                                  uint32_t schema, uint32_t timestamp, uint32_t flags,
                                   const uint8_t *data, uint32_t length) {
     uint32_t need = stored_size(length);
     bool new_entry = find_entry(app_id, app_hash, slot) == NULL;
@@ -504,8 +519,28 @@ static int write_container_locked(const char *app_id, uint32_t app_hash, uint32_
             return PRG32_SAVE_ERR_FULL;
         }
     }
-    return append_locked(app_id, slot, schema, flags, data, length) == 0
+    return append_locked(app_id, slot, schema, timestamp, flags, data, length) == 0
                ? 0 : PRG32_SAVE_ERR_IO;
+}
+
+/* Store a save for (app, slot) after the quota and room checks, keeping the
+ * previous save until the new one is committed. Called with the store locked
+ * and mounted, by the cartridge's write and by a host import. */
+static int store_locked(const char *app_id, uint32_t app_hash, uint32_t slot,
+                        uint32_t schema, uint32_t timestamp,
+                        const uint8_t *data, uint32_t size) {
+    const save_entry_t *old = find_entry(app_id, app_hash, slot);
+    uint32_t old_stored = (old && !old->deleted) ? old->stored : 0;
+    uint32_t need = stored_size(size);
+    if (live_bytes(app_id, app_hash) - old_stored + need > PRG32_SAVE_APP_QUOTA) {
+        return PRG32_SAVE_ERR_QUOTA;
+    }
+    if (live_bytes(NULL, 0) + need > g_bank_size - BANK_FIRST_CONTAINER) {
+        /* The old save stays until the new one is committed, so both must fit. */
+        return PRG32_SAVE_ERR_FULL;
+    }
+    return write_container_locked(app_id, app_hash, slot, schema, timestamp, 0,
+                                  data, size);
 }
 
 /* ---- Calls ---- */
@@ -549,18 +584,8 @@ int prg32_save_write(uint32_t slot, uint32_t schema, const void *data, uint32_t 
     if (rc != 0) {
         return rc;
     }
-    const save_entry_t *old = find_entry(app_id, app_hash, slot);
-    uint32_t old_stored = (old && !old->deleted) ? old->stored : 0;
-    uint32_t need = stored_size(size);
-    if (live_bytes(app_id, app_hash) - old_stored + need > PRG32_SAVE_APP_QUOTA) {
-        rc = PRG32_SAVE_ERR_QUOTA;
-    } else if (live_bytes(NULL, 0) + need > g_bank_size - BANK_FIRST_CONTAINER) {
-        /* The old save stays until the new one is committed, so both must fit. */
-        rc = PRG32_SAVE_ERR_FULL;
-    } else {
-        rc = write_container_locked(app_id, app_hash, slot, schema, 0,
-                                    (const uint8_t *)data, size);
-    }
+    /* The firmware keeps no wall-clock time yet: timestamp 0. */
+    rc = store_locked(app_id, app_hash, slot, schema, 0, (const uint8_t *)data, size);
     unlock_saves();
     return rc;
 }
@@ -577,7 +602,7 @@ int prg32_save_delete(uint32_t slot) {
     }
     const save_entry_t *old = find_entry(app_id, app_hash, slot);
     if (old && !old->deleted) {
-        rc = write_container_locked(app_id, app_hash, slot, 0, SAVE_FLAG_DELETED, NULL, 0);
+        rc = write_container_locked(app_id, app_hash, slot, 0, 0, SAVE_FLAG_DELETED, NULL, 0);
     }
     unlock_saves();
     return rc;
@@ -715,4 +740,239 @@ int prg32_save_caps(prg32_save_caps_t *caps) {
     memcpy(caps, &out, sizeof(out));
     unlock_saves();
     return 0;
+}
+
+/* ---- Host transfers (prg32_save_host.h) ---- */
+
+_Static_assert(sizeof(save_header_t) == PRG32_SAVE_HEADER_SIZE,
+               "prg32_save_host.h names the container header size");
+
+/* Lock and mount the store without a running cartridge. */
+static int begin_host_call(void) {
+    if (lock_saves() != 0) {
+        return PRG32_SAVE_ERR_UNAVAILABLE;
+    }
+    if (mount_locked() != 0) {
+        unlock_saves();
+        return PRG32_SAVE_ERR_UNAVAILABLE;
+    }
+    return 0;
+}
+
+/* 1 to 63 printable ASCII bytes: the identity rule of the container. */
+static bool app_id_valid(const char *app_id) {
+    if (!app_id || !app_id[0]) {
+        return false;
+    }
+    size_t n = 0;
+    for (; app_id[n]; ++n) {
+        uint8_t ch = (uint8_t)app_id[n];
+        if (n + 1u >= PRG32_SAVE_APP_ID_SIZE || ch < 0x20u || ch > 0x7eu) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void entry_from_header(const save_header_t *h, prg32_save_entry_t *entry) {
+    memset(entry, 0, sizeof(*entry));
+    memcpy(entry->app_id, h->app_id, sizeof(entry->app_id));
+    entry->app_id[sizeof(entry->app_id) - 1u] = '\0';
+    entry->slot = h->slot;
+    entry->size = h->length;
+    entry->schema = h->schema;
+    entry->sequence = h->sequence;
+    entry->timestamp = h->timestamp;
+}
+
+int prg32_save_host_usage(prg32_save_usage_t *usage) {
+    if (!usage) {
+        return PRG32_SAVE_ERR_INVALID;
+    }
+    int rc = begin_host_call();
+    if (rc != 0) {
+        return rc;
+    }
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < g_index_count; ++i) {
+        count += g_index[i].deleted ? 0u : 1u;
+    }
+    prg32_save_usage_t out = {
+        .count = count,
+        .capacity = g_bank_size - BANK_FIRST_CONTAINER,
+        .used = live_bytes(NULL, 0),
+    };
+    *usage = out;
+    unlock_saves();
+    return 0;
+}
+
+int prg32_save_host_entry(uint32_t index, prg32_save_entry_t *entry) {
+    if (!entry) {
+        return PRG32_SAVE_ERR_INVALID;
+    }
+    int rc = begin_host_call();
+    if (rc != 0) {
+        return rc;
+    }
+    rc = PRG32_SAVE_ERR_NOT_FOUND;
+    uint32_t seen = 0;
+    for (uint32_t i = 0; i < g_index_count; ++i) {
+        if (g_index[i].deleted) {
+            continue;
+        }
+        if (seen++ != index) {
+            continue;
+        }
+        save_header_t h;
+        if (region_read(bank_base(g_active) + g_index[i].offset, &h, sizeof(h)) != 0) {
+            rc = PRG32_SAVE_ERR_IO;
+        } else {
+            entry_from_header(&h, entry);
+            rc = 0;
+        }
+        break;
+    }
+    unlock_saves();
+    return rc;
+}
+
+int prg32_save_host_export(const char *app_id, uint32_t slot, uint32_t offset,
+                           void *buffer, uint32_t capacity, prg32_save_entry_t *entry) {
+    if (!app_id_valid(app_id) || slot >= PRG32_SAVE_SLOT_COUNT || !entry ||
+        (capacity > 0 && !buffer)) {
+        return PRG32_SAVE_ERR_INVALID;
+    }
+    int rc = begin_host_call();
+    if (rc != 0) {
+        return rc;
+    }
+    const save_entry_t *e = NULL;
+    save_header_t h;
+    rc = live_entry(app_id, fnv1a(app_id), slot, &e);
+    uint32_t at = 0;
+    if (rc == 0) {
+        at = bank_base(g_active) + e->offset;
+        if (region_read(at, &h, sizeof(h)) != 0) {
+            rc = PRG32_SAVE_ERR_IO;
+        }
+    }
+    if (rc == 0) {
+        entry_from_header(&h, entry);
+        uint32_t total = (uint32_t)sizeof(h) + h.length;
+        if (offset > total) {
+            rc = PRG32_SAVE_ERR_INVALID;
+        } else {
+            uint32_t n = total - offset < capacity ? total - offset : capacity;
+            /* The stored container is the exported file: a live save has no
+             * flags, so the bytes are copied unchanged. */
+            if (n > 0 && region_read(at + offset, buffer, n) != 0) {
+                rc = PRG32_SAVE_ERR_IO;
+            } else {
+                rc = (int)n;
+            }
+        }
+    }
+    unlock_saves();
+    return rc;
+}
+
+const char *prg32_save_host_check_header(const void *container, uint32_t size) {
+    if (!container || size < sizeof(save_header_t)) {
+        return "shorter than a save header";
+    }
+    save_header_t h;
+    memcpy(&h, container, sizeof(h));
+    if (memcmp(h.magic, SAVE_MAGIC, sizeof(h.magic)) != 0) {
+        return "not a .prg32sav container";
+    }
+    if (h.version != SAVE_VERSION || h.header_size != sizeof(save_header_t)) {
+        return "unsupported save container version";
+    }
+    if (h.length > PRG32_SAVE_MAX_SIZE) {
+        return "save is larger than 16 KiB";
+    }
+    if (h.slot >= PRG32_SAVE_SLOT_COUNT) {
+        return "save slot out of range";
+    }
+    if (h.flags != 0u) {
+        return "save flags are not zero";
+    }
+    for (size_t i = 0; i < sizeof(h.reserved); ++i) {
+        if (h.reserved[i] != 0u) {
+            return "reserved bytes are not zero";
+        }
+    }
+    /* The identity is NUL-terminated and NUL-padded, so the bytes after it
+     * cannot hide anything. */
+    const char *end = memchr(h.app_id, '\0', sizeof(h.app_id));
+    if (!end || !app_id_valid(h.app_id)) {
+        return "invalid application identity";
+    }
+    for (const char *p = end; p < h.app_id + sizeof(h.app_id); ++p) {
+        if (*p != '\0') {
+            return "invalid application identity";
+        }
+    }
+    return NULL;
+}
+
+int prg32_save_host_import(const void *container, uint32_t size,
+                           prg32_save_entry_t *stored, const char **reason) {
+    const char *why = prg32_save_host_check_header(container, size);
+    save_header_t h;
+    if (!why) {
+        memcpy(&h, container, sizeof(h));
+        if (size != (uint32_t)sizeof(h) + h.length) {
+            why = "save length does not match the container";
+        } else {
+            const uint8_t *bytes = (const uint8_t *)container;
+            uint32_t crc = crc32_update(0, bytes + SAVE_CRC_START, size - SAVE_CRC_START);
+            if (crc != h.crc) {
+                why = "save CRC mismatch";
+            }
+        }
+    }
+    if (reason) {
+        *reason = why;
+    }
+    if (why) {
+        return PRG32_SAVE_ERR_INVALID;
+    }
+    int rc = begin_host_call();
+    if (rc != 0) {
+        return rc;
+    }
+    uint32_t app_hash = fnv1a(h.app_id);
+    rc = store_locked(h.app_id, app_hash, h.slot, h.schema, h.timestamp,
+                      (const uint8_t *)container + sizeof(h), h.length);
+    if (rc == 0 && stored) {
+        const save_entry_t *e = find_entry(h.app_id, app_hash, h.slot);
+        save_header_t written;
+        if (e && region_read(bank_base(g_active) + e->offset, &written, sizeof(written)) == 0) {
+            entry_from_header(&written, stored);
+        } else {
+            entry_from_header(&h, stored);
+        }
+    }
+    unlock_saves();
+    return rc;
+}
+
+int prg32_save_host_delete(const char *app_id, uint32_t slot) {
+    if (!app_id_valid(app_id) || slot >= PRG32_SAVE_SLOT_COUNT) {
+        return PRG32_SAVE_ERR_INVALID;
+    }
+    int rc = begin_host_call();
+    if (rc != 0) {
+        return rc;
+    }
+    uint32_t app_hash = fnv1a(app_id);
+    const save_entry_t *old = find_entry(app_id, app_hash, slot);
+    if (old && !old->deleted) {
+        rc = write_container_locked(app_id, app_hash, slot, 0, 0, SAVE_FLAG_DELETED, NULL, 0);
+        rc = rc == 0 ? 1 : rc;
+    }
+    unlock_saves();
+    return rc;
 }

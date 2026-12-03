@@ -3,8 +3,8 @@
 `prg32-io-1.0` is the binary development protocol shared by ESP32-C6 native
 USB, QEMU UART-over-TCP, and the loopback-only PRG32-Qt development listener.
 It lets the SDK, the PRG32-Construction-Kit and the CartridgeStore upload, run,
-debug where supported, press controller keys, and retrieve performance results
-without Wi-Fi. The
+debug where supported, press controller keys, copy cartridge saves, and
+retrieve performance results without Wi-Fi. The
 running firmware recognizes the first valid frame; there is no upload mode and
 no reset into the ROM bootloader.
 
@@ -76,7 +76,9 @@ magic.
 
 Flag bit 0 marks the final chunk of a response. On a `PERFORMANCE_GET`
 request the same bit asks the firmware to restart the result document from the
-beginning; hosts set it on their first request.
+beginning; hosts set it on their first request. Flag bit 1 on a `SAVE_IMPORT`
+request marks a chunk sent again because its reply was lost
+([save messages](#save-messages)).
 
 On QEMU, bytes outside frames are the emulator keyboard and are forwarded to
 the keyboard decoder, including a partial magic that turns out not to be a
@@ -97,14 +99,19 @@ frame.
 | `0x09` | WIFI_SET | JSON with `ssid` and `password`; stores and joins a network |
 | `0x0A` | WIFI_FORGET | JSON with `ssid`; erases a stored network |
 | `0x0B` | KEY | JSON with `action`, `keys`, `hold_ms`; presses or releases controller keys ([Key messages](#key-messages)) |
+| `0x0C` | SAVE_LIST | empty/JSON with `start`, `app`; one page of the stored saves ([Save messages](#save-messages)) |
+| `0x0D` | SAVE_EXPORT | JSON with `app`, `slot`, `offset`, `sequence`; returns SAVE_DATA |
+| `0x0E` | SAVE_IMPORT | `uint32 offset` followed by 1 to 4096 bytes of a `.prg32sav` container |
+| `0x0F` | SAVE_DELETE | JSON with `app`, `slot` |
 | `0x80` | STATUS | response JSON |
 | `0x81` | RESULT_DATA | performance JSON; flag bit 0 marks the final chunk |
+| `0x82` | SAVE_DATA | 12-byte prefix and up to 960 bytes of a save container; flag bit 0 marks the last piece |
 
 ### HELLO response
 
 ```json
 {"ok":true,"protocol":"prg32-io-1.0",
- "capabilities":["upload","run","performance","keys"],
+ "capabilities":["upload","run","performance","keys","saves"],
  "keys":["LEFT","RIGHT","UP","DOWN","A","B","START","C","D","L","R"],
  "debug_supported":false,
  "firmware":"5202077","target":"esp32c6","slots":8,
@@ -121,7 +128,9 @@ fields as unknown and fall back to 1024-byte chunks. `target` is the IDF target
 firmware was built with Wi-Fi (not on QEMU); hosts must check it before
 sending a [Wi-Fi message](#wi-fi-messages). `capabilities` contains
 `"keys"` when the firmware accepts the [KEY message](#key-messages), and the
-`keys` field, added with it, lists the key names that firmware accepts. `runtime.heap_free` and
+`keys` field, added with it, lists the key names that firmware accepts.
+`capabilities` contains `"saves"` when the firmware accepts the
+[save messages](#save-messages) (2026-12-03). `runtime.heap_free` and
 `runtime.heap_largest` (free 8-bit heap and its largest block, in bytes, at
 the time of the reply) were added on 2026-10-29 for memory measurements; see
 [Maximizing free heap](../hardware/memory.md#maximizing-free-heap).
@@ -237,6 +246,74 @@ Hosts check for the `keys` capability first; firmware without it replies
 `unsupported protocol message`. Adding a button is described in
 [device protocol consistency](../agents/device_protocol_consistency.md#adding-a-controller-key).
 
+### Save messages
+
+Added on 2026-12-03 (save ABI 1.9, Phase F increment 2). They copy cartridge
+saves between the console and a host as `.prg32sav` containers, the bytes the
+console stores ([save ABI](save_abi.md#export-and-import)). They work with or
+without a running cartridge, also during an upload, and name the application
+explicitly: `app` is its identity (`org.example.game`, `name:Pong`), `slot` is
+0 to 8. Hosts check for the `saves` capability first; firmware without it
+replies `unsupported protocol message`. A save write can compact the save
+region first, which erases a 256 KiB bank: hosts should allow 30 s for
+SAVE_IMPORT and SAVE_DELETE replies.
+
+**SAVE_LIST** `{"start":0,"app":"org.example.game"}`, both optional (an empty
+payload lists everything):
+
+```json
+{"ok":true,"saves":[{"app":"name:SaveDataC","slot":0,"size":4,"schema":1,
+ "sequence":1,"timestamp":0}],"count":3,"capacity":262112,"used":16728,
+ "slots":9,"max_size":16384,"app_quota":65536,"next":1}
+```
+
+One reply holds as many saves as fit in a frame. `next`, present only when
+more remain, is the `start` of the next request. `count` is the number of
+saves of all applications; `capacity` and `used` are bytes, container headers
+included. The list is not a snapshot: a save written between two pages can be
+missed or listed twice.
+
+**SAVE_EXPORT** `{"app":"name:SaveDataC","slot":1,"offset":0}` returns a
+SAVE_DATA frame: little-endian `uint32` offset, total container size, and the
+save's sequence, then up to 960 container bytes from `offset`. Flag bit 0
+marks the last piece. Hosts request the next offset until then, adding
+`"sequence"` from the first piece to every later request; the firmware answers
+`save changed during export` when the save was rewritten meanwhile, so the
+host never joins pieces of two versions (the SDK then starts over once).
+
+**SAVE_IMPORT** sends a container in chunks: `uint32 offset`, then 1 to 4096
+bytes. Offset 0 starts a new import (discarding an unfinished one) and must
+hold the whole 112-byte header, which is checked at once. Chunks follow in
+order; each is answered with `{"ok":true,"received":n,"total":t}`. The
+firmware keeps the container in RAM and writes nothing before the last chunk;
+then it validates the whole container and stores it, and the last reply adds
+the stored save:
+
+```json
+{"ok":true,"received":116,"total":116,"stored":{"app":"name:SaveDataC",
+ "slot":1,"size":4,"schema":1,"sequence":5,"timestamp":0}}
+```
+
+A host whose reply was lost sends the same chunk again with flag bit 1: the
+firmware answers it again, after the last chunk too, without storing the save
+a second time. Without that flag, offset 0 always starts a new import. An
+import whose chunks stop for 10 s is abandoned. Errors end the import: `first
+save chunk must hold the 112-byte header`, `out-of-order save chunk`, `no save
+import in progress`, `invalid save chunk`, the container checks (`not a
+.prg32sav container`, `unsupported save container version`, `save is larger
+than 16 KiB`, `save slot out of range`, `save flags are not zero`, `reserved
+bytes are not zero`, `invalid application identity`, `save length does not
+match the container`, `save CRC mismatch`), and the store's `save quota
+exceeded`, `save storage full`, `save storage error`, `save storage
+unavailable`. After any of them the previous save of the slot is unchanged.
+
+**SAVE_DELETE** `{"app":"name:SaveDataC","slot":1}` replies
+`{"ok":true,"deleted":true}`, or `"deleted":false` when there was no save.
+
+Errors shared by these messages: `invalid save request` (missing or invalid
+`app`, `slot`, `offset`, or `start`), `save not found`, and `save storage
+unavailable` (no `saves` partition).
+
 ## Device behavior
 
 The upload screen shows the cartridge name, target slot, byte percentage, and
@@ -310,6 +387,15 @@ Key commands use `key` on either target (`qemu key` defaults to
 `socket://127.0.0.1:5555`). Each argument is one step, pressed after the
 previous one is released, and `+` presses keys together:
 
+Save commands use `save-list`, `save-export`, `save-import`, and `save-delete`
+on either target ([tooling](../usage/tooling.md)):
+
+```bash
+python3 -m prg32 esp32c6 save-list
+python3 -m prg32 esp32c6 save-export --all --out-dir saves/
+python3 -m prg32 qemu save-import saves/name_Pong.slot0.prg32sav
+```
+
 ```bash
 python3 -m prg32 esp32c6 key UP UP A --port /dev/cu.usbmodem101
 python3 -m prg32 esp32c6 key A+B --hold-ms 500 --port /dev/cu.usbmodem101
@@ -328,6 +414,33 @@ development uses the running-device protocol and does not require network
 connectivity.
 
 ## Validation record
+
+### 2026-12-03: save messages
+
+SAVE_LIST, SAVE_EXPORT, SAVE_IMPORT, SAVE_DELETE, SAVE_DATA, the `saves`
+capability, and the `save-*` commands were added; the change is additive and
+keeps `prg32-io-1.0`. The store calls behind them run on the host in the
+[golden transfer trace](golden_vectors.md), and `tests/test_save_protocol.py`
+runs the SDK client against a model of the handlers and checks the message
+numbers against the firmware source.
+
+On Espressif QEMU, on the ESP32-C3 machine and on the patched ESP32-C6 machine,
+`evidence/phase-f-inc2-2026-12-03/save_transfer_e2e.py` passed 22/22 on each:
+HELLO lists `saves`; the save_data demo's saves listed and exported while it
+ran; delete, and delete of a missing save; an import into the running demo's
+slot; a 16 KiB save of another application in five chunks, exported back
+identical; a resent last chunk answered without a second store; a damaged
+container, a short first chunk, slot 9, a chunk with no import, a stale
+export sequence, and a missing save refused; the 64 KiB quota; and after a
+QEMU restart the saves listed again and the demo showing the imported coin
+count. A save exported from the ESP32-C3 machine was imported on the ESP32-C6
+machine with `qemu save-import`, and read back identical except for its
+sequence. HELLO, uploads, and `RUN` behaved as before (both QEMU smoke tests).
+
+Not exercised: an ESP32-C6 board (the `pcb1` firmware was built, not flashed),
+a lost reply on a real link, and the timing of an import that compacts.
+No board cartridge slot was written. In QEMU flash copies, `cart1` held the
+save_data demo and the `saves` partition was erased first.
 
 ### 2026-11-04: a cartridge's scoreboard no longer stops the receiver
 

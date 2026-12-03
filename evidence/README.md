@@ -15,6 +15,7 @@ file is committed by hand with the change it supports.
 | [`phase-a-inc4-2026-12-03/`](phase-a-inc4-2026-12-03/) | Phase A increment 4 (storage HAL): commands and exit codes, the storage trace recorded before the refactor, both QEMU smoke runs, board sizes and the symbol diff |
 | [`phase-a-inc5-2026-12-03/`](phase-a-inc5-2026-12-03/) | Phase A increment 5 (one framebuffer, storage fixes): commands and exit codes, the re-recorded vectors reviewed, both QEMU smoke runs and screendumps, board and QEMU sizes, the symbol diff |
 | [`phase-f-inc1-2026-12-03/`](phase-f-inc1-2026-12-03/) | Phase F increment 1 (save ABI 1.9): commands and exit codes, the power-cut sweep results, both QEMU smoke runs, the save_data demo before and after a QEMU restart on both machines with its script, board and QEMU sizes |
+| [`phase-f-inc2-2026-12-03/`](phase-f-inc2-2026-12-03/) | Phase F increment 2 (save export and import): commands and exit codes, both QEMU smoke runs, the end-to-end transfer script and its results on both machines with screendumps, a CLI transfer from the ESP32-C3 to the ESP32-C6 machine, `pcb1` sizes before and after |
 | [`traceability.md`](traceability.md) | Requirement status (PASS/FAIL/BLOCKED/NOT RUN) and the inventory of existing functionality to preserve |
 | [`docs-matrix.md`](docs-matrix.md) | Every documentation file reviewed, what changed, and why unchanged files stayed |
 

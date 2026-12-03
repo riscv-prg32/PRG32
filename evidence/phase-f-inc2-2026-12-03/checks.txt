@@ -1,0 +1,104 @@
+# Phase F increment 2: save export and import (2026-12-03). Base commit 29d977b on development-c6; ESP-IDF v5.4;
+# macOS 26.6.2 arm64.
+# Request: "Proceed with the implementation plan"; the user chose the next Phase F step (save export and import),
+# agreed to builds for QEMU and ESP32-C6, pin profile pcb1.
+#
+# Command                                                              exit  result
+python3 tests/golden/golden.py (after the refactor only)               0   33 vectors, 0 mismatches: compaction without the
+                                                                            1,536-byte copy of the index on the stack, and the
+                                                                            timestamp passed to the write path, change nothing
+python3 tests/golden/golden.py (with the transfer scenarios)           1   save_transfer.txt and save_export.bin new; the
+                                                                            other 33 vectors match
+  first recording: "no save partition" returned 0, because prg32_storage.c keeps the partition once found; that
+  section now runs before any lookup (first in main()), and returns -7 for all five calls with flash untouched
+python3 tests/golden/golden.py --update                                 0   35 vectors; vectors.json gained the 2 entries only
+python3 tests/golden/golden.py                                          0   35 vectors, 0 mismatches
+#
+# Golden transfer trace (tests/golden/expected/save_transfer.txt):
+#   no partition: usage, entry, export, delete, import -> -7, flash untouched
+#   import with no cartridge loaded keeps app, slot, schema, timestamp 1764720000, payload; sequence 77 -> 1 (console's)
+#   the cartridge then reads it; export in 960-byte pieces equals the stored container and the sent one except
+#   sequence and CRC; piece at the end -> 0 bytes, past the end / slot 9 / empty or NULL identity -> -1, missing -> -2
+#   20 malformed containers refused (-1, reason given), flash unchanged for each
+#   quota: alpha slots 0-2 at 16 KiB stored, slot 3 -> -4; room: app.five slot 1 -> -5 (248,552 of 262,112 bytes used)
+#   copy of 4 saves (0 to 16 KiB) to a second console: every save reads the same; re-exported containers differ only
+#   in sequence and CRC
+#   power cut before each of the 5 flash operations of an import over a save: old 5, new 0, wrong 0, writes ok 5
+#   NOR misuse (writes over unerased bytes): 0
+#
+python3 -m unittest test_save_protocol (tests/)                         0   11 tests, 0.6 s: client against a model of the
+                                                                            handlers (paging, 18-piece export, 5-chunk import,
+                                                                            lost reply on a middle and on the last chunk resent
+                                                                            once with flag bit 1 and stored once, same file twice
+                                                                            stored twice, export restarted once on a sequence
+                                                                            change, damaged file refused before sending, firmware
+                                                                            without "saves"); message numbers, flag, piece size,
+                                                                            and capability read from prg32_usb_protocol.c;
+                                                                            save_export.bin rebuilt with the Python writer
+  first run took 60 s: a dropped reply waited the 30 s save timeout. The first attempt now uses the client's
+  timeout (CLI default 10 s) and only the resend waits 30 s.
+#
+python3 -m prg32.qemu.smoke_test (run as a background job)              1   full build passed; "firmware did not answer HELLO
+                                                                            within 60 s". Booted by hand from the same image,
+                                                                            the firmware answered HELLO at once with "saves"
+                                                                            in its capabilities: the background job, not the
+                                                                            firmware, is the cause
+python3 -m prg32.qemu.smoke_test (foreground)                           0   ESP32-C3 machine: qemu_smoke_esp32c3.txt (the build
+                                                                            is incremental after the full one above); HELLO
+                                                                            heap_free 72,220 (was 72,332)
+PRG32_QEMU=<qemu> python3 -m prg32.qemu.smoke_test --chip esp32c6       0   ESP32-C6 machine, full build: qemu_smoke_esp32c6.txt;
+                                                                            heap_free 214,272 (was 214,368)
+  build warnings: 3, all in unchanged files (audio_i2s.c audio_i2s_fail_err, prg32_led.c led_release and
+  pin_conflicts), on both QEMU builds
+python3 -m prg32 cartridge build examples/features/save_data/c/demo.c   0   SaveDataC, --portable --required-feature saves;
+  --name SaveDataC --entry-prefix save_data_c                               SHA-256 02aee3d1..., the same as increment 1
+PRG32_QEMU=<qemu> python3 save_transfer_e2e.py esp32c3 ...              0   22/22 PASS: save_transfer_esp32c3.txt,
+                                                                            save_data_esp32c3_run1.png (STARTS 1 COINS 2),
+                                                                            run2.png after a QEMU restart (STARTS 2 COINS 41,
+                                                                            the imported count)
+PRG32_QEMU=<qemu> python3 save_transfer_e2e.py esp32c6 ...              0   22/22 PASS: save_transfer_esp32c6.txt, same screens
+python3 -m prg32 qemu save-list/-delete/-import/-export (C6 machine)     0   save_cli_c3_to_c6.txt: the slot-0 save exported on
+                                                                            the ESP32-C3 machine imported on the ESP32-C6 one;
+                                                                            app, slot, schema, timestamp, payload equal,
+                                                                            sequence 1 -> 15; --all wrote 3 files; a damaged
+                                                                            file was refused before connecting (exit 1)
+python3 -m prg32 esp32c6 build -p pcb1                                  0   full build, no warnings
+riscv32-esp-elf-nm build-esp32c6/PRG32.elf | grep prg32_cart_exec       0   408023a0 (unchanged legacy address)
+idf.py -B build-esp32c6 size, 29d977b (git worktree) and this change    0   size_esp32c6_pcb1.txt: DIRAM 321,143 -> 321,255
+                                                                            (+112: .bss, the import state), flash code
+                                                                            1,424,148 -> 1,430,664 (+6,516), image 1,637,107 ->
+                                                                            1,643,623
+git checkout -- dependencies.lock                                       0   restored after the QEMU builds
+git diff --check                                                        0
+python3 -m compileall -q prg32 tests tools                              0
+python3 -m prg32 doctor                                                 0
+python3 -m prg32 test --unit-only                                       1   252 tests (241 + 11 new), 1 failure: the
+                                                                            Construction Kit parity test, the same pre-existing
+                                                                            failure as ../phase-f-inc1-2026-12-03. Under the
+                                                                            system Python without ESP-IDF's environment, 7
+                                                                            test_find_port errors also appear (no pyserial);
+                                                                            with export.sh sourced they pass
+python3 -m prg32 abi check                                              0   unchanged: no ABI change
+cartridges/devicedemo/tests/check_source.sh                             0
+cartridges/bachdemo/scripts/test.sh                                     0
+cartridges/poing/tests/run.sh                                           0
+cartridges/poingwall/tests/run.sh                                       0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules             0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                   0
+#
+# python3 -m prg32 test was not run as a whole: its unit step stops on the parity failure before the smoke step,
+# so the smoke tests ran on their own (above).
+#
+# Firmware SHA-256 (machine-dependent):
+# 5db5758cb4cb8a27446b169c57f6db0f001d878cdeb80341c11c0d37784e7f73  build-qemu/PRG32.bin
+# 4d613a980ab9de107cb29fdd1ae753c25b1d4c43d6e440dac78ec76b3df79e33  build-qemu-esp32c6/PRG32.bin
+# 05fc2ef1ac07276685864dbf9da9c9e8c0579bb191b750fa8a6d034685c2fa9e  build-esp32c6/PRG32.bin (pcb1)
+#
+# Cartridge slots and saves: none on a board (no board flashed; the pcb1 firmware was only built). QEMU: cart0
+# (pong, smoke tests) in build-qemu/ and build-qemu-esp32c6/qemu_flash.bin; the end-to-end runs used copies of
+# those images in the scratchpad, with the saves partition erased first and cart1 holding SaveDataC.
+#
+# NOT RUN: save transfers on an ESP32-C6 board over USB (the attached board is breadboard1 hardware, so pcb1
+# firmware was not flashed to it); a lost reply on a real link; the time an import takes when it compacts;
+# PRG32-QT and PRG32-iOS (Phase F increment 3, companion repositories). BLOCKED: ESP32-P4 (no P4 build,
+# docs/roadmap/README.md).
