@@ -25,7 +25,7 @@ PRG32 supports developer-specific settings via `profiles/sdkconfig.defaults.loca
 3. Hardware pin profile: `profiles/sdkconfig.pins.<profile>` (if selected)
 4. Local overrides: `profiles/sdkconfig.defaults.local` (**always prevails**)
 
-To prevent stale cached settings in `sdkconfig` from interfering with local overrides, PRG32 firmware build operations (`python3 -m prg32 esp32c6 build`, `python3 -m prg32 qemu build`, `python3 -m prg32 esp32c6 prepare-firmware`) and reset commands (`python3 -m prg32 esp32c6 reset`) automatically erase `./sdkconfig` and the target-specific sdkconfig (`build-esp32c6/sdkconfig` or `build-qemu/sdkconfig`) prior to building.
+To prevent stale cached settings in `sdkconfig` from interfering with local overrides, PRG32 firmware build operations (`python3 -m prg32 esp32c6 build`, `python3 -m prg32 qemu build`, `python3 -m prg32 esp32c6 prepare-firmware`) and reset commands (`python3 -m prg32 esp32c6 reset`) automatically erase `./sdkconfig` and the target-specific sdkconfig (`build-esp32c6/sdkconfig`, `build-qemu/sdkconfig`, or `build-qemu-esp32c6/sdkconfig` with `--chip esp32c6`) prior to building.
 
 If you have manually tweaked settings via `idf.py menuconfig` and wish to preserve your current `sdkconfig` without having it erased on build or reset, pass the `-k` / `--keep-sdkconfig` (or `--no-erase-sdkconfig`) option:
 ```bash

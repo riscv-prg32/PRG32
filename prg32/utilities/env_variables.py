@@ -25,6 +25,46 @@ QEMU_ELF = f"{QEMU_BUILD_DIR}/PRG32.elf"
 QEMU_SDKCONFIG= f"{QEMU_BUILD_DIR}/sdkconfig"
 QEMU_SDKCONFIG_DEFAULTS = "profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.qemu"
 
+# QEMU machines PRG32 builds for (docs/usage/qemu.md). The ESP32-C3 machine is
+# the default and comes with ESP-IDF. The ESP32-C6 machine runs the ESP32-C6
+# firmware with the same QEMU settings; it needs an Espressif QEMU built with
+# the patch in tools/qemu/, found through the PRG32_QEMU environment variable.
+QEMU_DEFAULT_CHIP = "esp32c3"
+QEMU_TARGETS = {
+    "esp32c3": {
+        "build_dir": QEMU_BUILD_DIR,
+        "sdkconfig_defaults": QEMU_SDKCONFIG_DEFAULTS,
+        "local_config_target": "qemu",
+    },
+    "esp32c6": {
+        "build_dir": "build-qemu-esp32c6",
+        "sdkconfig_defaults": "profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32c6;profiles/sdkconfig.defaults.qemu",
+        "local_config_target": "qemu-esp32c6",
+    },
+}
+QEMU_BINARY_ENV = "PRG32_QEMU"
+
+
+def qemu_target(chip: str = QEMU_DEFAULT_CHIP) -> dict:
+    """Return the build directory and file paths of one QEMU machine."""
+    if chip not in QEMU_TARGETS:
+        raise SystemExit(f"unknown QEMU chip {chip!r}; choose one of {', '.join(QEMU_TARGETS)}")
+    target = dict(QEMU_TARGETS[chip])
+    build_dir = target["build_dir"]
+    target.update(
+        chip=chip,
+        image=f"{build_dir}/qemu_flash.bin",
+        efuse=f"{build_dir}/qemu_efuse.bin",
+        elf=f"{build_dir}/PRG32.elf",
+        sdkconfig=f"{build_dir}/sdkconfig",
+    )
+    return target
+
+
+def qemu_binary() -> str:
+    """The qemu-system-riscv32 to run: $PRG32_QEMU, else the one on PATH."""
+    return os.environ.get(QEMU_BINARY_ENV) or "qemu-system-riscv32"
+
 # Metrics variables
 METRICS_SDKCONFIG_DEFAULTS = "profiles/sdkconfig.defaults.metrics"
 

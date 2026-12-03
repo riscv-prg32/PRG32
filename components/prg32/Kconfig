@@ -17,10 +17,12 @@ config PRG32_DISPLAY_ILI9341
 
 config PRG32_DISPLAY_QEMU_RGB
     bool "QEMU virtual RGB panel"
-    depends on IDF_TARGET_ESP32C3
+    depends on IDF_TARGET_ESP32C3 || IDF_TARGET_ESP32C6
     help
-        Use Espressif QEMU's virtual RGB framebuffer. Run with:
-        idf.py qemu --graphics monitor
+        Use Espressif QEMU's virtual RGB framebuffer (ESP32-C3 machine, or
+        the ESP32-C6 machine with the panel patch in docs/usage/qemu.md).
+        Build and run with: python3 -m prg32 qemu build / run
+        (add --chip esp32c6 for the ESP32-C6 machine).
 
 endchoice
 
@@ -32,6 +34,8 @@ config PRG32_QEMU_FAIL_ON_REAL_HW
         The QEMU RGB backend is not available on physical ESP32 boards.
         Keep this enabled so accidental real-hardware flashes stop clearly
         during display initialization instead of silently losing graphics.
+        On the ESP32-C6 there is no register that tells QEMU from a chip:
+        a real ESP32-C6 stops there with a load access fault either way.
 
 config PRG32_QEMU_UART_INPUT
     bool "Enable QEMU keyboard input through the UART console"

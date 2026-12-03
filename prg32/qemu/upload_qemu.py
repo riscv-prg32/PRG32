@@ -67,9 +67,10 @@ def inject_cartridge(cartridge: str,
 
 def upload_qemu(args: argparse.Namespace) -> None:
     """CLI entry for `python3 -m prg32 qemu upload`."""
+    flash = args.flash or qemu_target(getattr(args, "chip", None) or QEMU_DEFAULT_CHIP)["image"]
     inject_cartridge(
         args.cartridge,
-        flash=args.flash,
+        flash=flash,
         partitions=args.partitions,
         slot=args.slot,
         cart_ram_kib=getattr(args, "cart_ram_kib", None),

@@ -14,7 +14,17 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if CONFIG_IDF_TARGET_ESP32C6
+/* Boards carry the protocol on the ESP32-C6's USB Serial/JTAG port. QEMU
+ * builds carry it on UART0, mixed with keyboard bytes, on both the ESP32-C3
+ * and the ESP32-C6 machine: Espressif QEMU's ESP32-C6 USB Serial/JTAG model
+ * only transmits (docs/usage/qemu.md). */
+#if CONFIG_IDF_TARGET_ESP32C6 && !CONFIG_PRG32_DISPLAY_QEMU_RGB
+#define PROTOCOL_ON_USB_SERIAL_JTAG 1
+#else
+#define PROTOCOL_ON_USB_SERIAL_JTAG 0
+#endif
+
+#if PROTOCOL_ON_USB_SERIAL_JTAG
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
 #else
@@ -121,7 +131,7 @@ static size_t g_performance_offset;
 
 bool prg32_usb_protocol_busy(void) { return g_upload_busy; }
 
-#if !CONFIG_IDF_TARGET_ESP32C6
+#if !PROTOCOL_ON_USB_SERIAL_JTAG
 void prg32_qemu_input_feed(uint8_t byte);
 #endif
 
@@ -138,7 +148,7 @@ static uint32_t crc32_update(uint32_t crc, const uint8_t *data, size_t size) {
 }
 
 static int transport_read(void *data, size_t size, TickType_t wait) {
-#if CONFIG_IDF_TARGET_ESP32C6
+#if PROTOCOL_ON_USB_SERIAL_JTAG
   return usb_serial_jtag_read_bytes(data, (uint32_t)size, wait);
 #else
   return uart_read_bytes(UART_NUM_0, data, (uint32_t)size, wait);
@@ -149,7 +159,7 @@ static int transport_read(void *data, size_t size, TickType_t wait) {
  * transmit ring in one step; the UART driver holds its transmit lock for the
  * whole call. Either way no console text can be inserted inside the frame. */
 static bool transport_write_frame(const void *data, size_t size) {
-#if CONFIG_IDF_TARGET_ESP32C6
+#if PROTOCOL_ON_USB_SERIAL_JTAG
   return usb_serial_jtag_write_bytes(data, (uint32_t)size,
                                      pdMS_TO_TICKS(2000)) == (int)size;
 #else
@@ -862,7 +872,7 @@ static void dispatch_frame(const protocol_header_t *header,
 /* Bytes that are not part of a frame are QEMU keyboard input. On hardware
  * the USB console carries no input, so they are discarded. */
 static void forward_console_bytes(const uint8_t *bytes, size_t count) {
-#if !CONFIG_IDF_TARGET_ESP32C6
+#if !PROTOCOL_ON_USB_SERIAL_JTAG
   for (size_t index = 0; index < count; ++index) {
     prg32_qemu_input_feed(bytes[index]);
   }
@@ -952,7 +962,7 @@ void prg32_usb_protocol_start(void) {
   if (g_transport_ready) {
     return;
   }
-#if CONFIG_IDF_TARGET_ESP32C6
+#if PROTOCOL_ON_USB_SERIAL_JTAG
   usb_serial_jtag_driver_config_t config = {
       .tx_buffer_size = PROTOCOL_TX_RING_BYTES,
       .rx_buffer_size = PROTOCOL_RX_RING_BYTES,
@@ -972,8 +982,8 @@ void prg32_usb_protocol_start(void) {
     ESP_LOGE(TAG, "could not install QEMU UART protocol driver");
     return;
   }
-  /* Same reason as on ESP32-C6: console text goes through the UART driver,
-   * whose transmit lock keeps each reply frame whole. */
+  /* Same reason as on the USB Serial/JTAG port: console text goes through
+   * the UART driver, whose transmit lock keeps each reply frame whole. */
   uart_vfs_dev_use_driver(UART_NUM_0);
 #endif
   if (xTaskCreate(protocol_task, "prg32_usb", PROTOCOL_TASK_STACK, NULL, 5,

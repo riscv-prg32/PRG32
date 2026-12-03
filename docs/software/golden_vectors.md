@@ -47,7 +47,8 @@ regression.
 ### Not Covered Yet
 
 - The panel drivers themselves: SPI transfers to the ILI9341 and the QEMU
-  RGB panel calls are stubbed. The display vectors stop at the image each
+  RGB panel calls are stubbed (`stubs/prg32_qemu_rgb_panel_host.c` for the
+  QEMU panel). The display vectors stop at the image each
   backend would send.
 - The drivers under the input path: GPIO levels, ADC conversions, and NVS
   are scripted by the controller harness, and the QEMU keyboard by the key

@@ -71,6 +71,12 @@ class AbbrevSubParsersAction(argparse._SubParsersAction):
                 values[0] = candidates[0]
         super().__call__(parser, namespace, values, option_string)
 
+
+def add_qemu_chip_argument(parser) -> None:
+    parser.add_argument("--chip", choices=list(QEMU_TARGETS), default=QEMU_DEFAULT_CHIP,
+        help="QEMU machine: esp32c3 (default) or esp32c6, which needs the patched QEMU in $PRG32_QEMU (docs/usage/qemu.md)")
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True, action=AbbrevSubParsersAction)
@@ -239,11 +245,12 @@ def main(argv: list[str]) -> int:
     
     p =  qemu_sub.add_parser("build", help="build QEMU and generate the flash image")
     p.add_argument("-s", "--skip-target", action="store_true", 
-        help="Skip setting target to ESP32C3 (it takes less time to build and it is useless if you have set the target before)"
+        help="Skip setting the QEMU target chip (it takes less time to build and it is useless if you have set the target before)"
     )
     p.add_argument("-d", "--debug", action="store_true", help="Enable the debug profile")
     p.add_argument("-k", "--keep-sdkconfig", "--no-erase-sdkconfig", dest="no_erase_sdkconfig", action="store_true",
         help="Do not erase sdkconfig files before building (preserves manual menuconfig adjustments)")
+    add_qemu_chip_argument(p)
     p.set_defaults(func=build_and_flash_qemu)
 
     p = qemu_sub.add_parser("run", help="run the QEMU emulator environment")
@@ -252,6 +259,7 @@ def main(argv: list[str]) -> int:
              "and ports: the device protocol moves to 5555 + 10 * N")
     p.add_argument("--no-audio", action="store_true",
         help="Do not start the audio player, and do not wait for one")
+    add_qemu_chip_argument(p)
     p.set_defaults(func=launch_qemu)
 
     p = qemu_sub.add_parser("upload", 
@@ -259,7 +267,8 @@ def main(argv: list[str]) -> int:
         usage="%(prog)s CARTRIDGE [options]"
     )
     p.add_argument("cartridge", help="Path to the compiled cartridge file (.prg32)")
-    p.add_argument("--flash", default=QEMU_IMAGE, help="Path to the QEMU flash image")
+    p.add_argument("--flash", default=None, help="Path to the QEMU flash image (default: the --chip build's qemu_flash.bin)")
+    add_qemu_chip_argument(p)
     p.add_argument("--partitions", default=str(DEFAULT_PARTITION_TABLE), help="Path to the partition table CSV")
     p.add_argument("--slot", default=DEFAULT_CART_SLOT, help="Partition slot to stage into")
     p.add_argument("--cart-ram-kib", type=parse_cart_ram_kib, default=None,

@@ -809,6 +809,71 @@ class PinProfileTests(unittest.TestCase):
                             build_qemu(args_normal)
                             mock_erase.assert_called_once_with("qemu")
 
+    def test_qemu_chip_option_selects_the_machine_build(self) -> None:
+        from prg32.prg32 import main
+        with mock.patch("prg32.prg32.build_and_flash_qemu") as mock_qemu:
+            main(["qemu", "build"])
+            self.assertEqual(mock_qemu.call_args[0][0].chip, "esp32c3")
+        with mock.patch("prg32.prg32.build_and_flash_qemu") as mock_qemu:
+            main(["qemu", "build", "--chip", "esp32c6", "-s", "-k"])
+            args = mock_qemu.call_args[0][0]
+            self.assertEqual(args.chip, "esp32c6")
+            self.assertTrue(args.skip_target)
+        with mock.patch("prg32.prg32.launch_qemu") as mock_run:
+            main(["qemu", "run", "--chip", "esp32c6", "--no-audio"])
+            self.assertEqual(mock_run.call_args[0][0].chip, "esp32c6")
+        with mock.patch("prg32.prg32.upload_qemu") as mock_upload:
+            main(["qemu", "upload", "game.prg32", "--chip", "esp32c6"])
+            args = mock_upload.call_args[0][0]
+            self.assertEqual(args.chip, "esp32c6")
+            self.assertIsNone(args.flash)
+
+    def test_qemu_targets_keep_each_chip_in_its_own_build(self) -> None:
+        from prg32.utilities.env_variables import QEMU_IMAGE, QEMU_SDKCONFIG_DEFAULTS, qemu_target
+        c3 = qemu_target("esp32c3")
+        c6 = qemu_target("esp32c6")
+        # The ESP32-C3 machine keeps the paths every existing script uses.
+        self.assertEqual(c3["image"], QEMU_IMAGE)
+        self.assertEqual(c3["sdkconfig_defaults"], QEMU_SDKCONFIG_DEFAULTS)
+        self.assertEqual(c6["build_dir"], "build-qemu-esp32c6")
+        self.assertEqual(c6["image"], "build-qemu-esp32c6/qemu_flash.bin")
+        self.assertEqual(c6["sdkconfig_defaults"].split(";"), [
+            "profiles/sdkconfig.defaults",
+            "profiles/sdkconfig.defaults.esp32c6",
+            "profiles/sdkconfig.defaults.qemu",
+        ])
+        with self.assertRaises(SystemExit):
+            qemu_target("esp32p4")
+
+    def test_qemu_binary_comes_from_prg32_qemu(self) -> None:
+        from prg32.utilities.env_variables import qemu_binary
+        with mock.patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(qemu_binary(), "qemu-system-riscv32")
+        with mock.patch.dict("os.environ", {"PRG32_QEMU": "/opt/qemu/bin/qemu-system-riscv32"}):
+            self.assertEqual(qemu_binary(), "/opt/qemu/bin/qemu-system-riscv32")
+
+    def test_qemu_machine_args_per_chip(self) -> None:
+        from prg32.qemu.launch_qemu import qemu_machine_args
+        c3 = qemu_machine_args("esp32c3", "flash.bin", "efuse.bin")
+        self.assertEqual(c3[:2], ["-M", "esp32c3"])
+        self.assertIn("driver=nvram.esp32c3.efuse,property=drive,value=efuse", c3)
+        self.assertIn("driver=timer.esp32c3.timg,property=wdt_disable,value=true", c3)
+        # The ESP32-C6 machine boots without an eFuse image, watchdogs on.
+        c6 = qemu_machine_args("esp32c6", "flash.bin", "efuse.bin")
+        self.assertEqual(c6, ["-M", "esp32c6", "-m", "4M", "-drive", "file=flash.bin,if=mtd,format=raw"])
+
+    def test_erase_sdkconfigs_for_the_qemu_esp32c6_build(self) -> None:
+        from prg32.utilities.local_config import erase_sdkconfigs
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            for name in ("build-qemu", "build-qemu-esp32c6"):
+                (tmp_root / name).mkdir()
+                (tmp_root / name / "sdkconfig").write_text("test")
+            with mock.patch("prg32.utilities.local_config.ROOT_DIR", tmp_root):
+                erase_sdkconfigs("qemu-esp32c6")
+            self.assertFalse((tmp_root / "build-qemu-esp32c6" / "sdkconfig").exists())
+            self.assertTrue((tmp_root / "build-qemu" / "sdkconfig").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

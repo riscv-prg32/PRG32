@@ -20,7 +20,7 @@
 #define CONFIG_IDF_TARGET "unknown"
 #endif
 #if CONFIG_PRG32_DISPLAY_QEMU_RGB
-#define PERF_TARGET "qemu-esp32c3"
+#define PERF_TARGET "qemu-" CONFIG_IDF_TARGET
 #define PERF_DISPLAY "qemu_rgb"
 #else
 #define PERF_TARGET CONFIG_IDF_TARGET

@@ -23,7 +23,8 @@ I (1124) prg32_port: target=esp32c3 cores=1 display=qemu-rgb game=320x200 exec=0
 ## Display Backends
 
 Each target has one display backend: `prg32_display_ili9341.c` (ESP32-C6
-panels) or `prg32_display_qemu_rgb.c` (QEMU). Code that was identical in both
+panels) or `prg32_display_qemu_rgb.c` (QEMU, on the ESP32-C3 or the patched
+[ESP32-C6 machine](../usage/qemu.md#esp32-c6-machine)). Code that was identical in both
 now lives once in `prg32_gfx_common.h` and `prg32_gfx_common.c`:
 
 | Shared item | Use |

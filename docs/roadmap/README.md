@@ -148,6 +148,13 @@ Recorded at commit `3ff460a` on `development-c6`; raw data in
    transfer never completes. The P4 machine cannot be tried until a P4 build
    exists. Details in
    [`qemu_esp32c6_boot.txt`](../../evidence/phase-a-inc3-2026-12-02/qemu_esp32c6_boot.txt).
+   **Resolved for the ESP32-C6 (2026-12-03):** a QEMU build of the ESP32-C6
+   firmware runs on that machine with a PRG32 patch to QEMU (virtual RGB panel,
+   UART receive timeout); see [ESP32-C6 machine](../usage/qemu.md#esp32-c6-machine)
+   and [`evidence/qemu-c6-2026-12-03/`](../../evidence/qemu-c6-2026-12-03/checks.txt).
+   The ESP32-P4 stays blocked: besides the Phase B P4 target, a QEMU P4 build
+   needs a display and I2S on that machine (it has neither) and the
+   cartridge-window cache sync checked there.
 6. `ESC O` is an SS3 prefix in the QEMU key decoder: without a following
    letter it produces nothing, unlike a lone `ESC` (B).
 

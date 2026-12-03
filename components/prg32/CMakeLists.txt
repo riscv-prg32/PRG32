@@ -16,15 +16,18 @@ set(PRG32_PRIV_REQUIRES
 )
 
 if(IDF_TARGET STREQUAL "esp32c3")
-    list(APPEND PRG32_PRIV_REQUIRES esp_lcd esp_lcd_qemu_rgb esp_websocket_client esp_eth lwip)
+    list(APPEND PRG32_PRIV_REQUIRES esp_websocket_client esp_eth lwip)
 endif()
 
 if(IDF_TARGET STREQUAL "esp32c6")
-    list(APPEND PRG32_PRIV_REQUIRES esp_websocket_client mdns esp_driver_usb_serial_jtag lwip)
+    # esp_eth serves QEMU multiplayer in the QEMU ESP32-C6 build
+    # (CONFIG_PRG32_DISPLAY_QEMU_RGB). Requirements cannot depend on Kconfig,
+    # so board builds list it too; the linker drops its unused code.
+    list(APPEND PRG32_PRIV_REQUIRES esp_websocket_client mdns esp_driver_usb_serial_jtag lwip esp_eth)
 endif()
 
 if(CONFIG_PRG32_DISPLAY_QEMU_RGB)
-    set(PRG32_DISPLAY_SRC "prg32_display_qemu_rgb.c")
+    set(PRG32_DISPLAY_SRC "prg32_display_qemu_rgb.c" "prg32_qemu_rgb_panel.c")
 endif()
 
 idf_component_register(

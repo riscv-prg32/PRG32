@@ -33,6 +33,9 @@ shasum -a 256 --check cartridges/blackjack/SHA256SUMS                0
 
 # Local state noticed: build-qemu/config/sdkconfig.h carries breadboard1 pin values from an older
 # configuration. No effect: main/prg32_config.h sets every pin to -1 on QEMU.
+# Correction (2026-12-03): not an older configuration. The top-level CMakeLists.txt gave every build
+# without a pin profile the one in build-esp32c6/sdkconfig, QEMU builds included. Fixed in
+# ../qemu-c6-2026-12-03/checks.txt.
 
 # NOT RUN: ESP32-C6 hardware (no board flashed, no cartridge slot written), breadboard2 and pcb1
 # firmware builds (their input code is covered by the host traces and the analog compile above),

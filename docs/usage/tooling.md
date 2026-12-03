@@ -77,11 +77,16 @@ These scripts are used to prepare and flashing single-file firmwares. They are u
   set the timing, and `--release` ends a long press early. See
   [Key messages](../software/usb_protocol.md#key-messages).
 ## QEMU Emulator Tasks (`qemu`)
-- `build`: build QEMU and generate the flash image. Cleans `./sdkconfig` and `build-qemu/sdkconfig` before configuring to guarantee local default configurations (`profiles/sdkconfig.defaults.local`) are always applied. Use `-k` / `--keep-sdkconfig` (or `--no-erase-sdkconfig`) to disable erasing `sdkconfig` files and preserve existing manual menuconfig changes. Use `-s` / `--skip-target` to decrease compilation time if the ESP32C3 target was already set (e.g. from a previous build).
+- `build`: build QEMU and generate the flash image. Cleans `./sdkconfig` and `build-qemu/sdkconfig` before configuring to guarantee local default configurations (`profiles/sdkconfig.defaults.local`) are always applied. Use `-k` / `--keep-sdkconfig` (or `--no-erase-sdkconfig`) to disable erasing `sdkconfig` files and preserve existing manual menuconfig changes. Use `-s` / `--skip-target` to decrease compilation time if the QEMU target chip was already set (e.g. from a previous build).
 - `run`: run the QEMU emulator environment
 - `upload`: upload a cartridge to QEMU. `--cart-ram-kib` sets the executable
-  RAM limit; by default it is read from `build-qemu/sdkconfig`, else 128 KiB
+  RAM limit; by default it is read from the `sdkconfig` next to the flash
+  image (`build-qemu/sdkconfig`), else 128 KiB
   (see [PRG32 Profiles](profiles.md#matching-host-tools-to-the-profile)).
+- `--chip esp32c3|esp32c6` (on `build`, `run`, and `upload`): the QEMU
+  machine, `esp32c3` by default. `esp32c6` builds into `build-qemu-esp32c6/`
+  and runs the patched QEMU named by `PRG32_QEMU`; see
+  [ESP32-C6 machine](qemu.md#esp32-c6-machine).
 - `key`: press controller keys on the running emulator, like `esp32c6 key`;
   `--port` defaults to `socket://127.0.0.1:5555`.
 
@@ -159,7 +164,10 @@ Interactions with CartridgeStore (metadata attachment, discovery, publishing) ar
   and a free port 5555 (close any running QEMU first). Any failed step stops it with exit code 1; QEMU's own output is in
   `build-qemu/smoke_qemu.log`. `--unit-only` stops after the unit tests: use it
   when checking a change that does not need the emulator, since the QEMU build
-  is most of the run time.
+  is most of the run time. `prg32 test` checks the ESP32-C3 machine;
+  `python3 -m prg32.qemu.smoke_test --chip esp32c6` runs the same smoke test on
+  the [ESP32-C6 machine](qemu.md#esp32-c6-machine), and also checks that HELLO
+  names the chip.
 - `debug`: query state or send `enable`, `disable`, `pause`, `step`, `resume`,
   and playback `speed` commands to PRG32-QT. See the
   [Web API reference](../software/api.md#prg32-qt-optional-debugger-api).

@@ -59,6 +59,20 @@ file reviewed; unchanged files say why.
 | `docs/usage/qemu.md` | Unchanged | — | Review | The supported QEMU target stays ESP32-C3; the C6 and P4 machines are a roadmap finding, not a usable target |
 | `docs/software/usb_protocol.md`, `docs/software/framework_manual.md` | Unchanged | — | Review | KEY messages and the input API behave the same; the golden traces show it |
 
+## 2026-12-03: QEMU ESP32-C6 machine
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/usage/qemu.md` | ESP32-C6 machine section (patch, build, `--chip`, differences, what was checked); the in-tree virtual RGB panel replaces the `esp_lcd_qemu_rgb` bullet; `-display sdl` is required | COMP-01, DOC-01 | Commands run as documented ([checks](qemu-c6-2026-12-03/checks.txt)) | New usable QEMU machine; the 2026-12-02 row above said C6 was not usable yet |
+| `docs/usage/tooling.md` | `--chip` on `qemu build`/`run`/`upload`; the smoke test's `--chip esp32c6` | DOC-01 | `python3 -m prg32 qemu build --help`, unit tests | New CLI option |
+| `docs/hardware/ili9341.md` | The QEMU panel is now driven in-tree | DOC-01 | Review | The `esp_lcd_qemu_rgb` line was no longer true |
+| `docs/software/golden_vectors.md`, `docs/software/platform_port.md` | The QEMU panel host stand-in; the QEMU backend runs on two machines | QA-01, ARCH-01 | `python3 tests/golden/golden.py` | Keeps the harness description exact |
+| `docs/roadmap/README.md` | Finding 5 resolved for the ESP32-C6; P4 stays blocked, with what a QEMU P4 build needs | DOC-01, P4-01 | Review | Status page |
+| `docs/repository_structure.md` | `prg32_qemu_rgb_panel.c`/`.h`, `prg32_display_qemu_rgb.c`, `tools/qemu/`, the protocol transport, the QEMU tooling | DOC-01 | Review | Required after every change |
+| `docs/software/multiplayer_protocol.md` | Unchanged | — | Review | Its mention of `esp_lcd_qemu_rgb` is a dated test record and stays as it was |
+| `docs/hardware/memory.md` | Unchanged | — | Review | "QEMU frame in panel memory" holds on both machines |
+| `docs/software/usb_protocol.md` | Unchanged | — | Review | The protocol is the same; only the QEMU ESP32-C6 transport (UART0, as on the C3 machine) is new, documented in QEMU |
+
 ## Reviewed and unchanged
 
 | File | Rationale |

@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import argparse
 from pathlib import Path
-from prg32.utilities.env_variables import QEMU_BUILD_DIR, QEMU_IMAGE, QEMU_EFUSE, ROOT_DIR
+from prg32.utilities.env_variables import QEMU_DEFAULT_CHIP, ROOT_DIR, qemu_binary, qemu_target
 from prg32.utilities.logging import *
 
 # Instance N uses these TCP ports plus 10 * N, so instance 0 is the plain emulator.
@@ -18,7 +18,24 @@ NVS_OFFSET = 0x9000
 NVS_SIZE = 0x6000
 
 
-def prepare_instance(instance: int) -> tuple[str, str]:
+def qemu_machine_args(chip: str, flash_image: str, efuse_image: str) -> list[str]:
+    """QEMU arguments for one machine: the chip, its flash, and its eFuse.
+
+    The ESP32-C3 machine takes ESP-IDF's eFuse image and has its watchdogs
+    turned off. The ESP32-C6 machine boots without an eFuse image; its
+    watchdogs stay on, as on a board.
+    """
+    args = ["-M", chip, "-m", "4M", "-drive", f"file={flash_image},if=mtd,format=raw"]
+    if chip == "esp32c3":
+        args += [
+            "-drive", f"file={efuse_image},if=none,format=raw,id=efuse",
+            "-global", "driver=nvram.esp32c3.efuse,property=drive,value=efuse",
+            "-global", "driver=timer.esp32c3.timg,property=wdt_disable,value=true",
+        ]
+    return args
+
+
+def prepare_instance(instance: int, chip: str = QEMU_DEFAULT_CHIP) -> tuple[str, str]:
     """Return the flash and efuse images of one emulator instance.
 
     The first use copies the built image and erases the copy's NVS, which also
@@ -26,37 +43,40 @@ def prepare_instance(instance: int) -> tuple[str, str]:
     its own identity on its first boot, as a real installation would. Later runs
     keep the instance's flash, so its cartridges and identity stay.
     """
-    directory = Path(QEMU_BUILD_DIR) / "instances" / str(instance)
+    target = qemu_target(chip)
+    directory = Path(target["build_dir"]) / "instances" / str(instance)
     directory.mkdir(parents=True, exist_ok=True)
     flash = directory / "qemu_flash.bin"
     efuse = directory / "qemu_efuse.bin"
     if not flash.exists():
-        shutil.copyfile(QEMU_IMAGE, flash)
+        shutil.copyfile(target["image"], flash)
         with flash.open("r+b") as image:
             image.seek(NVS_OFFSET)
             image.write(b"\xff" * NVS_SIZE)
         log_info(f"Created QEMU instance {instance} with a new identity: {flash}")
-    if not efuse.exists():
-        shutil.copyfile(QEMU_EFUSE, efuse)
+    if not efuse.exists() and Path(target["efuse"]).exists():
+        shutil.copyfile(target["efuse"], efuse)
     return str(flash), str(efuse)
 
 
 def launch_qemu(args: argparse.Namespace):
-    if not Path(QEMU_IMAGE).exists():
-        log_error(f"Cannot launch QEMU: {QEMU_IMAGE} image is missing.")
-        die("You have to build and flash QEMU before launch.")
+    chip = getattr(args, "chip", None) or QEMU_DEFAULT_CHIP
+    target = qemu_target(chip)
+    if not Path(target["image"]).exists():
+        log_error(f"Cannot launch QEMU: {target['image']} image is missing.")
+        die(f"You have to build and flash QEMU before launch: python3 -m prg32 qemu build --chip {chip}")
 
     instance = getattr(args, "instance", None)
     no_audio = getattr(args, "no_audio", False)
-    flash_image, efuse_image = QEMU_IMAGE, QEMU_EFUSE
+    flash_image, efuse_image = target["image"], target["efuse"]
     port_offset = 0
     if instance is not None:
-        flash_image, efuse_image = prepare_instance(instance)
+        flash_image, efuse_image = prepare_instance(instance, chip)
         port_offset = instance * INSTANCE_PORT_STEP
     device_port = DEVICE_PROTOCOL_PORT + port_offset
     audio_port = AUDIO_PORT + port_offset
 
-    log_info("Launching QEMU")
+    log_info(f"Launching QEMU ({chip}, {qemu_binary()})")
     log_info(f"Device protocol: socket://127.0.0.1:{device_port}")
     log_info("Press Ctrl + ] to exit")
     # Without a player nothing would connect to the audio port, so QEMU must
@@ -72,19 +92,8 @@ def launch_qemu(args: argparse.Namespace):
         else "stdio"
     )
     cmd = [
-        "qemu-system-riscv32",
-        "-M",
-        "esp32c3",
-        "-m",
-        "4M",
-        "-drive",
-        f"file={flash_image},if=mtd,format=raw",
-        "-drive",
-        f"file={efuse_image},if=none,format=raw,id=efuse",
-        "-global",
-        "driver=nvram.esp32c3.efuse,property=drive,value=efuse",
-        "-global",
-        "driver=timer.esp32c3.timg,property=wdt_disable,value=true",
+        qemu_binary(),
+        *qemu_machine_args(chip, flash_image, efuse_image),
         "-nic",
         "user,model=open_eth",
         "-display",

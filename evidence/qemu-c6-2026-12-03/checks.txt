@@ -1,0 +1,82 @@
+# QEMU ESP32-C6 machine (2026-12-03). Base commit bd58004 on development-c6; ESP-IDF v5.4; macOS 26.6.2 arm64.
+# Request: "fix QEMU esp32p4 and QEMU esp32c6". Chosen: give QEMU's esp32c6 machine the virtual RGB panel and
+# run the PRG32 firmware there; keep ESP32-P4 BLOCKED (no P4 build exists, docs/roadmap/README.md).
+#
+# QEMU: Espressif QEMU esp-develop 093b0c343e5457f16ead57d89cf2a75361cf3acf, built from source with
+# tools/qemu/esp32c6-prg32.patch (sha256 cf624841766c1f0ae21e0499c87a27fb1e5dca4dbbab7c26b264b14b7999ac7c).
+# ./configure --target-list=riscv32-softmmu --enable-gcrypt --enable-slirp --enable-sdl --disable-gnutls
+#   --disable-fuse --disable-fuse-lseek --disable-strip --disable-user --disable-capstone --disable-vnc
+#   --disable-gtk --disable-docs; ninja -C build                                     0
+# git apply --check tools/qemu/esp32c6-prg32.patch on a clean 093b0c3 worktree      0   applied diff identical to the tested tree
+#
+# Problems found on the way, in order (each fixed before the next showed):
+# 1. esp_lcd_qemu_rgb 1.0.2 does not compile for the ESP32-C6 (it includes soc/syscon_reg.h, ESP32-C3 only,
+#    to read the QEMU origin word). Replaced by components/prg32/prg32_qemu_rgb_panel.c on both machines.
+# 2. Panel VRAM at 0x20000000 (the esp32c3 machine's address) hid the ESP32-C6 PLIC/CLINT: start_cpu0 looped
+#    after esp_startup_start_app returned (PC 0x42001dae), TG1 watchdog reset. VRAM moved to 0x22000000.
+# 3. With -display none the first panel copy never completed (task_wdt in prg32_qemu_rgb_panel_update):
+#    the panel copies on display refresh, as on the esp32c3 machine. The tooling uses -display sdl.
+# 4. QEMU's ESP32-C6 USB Serial/JTAG model only transmits (no RX FIFO, no interrupt): no protocol reply.
+#    QEMU builds keep the device protocol on UART0 (prg32_usb_protocol.c, PROTOCOL_ON_USB_SERIAL_JTAG).
+# 5. On UART0, HELLOs alternated fail/ok: the esp32c6 UART decoded CONF1/MEM_CONF as ESP32-C3 registers and
+#    ignored UART_TOUT_CONF_SYNC_REG (0x64), so the RX timeout interrupt never fired and bytes arrived only
+#    after 120. Fixed in the QEMU patch (hw/char/esp32c6_uart.c).
+#
+# Command                                                              exit  result
+idf.py -B build-qemu-esp32c6 ... set-target esp32c6 + build             0   defaults sdkconfig.defaults;.esp32c6;.qemu
+$PRG32_QEMU -M esp32c6 ... -display sdl (by hand)                       0   setup menu drawn (qemu_esp32c6_setup.png); HELLO target esp32c6,
+                                                                            6 HELLOs in a row, upload+run pong, frames advance (qemu_esp32c6_pong.png)
+PRG32_QEMU=<patched> python3 -m prg32.qemu.smoke_test --chip esp32c6    0   qemu_smoke_esp32c6.txt (full build through the tooling; run twice,
+                                                                            the second with dependencies.lock pinned as committed)
+python3 -m prg32 test                                                   1   228 unit tests, 1 failure: the Construction Kit parity test, which
+                                                                            fails the same way on a clean bd58004 worktree (../baseline.json);
+                                                                            the failure stops prg32 test before its smoke step, so:
+python3 -m prg32.qemu.smoke_test                                        0   ESP32-C3 machine, ESP-IDF's QEMU: qemu_smoke_esp32c3.txt
+qemu-system-riscv32 (source-built) -M esp32c3, screendump               0   qemu_esp32c3_setup.png: the in-tree panel code draws on the C3
+python3 tests/golden/golden.py                                          0   30 vectors, 0 mismatches (not updated; the QEMU panel host stub
+                                                                            replaced the two esp_lcd stubs)
+python3 -m prg32 esp32c6 build -p breadboard1                           0   full (Kconfig changed); see dependencies note below
+python3 -m prg32 esp32c6 build -p breadboard1 -s -k                     0   after pinning mdns back to 1.14.1
+riscv32-esp-elf-nm build-esp32c6/PRG32.elf | grep prg32_cart_exec       0   408023a0 (unchanged legacy address)
+riscv32-esp-elf-size, before (build of bd58004 + increment 3 tree) and after:
+  text 1235529 data 406805 bss 1154897 -> text 1235529 data 406805 bss 1154897; PRG32.bin 1629808 -> 1629808 bytes
+nm -S --size-sort, every sized symbol, before vs after                  0   identical (0 diff lines)
+git diff --check                                                        0
+python3 -m compileall -q prg32 tests tools                              0
+python3 -m prg32 doctor                                                 0
+python3 -m prg32 test --unit-only                                       1   233 tests after the 5 new --chip tests; same single parity failure
+python3 -m unittest discover -s tests -p test_prg32.py                  0   58 tests, including the 5 new ones
+python3 -m prg32 abi check                                              0
+cartridges/devicedemo/tests/check_source.sh                             0
+cartridges/bachdemo/scripts/test.sh                                     0
+cartridges/poing/tests/run.sh                                           0
+cartridges/poingwall/tests/run.sh                                       0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules             0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                   0
+
+# dependencies.lock: removing esp_lcd_qemu_rgb from components/prg32/idf_component.yml changes the
+# manifest hash. With the old hash the component manager solved again and moved espressif/mdns from
+# 1.14.1 to 1.15.1, which changed the board firmware by +1,072 bytes, all in mdns. The committed lock
+# keeps mdns 1.14.1 and changes only manifest_hash (ffa5242d... -> df4d6770...); with it the board
+# firmware is the same size, symbol for symbol. The "idf: 5.4.0" line this machine writes is not committed.
+#
+# Pin profile leak fixed: the top-level CMakeLists.txt took the pin profile recorded in
+# build-esp32c6/sdkconfig for any build without one, QEMU builds included (the cause of the breadboard1
+# values noted in ../phase-a-inc3-2026-12-02/checks.txt). QEMU builds now get none:
+# build-qemu/sdkconfig has CONFIG_PRG32_PIN_PROFILE_NONE=y, CONFIG_PRG32_PIN_PROFILE_NAME="".
+#
+# Firmware SHA-256 (machine-dependent):
+# 1c092a2d6f3f23810d6787dcdf06eb3a6e50f909bf592e2f8c936b26b37fb0fa  build-qemu-esp32c6/PRG32.bin
+# c8da1bc098609d4b519bfa15cea23fbdeb78a8f2c80f5e6cdfbf1838481d6deb  build-qemu/PRG32.bin
+# 9ddf82165b5c7515eb8ea6b996155e0c52593bc8a2653c1d97d32f463ab46f83  build-esp32c6/PRG32.bin
+#
+# Cartridge slots: none on a board (no board flashed). QEMU flash images only: cart0 of
+# build-qemu/qemu_flash.bin and build-qemu-esp32c6/qemu_flash.bin (pong).
+#
+# NOT RUN: multiplayer over the esp32c6 machine's Ethernet (built, not exercised); the QEMU audio player on
+# the esp32c6 machine; `--instance` on the esp32c6 machine; ESP32-C6 hardware; breadboard2 and pcb1 builds;
+# PRG32-QT; PRG32-iOS.
+# BLOCKED: ESP32-P4. Espressif QEMU's esp32p4 machine exists, but the PRG32 tree has no P4 build. A QEMU P4
+# build would need, besides the Phase B P4 target itself: a display (the esp32p4 machine has no RGB panel or
+# MIPI-DSI model), audio (no I2S model), and a cartridge window in P4 memory with the cache sync of
+# prg32_port.c checked on that machine.

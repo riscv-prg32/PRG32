@@ -4,7 +4,9 @@ PRG32 can run on a desktop with Espressif QEMU and show the 320x240 PRG32 screen
 
 ## Architecture Overview
 
-While the physical PRG32 board uses an ESP32-C6 target with an ILI9341 SPI display, the QEMU emulator targets the **ESP32-C3** using a virtual RGB display backend (`CONFIG_PRG32_DISPLAY_QEMU_RGB`). This is because Espressif's maintained RISC-V QEMU graphics path requires the ESP32-C3.
+While the physical PRG32 board uses an ESP32-C6 target with an ILI9341 SPI display, the QEMU emulator targets the **ESP32-C3** using a virtual RGB display backend (`CONFIG_PRG32_DISPLAY_QEMU_RGB`). This is because the QEMU that ESP-IDF installs has a virtual display only on its ESP32-C3 machine.
+
+The same firmware can also run on QEMU's **ESP32-C6** machine, with an Espressif QEMU built from source and patched by PRG32; see [ESP32-C6 machine](#esp32-c6-machine). The ESP32-C3 machine stays the default and the one `prg32 test` checks.
 
 - **Separate Build Environment**: QEMU uses a separate build directory (`build-qemu`) and defaults file (`profiles/sdkconfig.defaults.qemu`) to ensure physical board configurations remain untouched.
 - **Unified ABI**: Both physical and QEMU targets share the same 32-bit RISC-V calling convention and PRG32 ABI. Only the display backend changes.
@@ -13,7 +15,20 @@ While the physical PRG32 board uses an ESP32-C6 target with an ILI9341 SPI displ
 ## How It Works
 
 - **Display Backends**: `components/prg32/Kconfig` switches between the physical ILI9341 SPI TFT (`CONFIG_PRG32_DISPLAY_ILI9341`) and the Espressif QEMU virtual RGB panel (`CONFIG_PRG32_DISPLAY_QEMU_RGB`).
-- **Dependencies**: The `components/prg32/idf_component.yml` manifest pulls the `espressif/esp_lcd_qemu_rgb` component exclusively when the target is ESP32-C3.
+- **Virtual RGB panel**: `components/prg32/prg32_qemu_rgb_panel.c` drives
+  Espressif QEMU's virtual panel (`hw/display/esp_rgb.c` in QEMU) through its
+  registers at `0x21000000`: window size, 16 bits per pixel, and one "copy
+  this area" request per presented frame. Its pixel memory (VRAM) is at
+  `0x20000000` on the ESP32-C3 machine and `0x22000000` on the ESP32-C6
+  machine. The ESP32-C3 build checks that it runs on QEMU by reading the
+  machine's "QEMU" word just before the SYSCON date register; the ESP32-C6
+  machine has no such word. Until 2026-12-03 PRG32 used Espressif's
+  `esp_lcd_qemu_rgb` component for the same register writes; it builds only
+  for the ESP32-C3, so PRG32 no longer depends on it.
+- **The panel refreshes only with a display**: QEMU copies a requested area
+  when its display refreshes, and the firmware waits for each copy. Start QEMU
+  with `-display sdl`, as the tooling does: with `-display none` the first
+  frame never finishes and the task watchdog fires.
 - **Explicit Component Requirements**: `components/prg32/CMakeLists.txt` lists every ESP-IDF component whose headers the framework includes directly in `PRG32_PRIV_REQUIRES`. This includes `mbedtls`, which provides `esp_crt_bundle.h` for the Cartridge Store TLS client. Do not rely on a header being reachable through another component: the ESP32-C6 target appends `esp_websocket_client` and `mdns`, which expose `mbedtls` transitively, but the ESP32-C3 QEMU target does not, so a missing requirement fails only the QEMU build.
 - **Framebuffer memory**: The QEMU backend draws into the virtual panel's own
   framebuffer, outside the emulated SRAM, which leaves 153,600 bytes more for
@@ -87,6 +102,80 @@ QEMU does not expose a cartridge-visible Wi-Fi address, so the completion
 screen shows an explicit `<board-ip>` placeholder. Retrieve the same JSON
 without HTTP through `esp32c6 performance --port socket://127.0.0.1:5555`.
 
+## ESP32-C6 Machine
+
+QEMU's `esp32c6` machine runs the PRG32 firmware built for the ESP32-C6, the
+board's chip, with the QEMU settings of the ESP32-C3 build: the virtual RGB
+panel, UART keyboard input, UART audio, and OpenCores Ethernet. Espressif's
+QEMU release has no `esp32c6` machine; its `esp-develop` branch has one, without
+a display. [`tools/qemu/esp32c6-prg32.patch`](../../tools/qemu/esp32c6-prg32.patch)
+adds what PRG32 needs:
+
+- **The virtual RGB panel** of the `esp32c3` machine, with its VRAM at
+  `0x22000000`: at the ESP32-C3's `0x20000000` it would hide the ESP32-C6's
+  interrupt controller (PLIC) and timer (CLINT), and FreeRTOS would never start.
+- **UART receive timeout**: the machine decoded its UARTs as ESP32-C3 UARTs,
+  but the ESP32-C6 moved the receive timeout to `UART_TOUT_CONF_SYNC_REG`. The
+  timeout interrupt then never fired, and the firmware saw received bytes only
+  after 120 had arrived, so most device protocol requests went unanswered.
+
+### Building the patched QEMU
+
+The patch applies to commit `093b0c3` of `esp-develop`. On macOS with
+Homebrew, as tested on 2026-12-03 (GnuTLS and FUSE did not compile there, so
+they are left out):
+
+```bash
+git clone --branch esp-develop https://github.com/espressif/qemu.git espressif-qemu
+cd espressif-qemu
+git checkout 093b0c343e5457f16ead57d89cf2a75361cf3acf
+git apply /path/to/PRG32/tools/qemu/esp32c6-prg32.patch
+./configure --target-list=riscv32-softmmu --enable-gcrypt --enable-slirp \
+  --enable-sdl --disable-gnutls --disable-fuse --disable-fuse-lseek \
+  --disable-strip --disable-user --disable-capstone --disable-vnc \
+  --disable-gtk --disable-docs
+ninja -C build
+```
+
+### Building and running PRG32 on it
+
+Point `PRG32_QEMU` at the patched binary, then add `--chip esp32c6` to the
+usual commands. The build goes to `build-qemu-esp32c6/`, next to the ESP32-C3
+build in `build-qemu/`, and uses `profiles/sdkconfig.defaults`,
+`profiles/sdkconfig.defaults.esp32c6`, and `profiles/sdkconfig.defaults.qemu`.
+
+```bash
+export PRG32_QEMU=/path/to/espressif-qemu/build/qemu-system-riscv32
+python3 -m prg32 qemu build --chip esp32c6
+python3 -m prg32 qemu upload build-qemu-esp32c6/asteroids.prg32 --chip esp32c6
+python3 -m prg32 qemu run --chip esp32c6
+python3 -m prg32.qemu.smoke_test --chip esp32c6
+```
+
+`PRG32_QEMU` also works with the default chip; without it the tooling runs
+the `qemu-system-riscv32` on `PATH`. The device protocol, keys, audio, and
+monitor use the same ports as on the ESP32-C3 machine; instances live in
+`build-qemu-esp32c6/instances/`.
+
+What differs from the ESP32-C3 machine:
+
+| | ESP32-C3 machine | ESP32-C6 machine |
+|---|---|---|
+| Device protocol | UART0, `127.0.0.1:5555` | The same. QEMU's ESP32-C6 USB Serial/JTAG only transmits, so the QEMU build keeps the protocol on UART0 instead of the board's USB port |
+| eFuse image | `build-qemu/qemu_efuse.bin` | None |
+| Watchdogs | Turned off (`wdt_disable`) | On, as on a board |
+| Panel VRAM | `0x20000000` | `0x22000000` |
+| Fail-fast on a real chip | "qemu panel is not available on real hardware" | No check is possible: a real ESP32-C6 stops with a load access fault at the first panel access |
+| Ethernet MAC | `0x600CD000`, ESP-IDF's ESP32-C3 values | The same address on interrupt source 0; the top-level `CMakeLists.txt` passes both to `esp_eth`, whose openeth driver has no ESP32-C6 values |
+
+Checked on 2026-12-03: boot to the setup menu, HELLO, upload and run, frames
+advancing, and the smoke test
+([evidence](../../evidence/qemu-c6-2026-12-03/checks.txt)). Not exercised yet on
+this machine: multiplayer over its Ethernet, and the audio player.
+
+There is no QEMU build for the ESP32-P4: the PRG32 tree has no P4 target yet
+([roadmap](../roadmap/README.md)).
+
 ## Running Several Emulators
 
 Each emulator with `--instance` behaves like a separate console:
@@ -97,7 +186,7 @@ python3 -m prg32 qemu run --instance 1 --no-audio
 
 | Instance `N` has | Where |
 |---|---|
-| Its own flash, cartridges, and settings | `build-qemu/instances/N/qemu_flash.bin` |
+| Its own flash, cartridges, and settings | `build-qemu/instances/N/qemu_flash.bin` (`build-qemu-esp32c6/` with `--chip esp32c6`) |
 | Its own multiplayer identity | Created on first boot; the copy's NVS is erased when it is made |
 | Its own device protocol port | `5555 + 10 * N` |
 | Its own monitor | TCP port `5556 + 10 * N`, instead of the terminal |
@@ -217,7 +306,7 @@ Please refer to the [Troubleshooting Guide](troubleshooting.md#qemu-emulator-iss
 ## References
 
 - [ESP-IDF QEMU Emulator for ESP32-C3][esp-idf-qemu]
-- [Espressif `esp_lcd_qemu_rgb` component](https://components.espressif.com/components/espressif/esp_lcd_qemu_rgb)
+- [Espressif QEMU source (`esp-develop`)](https://github.com/espressif/qemu/tree/esp-develop), including the virtual RGB panel in `hw/display/esp_rgb.c`
 - [IDF Component Manager manifest reference][idf-component-manifest]
 
 [esp-idf-qemu]: https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-guides/tools/qemu.html

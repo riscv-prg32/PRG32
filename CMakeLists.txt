@@ -31,7 +31,11 @@ elseif(DEFINED SDKCONFIG_DEFAULTS AND SDKCONFIG_DEFAULTS STREQUAL "sdkconfig.def
     set(SDKCONFIG_DEFAULTS "profiles/sdkconfig.defaults")
 endif()
 
-if(NOT SDKCONFIG_DEFAULTS MATCHES "sdkconfig\\.pins\\.")
+# A board build without a pin profile in its defaults takes the one recorded
+# in its own or the ESP32-C6 build's sdkconfig. QEMU builds take none: their
+# pins are all -1 (main/prg32_config.h) and no pin profile is selected.
+if(NOT SDKCONFIG_DEFAULTS MATCHES "sdkconfig\\.pins\\." AND
+   NOT SDKCONFIG_DEFAULTS MATCHES "sdkconfig\\.defaults\\.qemu")
     set(PRG32_CANDIDATE_SDKCONFIGS "")
     if(EXISTS "${CMAKE_CURRENT_BINARY_DIR}/sdkconfig")
         list(APPEND PRG32_CANDIDATE_SDKCONFIGS "${CMAKE_CURRENT_BINARY_DIR}/sdkconfig")
@@ -92,6 +96,18 @@ idf_build_set_property(
     "PRG32_FIRMWARE_VERSION=\"${PRG32_FIRMWARE_VERSION}\""
     APPEND
 )
+
+# QEMU ESP32-C6 build: Espressif QEMU's esp32c6 machine maps the OpenCores
+# Ethernet MAC at 0x600CD000 (the ESP32-C3 EMAC address) on interrupt source 0,
+# ETS_WIFI_MAC_INTR_SOURCE (hw/riscv/esp32c6.c). ESP-IDF's openeth driver has
+# no ESP32-C6 names for them, so give them to esp_eth here. Board builds never
+# enable CONFIG_ETH_USE_OPENETH.
+if(IDF_TARGET STREQUAL "esp32c6" AND CONFIG_ETH_USE_OPENETH)
+    idf_component_get_property(prg32_esp_eth_lib esp_eth COMPONENT_LIB)
+    target_compile_definitions(${prg32_esp_eth_lib} PRIVATE
+        DR_REG_EMAC_BASE=0x600CD000
+        ETS_ETH_MAC_INTR_SOURCE=ETS_WIFI_MAC_INTR_SOURCE)
+endif()
 
 if(IDF_TARGET STREQUAL "esp32c6" AND NOT CONFIG_PRG32_PINS_CONFIGURED)
     message(FATAL_ERROR

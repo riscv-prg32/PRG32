@@ -1,8 +1,7 @@
 #include "prg32.h"
 #include "prg32_gfx_common.h"
 #include "esp_err.h"
-#include "esp_lcd_panel_ops.h"
-#include "esp_lcd_qemu_rgb.h"
+#include "prg32_qemu_rgb_panel.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "sdkconfig.h"
@@ -13,7 +12,7 @@ static const char *TAG = "prg32_qemu";
 
 #define PRG32_VIEWPORT_Y ((PRG32_LCD_H - PRG32_GAME_H) / 2)
 
-static esp_lcd_panel_handle_t g_panel;
+static int g_panel_ready;
 static int g_fullscreen;
 static int g_band_color_set;
 static int g_band_area_valid;
@@ -185,26 +184,22 @@ static void palette_init(void) {
 void prg32_display_init(void) {
     prg32_gfx_lock_init();
     palette_init();
-    esp_lcd_rgb_qemu_config_t cfg = {
-        .width = PRG32_LCD_W,
-        .height = PRG32_LCD_H,
-        .bpp = RGB_QEMU_BPP_16,
-    };
-
-    esp_err_t err = esp_lcd_new_rgb_qemu(&cfg, &g_panel);
+    if (!prg32_qemu_rgb_panel_present()) {
 #if CONFIG_PRG32_QEMU_FAIL_ON_REAL_HW
-    ESP_ERROR_CHECK(err);
-    ESP_ERROR_CHECK(esp_lcd_rgb_qemu_get_frame_buffer(g_panel, (void **)&g_fb));
+        ESP_LOGE(TAG, "qemu panel is not available on real hardware");
+        ESP_ERROR_CHECK(ESP_ERR_NOT_SUPPORTED);
 #else
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "QEMU RGB panel unavailable: %s", esp_err_to_name(err));
+        ESP_LOGE(TAG, "QEMU RGB panel unavailable: %s", esp_err_to_name(ESP_ERR_NOT_SUPPORTED));
         dirty_reset();
         return;
-    }
 #endif
-
-    ESP_ERROR_CHECK(esp_lcd_panel_reset(g_panel));
-    ESP_ERROR_CHECK(esp_lcd_panel_init(g_panel));
+    }
+#if CONFIG_PRG32_QEMU_FAIL_ON_REAL_HW
+    g_fb = prg32_qemu_rgb_panel_open(PRG32_LCD_W, PRG32_LCD_H);
+#else
+    (void)prg32_qemu_rgb_panel_open(PRG32_LCD_W, PRG32_LCD_H);
+#endif
+    g_panel_ready = 1;
     ESP_LOGI(TAG, "QEMU RGB framebuffer ready at %dx%d", PRG32_LCD_W, PRG32_LCD_H);
     dirty_reset();
 }
@@ -367,31 +362,21 @@ int prg32_gfx_snapshot_row_rgb565(int y, uint16_t *out, size_t pixels) {
 
 void prg32_gfx_present(void) {
     prg32_gfx_lock();
-    if (!g_panel) {
+    if (!g_panel_ready) {
         prg32_gfx_unlock();
         return;
     }
     draw_band_overlays();
-    if (g_dirty.x1 < g_dirty.x0 || !g_panel) {
+    if (g_dirty.x1 < g_dirty.x0 || !g_panel_ready) {
         prg32_band_note_frame(prg32_ticks_ms());
         prg32_gfx_unlock();
         return;
     }
     if (g_dirty.x0 == 0 && g_dirty.x1 == PRG32_LCD_W - 1) {
-        ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(
-            g_panel,
-            0,
-            g_dirty.y0,
-            PRG32_LCD_W,
-            g_dirty.y1 + 1,
-            &g_fb[g_dirty.y0 * PRG32_LCD_W]));
+        prg32_qemu_rgb_panel_update(0, g_dirty.y0, PRG32_LCD_W, g_dirty.y1 + 1,
+                                    &g_fb[g_dirty.y0 * PRG32_LCD_W]);
     } else {
-        ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(g_panel,
-                                                  0,
-                                                  0,
-                                                  PRG32_LCD_W,
-                                                  PRG32_LCD_H,
-                                                  g_fb));
+        prg32_qemu_rgb_panel_update(0, 0, PRG32_LCD_W, PRG32_LCD_H, g_fb);
     }
     dirty_reset();
     prg32_band_note_frame(prg32_ticks_ms());

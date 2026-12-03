@@ -1,0 +1,192 @@
+PRG32 patch for Espressif QEMU: run the PRG32 firmware on the esp32c6 machine.
+
+Base: https://github.com/espressif/qemu, branch esp-develop, commit
+093b0c343e5457f16ead57d89cf2a75361cf3acf. How to apply, build, and use it:
+docs/usage/qemu.md#esp32-c6-machine.
+
+1. hw/riscv/esp32c6.c, hw/riscv/Kconfig: add the virtual RGB panel of the
+   esp32c3 machine (hw/display/esp_rgb.c): registers at 0x21000000, VRAM at
+   0x22000000. The esp32c3 machine puts the VRAM at 0x20000000, where the
+   ESP32-C6 has its PLIC and CLINT, so the VRAM moves higher in the same CPU
+   subsystem window (0x20000000-0x2FFFFFFF).
+2. hw/char/esp32c6_uart.c, include/hw/char/esp32c6_uart.h: decode the
+   ESP32-C6 receive-path registers. The ESP32-C6 UART reused the ESP32-C3
+   decoding, but the ESP32-C6 moved the receive timeout to
+   UART_TOUT_CONF_SYNC_REG (0x64) and narrowed CONF1's thresholds. Without
+   this the timeout interrupt never fires, and received bytes reach the
+   ESP-IDF UART driver only after 120 have arrived.
+
+diff --git a/hw/char/esp32c6_uart.c b/hw/char/esp32c6_uart.c
+index 5442747..8476a94 100644
+--- a/hw/char/esp32c6_uart.c
++++ b/hw/char/esp32c6_uart.c
+@@ -10,6 +10,54 @@
+ #include "qemu/osdep.h"
+ #include "qemu/module.h"
+ #include "hw/char/esp32c6_uart.h"
++#include "hw/registerfields.h"
++
++static uint64_t esp32c6_uart_read(void *opaque, hwaddr addr, unsigned int size)
++{
++    ESP32C6UARTClass *class = ESP32C6_UART_GET_CLASS(opaque);
++    ESP32C6UARTState *s = ESP32C6_UART(opaque);
++
++    if (addr == A_ESP32C6_UART_TOUT_CONF_SYNC) {
++        return s->tout_conf;
++    }
++    return class->c3_uart_read(opaque, addr, size);
++}
++
++static void esp32c6_uart_write(void *opaque, hwaddr addr,
++                               uint64_t value, unsigned int size)
++{
++    ESP32C6UARTClass *class = ESP32C6_UART_GET_CLASS(opaque);
++    ESP32C6UARTState *s = ESP32C6_UART(opaque);
++    ESP32UARTState *uart = ESP32_UART(opaque);
++
++    switch (addr) {
++    case A_ESP32C6_UART_CONF1:
++        /* Mirrored for read-back by the ESP32-C3 read handler */
++        s->parent.conf1 = value;
++        uart->tx_empty_threshold = FIELD_EX32(value, ESP32C6_UART_CONF1, TXFIFO_EMPTY_THRHD);
++        uart->rx_full_threshold = FIELD_EX32(value, ESP32C6_UART_CONF1, RXFIFO_FULL_THRHD);
++        esp32_uart_update_irq(uart);
++        break;
++
++    case A_ESP32C6_UART_MEM_CONF:
++        /* No receive timeout field here: skip the ESP32-C3 handler, which
++         * would read one from this register */
++        class->parent_class.parent_uart_write(opaque, addr, value, size);
++        break;
++
++    case A_ESP32C6_UART_TOUT_CONF_SYNC:
++        s->tout_conf = value;
++        uart->rx_tout_ena = FIELD_EX32(value, ESP32C6_UART_TOUT_CONF_SYNC, RX_TOUT_EN);
++        uart->rx_tout_thres = FIELD_EX32(value, ESP32C6_UART_TOUT_CONF_SYNC, RX_TOUT_THRHD);
++        esp32_uart_set_rx_timeout(uart);
++        esp32_uart_update_irq(uart);
++        break;
++
++    default:
++        class->c3_uart_write(opaque, addr, value, size);
++        break;
++    }
++}
+
+ static void esp32c6_uart_init(Object *obj)
+ {
+@@ -17,8 +65,17 @@ static void esp32c6_uart_init(Object *obj)
+
+ static void esp32c6_uart_class_init(ObjectClass *klass, void *data)
+ {
++    ESP32C6UARTClass *esp32c6 = ESP32C6_UART_CLASS(klass);
++    ESP32UARTClass *esp32 = ESP32_UART_CLASS(klass);
++
+     ESP32C3_UART_CLASS(klass)->rxd_cnt_reg = ESP32C6_UART_RXD_CNT_REG;
+-    ESP32_UART_CLASS(klass)->rxfifo_rst_mask = R_ESP32C6_UART_CONF0_SYNC_RXFIFO_RST_MASK;
++    esp32->rxfifo_rst_mask = R_ESP32C6_UART_CONF0_SYNC_RXFIFO_RST_MASK;
++
++    /* Decode the receive-path registers in the ESP32-C6 layout */
++    esp32c6->c3_uart_write = esp32->uart_write;
++    esp32c6->c3_uart_read = esp32->uart_read;
++    esp32->uart_write = esp32c6_uart_write;
++    esp32->uart_read = esp32c6_uart_read;
+ }
+
+ static const TypeInfo esp32c6_uart_info = {
+diff --git a/hw/riscv/Kconfig b/hw/riscv/Kconfig
+index f0ddccb..c2f988e 100644
+--- a/hw/riscv/Kconfig
++++ b/hw/riscv/Kconfig
+@@ -121,6 +121,7 @@ config RISCV_ESP32C3
+     select ESP_RGB
+
+ config RISCV_ESP32C6
++    select ESP_RGB
+     bool
+     default y
+     depends on RISCV32
+diff --git a/hw/riscv/esp32c6.c b/hw/riscv/esp32c6.c
+index d6b493b..9e4f433 100644
+--- a/hw/riscv/esp32c6.c
++++ b/hw/riscv/esp32c6.c
+@@ -52,6 +52,15 @@
+ #include "hw/timer/esp32c6_systimer.h"
+ #include "hw/ssi/esp32c6_spi.h"
+ #include "hw/dma/esp32c6_gdma.h"
++#include "hw/display/esp_rgb.h"
++
++/* Virtual RGB panel: registers at the ESP32-C3 machine's address, VRAM at
++ * 0x22000000. Both sit in the CPU subsystem window (0x20000000-0x2FFFFFFF),
++ * which ESP-IDF's PMP leaves accessible, above the real CPU-local devices
++ * (PLIC, CLINT) in its first megabyte. The ESP32-C3's VRAM address,
++ * 0x20000000, would hide those devices on the ESP32-C6. */
++#define ESP32C6_RGB_REG_BASE        0x21000000
++#define ESP32C6_RGB_VRAM_BASE       0x22000000
+
+ #define ESP32C6_RESET_ADDRESS       0x40000000
+ #define ESP32C6_RESET_GPIO_NAME     "esp32c6.machine.reset_gpio"
+@@ -91,6 +100,7 @@ struct Esp32C6MachineState {
+     ESP32C6SpiMemState spi_mem;
+     ESP32C6I2cAnaMstState i2c_ana_mst;
+     ESP32C6ModemState modem;
++    ESPRgbState rgb;
+ };
+
+ #define TYPE_ESP32C6_MACHINE MACHINE_TYPE_NAME("esp32c6")
+@@ -327,6 +337,7 @@ static void esp32c6_machine_init(MachineState *machine)
+     object_initialize_child(OBJECT(machine), "spi_mem", &ms->spi_mem, TYPE_ESP32C6_SPI_MEM);
+     object_initialize_child(OBJECT(machine), "i2c_ana_mst", &ms->i2c_ana_mst, TYPE_ESP32C6_I2C_ANA_MST);
+     object_initialize_child(OBJECT(machine), "modem_lpcon", &ms->modem, TYPE_ESP32C6_MODEM);
++    object_initialize_child(OBJECT(machine), "rgb", &ms->rgb, TYPE_ESP_RGB);
+
+     /* Interrupt matrix + PLIC */
+     DeviceState *intmatrix_dev = DEVICE(&ms->intmatrix);
+@@ -404,6 +415,15 @@ static void esp32c6_machine_init(MachineState *machine)
+                            qdev_get_gpio_in(intmatrix_dev, C6_ETS_EFUSE_INTR_SOURCE));
+     }
+
++    /* Virtual RGB display, wired as on the ESP32-C3 machine. */
++    {
++        ms->rgb.intram = dram;
++        sysbus_realize(SYS_BUS_DEVICE(&ms->rgb), &error_fatal);
++        MemoryRegion *mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&ms->rgb), 0);
++        memory_region_add_subregion_overlap(sys_mem, ESP32C6_RGB_REG_BASE, mr, 0);
++        memory_region_add_subregion_overlap(sys_mem, ESP32C6_RGB_VRAM_BASE, &ms->rgb.vram, 0);
++    }
++
+     /* PCR (Peripheral Clock and Reset) */
+     {
+         sysbus_realize(SYS_BUS_DEVICE(&ms->pcr), &error_fatal);
+diff --git a/include/hw/char/esp32c6_uart.h b/include/hw/char/esp32c6_uart.h
+index e49532e..669d05c 100644
+--- a/include/hw/char/esp32c6_uart.h
++++ b/include/hw/char/esp32c6_uart.h
+@@ -18,8 +18,27 @@
+
+ typedef struct ESP32C6UARTState {
+     ESP32C3UARTState parent;
++
++    /* Mirror of UART_TOUT_CONF_SYNC_REG, read back by the driver */
++    uint32_t tout_conf;
+ } ESP32C6UARTState;
+
+ typedef struct ESP32C6UARTClass {
+     ESP32C3UARTClass parent_class;
++
++    /* The ESP32-C3 layout's handlers, for the registers that did not move */
++    void (*c3_uart_write)(void *opaque, hwaddr addr, uint64_t value, unsigned int size);
++    uint64_t (*c3_uart_read)(void *opaque, hwaddr addr, unsigned int size);
+ } ESP32C6UARTClass;
++
++/* Receive-path registers whose fields moved on the ESP32-C6 (ESP-IDF
++ * components/soc/esp32c6/register/soc/uart_reg.h): CONF1 keeps only the FIFO
++ * thresholds, and the receive timeout has its own register. */
++REG32(ESP32C6_UART_CONF1, 0x24)
++    FIELD(ESP32C6_UART_CONF1, TXFIFO_EMPTY_THRHD, 8, 8)
++    FIELD(ESP32C6_UART_CONF1, RXFIFO_FULL_THRHD, 0, 8)
++REG32(ESP32C6_UART_MEM_CONF, 0x60)
++REG32(ESP32C6_UART_TOUT_CONF_SYNC, 0x64)
++    FIELD(ESP32C6_UART_TOUT_CONF_SYNC, RX_TOUT_THRHD, 2, 10)
++    FIELD(ESP32C6_UART_TOUT_CONF_SYNC, RX_TOUT_FLOW_DIS, 1, 1)
++    FIELD(ESP32C6_UART_TOUT_CONF_SYNC, RX_TOUT_EN, 0, 1)

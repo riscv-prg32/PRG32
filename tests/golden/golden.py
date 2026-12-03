@@ -46,11 +46,12 @@ TEXT_OUTPUTS = (
     "display_ili9341_palette.txt",
 )
 
-# The two display backends, each built into its own harness_display. Pin
-# numbers do not affect the image; any valid GPIO works.
+# The two display backends, each built into its own harness_display with its
+# host stand-ins from stubs/. Pin numbers do not affect the image; any valid
+# GPIO works.
 DISPLAY_BACKENDS = {
-    "qemu_rgb": ("prg32_display_qemu_rgb.c", ()),
-    "ili9341": ("prg32_display_ili9341.c", (
+    "qemu_rgb": ("prg32_display_qemu_rgb.c", ("prg32_qemu_rgb_panel_host.c",), ()),
+    "ili9341": ("prg32_display_ili9341.c", (), (
         "CONFIG_PRG32_DISPLAY_ILI9341=1",
         "PRG32_PIN_LCD_MOSI=1", "PRG32_PIN_LCD_MISO=2", "PRG32_PIN_LCD_SCLK=3",
         "PRG32_PIN_LCD_CS=4", "PRG32_PIN_LCD_DC=5", "PRG32_PIN_LCD_RST=6",
@@ -233,10 +234,11 @@ def run_harnesses(work: Path) -> dict[str, Path]:
     ], [stubs, PRG32 / "include", AUDIO / "include"])
 
     displays = []
-    for name, (source, defines) in DISPLAY_BACKENDS.items():
+    for name, (source, host_sources, defines) in DISPLAY_BACKENDS.items():
         displays.append((name, build(cc, work / f"harness_display_{name}", [
             HERE / "harness_display.c",
             PRG32 / source,
+            *[stubs / host for host in host_sources],
             PRG32 / "prg32_gfx_common.c",
             PRG32 / "prg32_sprite.c",
             PRG32 / "prg32_tile.c",

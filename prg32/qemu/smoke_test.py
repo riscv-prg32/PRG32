@@ -8,7 +8,12 @@ display blocks the firmware when no display backend runs. The test then checks
 that the firmware answers HELLO on the device protocol, runs a cartridge
 uploaded through it, and keeps running that cartridge's frames. Every failed
 step stops the test with exit code 1.
+
+`--chip esp32c6` runs the same test on the ESP32-C6 machine, which needs the
+patched QEMU named by $PRG32_QEMU (docs/usage/qemu.md). `prg32 test` runs the
+default ESP32-C3 machine.
 """
+import argparse
 import socket
 import subprocess
 import sys
@@ -21,16 +26,28 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from prg32.utilities.logging import log_ok, step, die
-from prg32.utilities.env_variables import QEMU_BUILD_DIR, QEMU_IMAGE, QEMU_EFUSE
+from prg32.utilities.env_variables import QEMU_DEFAULT_CHIP, QEMU_TARGETS, qemu_binary, qemu_target
 from prg32.utilities.environment_check import enable_ccache
 from prg32.usb_protocol import ProtocolClient, open_stream, hello, key_press, upload_cartridge
+from prg32.qemu.launch_qemu import qemu_machine_args
 
-CARTRIDGE = f"{QEMU_BUILD_DIR}/pong.prg32"
 CARTRIDGE_SLOT = "cart0"
 PROTOCOL_HOST = "127.0.0.1"
 PROTOCOL_PORT = 5555
-QEMU_LOG = f"{QEMU_BUILD_DIR}/smoke_qemu.log"
 BOOT_TIMEOUT_S = 60.0
+
+# The machine under test and its files; select_chip() changes them.
+TARGET = qemu_target(QEMU_DEFAULT_CHIP)
+CARTRIDGE = f"{TARGET['build_dir']}/pong.prg32"
+QEMU_LOG = f"{TARGET['build_dir']}/smoke_qemu.log"
+
+
+def select_chip(chip):
+    """Test the QEMU machine of chip, with the files of its own build."""
+    global TARGET, CARTRIDGE, QEMU_LOG
+    TARGET = qemu_target(chip)
+    CARTRIDGE = f"{TARGET['build_dir']}/pong.prg32"
+    QEMU_LOG = f"{TARGET['build_dir']}/smoke_qemu.log"
 
 
 def require_cmd(cmd, hint):
@@ -60,13 +77,8 @@ def protocol_port_is_free():
 def start_qemu():
     """Start QEMU without a monitor, its log written to QEMU_LOG."""
     cmd = [
-        "qemu-system-riscv32",
-        "-M", "esp32c3",
-        "-m", "4M",
-        "-drive", f"file={QEMU_IMAGE},if=mtd,format=raw",
-        "-drive", f"file={QEMU_EFUSE},if=none,format=raw,id=efuse",
-        "-global", "driver=nvram.esp32c3.efuse,property=drive,value=efuse",
-        "-global", "driver=timer.esp32c3.timg,property=wdt_disable,value=true",
+        qemu_binary(),
+        *qemu_machine_args(TARGET["chip"], TARGET["image"], TARGET["efuse"]),
         "-nic", "user,model=open_eth",
         "-display", "sdl",
         "-monitor", "none",
@@ -136,6 +148,8 @@ def check_running_firmware():
         client, info = wait_for_hello(process)
         if info.get("protocol") != "prg32-io-1.0":
             die(f"unexpected protocol in HELLO: {info.get('protocol')!r}")
+        if info.get("target") != TARGET["chip"]:
+            die(f"HELLO reports target {info.get('target')!r}, expected {TARGET['chip']!r}")
         log_ok(f"qemu-hello (target {info.get('target')}, firmware {info.get('firmware')})")
 
         data = Path(CARTRIDGE).read_bytes()
@@ -153,19 +167,26 @@ def check_running_firmware():
         stop_qemu(process)
 
 
-def main():
+def main(argv=None):
     import os
+    parser = argparse.ArgumentParser(description="PRG32 QEMU smoke test")
+    parser.add_argument("--chip", choices=list(QEMU_TARGETS), default=QEMU_DEFAULT_CHIP,
+                        help="QEMU machine to test (default: esp32c3)")
+    chip = parser.parse_args(argv).chip
+    select_chip(chip)
     os.chdir(ROOT)
     enable_ccache()
     require_cmd("idf.py", "Run: . $HOME/esp-idf/export.sh")
-    require_cmd("qemu-system-riscv32", "Install the ESP-IDF QEMU tools: python $IDF_PATH/tools/idf_tools.py install qemu-riscv32")
+    require_cmd(qemu_binary(), "Install the ESP-IDF QEMU tools: python $IDF_PATH/tools/idf_tools.py install qemu-riscv32"
+                if chip == QEMU_DEFAULT_CHIP else
+                "Set PRG32_QEMU to a QEMU built with tools/qemu/ (docs/usage/qemu.md)")
     run_step("doctor", sys.executable, "-m", "prg32", "doctor")
 
     # The same build as `prg32 qemu build`: the full defaults (including the
     # cartridge partition table), a fresh flash image and the eFuse file.
-    run_step("build-firmware", sys.executable, "-m", "prg32", "qemu", "build")
-    if not Path(f"{QEMU_BUILD_DIR}/PRG32.elf").exists():
-        die("build-firmware (missing build-qemu/PRG32.elf)")
+    run_step("build-firmware", sys.executable, "-m", "prg32", "qemu", "build", "--chip", chip)
+    if not Path(TARGET["elf"]).exists():
+        die(f"build-firmware (missing {TARGET['elf']})")
     log_ok("firmware-artifact")
 
     run_step("build-demo-cartridge", sys.executable, "-m", "prg32", "cartridge", "build", "examples/games/pong/graphics/game.S", "--portable", "--entry-prefix", "pong_graphics", "--name", "pong", "--out", CARTRIDGE)
@@ -173,7 +194,7 @@ def main():
         die(f"build-demo-cartridge (missing {CARTRIDGE})")
     log_ok("cartridge-artifact")
 
-    run_step("stage-cartridge-qemu", sys.executable, "-m", "prg32", "qemu", "upload", CARTRIDGE, "--flash", QEMU_IMAGE)
+    run_step("stage-cartridge-qemu", sys.executable, "-m", "prg32", "qemu", "upload", CARTRIDGE, "--flash", TARGET["image"])
 
     step("Booting QEMU and checking the device protocol")
     check_running_firmware()

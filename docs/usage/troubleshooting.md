@@ -55,6 +55,8 @@ Here are common issues and solutions when working with the PRG32 framework.
 ## QEMU Emulator Issues
 
 - **QEMU build fails with `fatal error: <header>.h: No such file or directory` while the ESP32-C6 build succeeds**: The header's ESP-IDF component is missing from `PRG32_PRIV_REQUIRES` in `components/prg32/CMakeLists.txt` and is only reachable transitively on ESP32-C6. See [explicit component requirements](qemu.md#how-it-works).
+- **The firmware stops at the first frame and the task watchdog fires in `prg32_qemu_rgb_panel_update`**: QEMU was started without a display (`-display none`). The virtual panel copies a frame only when its display refreshes; start it with `-display sdl`, as `prg32 qemu run` does. See [virtual RGB panel](qemu.md#how-it-works).
+- **`--chip esp32c6`: `qemu-system-riscv32: unsupported machine type`, or the protocol answers only every other request**: `PRG32_QEMU` does not point at a QEMU built with `tools/qemu/esp32c6-prg32.patch`. See [ESP32-C6 machine](qemu.md#esp32-c6-machine).
 - **Virtual screen window does not appear**: Ensure that host SDL2 libraries are properly installed (see the main `README.md`). If you are bypassing the Python tooling and running `idf.py qemu` manually, check that the `--graphics monitor` flag is included in your command.
 - **QEMU runs but the game does not move**: Ensure the QEMU monitor terminal window has focus, *not* the graphical QEMU screen. The terminal captures input via the UART console. Use arrow keys or `W`/`A`/`S`/`D` for joystick 1, `Enter`/`Space` for SELECT, `J`/`Z` for A, and `K`/`X` for B.
 

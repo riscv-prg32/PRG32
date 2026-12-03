@@ -4,11 +4,6 @@ dependencies:
     require: no
     rules:
       - if: "target in [esp32c3, esp32c6]"
-  espressif/esp_lcd_qemu_rgb:
-    version: "^1.0.2"
-    require: no
-    rules:
-      - if: "target == esp32c3"
   espressif/mdns:
     version: "^1.8.2"
     require: no
