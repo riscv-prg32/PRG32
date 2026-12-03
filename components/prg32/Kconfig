@@ -629,12 +629,11 @@ config PRG32_DEBUG
 config PRG32_GAME_UPLOAD_ENABLE
     bool "Enable Game Upload (SoftAP + HTTP)"
     default n if PRG32_DISPLAY_QEMU_RGB
-    default n if IDF_TARGET_ESP32P4
     default y
     help
-        Off on QEMU and on the ESP32-P4, which has no Wi-Fi radio of its own
-        (ESP-Hosted is not integrated yet); both upload over the device
-        protocol instead.
+        Off on QEMU, which has no Wi-Fi radio; it uploads over the device
+        protocol instead. The ESP32-P4 serves the SoftAP through its ESP32-C6
+        companion chip (ESP-Hosted).
 
 config PRG32_WIFI_SCORES_ENABLE
     bool "Enable Wi-Fi Scores API"

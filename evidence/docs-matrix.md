@@ -193,6 +193,26 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `test_setup_back.py` | DOC-01 | Review | Required after every change |
 | `docs/software/framework_manual.md`, `prg32/abi/prg32_abi.json` | Unchanged | — | `prg32 abi check` | `prg32_wifi_setup_run()` keeps its signature; without Wi-Fi it now returns -1 (left with BACK), as the Wi-Fi build does when the player backs out |
 
+## 2026-12-03: ESP32-P4 Wi-Fi through the ESP32-C6 (ESP-Hosted)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/usage/esp32p4.md` | Status row; new section on the C6 link, its settings and their sources, the boot log, the C6 firmware version, the RAM cost | P4-01, NET-01 | Board probe, P4 boot and Wi-Fi walk ([checks](p4-wifi-hosted-2026-12-03/checks.txt)) | The P4 had "no network" |
+| `docs/hardware/profiles/p4devkit1.md` | Wi-Fi row: the SDIO GPIOs and reset the profile leaves free | P4-01 | `HostedWifiTests`, board link | Pins of the companion |
+| `docs/usage/network.md` | The Wi-Fi screens drive the C6 on the P4; only QEMU shows the not-available screen | DOC-01 | Board Wi-Fi walk | The sentence named the P4 as without Wi-Fi |
+| `docs/roadmap/README.md` | Phase B finding 4 reworded, finding 11, next increments | DOC-01, P4-01 | Review | Status page |
+| `docs/repository_structure.md` | P4 defaults, `prg32_wifi.c`, `components/prg32/idf_component.yml`, the test | DOC-01 | Review | Required after every change |
+| `docs/usage/configuration.md`, `docs/software/usb_protocol.md`, `docs/software/platform_port.md` | Unchanged | — | Review | No option, protocol, or primitive changed; `CONFIG_PRG32_GAME_UPLOAD_ENABLE` keeps its name and is now on for the P4 by default (Kconfig help updated) |
+| `README.md` | Unchanged (not requested) | — | — | AGENTS.md |
+
+## 2026-12-03: one firmware source for the ESP32-C6 and the ESP32-P4
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/platform_port.md` | Section "One Source for Every Target": where targets may differ, the guarding test | ARCH-01 | Both builds' source lists, `test_single_source.py` ([checks](same-source-c6-p4-2026-12-03/checks.txt)) | The rule was implicit |
+| `docs/usage/esp32p4.md` | The same `poing` file runs on a C6 `pcb1` board too | ARCH-01, COMP-02 | Board runs | Status table |
+| `docs/repository_structure.md` | `test_single_source.py` | DOC-01 | Review | Required after every change |
+
 ## Reviewed and unchanged
 
 | File | Rationale |

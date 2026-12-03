@@ -1,0 +1,146 @@
+rst:0x1 (POWERON),boot:0x30f (SPI_FAST_FLASH_BOOT)
+I (25) boot: ESP-IDF v5.4 2nd stage bootloader
+I (26) boot: compile time Dec  3 2026 18:42:19
+I (26) boot: Multicore bootloader
+I (27) boot: chip revision: v1.3
+I (28) boot: efuse block revision: v0.3
+I (32) boot.esp32p4: SPI Speed      : 80MHz
+I (36) boot.esp32p4: SPI Mode       : DIO
+I (40) boot.esp32p4: SPI Flash Size : 16MB
+I (43) boot: Enabling RNG early entropy source...
+I (48) boot: Partition Table:
+I (51) boot: ## Label            Usage          Type ST Offset   Length
+I (57) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (63) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (70) boot:  2 factory          factory app      00 00 00010000 00200000
+I (76) boot:  3 cart0            Unknown data     01 40 00210000 00020000
+I (83) boot:  4 cart1            Unknown data     01 41 00230000 00020000
+I (89) boot:  5 cart2            Unknown data     01 42 00250000 00020000
+I (96) boot:  6 cart3            Unknown data     01 43 00270000 00020000
+I (102) boot:  7 cart4            Unknown data     01 44 00290000 00020000
+I (109) boot:  8 cart5            Unknown data     01 45 002b0000 00020000
+I (116) boot:  9 cart6            Unknown data     01 46 002d0000 00020000
+I (122) boot: 10 cart7            Unknown data     01 47 002f0000 00020000
+I (129) boot: 11 scores           WiFi data        01 02 00310000 00020000
+I (135) boot: 12 saves            Unknown data     01 50 00330000 00080000
+I (143) boot: End of partition table
+I (145) esp_image: segment 0: paddr=00010020 vaddr=400e0020 size=7b8b0h (506032) map
+I (238) esp_image: segment 1: paddr=0008b8d8 vaddr=30100000 size=00044h (    68) load
+I (240) esp_image: segment 2: paddr=0008b924 vaddr=4ff00000 size=046f4h ( 18164) load
+I (247) esp_image: segment 3: paddr=00090020 vaddr=40000020 size=d55f8h (873976) map
+I (395) esp_image: segment 4: paddr=00165620 vaddr=4ff046f4 size=107d8h ( 67544) load
+I (410) esp_image: segment 5: paddr=00175e00 vaddr=4ff14f00 size=02af8h ( 11000) load
+I (414) esp_image: segment 6: paddr=00178900 vaddr=50108080 size=0001ch (    28) load
+I (420) boot: Loaded app from partition at offset 0x10000
+I (420) boot: Disabling RNG early entropy source...
+I (436) cpu_start: Multicore app
+I (446) cpu_start: Pro cpu start user code
+I (446) cpu_start: cpu freq: 360000000 Hz
+I (446) app_init: Application information:
+I (446) app_init: Project name:     PRG32
+I (450) app_init: App version:      v1.8.1-14-gae04dab-dirty
+I (455) app_init: Compile time:     Dec  3 2026 18:42:39
+I (460) app_init: ELF file SHA256:  c2c6cf5e3...
+I (464) app_init: ESP-IDF:          v5.4
+I (468) efuse_init: Min chip rev:     v0.1
+I (472) efuse_init: Max chip rev:     v1.99 
+I (476) efuse_init: Chip rev:         v1.3
+I (480) heap_init: Initializing. RAM available for dynamic allocation:
+I (486) heap_init: At 4FF18FB0 len 00022010 (136 KiB): RAM
+I (491) heap_init: At 4FF3AFC0 len 00004BF0 (18 KiB): RAM
+I (496) heap_init: At 4FF764E0 len 00029B20 (166 KiB): RAM
+I (502) heap_init: At 5010809C len 00007F64 (31 KiB): RTCRAM
+I (507) heap_init: At 30100044 len 00001FBC (7 KiB): TCM
+I (513) spi_flash: detected chip: generic
+I (516) spi_flash: flash io: dio
+W (519) i2c: This driver is an old driver, please migrate your application code to adapt `driver/i2c_master.h`
+I (528) host_init: ESP Hosted : Host chip_ip[18]
+I (533) H_API: ESP-Hosted starting. Hosted_Tasks: prio:23, stack: 5120 RPC_task_stack: 5120
+I (541) H_API: ** add_esp_wifi_remote_channels **
+W (545) os_wrapper_esp: CONFIG_FREERTOS_HZ is 100, ESP-Hosted recommended 1000, to avoid bus level jitters
+I (606) H_SDIO_DRV: sdio_data_to_rx_buf_task started
+I (606) main_task: Started on CPU0
+I (616) main_task: Calling app_main()
+I (626) prg32_main: starting PRG32 runtime
+I (626) prg32_gfx: indexed framebuffer=64000 palette=512 bytes
+I (636) prg32_lcd: flush buffer=5120 bytes
+I (636) prg32_lcd: ILI9341 SPI2 MOSI=5 MISO=-1 SCLK=4 CS=6 DC=3 RST=2 BL=26 clock=20000000
+I (1126) prg32_lcd: ILI9341 read ID: ff ff ff ff
+I (1126) prg32_lcd: ILI9341 read status: ff ff ff ff ff
+I (1126) prg32_lcd: ILI9341 initialization complete
+I (1136) prg32_lcd: heap after display init: free=272180 largest=163840 minimum=272112
+I (1196) ES8311: ES8311 in Slave mode and I2S format
+I (1196) prg32_es8311: ES8311 ready: 16000 Hz, MCLK 4096000 Hz, volume 70%
+W (1206) prg32_gfx: fullscreen requested; drawing stays in the 320x200 game area
+I (2346) prg32_input: prg32_input_init START
+I (2346) prg32_joystick_analog: Initializing ADC one-shot mode for Joystick: X=GPIO21 (ADC1 CH5), Y=GPIO22 (ADC1 CH6)
+I (2366) prg32_joystick_analog: ADC one-shot driver ready, rest position X=1676 Y=1640 (saved calibration)
+I (2486) prg32_input: prg32_input_init END
+I (2496) prg32_port: target=esp32p4 cores=2 display=ili9341 game=320x200 exec=0x4ff40000+131072 slots=8 audio=mono voices=8 rate=16000
+I (2506) prg32_usb: PRG32 runtime upload protocol ready
+I (2526) prg32_lcd: heap before cartridge load: free=246996 largest=163840 minimum=246948
+W (2536) prg32_gfx: fullscreen requested; drawing stays in the 320x200 game area
+I (2556) transport: Attempt connection with slave: retry[0]
+W (2556) H_SDIO_DRV: Reset slave using GPIO[54]
+I (2566) os_wrapper_esp: GPIO [54] configured
+I (4096) sdio_wrapper: SDIO master: Slot 1, Data-Lines: 4-bit Freq(KHz)[40000 KHz]
+I (4096) sdio_wrapper: GPIOs: CLK[18] CMD[19] D0[14] D1[15] D2[16] D3[17] Slave_Reset[54]
+I (4096) sdio_wrapper: Queues: Tx[5] Rx[5] SDIO-Rx-Mode[1]
+I (4126) sdio_wrapper: Function 0 Blocksize: 512
+I (4126) sdio_wrapper: Function 1 Blocksize: 512
+I (4226) H_SDIO_DRV: Card init success, TRANSPORT_RX_ACTIVE
+I (4226) transport: set_transport_state: 1
+I (4226) transport: Waiting for esp_hosted slave to be ready
+I (4306) H_SDIO_DRV: SDIO Host operating in STREAMING MODE
+I (4306) H_SDIO_DRV: Open data path at slave
+I (4306) H_SDIO_DRV: Starting SDIO process rx task
+I (4306) H_SDIO_DRV: Received ESP_PRIV_IF type message
+I (4306) transport: Received INIT event from ESP32 peripheral
+I (4306) transport: EVENT: 12
+I (4316) transport: Identified slave [esp32c6]
+I (4316) transport: EVENT: 11
+I (4316) transport: capabilities: 0xd
+I (4326) transport: Features supported are:
+I (4326) transport: 	 * WLAN
+I (4326) transport: 	   - HCI over SDIO
+I (4336) transport: 	   - BLE only
+I (4336) transport: EVENT: 13
+W (4336) transport: Version mismatch: Host [2.13.0] > Co-proc [0.0.0] ==> Upgrade co-proc to avoid RPC timeouts
+W (4346) transport: Co-processor fw did not report transport size,
+W (4356) transport: and may not be compatible with host.
+W (4356) transport: Please update the co-processor firmware.
+I (4366) transport: ESP board type is : 13 
+W (4366) H_SDIO_DRV: co-processor's number of Tx buffers is not known
+W (4376) H_SDIO_DRV: rx buffers on host will be dynamically allocated: allocation attempt may fail
+I (4386) transport: Base transport is set-up, TRANSPORT_TX_ACTIVE
+I (4386) H_API: Transport active
+I (4386) transport: Slave chip Id[12]
+I (4396) transport: raw_tp_dir[-], flow_ctrl: low[60] high[80]
+I (4396) transport: transport_delayed_init
+I (4406) esp_cli: Registering command: crash
+I (4406) esp_cli: Registering command: reboot
+I (4416) esp_cli: Registering command: mem-dump
+I (4416) esp_cli: Registering command: task-dump
+I (4416) esp_cli: Registering command: cpu-dump
+I (4426) esp_cli: Registering command: heap-trace
+I (4426) esp_cli: Registering command: sock-dump
+I (4436) esp_cli: Registering command: host-power-save
+I (4436) hci_stub_drv: Host BT Support: Disabled
+I (4446) H_SDIO_DRV: Received INIT event
+I (4446) H_SDIO_DRV: Event type: 0x22
+I (4446) H_SDIO_DRV: Write thread started
+I (4606) RPC_WRAP: Coprocessor Boot-up
+I (4846) RPC_WRAP: ESP Event: wifi station started
+I (5086) rpc_req: Scan start Req
+I (8086) RPC_WRAP: ESP Event: StaScanDone
+I (8096) prg32_wifi: Wi-Fi scan found 6 networks
+W (8116) prg32_wifi: stored SSID <redacted> not found in refresh scan
+I (8116) RPC_WRAP: ESP Event: wifi station stopped
+I (8186) prg32_wifi: STA connecting: ssid=<redacted> password_len=9 channel=0 bssid_set=0
+I (8276) RPC_WRAP: ESP Event: wifi station started
+I (8286) H_API: esp_wifi_remote_connect
+I (10706) RPC_WRAP: ESP Event: Station mode: Disconnected
+W (10706) prg32_wifi: Wi-Fi disconnected reason=201 (NO AP FOUND), reconnecting
+I (11706) H_API: esp_wifi_remote_connect
+I (14116) RPC_WRAP: ESP Event: Station mode: Disconnected
+W (14116) prg32_wifi: Wi-Fi disconnected reason=201 (NO AP FOUND), reconnecting

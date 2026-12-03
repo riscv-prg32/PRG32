@@ -27,11 +27,11 @@ if(IDF_TARGET STREQUAL "esp32c6")
 endif()
 
 if(IDF_TARGET STREQUAL "esp32p4")
-    # ESP32-P4 bring-up: the protocol runs on UART0 and the network is not
-    # integrated yet (no native radio; ESP-Hosted comes later). esp_mm holds
-    # the cache maintenance of prg32_port.c; mdns keeps the Store and
-    # multiplayer discovery code building for the network to come.
-    list(APPEND PRG32_PRIV_REQUIRES esp_mm lwip mdns)
+    # ESP32-P4 bring-up: the protocol runs on UART0. esp_mm holds the cache
+    # maintenance of prg32_port.c. The network runs through the ESP32-C6
+    # companion chip (ESP-Hosted, see idf_component.yml): esp_wifi resolves
+    # to esp_wifi_remote, and the Store, scores, and multiplayer use it.
+    list(APPEND PRG32_PRIV_REQUIRES esp_mm esp_websocket_client lwip mdns)
 endif()
 
 if(CONFIG_PRG32_DISPLAY_QEMU_RGB)

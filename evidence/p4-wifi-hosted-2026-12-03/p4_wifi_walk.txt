@@ -1,0 +1,17 @@
+# python wifi_walk.py /dev/cu.usbmodem5B610972351 OUT  (PYTHONPATH=repository root)
+# main_menu_frames: the setup main menu prints a trace each frame; the other screens do not.
+hello esp32p4 v1.8.1-14-gae04dab-dirty
+hello after walk True
+00_start                             main_menu_frames=  9 scans=[] panic=False
+01_settings                          main_menu_frames=  7 scans=[] panic=False
+02_wifi_mode_chooser                 main_menu_frames=  0 scans=[] panic=False
+03_scan_and_list                     main_menu_frames=  0 scans=['Wi-Fi scan found 6 networks'] panic=False
+04_list_back_selected                main_menu_frames=  0 scans=[] panic=False
+05_mode_chooser_after_list_back      main_menu_frames=  0 scans=[] panic=False
+06_mode_back_selected                main_menu_frames=  0 scans=[] panic=False
+07_settings_after_wifi_back          main_menu_frames=  0 scans=[] panic=False
+08_wifi_mode_chooser_again           main_menu_frames=  0 scans=[] panic=False
+09_ap_ssid_text_input                main_menu_frames=  0 scans=[] panic=False
+10_mode_chooser_after_cancel         main_menu_frames=  0 scans=[] panic=False
+11_settings_after_B                  main_menu_frames=  0 scans=[] panic=False
+12_main_after_settings_back          main_menu_frames= 19 scans=[] panic=False

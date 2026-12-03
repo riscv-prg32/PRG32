@@ -132,7 +132,7 @@ Mono only: the mixer duplicates the mono stream into both I2S slots.
 |---|---|
 | Buzzer | `CONFIG_PRG32_PIN_BUZZER=-1` |
 | RGB LED | `CONFIG_PRG32_PIN_RGB_LED=-1`, `CONFIG_PRG32_PIN_SHARED_RGB_LED=-1` |
-| Wi-Fi | Not available: the P4 has no radio, and ESP-Hosted is not integrated yet |
+| Wi-Fi | Through the onboard ESP32-C6 over SDIO, GPIO 14 to 19 and reset GPIO 54, which this profile leaves free ([ESP32-P4 Wi-Fi](../../usage/esp32p4.md#wi-fi-through-the-esp32-c6)) |
 
 ### GPIO Usage Summary
 

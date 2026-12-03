@@ -1,0 +1,56 @@
+# One firmware source for the ESP32-C6 and the ESP32-P4, on both boards
+# Date: 2026-12-03. Base commit ae04dab on development-c6 plus the uncommitted ESP-Hosted change
+# (evidence/p4-wifi-hosted-2026-12-03/). Request: "be sure that the same firmware source can be compiled
+# for C6 and for P4 and works on both boards".
+#
+# command                                                               exit  result
+#
+# --- Same tree, both targets ------------------------------------------------------------------------------
+git rev-parse HEAD; git diff HEAD -- components main profiles \       -   ae04dab, diff SHA-256 a685231e... before and after
+    CMakeLists.txt sdkconfig* | shasum -a 256                               both builds: nothing changed between them
+python3 -m prg32 esp32c6 build -p pcb1                                  0   no warnings
+python3 -m prg32 esp32p4 build                                          0   no warnings (p4devkit1)
+compile_commands.json of each build, files under components/ and main/ 0   52 and 52, identical lists
+                                                                            (sources_esp32c6_pcb1.txt, sources_esp32p4_p4devkit1.txt)
+grep CONFIG_IDF_TARGET_ / IDF_TARGET in components/ and main/          -   target checks only in prg32_port.c/.h, the protocol
+                                                                            transport of prg32_usb_protocol.c, the QEMU panel,
+                                                                            Kconfig, and component requirements in CMake
+python3 -m unittest discover -s tests -p test_single_source.py          0   4 tests; a CONFIG_IDF_TARGET_ESP32P4 check added to
+                                                                            prg32_cart.c for a trial made it fail; removed again
+#
+# --- ESP32-C6 board (pcb1, UART bridge /dev/cu.usbserial-10; HTTP API over its Wi-Fi) ---------------------
+idf.py --ccache -B build-esp32c6 ... -p /dev/cu.usbserial-10 flash      0   application only
+console (c6_boot_excerpt.txt)                                           -   boots, 8 cartridges, joins its stored network
+prg32 esp32c6 run --url URL --slot cart7; /api/runtime twice            0   a stored user cartridge runs; frame_count 78 -> 119
+esptool read_flash 0x2f0000 0x20000 (cart7 backup)                      0   SHA-256 a44cfed0...
+prg32 esp32c6 upload poing-esp32c6.prg32 --url URL --slot cart7 \      0   stored (the HTTP path ignores --command; pre-existing
+    --command run; prg32 esp32c6 run --url URL --slot cart7                 CLI behaviour, not changed here); poing runs, frame
+                                                                            count 64 -> 98; screenshot c6_pcb1_poing.png
+esptool write_flash 0x2f0000 backup; read_flash; cmp                    0   cart7 restored byte for byte; /api/games lists the
+                                                                            original cartridge again
+#
+# --- ESP32-P4 board (p4devkit1, /dev/cu.usbmodem5B610972351) ------------------------------------------------
+esptool read_flash 0x230000 61153; cmp poing-esp32c6.prg32               0   cart1 holds the same poing file byte for byte
+python3 -m prg32 esp32p4 flash --port PORT                              0   slots kept
+console (p4_boot_excerpt.txt)                                           -   boots; ESP-Hosted link up, C6 identified, 6 networks
+HELLO                                                                   0   capabilities include wifi; heap_free 216,476
+prg32 esp32p4 run --slot cart1; key A; key RIGHT; HELLO                 0   no panic; HELLO answers (no screenshot path on the P4)
+WIFI_SCAN over the device protocol                                      0   ok, 6 networks (names not recorded)
+prg32 esp32p4 upload performancetest-esp32c6.prg32 --slot cart2 \      0   running; p4_performance_summary.json: 5 screens,
+    --command performance; prg32 esp32c6 performance --port PORT            600 frames, 17.88 fps mean (present 54.8 ms per
+                                                                            frame: the 20 MHz SPI display, Phase B finding 1),
+                                                                            heap minimum 220,804, wifi_mode infrastructure
+#
+# --- Phase 4 checks of AGENTS.md (ESP-IDF environment exported) ------------------------------------------
+git diff --check; compileall; doctor                                    0
+python3 -m prg32 test --unit-only                                       1   274 tests, 1 failure: ConstructionKitParityTests
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test --unit-only  0   274 tests OK (1 skipped)
+abi check; devicedemo, bachdemo, poing, poingwall; blackjack; golden    0   35 vectors, 0 mismatches
+python3 -m unittest discover -s tests -p test_abi_freeze.py             0
+# QEMU: unchanged since the ESP-Hosted change's prg32 test run (evidence/p4-wifi-hosted-2026-12-03/);
+# this change adds only a test and docs.
+# dependencies.lock: restored to the ESP32-C6 solve after the builds (manifest_hash 07970f7f...).
+#
+# --- Cartridge slots written ---------------------------------------------------------------------------------
+# ESP32-C6: cart7 written with poing, then restored from its backup and verified (read back, cmp).
+# ESP32-P4: cart2 (a second poing copy from an earlier test) now holds performancetest.

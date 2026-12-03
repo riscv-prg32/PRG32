@@ -1,0 +1,7 @@
+Ran 266 tests in 9.705s
+OK (skipped=1)
+[STEP] Running QEMU smoke test
+[OK] qemu-hello (target esp32c3, firmware v1.8.1-14-gae04dab-dirty)
+[OK] qemu-upload-run (pong in cart0)
+[OK] qemu-frames-advance
+[OK] smoke-test-complete

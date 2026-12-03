@@ -1,0 +1,8 @@
+rst:0x1 (POWERON),boot:0x30f (SPI_FAST_FLASH_BOOT)
+I (450) app_init: App version:      v1.8.1-14-gae04dab-dirty
+I (2496) prg32_port: target=esp32p4 cores=2 display=ili9341 game=320x200 exec=0x4ff40000+131072 slots=8 audio=mono voices=8 rate=16000
+prg32_init: stored cartridges=4
+I (2526) prg32_lcd: heap before cartridge load: free=246996 largest=163840 minimum=246948
+I (4316) transport: Identified slave [esp32c6]
+I (4386) H_API: Transport active
+I (8096) prg32_wifi: Wi-Fi scan found 6 networks

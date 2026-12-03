@@ -113,3 +113,42 @@ class P4CliTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HostedWifiTests(unittest.TestCase):
+    """Wi-Fi on the P4 goes through the DEV-KIT's ESP32-C6 companion chip
+    (ESP-Hosted over SDIO, docs/usage/esp32p4.md#wi-fi-through-the-esp32-c6)."""
+
+    # esp_hosted's ESP32-P4 defaults, which the board ran with: SDIO slot 1,
+    # CLK 18, CMD 19, D0-D3 14-17, companion reset on GPIO 54.
+    HOSTED_GPIOS = {14, 15, 16, 17, 18, 19, 54}
+
+    def test_the_p4_is_not_excluded_from_wifi(self):
+        config = (ROOT / "main/prg32_config.h").read_text()
+        gate = re.search(r"^#if (.*)\n#define PRG32_WIFI_ENABLE 0$", config, re.M)
+        self.assertIsNotNone(gate)
+        self.assertNotIn("ESP32P4", gate.group(1))
+
+    def test_hosted_components_only_for_the_p4(self):
+        manifest = (ROOT / "components/prg32/idf_component.yml").read_text()
+        for name in ("espressif/esp_wifi_remote", "espressif/esp_hosted"):
+            entry = re.search(rf"^  {re.escape(name)}:\n((?:    .*\n|      .*\n)+)", manifest, re.M)
+            self.assertIsNotNone(entry, name)
+            self.assertIn('if: "target == esp32p4"', entry.group(1))
+            self.assertIn("require: no", entry.group(1))
+
+    def test_p4_defaults_keep_the_network_services(self):
+        defaults = (ROOT / "profiles/sdkconfig.defaults.esp32p4").read_text()
+        self.assertNotIn("# CONFIG_PRG32_GAME_UPLOAD_ENABLE is not set", defaults)
+        self.assertNotIn("CONFIG_PRG32_MULTIPLAYER_OFFLINE_STUB=y", defaults)
+        self.assertIn("CONFIG_ESP_HOSTED_CP_TARGET_ESP32C6=y", defaults)
+        # 20 buffers per queue (the esp_hosted default) boot-looped the board.
+        for queue in ("TX", "RX"):
+            size = re.search(rf"^CONFIG_ESP_HOSTED_SDIO_{queue}_Q_SIZE=(\d+)$", defaults, re.M)
+            self.assertIsNotNone(size, queue)
+            self.assertLessEqual(int(size.group(1)), 5)
+
+    def test_profile_leaves_the_companion_pins_free(self):
+        pins = (ROOT / "profiles/sdkconfig.pins.p4devkit1").read_text()
+        used = {int(value) for value in re.findall(r"^CONFIG_PRG32_\w*(?:PIN|GPIO)\w*=(\d+)$", pins, re.M)}
+        self.assertFalse(used & self.HOSTED_GPIOS, sorted(used & self.HOSTED_GPIOS))

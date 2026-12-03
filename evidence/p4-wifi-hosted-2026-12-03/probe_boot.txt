@@ -1,0 +1,138 @@
+rst:0x1 (POWERON),boot:0x30f (SPI_FAST_FLASH_BOOT)
+I (25) boot: ESP-IDF v5.4 2nd stage bootloader
+I (26) boot: compile time Dec  3 2026 14:58:16
+I (26) boot: Multicore bootloader
+I (27) boot: chip revision: v1.3
+I (28) boot: efuse block revision: v0.3
+I (32) boot.esp32p4: SPI Speed      : 80MHz
+I (36) boot.esp32p4: SPI Mode       : DIO
+I (40) boot.esp32p4: SPI Flash Size : 16MB
+I (43) boot: Enabling RNG early entropy source...
+I (48) boot: Partition Table:
+I (51) boot: ## Label            Usage          Type ST Offset   Length
+I (57) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (63) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (70) boot:  2 factory          factory app      00 00 00010000 00200000
+I (76) boot:  3 cart0            Unknown data     01 40 00210000 00020000
+I (83) boot:  4 cart1            Unknown data     01 41 00230000 00020000
+I (89) boot:  5 cart2            Unknown data     01 42 00250000 00020000
+I (96) boot:  6 cart3            Unknown data     01 43 00270000 00020000
+I (102) boot:  7 cart4            Unknown data     01 44 00290000 00020000
+I (109) boot:  8 cart5            Unknown data     01 45 002b0000 00020000
+I (116) boot:  9 cart6            Unknown data     01 46 002d0000 00020000
+I (122) boot: 10 cart7            Unknown data     01 47 002f0000 00020000
+I (129) boot: 11 scores           WiFi data        01 02 00310000 00020000
+I (135) boot: 12 saves            Unknown data     01 50 00330000 00080000
+I (143) boot: End of partition table
+I (145) esp_image: segment 0: paddr=00010020 vaddr=40060020 size=31d84h (204164) map
+I (188) esp_image: segment 1: paddr=00041dac vaddr=30100000 size=00044h (    68) load
+I (190) esp_image: segment 2: paddr=00041df8 vaddr=4ff00000 size=0e220h ( 57888) load
+I (204) esp_image: segment 3: paddr=00050020 vaddr=40000020 size=5c808h (378888) map
+I (269) esp_image: segment 4: paddr=000ac830 vaddr=4ff0e220 size=01588h (  5512) load
+I (272) esp_image: segment 5: paddr=000addc0 vaddr=4ff0f800 size=0250ch (  9484) load
+I (279) boot: Loaded app from partition at offset 0x10000
+I (279) boot: Disabling RNG early entropy source...
+I (294) cpu_start: Multicore app
+I (303) cpu_start: Pro cpu start user code
+I (304) cpu_start: cpu freq: 360000000 Hz
+I (304) app_init: Application information:
+I (304) app_init: Project name:     hosted_probe
+I (308) app_init: App version:      1
+I (311) app_init: Compile time:     Dec  3 2026 18:32:44
+I (316) app_init: ELF file SHA256:  eb60aeb75...
+I (321) app_init: ESP-IDF:          v5.4
+I (324) efuse_init: Min chip rev:     v0.1
+I (328) efuse_init: Max chip rev:     v1.99 
+I (332) efuse_init: Chip rev:         v1.3
+I (336) heap_init: Initializing. RAM available for dynamic allocation:
+I (342) heap_init: At 4FF14300 len 00026CC0 (155 KiB): RAM
+I (347) heap_init: At 4FF3AFC0 len 00004BF0 (18 KiB): RAM
+I (352) heap_init: At 4FF40000 len 00060000 (384 KiB): RAM
+I (358) heap_init: At 50108080 len 00007F80 (31 KiB): RTCRAM
+I (363) heap_init: At 30100044 len 00001FBC (7 KiB): TCM
+I (369) spi_flash: detected chip: generic
+I (372) spi_flash: flash io: dio
+I (375) host_init: ESP Hosted : Host chip_ip[18]
+I (379) H_API: ESP-Hosted starting. Hosted_Tasks: prio:23, stack: 5120 RPC_task_stack: 5120
+I (387) H_API: ** add_esp_wifi_remote_channels **
+W (392) os_wrapper_esp: CONFIG_FREERTOS_HZ is 100, ESP-Hosted recommended 1000, to avoid bus level jitters
+I (402) gpio: GPIO[18]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (409) gpio: GPIO[19]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (418) gpio: GPIO[14]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (426) gpio: GPIO[15]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (434) gpio: GPIO[16]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (443) gpio: GPIO[17]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 
+I (452) H_SDIO_DRV: sdio_data_to_rx_buf_task started
+I (452) main_task: Started on CPU0
+I (462) main_task: Calling app_main()
+I (472) transport: Attempt connection with slave: retry[0]
+W (472) H_SDIO_DRV: Reset slave using GPIO[54]
+I (472) os_wrapper_esp: GPIO [54] configured
+I (472) gpio: GPIO[54]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 
+I (2002) sdio_wrapper: SDIO master: Slot 1, Data-Lines: 4-bit Freq(KHz)[40000 KHz]
+I (2002) sdio_wrapper: GPIOs: CLK[18] CMD[19] D0[14] D1[15] D2[16] D3[17] Slave_Reset[54]
+I (2002) sdio_wrapper: Queues: Tx[20] Rx[20] SDIO-Rx-Mode[1]
+I (2042) gpio: GPIO[15]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (2042) gpio: GPIO[17]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (2042) sdio_wrapper: Function 0 Blocksize: 512
+I (2052) sdio_wrapper: Function 1 Blocksize: 512
+I (2152) H_SDIO_DRV: Card init success, TRANSPORT_RX_ACTIVE
+I (2152) transport: set_transport_state: 1
+I (2152) transport: Waiting for esp_hosted slave to be ready
+I (2252) H_SDIO_DRV: SDIO Host operating in STREAMING MODE
+I (2252) H_SDIO_DRV: Open data path at slave
+I (2252) H_SDIO_DRV: Starting SDIO process rx task
+I (2252) H_SDIO_DRV: Received ESP_PRIV_IF type message
+I (2252) transport: Received INIT event from ESP32 peripheral
+I (2262) transport: EVENT: 12
+I (2262) transport: Identified slave [esp32c6]
+I (2262) transport: EVENT: 11
+I (2272) transport: capabilities: 0xd
+I (2272) transport: Features supported are:
+I (2272) transport: 	 * WLAN
+I (2282) transport: 	   - HCI over SDIO
+I (2282) transport: 	   - BLE only
+I (2282) transport: EVENT: 13
+W (2292) transport: Version mismatch: Host [2.13.0] > Co-proc [0.0.0] ==> Upgrade co-proc to avoid RPC timeouts
+W (2302) transport: Co-processor fw did not report transport size,
+W (2302) transport: and may not be compatible with host.
+W (2312) transport: Please update the co-processor firmware.
+I (2312) transport: ESP board type is : 13 
+W (2322) H_SDIO_DRV: co-processor's number of Tx buffers is not known
+W (2322) H_SDIO_DRV: rx buffers on host will be dynamically allocated: allocation attempt may fail
+I (2332) transport: Base transport is set-up, TRANSPORT_TX_ACTIVE
+I (2342) H_API: Transport active
+I (2342) transport: Slave chip Id[12]
+I (2342) transport: raw_tp_dir[-], flow_ctrl: low[60] high[80]
+I (2352) transport: transport_delayed_init
+I (2352) esp_cli: Registering command: crash
+I (2362) esp_cli: Registering command: reboot
+I (2362) esp_cli: Registering command: mem-dump
+I (2372) esp_cli: Registering command: task-dump
+I (2372) esp_cli: Registering command: cpu-dump
+I (2372) esp_cli: Registering command: heap-trace
+I (2382) esp_cli: Registering command: sock-dump
+I (2382) esp_cli: Registering command: host-power-save
+I (2392) hci_stub_drv: Host BT Support: Disabled
+I (2392) H_SDIO_DRV: Received INIT event
+I (2402) H_SDIO_DRV: Event type: 0x22
+I (2402) H_SDIO_DRV: Write thread started
+I (2452) RPC_WRAP: Coprocessor Boot-up
+I (2562) probe: esp_wifi_init: ESP_OK
+I (2562) probe: set_mode STA: ESP_OK
+I (2652) probe: esp_wifi_start: ESP_OK
+I (2672) probe: get_mac: ESP_OK (OUI ac:eb:e6)
+I (2672) rpc_req: Scan start Req
+I (2682) RPC_WRAP: ESP Event: wifi station started
+I (5192) RPC_WRAP: ESP Event: StaScanDone
+I (5202) probe: scan 0: ESP_OK, 6 networks
+I (6212) rpc_req: Scan start Req
+I (8712) RPC_WRAP: ESP Event: StaScanDone
+I (8712) probe: scan 1: ESP_OK, 6 networks
+I (9722) rpc_req: Scan start Req
+I (12222) RPC_WRAP: ESP Event: StaScanDone
+I (12222) probe: scan 2: ESP_OK, 6 networks
+I (13292) probe: set_mode APSTA: ESP_OK
+I (13292) probe: probe done
+I (13292) main_task: Returned from app_main()
+I (13302) RPC_WRAP: ESP Event: softap started

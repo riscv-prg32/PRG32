@@ -341,10 +341,10 @@ pin profile; the Qt and iOS hosts (Phase G).
 3. **No START button.** The board has none, and the firmware halted at boot
    without one. `CONFIG_PRG32_START_BUTTON_REQUIRED` (default `y`, `n` in
    `p4devkit1`) keeps the check for every other profile.
-4. **No network.** The P4 has no radio; until ESP-Hosted is integrated,
-   Wi-Fi, SoftAP upload, the Store, scores, and multiplayer are off
-   (`PRG32_WIFI_ENABLE` 0, offline multiplayer stub). Uploads use the device
-   protocol over UART0.
+4. **No network.** The P4 has no radio; in increment 1, Wi-Fi, SoftAP
+   upload, the Store, scores, and multiplayer were off (`PRG32_WIFI_ENABLE`
+   0, offline multiplayer stub), and uploads used the device protocol over
+   UART0. Finding 11 turns the network on.
 5. **Serial line state.** Setting DTR and RTS one after the other resets the
    board through the CH343 bridge (it looked like a firmware reboot). The
    PRG32 tools keep the operating system's line state, as the
@@ -376,8 +376,23 @@ pin profile; the Qt and iOS hosts (Phase G).
     also the only visible way back for a new player; moving the hints is open
     ([evidence](../../evidence/setup-back-2026-12-03/checks.txt)).
 
-**Next increments:** confirm display and sound by eye and ear; ESP-Hosted
-Wi-Fi and Ethernet with the existing services; PSRAM; a P4 controller
+11. **Wi-Fi through the ESP32-C6 (2026-12-03).** The DEV-KIT's ESP32-C6
+    companion answers over SDIO with the `esp_hosted` defaults (slot 1,
+    GPIO 14 to 19, reset 54). The P4 build now includes `esp_hosted` and
+    `esp_wifi_remote`, and `PRG32_WIFI_ENABLE`, SoftAP upload, and the
+    multiplayer transport are on, as on the ESP32-C6. With 20 SDIO buffers
+    per queue (the default) the firmware boot-looped before `app_main`
+    (FreeRTOS refused a task stack outside internal RAM; cause not traced
+    further); 5 per queue boots. On the board: the link, the C6 identified,
+    scans of 6 networks from **SETUP > WIFI SETUP**, every BACK of the Wi-Fi
+    screens, and a cartridge run with the link up. Not tried: joining a
+    network, the SoftAP upload page, Store, scores, multiplayer. The C6 runs
+    its factory ESP-Hosted firmware, which reports version 0.0.0 and gets an
+    upgrade warning ([evidence](../../evidence/p4-wifi-hosted-2026-12-03/checks.txt)).
+
+**Next increments:** confirm display and sound by eye and ear; join a
+network and run the Store, scores, and multiplayer over the C6; a C6
+coprocessor firmware matching the host version; Ethernet; PSRAM; a P4 controller
 golden trace; stack alignment, relocation bounds, and multicore checks under
 load; an `esp32p4` architecture string coordinated with CartridgeStore
 ([Store rules](../agents/cartridge_store_consistency.md)); P4 CI.

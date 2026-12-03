@@ -1,0 +1,39 @@
+I (82656) RPC_WRAP: ESP Event: Station mode: Disconnected
+W (82656) prg32_wifi: Wi-Fi disconnected reason=201 (NO AP FOUND), reconnecting
+I (83656) H_API: esp_wifi_remote_connect
+I (86066) RPC_WRAP: ESP Event: Station mode: Disconnected
+W (86066) prg32_wifi: Wi-Fi disconnected reason=201 (NO AP FOUND), reconnecting
+W (86386) prg32_gfx: fullscreen requested; drawing stays in the 320x200 game area
+I (87066) H_API: esp_wifi_remote_connect
+I (89476) RPC_WRAP: ESP Event: Station mode: Disconnected
+W (89476) prg32_wifi: Wi-Fi disconnected reason=201 (NO AP FOUND), reconnecting
+I (89666) RPC_WRAP: ESP Event: wifi station stopped
+I (89906) RPC_WRAP: ESP Event: wifi station started
+I (90156) rpc_req: Scan start Req
+I (93156) RPC_WRAP: ESP Event: StaScanDone
+I (93176) prg32_wifi: Wi-Fi scan found 6 networks
+I (93206) RPC_WRAP: ESP Event: wifi station stopped
+I (104166) prg32_wifi: STA connecting: ssid=<redacted> password_len=9 channel=0 bssid_set=0
+I (104256) RPC_WRAP: ESP Event: wifi station started
+I (104266) H_API: esp_wifi_remote_connect
+I (106686) RPC_WRAP: ESP Event: Station mode: Disconnected
+W (106686) prg32_wifi: Wi-Fi disconnected reason=201 (NO AP FOUND), reconnecting
+I (107686) H_API: esp_wifi_remote_connect
+W (110096) prg32_wifi: Wi-Fi disconnected reason=201 (NO AP FOUND), reconnecting
+I (111096) H_API: esp_wifi_remote_connect
+I (113506) RPC_WRAP: ESP Event: Station mode: Disconnected
+W (113506) prg32_wifi: Wi-Fi disconnected reason=201 (NO AP FOUND), reconnecting
+W (114376) prg32_gfx: fullscreen requested; drawing stays in the 320x200 game area
+I (114506) H_API: esp_wifi_remote_connect
+I (116916) RPC_WRAP: ESP Event: Station mode: Disconnected
+W (116916) prg32_wifi: Wi-Fi disconnected reason=201 (NO AP FOUND), reconnecting
+I (120326) RPC_WRAP: ESP Event: Station mode: Disconnected
+W (120326) prg32_wifi: Wi-Fi disconnected reason=201 (NO AP FOUND), reconnecting
+I (121326) H_API: esp_wifi_remote_connect
+I (123736) RPC_WRAP: ESP Event: Station mode: Disconnected
+W (123736) prg32_wifi: Wi-Fi disconnected reason=201 (NO AP FOUND), reconnecting
+I (124736) H_API: esp_wifi_remote_connect
+W (127146) prg32_wifi: Wi-Fi disconnected reason=201 (NO AP FOUND), reconnecting
+I (130556) RPC_WRAP: ESP Event: Station mode: Disconnected
+W (130556) prg32_wifi: Wi-Fi disconnected reason=201 (NO AP FOUND), reconnecting
+I (131556) H_API: esp_wifi_remote_connect

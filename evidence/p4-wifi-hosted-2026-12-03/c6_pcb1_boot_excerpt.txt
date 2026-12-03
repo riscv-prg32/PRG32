@@ -1,0 +1,8 @@
+rst:0x1 (POWERON),boot:0xc (SPI_FAST_FLASH_BOOT)
+I (3147) prg32_port: target=esp32c6 cores=1 display=ili9341 game=320x200 exec=0x408023a0+131072 slots=8 audio=mono voices=8 rate=22050
+prg32_init: stored cartridges=8
+prg32_init => prg32_wifi_setup_requested()
+I (6477) prg32_wifi: Wi-Fi scan found 4 networks
+I (6477) prg32_wifi: refreshed stored SSID <redacted> channel=9 rssi=-56
+I (6487) prg32_wifi: STA connecting: ssid=<redacted> password_len=14 channel=9 bssid_set=1
+I (10077) prg32_wifi: Wi-Fi connected ip=<redacted>

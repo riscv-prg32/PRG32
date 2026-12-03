@@ -3,9 +3,23 @@ dependencies:
     version: "^1.5.0"
     require: no
     rules:
-      - if: "target in [esp32c3, esp32c6]"
+      - if: "target in [esp32c3, esp32c6, esp32p4]"
   espressif/mdns:
     version: "^1.8.2"
     require: no
     rules:
       - if: "target != esp32c3"
+  # ESP32-P4: no radio of its own. Wi-Fi goes through the ESP32-C6 companion
+  # chip of the Waveshare DEV-KIT over SDIO (ESP-Hosted). esp_wifi_remote
+  # provides the esp_wifi API and forwards it to the companion; the same set
+  # as Waveshare's ESP32-P4-Platform 10_wifistation example.
+  espressif/esp_wifi_remote:
+    version: ">=1.6,<2.0"
+    require: no
+    rules:
+      - if: "target == esp32p4"
+  espressif/esp_hosted:
+    version: ">=2.12,<3.0"
+    require: no
+    rules:
+      - if: "target == esp32p4"

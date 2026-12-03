@@ -1662,12 +1662,7 @@ static void wifi_unavailable_screen(void) {
         prg32_gfx_text8(8, 8, "PRG32 WIFI SETUP", PRG32_COLOR_WHITE, 0);
         prg32_gfx_text8(8, 40, "WIFI IS NOT AVAILABLE", PRG32_COLOR_YELLOW, 0);
         prg32_gfx_text8(8, 56, "ON THIS CONSOLE", PRG32_COLOR_YELLOW, 0);
-#if CONFIG_IDF_TARGET_ESP32P4
-        prg32_gfx_text8(8, 80, "THE ESP32-P4 HAS NO RADIO;", PRG32_COLOR_CYAN, 0);
-        prg32_gfx_text8(8, 92, "ESP-HOSTED IS NOT SUPPORTED YET", PRG32_COLOR_CYAN, 0);
-#else
         prg32_gfx_text8(8, 80, "THIS BUILD HAS NO WIFI", PRG32_COLOR_CYAN, 0);
-#endif
         prg32_gfx_text8(8, 112, "UPLOAD GAMES OVER USB OR SERIAL", PRG32_COLOR_CYAN, 0);
         prg32_gfx_text8(8, 140, ">", PRG32_COLOR_GREEN, 0);
         prg32_gfx_text8(24, 140, "BACK", PRG32_COLOR_WHITE, 0);

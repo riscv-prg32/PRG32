@@ -1,0 +1,14 @@
+rst:0x1 (POWERON),boot:0x30f (SPI_FAST_FLASH_BOOT)
+I (480) heap_init: Initializing. RAM available for dynamic allocation:
+I (486) heap_init: At 4FF18FB0 len 00022010 (136 KiB): RAM
+I (491) heap_init: At 4FF3AFC0 len 00004BF0 (18 KiB): RAM
+I (496) heap_init: At 4FF764E0 len 00029B20 (166 KiB): RAM
+I (502) heap_init: At 5010809C len 00007F64 (31 KiB): RTCRAM
+I (507) heap_init: At 30100044 len 00001FBC (7 KiB): TCM
+I (528) host_init: ESP Hosted : Host chip_ip[18]
+I (533) H_API: ESP-Hosted starting. Hosted_Tasks: prio:23, stack: 5120 RPC_task_stack: 5120
+I (541) H_API: ** add_esp_wifi_remote_channels **
+W (545) os_wrapper_esp: CONFIG_FREERTOS_HZ is 100, ESP-Hosted recommended 1000, to avoid bus level jitters
+assert failed: xTaskCreateStaticPinnedToCore freertos_tasks_c_additions.h:299 (xPortcheckValidStackMem(puxStackBuffer))
+MEPC    : 0x4ff00c8a  RA      : 0x4ff0a6b4  SP      : 0x4ff3c990  GP      : 0x4ff15700  
+rst:0xc (SW_CPU_RESET),boot:0x30f (SPI_FAST_FLASH_BOOT)

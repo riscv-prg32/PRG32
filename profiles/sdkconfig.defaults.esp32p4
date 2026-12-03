@@ -15,10 +15,17 @@ CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 # CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG is not set
 CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
 CONFIG_PRG32_DISPLAY_ILI9341=y
-# The P4 has no Wi-Fi radio of its own. Until ESP-Hosted is integrated (a later
-# Phase B increment), the board has no network: no SoftAP upload, no scores,
-# no multiplayer transport, no Store downloads.
-# CONFIG_PRG32_GAME_UPLOAD_ENABLE is not set
-CONFIG_PRG32_MULTIPLAYER_OFFLINE_STUB=y
+# The P4 has no Wi-Fi radio of its own. The DEV-KIT's ESP32-C6 companion chip
+# provides it over SDIO (ESP-Hosted, components/prg32/idf_component.yml). The
+# esp_hosted defaults match the board: SDIO slot 1, 4-bit, CLK 18, CMD 19,
+# D0-D3 14-17, companion reset on GPIO 54 (docs/hardware/profiles/p4devkit1.md).
+CONFIG_ESP_HOSTED_CP_TARGET_ESP32C6=y
+CONFIG_ESP_HOSTED_SDIO_HOST_INTERFACE=y
+# With the esp_hosted default of 20 SDIO buffers per queue the PRG32 image
+# boot-looped before app_main (FreeRTOS refused a task stack outside internal
+# RAM); 5 per queue boots, scans, and leaves 247 KB of heap before a cartridge
+# loads (evidence/p4-wifi-hosted-2026-12-03/).
+CONFIG_ESP_HOSTED_SDIO_TX_Q_SIZE=5
+CONFIG_ESP_HOSTED_SDIO_RX_Q_SIZE=5
 # The ES8311 path: 16 kHz, 16-bit Philips I2S, MCLK = 256 x fs.
 CONFIG_PRG32_AUDIO_SAMPLE_RATE=16000

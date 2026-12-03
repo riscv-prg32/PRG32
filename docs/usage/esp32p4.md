@@ -22,7 +22,7 @@ Checked on the bring-up board on 2026-12-03
 |---|---|
 | Boot, serial console, capability line | Works: `target=esp32p4 cores=2 display=ili9341 ... exec=0x4ff40000+131072 ... rate=16000` |
 | Device protocol over UART0 (USB-UART bridge) | Works: HELLO, upload, run, key, save commands |
-| Native execution of portable cartridges | Works: `poing`, `devicedemo`, `bachdemo`, `blackjack`, `performancetest`, `save_data`, all built for the ESP32-C6 |
+| Native execution of portable cartridges | Works: `poing`, `devicedemo`, `bachdemo`, `blackjack`, `performancetest`, `save_data`, all built for the ESP32-C6. The same `poing` file also runs on an ESP32-C6 `pcb1` board with firmware built from the same source ([same source](../software/platform_port.md#one-source-for-every-target)) |
 | Repeated hot replacement | Works: 25 uploads and runs in a row, no reset |
 | Malformed cartridges | Refused (bad CRC, truncated, bad magic, empty), and the device keeps answering |
 | Cartridge saves | Work: saved slots survive a hard reset |
@@ -30,7 +30,7 @@ Checked on the bring-up board on 2026-12-03
 | ES8311 audio | The codec initializes (16 kHz, MCLK 4.096 MHz); the sound has not been confirmed by a person yet |
 | Joystick and buttons | Initialize and read at boot; not yet exercised by hand |
 | Legacy absolute-import cartridges | Do not run: they are bound to the ESP32-C6 window address `0x408023a0` |
-| Wi-Fi, Store, multiplayer, scores | Not available: the P4 has no radio, and ESP-Hosted is not integrated yet. **SETUP > WIFI SETUP** shows a screen saying so, with BACK |
+| Wi-Fi through the ESP32-C6 companion | Works for scanning: the P4 drives the C6 over SDIO (ESP-Hosted), and **SETUP > WIFI SETUP** lists the networks ([below](#wi-fi-through-the-esp32-c6), [evidence](../../evidence/p4-wifi-hosted-2026-12-03/checks.txt)). Joining a network, the SoftAP upload page, the Store, scores, and multiplayer build and start on the same path but have not been tried on the board yet |
 | Ethernet, PSRAM, MIPI-DSI panel, USB HID | Not started |
 | QEMU | No ESP32-P4 machine build ([QEMU](qemu.md)) |
 
@@ -95,8 +95,47 @@ state.
 - **Display clock**: 20 MHz SPI, the maximum from the crystal clock source.
 - **Audio**: ES8311 codec at 16 kHz by default; the MAX98357A on the header is
   a menuconfig option ([profile](../hardware/profiles/p4devkit1.md)).
-- **No network**: no SoftAP upload, Wi-Fi setup, Store, scores, or
-  multiplayer transport.
+- **Wi-Fi through a companion chip**: the radio is the DEV-KIT's ESP32-C6,
+  reached over SDIO ([below](#wi-fi-through-the-esp32-c6)).
+
+## Wi-Fi Through the ESP32-C6
+
+The ESP32-P4 has no radio. The DEV-KIT carries an ESP32-C6 module that runs
+Espressif's ESP-Hosted coprocessor firmware. The P4 firmware includes
+`espressif/esp_hosted` and `espressif/esp_wifi_remote`
+(`components/prg32/idf_component.yml`, ESP32-P4 only): `esp_wifi_remote`
+provides the ESP-IDF `esp_wifi` API and forwards each call to the C6, so
+PRG32's Wi-Fi code (`prg32_wifi.c`) and the services built on it are the
+same as on the ESP32-C6. The versions are the set Waveshare's own
+`ESP32-P4-Platform` Wi-Fi example uses: `esp_wifi_remote` 1.6.x and
+`esp_hosted` 2.12 or later below 3.0 (2.13.1 resolved on 2026-12-03).
+
+| Link setting | Value | Source |
+|---|---|---|
+| Bus | SDIO slot 1, 4-bit, 40 MHz | `esp_hosted` defaults for the ESP32-P4, shown in the boot log |
+| GPIOs | CLK 18, CMD 19, D0 14, D1 15, D2 16, D3 17 | Same; Waveshare's example keeps the defaults, and the board links with them |
+| Companion reset | GPIO 54 | Same |
+| Queues | 5 transmit and 5 receive buffers | `profiles/sdkconfig.defaults.esp32p4`: the default of 20 boot-looped this firmware (FreeRTOS refused a task stack outside internal RAM before `app_main`) |
+
+At boot, the log shows the link coming up:
+
+```text
+I (4316) transport: Identified slave [esp32c6]
+W (4336) transport: Version mismatch: Host [2.13.0] > Co-proc [0.0.0] ==> Upgrade co-proc to avoid RPC timeouts
+I (4386) H_API: Transport active
+I (8096) prg32_wifi: Wi-Fi scan found 6 networks
+```
+
+The C6 on the bring-up board runs the firmware it shipped with, which
+reports version 0.0.0 (older than ESP-Hosted's version report). Scanning,
+station start and stop, and switching to AP+STA worked with it; Espressif
+asks for a C6 firmware that matches the host version, and Waveshare treats
+the two as one tested set. Updating the C6 is not done by PRG32 and has not
+been done on this board.
+
+ESP-Hosted resets the C6 at every P4 boot and adds about 2 s before the
+link is up; the setup menu appears before that. It also costs about 84 KB
+of internal RAM: 247 KB of heap are free before a cartridge loads.
 
 ## Related Documentation
 

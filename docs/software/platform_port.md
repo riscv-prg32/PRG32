@@ -6,6 +6,25 @@ cartridge sees them, and they are not part of the [ABI](abi.md). The
 [unified platform plan](../roadmap/unified_platform_plan.md) adds new targets
 (the ESP32-P4) by changing this file pair and the drivers, not the runtime.
 
+## One Source for Every Target
+
+The ESP32-C6 boards, the ESP32-P4 board, and both QEMU machines compile the
+same source files from one ESP-IDF project: the `esp32c6` (`pcb1`) and
+`esp32p4` (`p4devkit1`) builds compile the same 52 files of `components/` and
+`main/` ([evidence](../../evidence/same-source-c6-p4-2026-12-03/checks.txt)).
+Targets differ only in:
+
+- Kconfig defaults, `profiles/sdkconfig.defaults.<target>`, and the pin profile;
+- the component requirements in the `CMakeLists.txt` and `idf_component.yml`
+  files (for example ESP-Hosted on the ESP32-P4), never the source lists;
+- `CONFIG_IDF_TARGET_*` checks in `prg32_port.c`/`.h` (this page), the device
+  protocol transport in `prg32_usb_protocol.c` (USB Serial/JTAG on ESP32-C6
+  boards, UART0 elsewhere), and the QEMU panel.
+
+`tests/test_single_source.py` fails when a source list depends on the target
+or a target check appears in any other firmware file. Put such code here
+instead.
+
 | Group | Function | Purpose | ESP32-C6 and ESP32-C3 QEMU | ESP32-P4 (bring-up) |
 |---|---|---|---|---|
 | Executable memory | `prg32_port_exec_check(code, size)` | 1 when every byte of the region can be fetched as instructions | `esp_ptr_executable()` on the first and last byte; the window is in IRAM | Same call; the window is in `.bss`, which is executable because `CONFIG_ESP_SYSTEM_PMP_IDRAM_SPLIT` is off (see below) |

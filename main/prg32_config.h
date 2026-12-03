@@ -284,9 +284,10 @@
   (PRG32_GAME_UPLOAD_ENABLE || CONFIG_PRG32_WIFI_BOOT_MODE_AP)
 
 /* QEMU has no radio. The ESP32-P4 has none either: its Wi-Fi goes through
- * the DEV-KIT's ESP32-C6 coprocessor (ESP-Hosted), which is not integrated
- * yet (docs/roadmap/README.md, Phase B). */
-#if CONFIG_PRG32_DISPLAY_QEMU_RGB || CONFIG_IDF_TARGET_ESP32P4
+ * the DEV-KIT's ESP32-C6 companion chip (ESP-Hosted over SDIO), behind the
+ * same esp_wifi API, so the P4 uses this Wi-Fi code unchanged
+ * (docs/usage/esp32p4.md). */
+#if CONFIG_PRG32_DISPLAY_QEMU_RGB
 #define PRG32_WIFI_ENABLE 0
 #else
 #define PRG32_WIFI_ENABLE (PRG32_WIFI_STA_ENABLE || PRG32_WIFI_AP_ENABLE)

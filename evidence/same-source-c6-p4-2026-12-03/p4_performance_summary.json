@@ -1,0 +1,133 @@
+{
+ "ok": true,
+ "target": "esp32p4",
+ "display_backend": "ili9341",
+ "game_name": "setup-performance-test",
+ "wifi_mode": "infrastructure",
+ "screen_count": 5,
+ "result_count": 10,
+ "duration_us": 36035693,
+ "memory": {
+  "baseline_free_bytes": 221556,
+  "baseline_largest_block": 163840,
+  "peak_free_bytes": 220804,
+  "peak_largest_block": 163840,
+  "after_free_bytes": 221592,
+  "after_largest_block": 163840
+ },
+ "summary": {
+  "frames": 600,
+  "fps_mean": 17.88,
+  "frame_us_min": 55071,
+  "frame_us_mean": 55917,
+  "frame_us_max": 69021,
+  "missed_deadlines": 600,
+  "update_us_mean": 0,
+  "draw_us_mean": 1080,
+  "present_us_mean": 54828,
+  "heap_min": 220804,
+  "screen_count": 5
+ },
+ "screen_summaries": [
+  {
+   "screen_name": "clear-fill",
+   "color_mode": "rgb565",
+   "frames": 60,
+   "fps_mean": 18.06,
+   "frame_us_mean": 55370,
+   "draw_us_mean": 354,
+   "present_us_mean": 55008,
+   "heap_min": 221312
+  },
+  {
+   "screen_name": "text-overlay",
+   "color_mode": "rgb565",
+   "frames": 60,
+   "fps_mean": 17.04,
+   "frame_us_mean": 58655,
+   "draw_us_mean": 3706,
+   "present_us_mean": 54940,
+   "heap_min": 221312
+  },
+  {
+   "screen_name": "sprite-storm",
+   "color_mode": "rgb565",
+   "frames": 60,
+   "fps_mean": 18.06,
+   "frame_us_mean": 55347,
+   "draw_us_mean": 418,
+   "present_us_mean": 54920,
+   "heap_min": 221312
+  },
+  {
+   "screen_name": "scrolling",
+   "color_mode": "rgb565",
+   "frames": 60,
+   "fps_mean": 18.11,
+   "frame_us_mean": 55199,
+   "draw_us_mean": 462,
+   "present_us_mean": 54729,
+   "heap_min": 221312
+  },
+  {
+   "screen_name": "mixed-gameplay",
+   "color_mode": "rgb565",
+   "frames": 60,
+   "fps_mean": 18.06,
+   "frame_us_mean": 55357,
+   "draw_us_mean": 516,
+   "present_us_mean": 54832,
+   "heap_min": 220804
+  },
+  {
+   "screen_name": "clear-fill",
+   "color_mode": "indexed",
+   "frames": 60,
+   "fps_mean": 18.14,
+   "frame_us_mean": 55104,
+   "draw_us_mean": 343,
+   "present_us_mean": 54753,
+   "heap_min": 221312
+  },
+  {
+   "screen_name": "text-overlay",
+   "color_mode": "indexed",
+   "frames": 60,
+   "fps_mean": 17.1,
+   "frame_us_mean": 58450,
+   "draw_us_mean": 3670,
+   "present_us_mean": 54772,
+   "heap_min": 221312
+  },
+  {
+   "screen_name": "sprite-storm",
+   "color_mode": "indexed",
+   "frames": 60,
+   "fps_mean": 18.12,
+   "frame_us_mean": 55158,
+   "draw_us_mean": 405,
+   "present_us_mean": 54745,
+   "heap_min": 221308
+  },
+  {
+   "screen_name": "scrolling",
+   "color_mode": "indexed",
+   "frames": 60,
+   "fps_mean": 18.12,
+   "frame_us_mean": 55176,
+   "draw_us_mean": 438,
+   "present_us_mean": 54730,
+   "heap_min": 221312
+  },
+  {
+   "screen_name": "mixed-gameplay",
+   "color_mode": "indexed",
+   "frames": 60,
+   "fps_mean": 18.06,
+   "frame_us_mean": 55356,
+   "draw_us_mean": 493,
+   "present_us_mean": 54854,
+   "heap_min": 221300
+  }
+ ]
+}

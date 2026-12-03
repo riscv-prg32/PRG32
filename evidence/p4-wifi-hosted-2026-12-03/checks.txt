@@ -1,0 +1,80 @@
+# ESP32-P4 Wi-Fi through the DEV-KIT's ESP32-C6 companion (ESP-Hosted over SDIO)
+# Date: 2026-12-03. Base commit ae04dab on development-c6. Board: Waveshare ESP32-P4-Module DEV-KIT,
+# ESP32-P4 v1.3, 16 MB, CH343 bridge /dev/cu.usbmodem5B610972351, profile p4devkit1. ESP-IDF 5.4.0.
+# Request: "Check the WiFi on the P4, on this board the WiFi connectivity is offered by a companion mini C6".
+#
+# Sources for the link (the Waveshare wiki refuses automated reads, HTTP 403):
+#   github.com/waveshareteam/ESP32-P4-Platform docs/P4_C6_HOSTED_WIFI.md and
+#   examples/esp-idf/10_wifistation (marked for ESP32-P4-Module-DEV-KIT): esp_wifi_remote >=1.6,<2.0 and
+#   esp_hosted >=2.12,<3.0, no SDIO pin overrides, so the esp_hosted ESP32-P4 defaults apply.
+#   Registry: both components accept IDF >=5.3. Resolved: esp_hosted 2.13.1, esp_wifi_remote 1.6.5.
+#   The pins are not checked against the Waveshare schematic; the board links with the defaults.
+#
+# command                                                               exit  result
+#
+# --- 1. Scratch probe (probe/), PRG32 partition table, application only at 0x10000 -----------------------
+idf.py set-target esp32p4 && idf.py build                               0
+esptool.py --chip esp32p4 -p PORT write_flash 0x10000 hosted_probe.bin  0   slots kept
+console (probe_boot.txt)                                                -   SDIO slot 1 4-bit 40 MHz, CLK 18 CMD 19 D0-D3 14-17,
+                                                                            reset 54; "Identified slave [esp32c6]"; 3 scans of
+                                                                            6 networks; set_mode APSTA OK, "softap started".
+                                                                            Co-processor reports version 0.0.0 (host 2.13.0):
+                                                                            "Upgrade co-proc" warning. Heap at app_main 461,984
+                                                                            of about 595 KB internal (ESP-Hosted takes ~133 KB
+                                                                            in this bare app)
+#
+# --- 2. PRG32 with ESP-Hosted (P4 only: idf_component.yml rules; PRG32_WIFI_ENABLE on; upload and
+#        multiplayer transport no longer disabled in sdkconfig.defaults.esp32p4) ---------------------------
+python3 -m prg32 esp32p4 build                                          0   no warnings
+python3 -m prg32 esp32p4 flash --port PORT                              0   slots kept
+console (p4_q20_bootloop_excerpt.txt)                                   -   BOOT LOOP with the default 20 SDIO buffers per queue:
+                                                                            "assert failed: xTaskCreateStaticPinnedToCore ...
+                                                                            (xPortcheckValidStackMem(puxStackBuffer))" before
+                                                                            app_main, in prvCreateIdleTasks. Cause not traced
+                                                                            further (TCM fallback of the heap is a guess)
+CONFIG_ESP_HOSTED_SDIO_{TX,RX}_Q_SIZE=5, esp32p4 build -s -k, flash      0   boots
+python3 -m prg32 esp32p4 build (full, 5 in the defaults file)           0   no warnings; DIRAM used 324,685 of 576,464
+python3 -m prg32 esp32p4 flash --port PORT; console (p4_boot.txt)       0   capability line unchanged; link up, C6 identified;
+                                                                            heap before cartridge load 246,996 (356,244 after
+                                                                            display init without ESP-Hosted, Phase B inc. 1);
+                                                                            prg32_wifi scan 6 networks; STA retries the stored
+                                                                            network (not in range here: reason 201)
+python wifi_walk.py PORT OUT (p4_wifi_walk.txt, p4_wifi_walk_console.txt) 0  SETUP > WIFI SETUP: mode chooser, INFRASTRUCTURE
+                                                                            scan of 6 networks and list, list BACK, mode BACK,
+                                                                            ACCESS POINT text field left with B, B, settings
+                                                                            BACK. Main menu frames only at the start and after
+                                                                            the last BACK; leaving the list restarts the saved
+                                                                            STA mode; no panic; HELLO answers after
+python3 -m prg32 esp32p4 run --port PORT --slot cart1                   0   poing runs; heap at cartridge init 221,616; no panic
+# Not run on the board: joining a network (the board's stored network is not in range, and its password
+# is not known to the tester), the SoftAP upload page, Store, scores, multiplayer. The board's saved Wi-Fi
+# mode was not changed. The C6 firmware was not updated.
+#
+# --- 3. Regression --------------------------------------------------------------------------------------------
+python3 -m prg32 esp32c6 build -p pcb1 (full)                           0   no warnings; prg32_cart_exec 408023a0; lock changes
+                                                                            only manifest_hash (C6 solve unchanged)
+idf.py --ccache -B build-esp32c6 ... -p /dev/cu.usbserial-10 flash      0   application only; slots kept
+console (c6_pcb1_boot_excerpt.txt)                                      -   boots, 8 cartridges, joins its stored network
+PRG32_CONSTRUCTION_KIT=/nonexistent script -q LOG python3 -m prg32 test 0   prg32_test.txt: 266 unit tests OK; QEMU (ESP32-C3)
+                                                                            build, HELLO, upload-run, frames
+# Without the variable, prg32 test stops at the known ConstructionKitParityTests failure (since the baseline).
+#
+# --- 4. Phase 4 checks of AGENTS.md (ESP-IDF environment exported) ------------------------------------------
+git diff --check                                                        0
+python3 -m compileall prg32 tests tools                                 0
+python3 -m prg32 doctor                                                 0
+python3 -m prg32 test --unit-only                                       1   270 tests, 1 failure: ConstructionKitParityTests
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test --unit-only  0   270 tests OK (1 skipped); 4 new HostedWifiTests
+python3 -m prg32 abi check                                              0
+cartridges/devicedemo, bachdemo, poing, poingwall scripts               0
+blackjack rules (cc, run), sha256sum --check                            0
+python3 tests/golden/golden.py                                          0   35 vectors, 0 mismatches
+python3 -m unittest discover -s tests -p test_abi_freeze.py             0
+#
+# --- dependencies.lock -----------------------------------------------------------------------------------------
+# Each build rewrote it; restored to the ESP32-C6 solve. Only manifest_hash changed (8e79eb02... ->
+# 07970f7f...), because components/prg32/idf_component.yml gained the P4-only components.
+#
+# --- Cartridge slots written ---------------------------------------------------------------------------------
+# None. ESP32-P4: application, bootloader, and partition table only; cart1 (poing from an earlier test) was
+# run, not written. ESP32-C6: application only. QEMU: cart0 in the smoke test's temporary image.
