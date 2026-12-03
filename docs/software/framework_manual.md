@@ -183,7 +183,12 @@ console keyboard mapper: arrows or `W`/`A`/`S`/`D` for the joystick,
 ## Splash Screens
 
 The resident firmware shows the PRG32 logo image after display initialization.
-It can be disabled or timed through Kconfig:
+A white line above the logo gives the firmware version and the
+[cartridge ABI](abi.md) version the firmware runs, for example
+`FW v1.8.1 ABI 1.9`. The firmware version is the build's `git describe`, the
+same string the device protocol's HELLO reports as `firmware`; a version longer
+than 28 characters is cut.
+The splash can be disabled or timed through Kconfig:
 
 - `CONFIG_PRG32_SPLASH_ENABLED`
 - `CONFIG_PRG32_SPLASH_DURATION_MS`

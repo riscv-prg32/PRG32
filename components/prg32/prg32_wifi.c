@@ -13,8 +13,7 @@
 #include "esp_heap_caps.h"
 #include "esp_idf_version.h"
 #include "esp_wifi.h"
-#include "nvs.h"
-#include "nvs_flash.h"
+#include "prg32_settings.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -199,16 +198,16 @@ static const char *auth_mode_short_name(wifi_auth_mode_t mode) {
 static void known_load(void) {
     known_count = 0;
     known_loaded = true;
-    nvs_handle_t nvs;
-    if (nvs_open("prg32wifi", NVS_READONLY, &nvs) != ESP_OK) {
+    prg32_settings_t nvs;
+    if (prg32_settings_open("prg32wifi", false, &nvs) != ESP_OK) {
         return;
     }
     size_t size = sizeof(known_networks);
-    if (nvs_get_blob(nvs, "known", known_networks, &size) == ESP_OK &&
+    if (prg32_settings_get_blob(nvs, "known", known_networks, &size) == ESP_OK &&
         size % sizeof(known_network_t) == 0) {
         known_count = (int)(size / sizeof(known_network_t));
     }
-    nvs_close(nvs);
+    prg32_settings_close(nvs);
     for (int i = 0; i < known_count; ++i) {
         known_networks[i].ssid[sizeof(known_networks[i].ssid) - 1] = '\0';
         known_networks[i].password[sizeof(known_networks[i].password) - 1] = '\0';
@@ -216,18 +215,18 @@ static void known_load(void) {
 }
 
 static void known_save(void) {
-    nvs_handle_t nvs;
-    if (nvs_open("prg32wifi", NVS_READWRITE, &nvs) != ESP_OK) {
+    prg32_settings_t nvs;
+    if (prg32_settings_open("prg32wifi", true, &nvs) != ESP_OK) {
         return;
     }
     if (known_count > 0) {
-        nvs_set_blob(nvs, "known", known_networks,
+        prg32_settings_set_blob(nvs, "known", known_networks,
                      (size_t)known_count * sizeof(known_network_t));
     } else {
-        nvs_erase_key(nvs, "known");
+        prg32_settings_erase_key(nvs, "known");
     }
-    nvs_commit(nvs);
-    nvs_close(nvs);
+    prg32_settings_commit(nvs);
+    prg32_settings_close(nvs);
 }
 
 static int known_find(const char *ssid) {
@@ -319,12 +318,7 @@ static esp_err_t wifi_stack_init_locked(void) {
         return ESP_OK;
     }
 
-    esp_err_t err = nvs_flash_init();
-    if (err == ESP_ERR_NVS_NO_FREE_PAGES ||
-        err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        ESP_ERROR_CHECK(nvs_flash_erase());
-        err = nvs_flash_init();
-    }
+    esp_err_t err = prg32_settings_init();
     ESP_RETURN_ON_ERROR(err, TAG, "nvs init failed");
     /* The driver's "mode : sta (MAC)" line would log the factory MAC, which the
      * multiplayer protocol uses as the identity source and forbids logging. This
@@ -404,31 +398,31 @@ static void default_config(prg32_wifi_config_t *config) {
 }
 
 static void save_config(const prg32_wifi_config_t *config) {
-    nvs_handle_t nvs;
-    if (!config || nvs_open("prg32wifi", NVS_READWRITE, &nvs) != ESP_OK) {
+    prg32_settings_t nvs;
+    if (!config || prg32_settings_open("prg32wifi", true, &nvs) != ESP_OK) {
         return;
     }
-    nvs_set_u8(nvs, "mode", (uint8_t)config->mode);
-    nvs_set_str(nvs, "ssid", config->ssid);
-    nvs_set_str(nvs, "password", config->password);
-    nvs_set_str(nvs, "ap_ssid", config->ap_ssid);
-    nvs_set_str(nvs, "ap_password", config->ap_password);
+    prg32_settings_set_u8(nvs, "mode", (uint8_t)config->mode);
+    prg32_settings_set_str(nvs, "ssid", config->ssid);
+    prg32_settings_set_str(nvs, "password", config->password);
+    prg32_settings_set_str(nvs, "ap_ssid", config->ap_ssid);
+    prg32_settings_set_str(nvs, "ap_password", config->ap_password);
     if (config->mode == PRG32_WIFI_MODE_STA &&
         selected_ap_valid &&
         strcmp(config->ssid, selected_ssid) == 0) {
-        nvs_set_blob(nvs, "bssid", selected_bssid, sizeof(selected_bssid));
-        nvs_set_u8(nvs, "channel", selected_channel);
+        prg32_settings_set_blob(nvs, "bssid", selected_bssid, sizeof(selected_bssid));
+        prg32_settings_set_u8(nvs, "channel", selected_channel);
     } else {
-        nvs_erase_key(nvs, "bssid");
-        nvs_erase_key(nvs, "channel");
+        prg32_settings_erase_key(nvs, "bssid");
+        prg32_settings_erase_key(nvs, "channel");
     }
-    nvs_commit(nvs);
-    nvs_close(nvs);
+    prg32_settings_commit(nvs);
+    prg32_settings_close(nvs);
 }
 
 static bool load_config(prg32_wifi_config_t *config) {
-    nvs_handle_t nvs;
-    if (!config || nvs_open("prg32wifi", NVS_READONLY, &nvs) != ESP_OK) {
+    prg32_settings_t nvs;
+    if (!config || prg32_settings_open("prg32wifi", false, &nvs) != ESP_OK) {
         return false;
     }
     uint8_t mode = 0;
@@ -439,14 +433,14 @@ static bool load_config(prg32_wifi_config_t *config) {
     uint8_t stored_bssid[6];
     uint8_t stored_channel = 0;
     size_t stored_bssid_len = sizeof(stored_bssid);
-    esp_err_t err = nvs_get_u8(nvs, "mode", &mode);
-    err |= nvs_get_str(nvs, "ssid", config->ssid, &ssid_len);
-    err |= nvs_get_str(nvs, "password", config->password, &password_len);
-    err |= nvs_get_str(nvs, "ap_ssid", config->ap_ssid, &ap_ssid_len);
-    err |= nvs_get_str(nvs, "ap_password", config->ap_password, &ap_password_len);
-    esp_err_t bssid_err = nvs_get_blob(nvs, "bssid", stored_bssid, &stored_bssid_len);
-    esp_err_t channel_err = nvs_get_u8(nvs, "channel", &stored_channel);
-    nvs_close(nvs);
+    esp_err_t err = prg32_settings_get_u8(nvs, "mode", &mode);
+    err |= prg32_settings_get_str(nvs, "ssid", config->ssid, &ssid_len);
+    err |= prg32_settings_get_str(nvs, "password", config->password, &password_len);
+    err |= prg32_settings_get_str(nvs, "ap_ssid", config->ap_ssid, &ap_ssid_len);
+    err |= prg32_settings_get_str(nvs, "ap_password", config->ap_password, &ap_password_len);
+    esp_err_t bssid_err = prg32_settings_get_blob(nvs, "bssid", stored_bssid, &stored_bssid_len);
+    esp_err_t channel_err = prg32_settings_get_u8(nvs, "channel", &stored_channel);
+    prg32_settings_close(nvs);
     if (err != ESP_OK) {
         return false;
     }
@@ -947,13 +941,13 @@ static void remember_active_locked(void) {
     char password[64] = "";
     size_t ssid_len = sizeof(ssid);
     size_t password_len = sizeof(password);
-    nvs_handle_t nvs;
-    if (nvs_open("prg32wifi", NVS_READONLY, &nvs) != ESP_OK) {
+    prg32_settings_t nvs;
+    if (prg32_settings_open("prg32wifi", false, &nvs) != ESP_OK) {
         return;
     }
-    bool ok = nvs_get_str(nvs, "ssid", ssid, &ssid_len) == ESP_OK &&
-              nvs_get_str(nvs, "password", password, &password_len) == ESP_OK;
-    nvs_close(nvs);
+    bool ok = prg32_settings_get_str(nvs, "ssid", ssid, &ssid_len) == ESP_OK &&
+              prg32_settings_get_str(nvs, "password", password, &password_len) == ESP_OK;
+    prg32_settings_close(nvs);
     if (ok && strcmp(ssid, active_ssid) == 0) {
         known_remember(ssid, password);
     }

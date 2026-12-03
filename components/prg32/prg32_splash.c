@@ -1,9 +1,11 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "prg32.h"
+#include "prg32_abi_hash.h"
 #include "prg32_config.h"
 #include "sdkconfig.h"
 #include <stddef.h>
+#include <stdio.h>
 
 #ifndef CONFIG_PRG32_SPLASH_ENABLED
 #define CONFIG_PRG32_SPLASH_ENABLED 1
@@ -69,6 +71,23 @@ static int text_center_x(const char *text) {
   return (PRG32_LCD_W - width) / 2;
 }
 
+/* Top row of the boot splash's version line. The logo starts 20 rows down,
+ * so rows 0..19 of the game area are black and the 8-pixel text fits there
+ * without covering the logo. */
+#define PRG32_SPLASH_VERSION_Y 6
+
+/* The firmware version (git describe of the build, as HELLO reports it) and
+ * the cartridge ABI the firmware runs (prg32-cart-abi, as `prg32 abi check`
+ * names it), for example "FW v1.8.1 ABI 1.9". A version longer than 28
+ * characters is cut so that the line stays on the 320-pixel screen. */
+static void prg32_splash_draw_versions(void) {
+  char line[48];
+  snprintf(line, sizeof(line), "FW %.28s ABI %u.%u", PRG32_FIRMWARE_VERSION,
+           (unsigned)PRG32_ABI_MAJOR, (unsigned)PRG32_ABI_MINOR);
+  prg32_gfx_text8(text_center_x(line), PRG32_SPLASH_VERSION_Y, line,
+                  PRG32_COLOR_WHITE, PRG32_COLOR_BLACK);
+}
+
 static void prg32_splash_draw_logo(void) {
   prg32_gfx_set_fullscreen(1);
   prg32_gfx_clear(PRG32_COLOR_BLACK);
@@ -79,6 +98,7 @@ static void prg32_splash_draw_logo(void) {
       prg32_gfx_pixel(x, y0 + y, color);
     }
   }
+  prg32_splash_draw_versions();
 }
 
 static int pin_matches(int pin, const int *reserved, size_t count) {

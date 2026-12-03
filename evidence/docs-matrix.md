@@ -143,6 +143,20 @@ file reviewed; unchanged files say why.
 | `examples/features/save_data/README.md` | Unchanged: the demo did not change (same SHA-256 as increment 1) | — | Built and run | — |
 | `README.md` | Unchanged (not requested) | — | — | AGENTS.md |
 
+## 2026-12-03: Phase A increment 6 (settings store, platform primitives, Phase A exit)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/platform_port.md` | Primitives table grouped by the plan's list (executable memory, cache maintenance, clocks, synchronization, DMA); `pcb1` boot line; settings store calls and the table of every namespace and key; rule on adding primitives updated | ARCH-01, COMP-01 | Golden vectors, board boot ([checks](phase-a-inc6-2026-12-03/checks.txt)) | The reference for the new calls |
+| `docs/software/golden_vectors.md` | `prg32_settings.c` in the controller and cartridge harnesses; `nvs_host_unused.c`; untraced `prg32_port_exec_prepare`; not-covered list updated | QA-01 | `python3 tests/golden/golden.py` | Harness inputs changed |
+| `docs/roadmap/README.md` | Phase A marked done for ESP32-C6 and QEMU; increment 6; findings 10 and 11; Phase A exit table | QA-01, DOC-01 | Review | Status page |
+| `docs/roadmap/unified_platform_plan.md` | Status line no longer says implementation has not started | DOC-01 | Review | Stale since increment 1 |
+| `docs/repository_structure.md` | `prg32_settings.c`/`.h`, `prg32_port` scope, `test_common_isa.py`, `nvs_host_unused.c` | DOC-01 | Review | Required after every change |
+| `evidence/traceability.md`, `evidence/README.md` | ARCH-01, COMP-01, COMP-02, QA-01 notes; increment 6 directory | QA-01 | Review | Evidence rules |
+| `docs/hardware/profiles/pcb1.md` | Unchanged: its GPIO13 warning already explains why the board has no USB protocol (finding 11) | — | Board check | Already correct |
+| `docs/software/save_abi.md`, `docs/software/usb_protocol.md`, `docs/software/abi.md` | Unchanged: no ABI, save, or protocol change | — | `prg32 abi check`, unit tests | Not affected |
+| `docs/hardware/joystick.md`, `docs/usage/network.md`, `docs/cartridge_store/*`, `docs/software/multiplayer_protocol.md` | Unchanged: calibration, Wi-Fi, Store, and multiplayer settings keep their namespaces, keys, and behaviour | — | Golden controller traces, board Wi-Fi join | Storage moved, behaviour did not |
+
 ## Reviewed and unchanged
 
 | File | Rationale |

@@ -1,6 +1,5 @@
 #include "esp_err.h"
-#include "nvs.h"
-#include "nvs_flash.h"
+#include "prg32_settings.h"
 #include "prg32.h"
 #include <stdio.h>
 #include <string.h>
@@ -76,20 +75,11 @@ static void copy_printable(char *dst, size_t dst_size, const char *src) {
   dst[out] = '\0';
 }
 
+/* ESP-IDF 5.4 nvs_flash_init() answers ESP_OK when the store is already
+ * initialised; ESP_ERR_INVALID_STATE is still accepted, as before. */
 static esp_err_t band_nvs_init(void) {
-  esp_err_t err = nvs_flash_init();
-  if (err == ESP_OK || err == ESP_ERR_INVALID_STATE) {
-    return ESP_OK;
-  }
-  if (err == ESP_ERR_NVS_NO_FREE_PAGES ||
-      err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-    ESP_ERROR_CHECK(nvs_flash_erase());
-    err = nvs_flash_init();
-    if (err == ESP_ERR_INVALID_STATE) {
-      err = ESP_OK;
-    }
-  }
-  return err;
+  esp_err_t err = prg32_settings_init();
+  return err == ESP_ERR_INVALID_STATE ? ESP_OK : err;
 }
 
 void prg32_band_set_mode(uint8_t band, prg32_band_mode_t mode) {
@@ -185,35 +175,35 @@ void prg32_band_load_config(void) {
   if (band_nvs_init() != ESP_OK) {
     return;
   }
-  nvs_handle_t nvs;
-  if (nvs_open(BAND_NVS_NAMESPACE, NVS_READONLY, &nvs) != ESP_OK) {
+  prg32_settings_t nvs;
+  if (prg32_settings_open(BAND_NVS_NAMESPACE, false, &nvs) != ESP_OK) {
     return;
   }
   uint8_t top = (uint8_t)g_band[PRG32_BAND_TOP].mode;
   uint8_t bottom = (uint8_t)g_band[PRG32_BAND_BOTTOM].mode;
-  nvs_get_u8(nvs, "top", &top);
-  nvs_get_u8(nvs, "bottom", &bottom);
+  prg32_settings_get_u8(nvs, "top", &top);
+  prg32_settings_get_u8(nvs, "bottom", &bottom);
   g_band[PRG32_BAND_TOP].mode = normalize_mode((prg32_band_mode_t)top);
   g_band[PRG32_BAND_BOTTOM].mode = normalize_mode((prg32_band_mode_t)bottom);
   g_saved_mode[PRG32_BAND_TOP] = g_band[PRG32_BAND_TOP].mode;
   g_saved_mode[PRG32_BAND_BOTTOM] = g_band[PRG32_BAND_BOTTOM].mode;
-  nvs_close(nvs);
+  prg32_settings_close(nvs);
 }
 
 void prg32_band_save_config(void) {
   if (band_nvs_init() != ESP_OK) {
     return;
   }
-  nvs_handle_t nvs;
-  if (nvs_open(BAND_NVS_NAMESPACE, NVS_READWRITE, &nvs) != ESP_OK) {
+  prg32_settings_t nvs;
+  if (prg32_settings_open(BAND_NVS_NAMESPACE, true, &nvs) != ESP_OK) {
     return;
   }
-  nvs_set_u8(nvs, "top", (uint8_t)g_band[PRG32_BAND_TOP].mode);
-  nvs_set_u8(nvs, "bottom", (uint8_t)g_band[PRG32_BAND_BOTTOM].mode);
-  nvs_commit(nvs);
+  prg32_settings_set_u8(nvs, "top", (uint8_t)g_band[PRG32_BAND_TOP].mode);
+  prg32_settings_set_u8(nvs, "bottom", (uint8_t)g_band[PRG32_BAND_BOTTOM].mode);
+  prg32_settings_commit(nvs);
   g_saved_mode[PRG32_BAND_TOP] = g_band[PRG32_BAND_TOP].mode;
   g_saved_mode[PRG32_BAND_BOTTOM] = g_band[PRG32_BAND_BOTTOM].mode;
-  nvs_close(nvs);
+  prg32_settings_close(nvs);
 }
 
 /**

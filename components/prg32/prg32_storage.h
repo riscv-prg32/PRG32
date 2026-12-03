@@ -67,23 +67,8 @@ int prg32_storage_saves_write(size_t offset, const void *src, size_t len);
 
 /* ---- Settings ----
  *
- * Small named values, grouped in namespaces (NVS on ESP32-C6 and QEMU).
- * Open a namespace, read or change values, commit, close. */
-
-typedef uint32_t prg32_settings_t;
-
-/* Make the settings store usable; call before every open. A store that is
- * full or was written by a newer format is erased and started again. */
-int prg32_settings_init(void);
-
-int prg32_settings_open(const char *name_space, bool writable, prg32_settings_t *settings);
-int prg32_settings_get_u8(prg32_settings_t settings, const char *key, uint8_t *value);
-int prg32_settings_set_u8(prg32_settings_t settings, const char *key, uint8_t value);
-
-/* Erasing a key that is not there succeeds. */
-int prg32_settings_erase_key(prg32_settings_t settings, const char *key);
-
-int prg32_settings_commit(prg32_settings_t settings);
-void prg32_settings_close(prg32_settings_t settings);
+ * Small named values in namespaces: see prg32_settings.h, included here so
+ * that code using the storage primitives gets the whole set. */
+#include "prg32_settings.h"
 
 #endif

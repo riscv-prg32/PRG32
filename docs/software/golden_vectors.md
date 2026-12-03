@@ -17,8 +17,8 @@ with `tests/golden/vectors.json`.
 | `harness_audio.c` | `audio_mixer.c`, `audio_synth.c`, `audio_assets.c`, `audio_tracker.c` | PCM, mono and stereo: default instrument notes with release, PCM samples with pitch and pan, and track 0 of the Bach demo and Blackjack `AUD0` blocks for 10 s |
 | `harness_gfx.c` | `prg32_sprite.c`, `prg32_tile.c` | 320x200 RGB565 frames: tile grid, dual playfield with scroll, parallax, and camera, every sprite path with clipping |
 | `harness_display.c` | `prg32_framebuffer.c` with each panel driver (`prg32_display_qemu_rgb.c`, `prg32_display_ili9341.c`), `prg32_gfx_common.c`, `prg32_sprite.c`, `prg32_tile.c` | Whole 320x240 panel read back after `prg32_gfx_present()` for five scenes per backend: RGB565 primitives and text with clipping, indexed drawing with palette edits, status bands, a fullscreen request, sprites and tiles through the backend's own paths; plus the default palette as text in `tests/golden/expected/`. Since the common framebuffer (2026-12-03) both builds give byte-identical frames and palettes |
-| `harness_controller.c` | `prg32_controller.c`, `prg32_input.c`, `prg32_input_common.c`, `prg32_joystick_analog.c`, `prg32_joystick_digital.c`, `prg32_diag.c`, and the real `main/prg32_config.h`, once per pin profile (QEMU, `breadboard1`, `breadboard2`, `pcb1`) | Text trace: the GPIO-to-button map, sources combined, the restart hotkey, the remote key hold rule (including the clock wrap), the axis and player calls; for the analog stick also sweeps, dead zone, hysteresis, a failed conversion, the rest position measured at boot or held, and saved, invalid, and partial calibrations |
-| `harness_cart.c` | `prg32_cart.c`, `prg32_storage.c` | Text trace of the cartridge runtime over RAM-backed flash (eight 128 KiB slots, 4 KiB sectors, NOR rules: erase to `0xff`, writes only clear bits) and in-memory NVS: every result and error text of store, stream, select, default slot, install, erase, slot info, and unload; every flash, NVS, audio, and runtime hook call they make; validation of 17 damaged images; injected faults (a missing `cart7`, failing erase, write, and map, a full NVS); an upload that stops halfway; a damaged metadata trailer; a digest of each slot; and the [application identity](save_abi.md#application-identity) of cartridges with and without metadata (nested, escaped, empty, numeric, and over-long `id` values, `META` after another block, loaded from RAM and from a slot). Kept in `tests/golden/expected/` |
+| `harness_controller.c` | `prg32_controller.c`, `prg32_input.c`, `prg32_input_common.c`, `prg32_joystick_analog.c`, `prg32_joystick_digital.c`, `prg32_diag.c`, `prg32_settings.c` (the calibration's settings store), and the real `main/prg32_config.h`, once per pin profile (QEMU, `breadboard1`, `breadboard2`, `pcb1`) | Text trace: the GPIO-to-button map, sources combined, the restart hotkey, the remote key hold rule (including the clock wrap), the axis and player calls; for the analog stick also sweeps, dead zone, hysteresis, a failed conversion, the rest position measured at boot or held, and saved, invalid, and partial calibrations |
+| `harness_cart.c` | `prg32_cart.c`, `prg32_storage.c`, `prg32_settings.c` | Text trace of the cartridge runtime over RAM-backed flash (eight 128 KiB slots, 4 KiB sectors, NOR rules: erase to `0xff`, writes only clear bits) and in-memory NVS: every result and error text of store, stream, select, default slot, install, erase, slot info, and unload; every flash, NVS, audio, and runtime hook call they make; validation of 17 damaged images; injected faults (a missing `cart7`, failing erase, write, and map, a full NVS); an upload that stops halfway; a damaged metadata trailer; a digest of each slot; and the [application identity](save_abi.md#application-identity) of cartridges with and without metadata (nested, escaped, empty, numeric, and over-long `id` values, `META` after another block, loaded from RAM and from a slot). Kept in `tests/golden/expected/` |
 | `harness_save.c` | `prg32_save.c` (included, so the harness can reboot the store), `prg32_storage.c` | Text trace of the [save store](save_abi.md) over a RAM-backed 512 KiB `saves` partition: no cartridge, no partition, first use, every call and error, quota, a full store, the 64-save limit, compaction, a damaged save and an unfinished write, damaged bank headers; and power cuts before every flash operation of a first format, an overwrite, a delete, and a compacting overwrite, each followed by a reboot and checks that every save is old or new and that writes still work. Also `save_container.bin`, one container as stored, which `tests/test_prg32_save.py` rebuilds with the Python writer. A second trace, `save_transfer.txt`, covers the host transfers behind the [save messages](usb_protocol.md#save-messages) (`prg32_save_host.h`): no partition, an import with no cartridge loaded, export in 960-byte pieces, delete, 20 malformed containers refused with flash untouched, quota and room for imports, a copy of every save to a second console, and power cuts before every flash operation of an import; `save_export.bin` is one exported container, which `tests/test_save_protocol.py` rebuilds. Both traces kept in `tests/golden/expected/` |
 | `harness_input.c` | `prg32_qemu_input.c` | Button mask every 10 ms for a key trace (WASD, HJKL/ZXCV, Q/E, Enter, Space, ANSI and SS3 arrows, lone ESC, unmapped bytes) starting just below the 32-bit clock wrap; kept as text in `tests/golden/expected/` |
 | `tools/prg32audio_pack.py` | — | The `AUD0` blocks packed from `cartridges/bachdemo/assets/audio.json` and `cartridges/blackjack/audio.json` |
@@ -40,7 +40,13 @@ or `.qemu`). The untracked `sdkconfig.defaults.local` is left out.
 `harness_cart.c` builds `prg32_cart.c` with its execution window's ESP-IDF
 linker section turned into a plain alignment (a macOS host rejects the
 section name), and leaves the header's `load_addr` out of the slot digests,
-because a legacy image stores the host address of the window there.
+because a legacy image stores the host address of the window there. Both
+`harness_cart.c` and `harness_controller.c` script NVS themselves;
+`stubs/nvs_host_unused.c` gives every other NVS call of `prg32_settings.c` a
+weak definition that stops the run, so a call the trace does not record
+cannot pass unnoticed. The loader's `prg32_port_exec_prepare()` (Phase A
+increment 6) is stubbed without a trace line, because the vectors were
+recorded before it existed and it does nothing on ESP32-C6 and QEMU.
 
 ```bash
 python3 tests/golden/golden.py            # compare; exit 1 on a mismatch
@@ -64,8 +70,10 @@ regression.
 - Running cartridge code: the storage trace loads cartridges but never calls
   their entry points (they are RISC-V code at host addresses), so it covers
   only the calls that refuse to run, and not a cartridge switching slots.
-- NVS users other than the cartridge runtime, and the real flash driver
-  (timing, wear, power loss).
+- Settings store users other than the cartridge runtime and the analog stick
+  calibration (bands, scores, multiplayer, Store, system, Wi-Fi), and the
+  real flash driver (timing, wear, power loss). Those users were moved
+  call for call (Phase A increment 6) and checked on a board instead.
 - ESP32-C6 audio timing: its audio task steps the tracker by elapsed
   wall-clock milliseconds, not by 20 ms buffers (see the roadmap findings).
 

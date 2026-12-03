@@ -3,6 +3,7 @@
 #include "prg32.h"
 #include "prg32_framebuffer.h"
 #include "prg32_led_internal.h"
+#include "prg32_port.h"
 #include "prg32_config.h"
 #include <string.h>
 #include "driver/gpio.h"
@@ -206,6 +207,7 @@ static int lcd_spi_write_raw(const void *data, int len) {
     spi_transaction_t t = {0};
     t.length = (size_t)len * 8;
     t.tx_buffer = data;
+    prg32_port_dma_sync_for_device(data, (size_t)len);
     esp_err_t err = spi_device_polling_transmit(g_lcd, &t);
     if (err != ESP_OK) {
         ESP_LOGE(TAG,
@@ -288,6 +290,7 @@ static int lcd_read_command(uint8_t cmd, void *data, int len) {
         lcd_deselect();
         return 0;
     }
+    prg32_port_dma_sync_for_cpu(data, (size_t)len);
     lcd_deselect();
     return 1;
 #endif

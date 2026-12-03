@@ -1,0 +1,109 @@
+# Phase A increment 6 and Phase A exit (2026-12-03). Base commit 6becc15 on development-c6; ESP-IDF v5.4
+# (lock records 5.4.1; the local checkout reports v5.4.0); macOS arm64.
+# Request: "Be sure that the Phase A of the implementation plan is 100% completed." The user agreed to builds for
+# QEMU and ESP32-C6, pin profile pcb1, and attached a pcb1 board for testing.
+#
+# Audit of Phase A against docs/roadmap/unified_platform_plan.md found three gaps:
+#   1. seven firmware files still called NVS directly (bands, scores, analog stick calibration, multiplayer, Store,
+#      system, Wi-Fi);
+#   2. the platform primitives for executable memory, synchronization, and DMA were missing (only cache
+#      maintenance and clocks existed);
+#   3. COMP-02 ("reconcile in Phase A") had no guard keeping the SDK on the common ISA.
+# Changes: prg32_settings.c/.h (the settings store, the only NVS caller); the seven files moved onto it call for
+# call (same namespaces, keys, types); prg32_port gains exec_check/exec_prepare, prg32_port_lock, dma_alloc/free
+# and dma_sync_for_device/cpu; tests/test_common_isa.py.
+#
+# Command                                                              exit  result
+python3 tests/golden/golden.py (before any change)                      0   35 vectors, 0 mismatches
+python3 tests/golden/golden.py (after each step: settings store,        0   35 vectors, 0 mismatches each time; the controller
+  primitives, lock and DMA calls)                                           traces now run the stick calibration through
+                                                                            prg32_settings.c, the cartridge trace its default slot
+python3 -m unittest discover -s tests -p test_common_isa.py             0   3 tests
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   incremental (no Kconfig, profile, or sdkconfig change),
+                                                                            no warnings
+riscv32-esp-elf-nm build-esp32c6/PRG32.elf | grep prg32_cart_exec       0   408023a0 (unchanged legacy address)
+esp_idf_size build-esp32c6/PRG32.map, before (the 6becc15 pcb1 build    0   size_esp32c6_pcb1.txt: D/IRAM 321,262 -> 321,262 (.data,
+  left by Phase F inc. 2) and after                                         .bss, IRAM .text unchanged); flash 1,430,664 -> 1,430,706.
+                                                                            The flash figure is not like for like: the mdns component
+                                                                            code differs between the two builds (unrelated to this
+                                                                            change; see the evidence README rule on size comparisons)
+script -q ... python3 -m prg32 test (1st run)                           1   two unit failures: the pre-existing Construction Kit parity
+                                                                            test, and tests/test_wifi_protocol.py, which looked for the
+                                                                            literal `nvs_set_blob(nvs, "known"`; updated to
+                                                                            `prg32_settings_set_blob(nvs, "known"` (same check)
+script -q ... PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test 1   255 unit tests OK (kit parity skipped); QEMU smoke: HELLO OK,
+                                                                            then no answer to UPLOAD_END (request 7)
+python3 -m prg32.qemu.smoke_test (twice, same build-qemu/qemu_flash.bin) 1  no HELLO in 60 s, both times
+# Investigation (finding 10 in docs/roadmap/README.md):
+#   - HEAD (6becc15) built in a separate git worktree: smoke passes (HELLO, upload-run, frames).
+#   - The new firmware boots cleanly on that leftover image (console to a file: caps line, protocol task ready).
+#   - HELLO over the leftover data partitions: HEAD firmware answers, the new firmware does not (3 of 3).
+#   - The only console difference: the four printf lines of prg32_input_wait_released() (finding 4), which this
+#     change had removed. With them restored and nothing else changed, HELLO answers (2 of 2).
+#   Conclusion: the lines only add delay, so they hide a timing race between the setup screen and the protocol
+#   task. The removal was reverted (prg32_input.c equals 6becc15); finding 4 stays open with finding 10.
+python3 tests/golden/golden.py                                          0   35 vectors, 0 mismatches (input.c restored)
+python3 -m prg32.qemu.smoke_test (fresh qemu_flash.bin)                 0   qemu_smoke_c3.txt: HELLO, upload-run (pong in cart0), frames
+PRG32_QEMU=<patched esp-develop> python3 -m prg32.qemu.smoke_test       0   qemu_smoke_c6.txt: ESP32-C6 machine, full build, same checks
+  --chip esp32c6
+python3 -m prg32 esp32c6 build -p pcb1 -s -k (final source)             0   no warnings; prg32_cart_exec 408023a0; sizes above
+#
+# Phase 4 checks of AGENTS.md on the final source
+git diff --check                                                        0
+python3 -m compileall prg32 tests tools                                 0
+python3 -m prg32 doctor                                                 0
+python3 -m prg32 test --unit-only                                       1   255 tests, 1 failure: ConstructionKitParityTests, failing
+                                                                            since the baseline (sibling kit checkout is older); not
+                                                                            caused by this change
+python3 -m prg32 abi check                                              0
+cartridges/devicedemo/tests/check_source.sh                             0
+cartridges/bachdemo/scripts/test.sh                                     0
+cartridges/poing/tests/run.sh                                           0
+cartridges/poingwall/tests/run.sh                                       0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules             0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                   0   (macOS has no sha256sum)
+#
+# ESP32-C6 pcb1 board (DevKitC-1, native USB serial <redacted>, 8 MB flash)
+# Before: release v1.8.1 pcb1 firmware (built Nov 15 2026, ESP-IDF v5.4.1), no "saves" partition. The board
+# answered neither HELLO nor esptool on the native USB port: pcb1 uses GPIO13 (USB D+) for P1 DOWN
+# (docs/hardware/profiles/pcb1.md), so this is the profile's documented behaviour (finding 11).
+# The user put it in download mode by hand (BOOT + RESET).
+esptool --before usb_reset flash_id                                     0   ESP32-C6, 8 MB flash
+esptool read_flash 0 0x800000 (backup, kept outside the repository)     0   SHA-256 8009b2fa189c77dec4f8b6bc10de7cc080833eb7ac3b6e89751dc1519325272f
+esptool write_flash @build-esp32c6/flash_args                           0   bootloader 0x0, partition table 0x8000 (adds "saves" at
+  (first incremental pcb1 build of this change)                             0x330000), app 0x10000; hashes verified
+# The flashed app is the first build of this change, before the printf revert: it differs from the final source only
+# in prg32_input_wait_released() printing nothing. The settings store and primitives are the same.
+UART console (DevKitC-1 UART connector, /dev/cu.usbserial-10), boot after 0   board_pcb1_boot.txt (network name, password length, IP,
+  an RTS reset with DTR released                                            MAC redacted): no panic; caps line
+                                                                            exec=0x408023a0+131072 without NOT-EXECUTABLE; 8 stored
+                                                                            cartridges; partition table with "saves"; Wi-Fi read the
+                                                                            network stored by v1.8.1 (SSID, password, BSSID, channel 9
+                                                                            from namespace prg32wifi, through prg32_settings) and joined
+                                                                            it; scores and setup menu started
+# Cartridge slots: none written or erased on the board (only 0x0, 0x8000, 0x10000 were flashed). NVS was not
+# written by the tools; the firmware itself may update it while it runs. QEMU: cart0 (pong) in the smoke images.
+# NOT RUN: the device protocol on the board (impossible on pcb1 over native USB); breadboard1 and breadboard2 boards;
+# Qt and iOS hosts.
+#
+# Boot hang probe (finding 10), QEMU ESP32-C3, fresh flash image per boot, no host input for 10 s, then HELLO
+early_probe: unchanged 6becc15 firmware, 10 boots                       -   7 answer HELLO; 3 freeze ~3 s after reset (xTickCount
+                                                                            3025, 341, 3023; CPU in vPortYield, mstatus 0x88,
+                                                                            mie 0xeee, mip 0). The freeze predates Phase A.
+#
+# Follow-up request: firmware version and supported ABI version on the boot splash (prg32_splash.c)
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   no warnings; "FW <version> ABI 1.9" line in the image
+script -q ... python3 -m prg32.qemu.smoke_test                          1   splash build, 1st run: HELLO timeout (the finding 10 freeze)
+script -q ... python3 -m prg32.qemu.smoke_test (rebuilt, fresh image)   0   HELLO, upload-run (pong in cart0), frames
+PRG32_QEMU=<patched> python3 -m prg32.qemu.smoke_test --chip esp32c6    0   ESP32-C6 machine with the splash build
+#
+# Reflash with the final source (splash build), at the user's request
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   no warnings
+idf.py --ccache -B build-esp32c6 ... -p <UART bridge port> flash        0   over the DevKitC-1 UART connector, esptool auto-reset (no
+                                                                            BOOT press); bootloader 0x0, app 0x10000, partition table
+                                                                            0x8000; hashes verified. No cartridge slot written.
+UART console, 15 s after an RTS reset with DTR released                 0   no panic; app v1.8.1-12-g6becc15-dirty; splash shown;
+                                                                            protocol task ready; 8 stored cartridges; autoload started
+#
+# Rollback: revert the commit; prg32_settings.c/.h and nvs_host_unused.c go away and the seven files call NVS again.
+# Stored settings are untouched either way (same namespaces and keys).

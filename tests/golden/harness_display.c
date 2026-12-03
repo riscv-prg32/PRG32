@@ -27,6 +27,9 @@ void prg32_gfx_unlock(void) {}
 /* prg32_port.c */
 static uint32_t g_now_ms;
 uint32_t prg32_ticks_ms(void) { return g_now_ms; }
+/* No data cache on the host, as on ESP32-C6 and QEMU. */
+void prg32_port_dma_sync_for_device(const void *buffer, size_t size) { (void)buffer; (void)size; }
+void prg32_port_dma_sync_for_cpu(void *buffer, size_t size) { (void)buffer; (void)size; }
 
 /* prg32_led.c (pcb1 shared LED latch): nothing to do on a host. */
 void prg32_shared_rgb_led_off(int gpio) { (void)gpio; }

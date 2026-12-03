@@ -8,17 +8,31 @@ cartridge sees them, and they are not part of the [ABI](abi.md). The
 
 | Function | Purpose | ESP32-C6 and ESP32-C3 QEMU |
 |---|---|---|
-| `prg32_port_exec_sync(code, size)` | Make code just copied into the cartridge execution window visible to instruction fetch. The loader calls it after the copy and before the first entry call. | `fence.i`: the window is internal SRAM with no instruction cache in front of it |
-| `prg32_port_time_us()` | Monotonic microseconds since boot | `esp_timer_get_time()` |
-| `prg32_ticks_ms()` | The cartridge ABI clock (index 0), wrapping 32-bit milliseconds | `esp_timer_get_time() / 1000`; previously defined identically in each display backend |
-| `prg32_port_get_caps(&caps)` | Capability descriptor of the build: target, display backend, execution window base and size, logical framebuffer, slots, CPU cores, audio mode, voices, and rate | Filled from `sdkconfig`; nothing probed at run time |
-| `prg32_port_log_caps()` | Prints the descriptor once, when the cartridge runtime starts | — |
+| Group | Function | Purpose | ESP32-C6 and ESP32-C3 QEMU |
+|---|---|---|---|
+| Executable memory | `prg32_port_exec_check(code, size)` | 1 when every byte of the region can be fetched as instructions | `esp_ptr_executable()` on the first and last byte; the window is in IRAM |
+| | `prg32_port_exec_prepare(code, size)` | Called by the loader before it overwrites the window with a new cartridge, once no task runs the old one | Nothing: internal SRAM is always writable and executable |
+| Cache maintenance | `prg32_port_exec_sync(code, size)` | Make code just copied into the window visible to instruction fetch. The loader calls it after the copy and before the first entry call. | `fence.i`: no instruction cache in front of the window |
+| Clocks | `prg32_port_time_us()` | Monotonic microseconds since boot | `esp_timer_get_time()` |
+| | `prg32_ticks_ms()` | The cartridge ABI clock (index 0), wrapping 32-bit milliseconds | `esp_timer_get_time() / 1000`; previously defined identically in each display backend |
+| Synchronization | `prg32_port_lock_t`, `PRG32_PORT_LOCK_INITIALIZER`, `prg32_port_lock()`, `prg32_port_unlock()` | A short critical section, safe between tasks and between CPU cores; used by the remote keys (`prg32_controller.c`), the cartridge takeover count (`prg32_cart.c`), and the metrics queue (`prg32_metrics.c`) | `portENTER_CRITICAL`/`portEXIT_CRITICAL` on a `portMUX_TYPE`, inline in `prg32_port.h` |
+| DMA | `prg32_port_dma_alloc(size)`, `prg32_port_dma_free()` | Zeroed DMA-capable memory | `heap_caps_calloc(..., MALLOC_CAP_DMA \| MALLOC_CAP_INTERNAL)` |
+| | `prg32_port_dma_sync_for_device(buf, size)`, `prg32_port_dma_sync_for_cpu(buf, size)` | Before a DMA engine reads a buffer the CPU wrote, and before the CPU reads one a DMA engine wrote; the ILI9341 driver calls them around its SPI transfers | Nothing: internal SRAM has no data cache |
+| Capabilities | `prg32_port_get_caps(&caps)` | Capability descriptor of the build: target, display backend, execution window base, size, and whether it is executable, logical framebuffer, slots, CPU cores, audio mode, voices, and rate | Filled from `sdkconfig` and `prg32_port_exec_check()` |
+| | `prg32_port_log_caps()` | Prints the descriptor once, when the cartridge runtime starts | — |
 
-The boot console shows the descriptor, for example on QEMU:
+The boot console shows the descriptor, for example on an ESP32-C6 `pcb1`
+board:
 
 ```text
-I (1124) prg32_port: target=esp32c3 cores=1 display=qemu-rgb game=320x200 exec=0x40381a80+131072 slots=8 audio=mono voices=8 rate=22050
+I (3147) prg32_port: target=esp32c6 cores=1 display=ili9341 game=320x200 exec=0x408023a0+131072 slots=8 audio=mono voices=8 rate=22050
 ```
+
+A window that fails `prg32_port_exec_check()` adds ` NOT-EXECUTABLE` after
+its size. FreeRTOS tasks, queues, and mutexes are the operating system of
+every firmware target (ESP32-C6, ESP32-C3 QEMU, and the planned ESP32-P4), so
+firmware code keeps using them directly; the lock above exists because a
+critical section must also hold off the second core of the ESP32-P4.
 
 ## One Framebuffer
 
@@ -84,8 +98,10 @@ keys stay with their callers. The
 ## Storage (`prg32_storage`)
 
 `components/prg32/prg32_storage.h` and `prg32_storage.c` hold the cartridge
-slots and the settings store, so the cartridge runtime (`prg32_cart.c`) no
-longer names `esp_partition` or NVS. This is the storage HAL that the Phase F
+slots and the save region; `prg32_settings.h` and `prg32_settings.c` hold the
+settings store (`prg32_storage.h` includes `prg32_settings.h`). No firmware
+file outside `prg32_storage.c` and `prg32_settings.c` names `esp_partition` or
+NVS. This is the storage HAL that the Phase F
 save ABI and the host sandboxes of PRG32-QT and PRG32-iOS will build on. The
 calls take the slot number; every int-returning call returns 0 or the
 target's error code, which `prg32_storage_err_name()` turns into text.
@@ -98,14 +114,35 @@ target's error code, which `prg32_storage_err_name()` turns into text.
 | `prg32_storage_slot_map`, `prg32_storage_unmap` | Read-only view of a slot; the loaded cartridge keeps its view open for its AUDIO block ([memory](../hardware/memory.md)) | `esp_partition_mmap`, `_munmap` |
 | `prg32_storage_saves_size`, `_erase_unit`, `_read`, `_erase`, `_write` | The region of the [cartridge saves](save_abi.md), same NOR rules; size 0 when there is none | Partition `saves` (subtype `0x50`), 512 KiB |
 | `prg32_settings_init` | Make the store usable; a full or newer-format store is erased and started again | `nvs_flash_init`, `nvs_flash_erase` |
-| `prg32_settings_open`, `_get_u8`, `_set_u8`, `_erase_key`, `_commit`, `_close` | Small named values in namespaces; erasing a missing key succeeds | NVS |
+| `prg32_settings_init_store(name)` | The same for a separate named store | `nvs_flash_init_partition`; the `scores` partition |
+| `prg32_settings_open`, `prg32_settings_open_in(store, ...)` | Open a namespace of the default store or of a named one | `nvs_open`, `nvs_open_from_partition` |
+| `_get_u8`, `_set_u8`, `_get_u16`, `_set_u16`, `_get_str`, `_set_str`, `_get_blob`, `_set_blob`, `_erase_key`, `_commit`, `_close` | Small named values; erasing a missing key succeeds | NVS |
+
+The settings store keeps every namespace, key, and value type the firmware
+always used, so settings written by older firmware read back unchanged:
+
+| Namespace (store) | Keys | Owner |
+|---|---|---|
+| `prg32` | `volume_pct`, `audio_mode` (u8) | Setup audio settings (`prg32_system.c`) |
+| `prg32` | `joy_cx`, `joy_cy`, `joy_xmin`, `joy_xmax`, `joy_ymin`, `joy_ymax` (u16) | Analog stick calibration (`prg32_joystick_analog.c`) |
+| `prg32` | `mp_url` (text), `mp_local` (u8) | Multiplayer server settings (`prg32_multiplayer.c`) |
+| `prg32` | `store_url` (text) | Cartridge Store client (`prg32_store.c`) |
+| `prg32band` | `top`, `bottom` (u8) | Status band choice (`prg32_bands.c`) |
+| `prg32cart` | `default` (u8) | Cartridge runtime (`prg32_cart.c`) |
+| `prg32wifi` | `mode`, `channel` (u8), `ssid`, `password`, `ap_ssid`, `ap_password` (text), `bssid`, `known` (bytes) | Wi-Fi (`prg32_wifi.c`) |
+| `prg32id` | `install` (text) | Multiplayer identity of a QEMU installation (`prg32_multiplayer.c`) |
+| `prg32score` (`scores`) | `scores` (bytes) | Score table (`prg32_http_scores.c`) |
 
 The layer adds no behaviour: the [golden cartridge storage trace](golden_vectors.md)
 recorded every flash and NVS call of the runtime before the move and is
-byte-identical after it. It also adds no atomic commit or recovery, which
-Phase F still needs. Only the cartridge runtime uses it so far. The bands,
-scores, analog stick calibration, multiplayer, Store, system, and Wi-Fi code
-still call NVS directly, and move when they are next changed.
+byte-identical after it, and so are the analog stick calibration traces of
+the [golden controller traces](golden_vectors.md). The cartridge saves add
+their own atomic commit on top of the save region ([save ABI](save_abi.md));
+settings are only as durable as NVS commits. Since Phase A increment 6
+(2026-12-03) the bands, scores, analog stick calibration, multiplayer, Store,
+system, and Wi-Fi code use the settings store too; on an ESP32-C6 `pcb1` board
+the Wi-Fi network stored by release v1.8.1 was read back and joined by the new
+firmware ([evidence](../../evidence/phase-a-inc6-2026-12-03/checks.txt)).
 
 Rules:
 
@@ -113,8 +150,11 @@ Rules:
   where it is. Legacy absolute-import cartridges depend on its address
   (`0x408023a0` on the ESP32-C6 `breadboard1` build); see
   [ABI compatibility](../agents/cartridge_abi_compatibility.md).
-- Add a primitive only when common code needs it. Synchronization and DMA
-  primitives arrive with the first code that uses them (ESP32-P4 bring-up).
+- Add a primitive only when common code needs it. Every primitive the
+  [unified platform plan](../roadmap/unified_platform_plan.md) asks of Phase A
+  (executable memory, cache maintenance, synchronization, clocks, DMA) is in
+  place, with the ESP32-C6 and QEMU implementations above; the ESP32-P4 fills
+  in the ones that do nothing here.
 - New input sources map to the existing button bits and axes through these
   rules; they add no input ABI.
 - Golden vectors and the ABI freeze ([golden vectors](golden_vectors.md)) must

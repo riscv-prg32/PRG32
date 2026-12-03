@@ -337,6 +337,9 @@ void prg32_port_exec_sync(void *code, size_t size) {
         (uintptr_t)code == prg32_cart_load_addr() ? "exec" : "?", size);
 }
 void prg32_port_log_caps(void) { out("  port log_caps"); }
+/* Not traced: the vectors were recorded before the loader called it
+ * (Phase A increment 6), and on ESP32-C6 and QEMU it does nothing. */
+void prg32_port_exec_prepare(void *code, size_t size) { (void)code; (void)size; }
 
 /* ---- Cartridge images ---- */
 

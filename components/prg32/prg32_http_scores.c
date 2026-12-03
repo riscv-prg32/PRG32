@@ -9,8 +9,7 @@
 #include "esp_http_client.h"
 #include "esp_http_server.h"
 #endif
-#include "nvs.h"
-#include "nvs_flash.h"
+#include "prg32_settings.h"
 
 #if __has_include("esp_err.h")
 #include "esp_err.h"
@@ -103,12 +102,7 @@ static esp_err_t scores_nvs_init(void) {
     if (!scores_persistence_available) {
         return ESP_FAIL;
     }
-    esp_err_t err = nvs_flash_init_partition(SCORE_NVS_PARTITION);
-    if (err == ESP_ERR_NVS_NO_FREE_PAGES ||
-        err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        ESP_ERROR_CHECK(nvs_flash_erase_partition(SCORE_NVS_PARTITION));
-        err = nvs_flash_init_partition(SCORE_NVS_PARTITION);
-    }
+    esp_err_t err = prg32_settings_init_store(SCORE_NVS_PARTITION);
     if (err != ESP_OK) {
         scores_persistence_available = 0;
     } else {
@@ -126,17 +120,17 @@ static void scores_load_once(void) {
         return;
     }
 
-    nvs_handle_t nvs;
-    if (nvs_open_from_partition(SCORE_NVS_PARTITION,
-                                SCORE_NVS_NAMESPACE,
-                                NVS_READONLY,
-                                &nvs) != ESP_OK) {
+    prg32_settings_t nvs;
+    if (prg32_settings_open_in(SCORE_NVS_PARTITION,
+                               SCORE_NVS_NAMESPACE,
+                               false,
+                               &nvs) != ESP_OK) {
         return;
     }
     score_store_t store;
     size_t size = sizeof(store);
-    esp_err_t err = nvs_get_blob(nvs, "scores", &store, &size);
-    nvs_close(nvs);
+    esp_err_t err = prg32_settings_get_blob(nvs, "scores", &store, &size);
+    prg32_settings_close(nvs);
     if (err != ESP_OK ||
         size != sizeof(store) ||
         store.magic != SCORE_NVS_MAGIC ||
@@ -163,17 +157,17 @@ static void scores_save(void) {
     copy_cstr(store.current_player, sizeof(store.current_player), current_player);
     memcpy(store.entries, scores, sizeof(scores));
 
-    nvs_handle_t nvs;
-    if (nvs_open_from_partition(SCORE_NVS_PARTITION,
-                                SCORE_NVS_NAMESPACE,
-                                NVS_READWRITE,
-                                &nvs) != ESP_OK) {
+    prg32_settings_t nvs;
+    if (prg32_settings_open_in(SCORE_NVS_PARTITION,
+                               SCORE_NVS_NAMESPACE,
+                               true,
+                               &nvs) != ESP_OK) {
         return;
     }
-    if (nvs_set_blob(nvs, "scores", &store, sizeof(store)) == ESP_OK) {
-        nvs_commit(nvs);
+    if (prg32_settings_set_blob(nvs, "scores", &store, sizeof(store)) == ESP_OK) {
+        prg32_settings_commit(nvs);
     }
-    nvs_close(nvs);
+    prg32_settings_close(nvs);
 }
 
 int prg32_score_player_get(char *out_player, size_t max_len) {

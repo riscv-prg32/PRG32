@@ -53,7 +53,7 @@
     (PRG32_MULTIPLAYER_DISCOVERY_PORT != 0 || PRG32_MULTIPLAYER_MDNS_DISCOVERY != 0)
 
 #include "esp_err.h"
-#include "nvs.h"
+#include "prg32_settings.h"
 #if PRG32_MULTIPLAYER_MDNS_DISCOVERY
 #include "mdns.h"
 #endif
@@ -143,13 +143,13 @@ int prg32_multiplayer_server_url_get(char *out_url, size_t max_len) {
         return -1;
     }
     out_url[0] = '\0';
-    nvs_handle_t handle;
-    if (nvs_open(PRG32_MP_SETTINGS_NAMESPACE, NVS_READONLY, &handle) != ESP_OK) {
+    prg32_settings_t handle;
+    if (prg32_settings_open(PRG32_MP_SETTINGS_NAMESPACE, false, &handle) != ESP_OK) {
         return -1;
     }
     size_t required = max_len;
-    esp_err_t err = nvs_get_str(handle, PRG32_MP_SETTINGS_URL_KEY, out_url, &required);
-    nvs_close(handle);
+    esp_err_t err = prg32_settings_get_str(handle, PRG32_MP_SETTINGS_URL_KEY, out_url, &required);
+    prg32_settings_close(handle);
     if (err != ESP_OK || !prg32_mp_valid_server_url(out_url)) {
         out_url[0] = '\0';
         return -1;
@@ -161,25 +161,25 @@ int prg32_multiplayer_server_url_set(const char *url) {
     if (!prg32_mp_valid_server_url(url)) {
         return -1;
     }
-    nvs_handle_t handle;
-    if (nvs_open(PRG32_MP_SETTINGS_NAMESPACE, NVS_READWRITE, &handle) != ESP_OK) {
+    prg32_settings_t handle;
+    if (prg32_settings_open(PRG32_MP_SETTINGS_NAMESPACE, true, &handle) != ESP_OK) {
         return -1;
     }
-    esp_err_t err = nvs_set_str(handle, PRG32_MP_SETTINGS_URL_KEY, url);
+    esp_err_t err = prg32_settings_set_str(handle, PRG32_MP_SETTINGS_URL_KEY, url);
     if (err == ESP_OK) {
-        err = nvs_commit(handle);
+        err = prg32_settings_commit(handle);
     }
-    nvs_close(handle);
+    prg32_settings_close(handle);
     forget_server_url();
     return err == ESP_OK ? 0 : -1;
 }
 
 void prg32_multiplayer_server_url_clear(void) {
-    nvs_handle_t handle;
-    if (nvs_open(PRG32_MP_SETTINGS_NAMESPACE, NVS_READWRITE, &handle) == ESP_OK) {
-        nvs_erase_key(handle, PRG32_MP_SETTINGS_URL_KEY);
-        nvs_commit(handle);
-        nvs_close(handle);
+    prg32_settings_t handle;
+    if (prg32_settings_open(PRG32_MP_SETTINGS_NAMESPACE, true, &handle) == ESP_OK) {
+        prg32_settings_erase_key(handle, PRG32_MP_SETTINGS_URL_KEY);
+        prg32_settings_commit(handle);
+        prg32_settings_close(handle);
     }
     forget_server_url();
 }
@@ -191,12 +191,12 @@ static int8_t g_local_server_enabled = -1;
 bool prg32_multiplayer_local_server_enabled(void) {
     if (g_local_server_enabled < 0) {
         uint8_t value = 1;
-        nvs_handle_t handle;
-        if (nvs_open(PRG32_MP_SETTINGS_NAMESPACE, NVS_READONLY, &handle) == ESP_OK) {
-            if (nvs_get_u8(handle, PRG32_MP_SETTINGS_LOCAL_KEY, &value) != ESP_OK) {
+        prg32_settings_t handle;
+        if (prg32_settings_open(PRG32_MP_SETTINGS_NAMESPACE, false, &handle) == ESP_OK) {
+            if (prg32_settings_get_u8(handle, PRG32_MP_SETTINGS_LOCAL_KEY, &value) != ESP_OK) {
                 value = 1;
             }
-            nvs_close(handle);
+            prg32_settings_close(handle);
         }
         g_local_server_enabled = value ? 1 : 0;
     }
@@ -204,20 +204,17 @@ bool prg32_multiplayer_local_server_enabled(void) {
 }
 
 int prg32_multiplayer_set_local_server_enabled(bool enabled) {
-    nvs_handle_t handle;
-    if (nvs_open(PRG32_MP_SETTINGS_NAMESPACE, NVS_READWRITE, &handle) != ESP_OK) {
+    prg32_settings_t handle;
+    if (prg32_settings_open(PRG32_MP_SETTINGS_NAMESPACE, true, &handle) != ESP_OK) {
         return -1;
     }
     /* On is the default, so it is stored as no key at all. */
-    esp_err_t err = enabled ? nvs_erase_key(handle, PRG32_MP_SETTINGS_LOCAL_KEY)
-                            : nvs_set_u8(handle, PRG32_MP_SETTINGS_LOCAL_KEY, 0);
-    if (err == ESP_ERR_NVS_NOT_FOUND) {
-        err = ESP_OK;
-    }
+    esp_err_t err = enabled ? prg32_settings_erase_key(handle, PRG32_MP_SETTINGS_LOCAL_KEY)
+                            : prg32_settings_set_u8(handle, PRG32_MP_SETTINGS_LOCAL_KEY, 0);
     if (err == ESP_OK) {
-        err = nvs_commit(handle);
+        err = prg32_settings_commit(handle);
     }
-    nvs_close(handle);
+    prg32_settings_close(handle);
     if (err != ESP_OK) {
         return -1;
     }
@@ -485,7 +482,6 @@ int prg32_multiplayer_get_peer(int index, prg32_player_state_t *out) {
 #include "esp_eth.h"
 #include "esp_event.h"
 #include "esp_netif.h"
-#include "nvs.h"
 #include "soc/soc.h"
 #else
 #include "esp_mac.h"
@@ -588,13 +584,13 @@ static void unlock_mp(void) {
 #define PRG32_MP_UUID_TEXT_LEN 36
 
 static void load_local_device_id(void) {
-    nvs_handle_t nvs;
-    if (nvs_open(PRG32_MP_IDENTITY_NAMESPACE, NVS_READWRITE, &nvs) == ESP_OK) {
+    prg32_settings_t nvs;
+    if (prg32_settings_open(PRG32_MP_IDENTITY_NAMESPACE, true, &nvs) == ESP_OK) {
         size_t size = sizeof(g_local_device_id);
-        if (nvs_get_str(nvs, PRG32_MP_IDENTITY_KEY, g_local_device_id, &size) ==
+        if (prg32_settings_get_str(nvs, PRG32_MP_IDENTITY_KEY, g_local_device_id, &size) ==
                 ESP_OK &&
             strlen(g_local_device_id) == PRG32_MP_UUID_TEXT_LEN) {
-            nvs_close(nvs);
+            prg32_settings_close(nvs);
             return;
         }
     } else {
@@ -613,11 +609,11 @@ static void load_local_device_id(void) {
              uuid[7], uuid[8], uuid[9], uuid[10], uuid[11], uuid[12], uuid[13],
              uuid[14], uuid[15]);
     if (nvs) {
-        if (nvs_set_str(nvs, PRG32_MP_IDENTITY_KEY, g_local_device_id) != ESP_OK ||
-            nvs_commit(nvs) != ESP_OK) {
+        if (prg32_settings_set_str(nvs, PRG32_MP_IDENTITY_KEY, g_local_device_id) != ESP_OK ||
+            prg32_settings_commit(nvs) != ESP_OK) {
             ESP_LOGW(TAG, "could not save the installation identity");
         }
-        nvs_close(nvs);
+        prg32_settings_close(nvs);
     }
 }
 

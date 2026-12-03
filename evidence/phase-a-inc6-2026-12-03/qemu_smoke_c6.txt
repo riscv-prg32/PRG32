@@ -1,0 +1,37 @@
+^D[OK] idf.py found
+[OK] riscv32-esp-elf-gcc found
+[OK] partitions file found: /Users/raffaelemontella/devel/riscv-prg32/PRG32/profiles/partitions_prg32.csv
+[OK] partition cart0 parsed (offset=0x210000, size=131072)
+[OK] doctor
+Running cmake in directory /Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6
+Executing "cmake -G Ninja -DPYTHON_DEPS_CHECKED=1 -DPYTHON=/Users/raffaelemontella/.espressif/python_env/idf5.4_py3.12_env/bin/python -DESP_PLATFORM=1 -DSDKCONFIG=build-qemu-esp32c6/sdkconfig -DSDKCONFIG_DEFAULTS=profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32c6;profiles/sdkconfig.defaults.qemu;profiles/sdkconfig.defaults.local -DIDF_TARGET=esp32c6 -DCCACHE_ENABLE=1 /Users/raffaelemontella/devel/riscv-prg32/PRG32"...
+-- Project sdkconfig file /Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6/sdkconfig
+-- Adding linker script /Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6/esp-idf/esp_system/ld/memory.ld
+-- Adding linker script /Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6/esp-idf/esp_system/ld/sections.ld.in
+-- Build files have been written to: /Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6
+Running ninja in directory /Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6
+[1/1101] Generating project_elf_src_esp32c6.c[K[2/1101] Generating /Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6/esp-idf/esp_system/ld/memory.ld linker script...[K[3/1101] Generating /Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6/esp-idf/esp_system/ld/sections.ld.in linker script...[K[4/1101] Generating ../../partition_table/partition-table.bin[K
+-- Project sdkconfig file /Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6/sdkconfig
+-- Build files have been written to: /Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6/bootloader
+Generated /Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6/bootloader/bootloader.bin
+[114/114] cd /Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6/bootloader/esp-idf/esptool_py && /Users/raffaelemontella/.espressif/python_env/idf5.4_py3.12_env/bin/python /Users/raffaelemontella/esp-idf/components/partition_table/check_sizes.py --offset 0x8000 bootloader 0x0 /Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6/bootloader/bootloader.bin[K
+Generated /Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6/PRG32.bin
+[1101/1101] cd /Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6/esp-idf/esptool_py && /Users/raffaelemontella/.espressif/python_env/idf5.4_py3.12_env/bin/python /Users/raffaelemontella/esp-idf/components/partition_table/check_sizes.py --offset 0x8000 partition --type app /Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6/partition_table/partition-table.bin /Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6/PRG32.bin[K
+ python -m esptool --chip esp32c6 -b 460800 --before default_reset --after hard_reset write_flash --flash_mode dio --flash_size 4MB --flash_freq 80m 0x0 build-qemu-esp32c6/bootloader/bootloader.bin 0x8000 build-qemu-esp32c6/partition_table/partition-table.bin 0x10000 build-qemu-esp32c6/PRG32.bin
+or from the "/Users/raffaelemontella/devel/riscv-prg32/PRG32/build-qemu-esp32c6" directory
+[OK] Created build-qemu-esp32c6 directory.
+[OK] Firmware build ready
+[OK] Created build-qemu-esp32c6/qemu_flash.bin.
+[OK] build-firmware
+[OK] firmware-artifact
+[INFO] Building cartridge: build-qemu-esp32c6/pong (Prefix: pong_graphics)
+[OK] built build-qemu-esp32c6/pong.prg32 name=pong load=0x40800000
+[OK] build-demo-cartridge
+[OK] cartridge-artifact
+[INFO] Cartridge RAM limit: 131072 bytes (build-qemu-esp32c6/sdkconfig)
+[OK] 'build-qemu-esp32c6/pong.prg32' successfully staged into build-qemu-esp32c6/qemu_flash.bin at cart0
+[OK] stage-cartridge-qemu
+[OK] qemu-hello (target esp32c6, firmware v1.8.1-12-g6becc15-dirty)
+[OK] qemu-upload-run (pong in cart0)
+[OK] qemu-frames-advance
+[OK] smoke-test-complete

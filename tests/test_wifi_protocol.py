@@ -132,7 +132,7 @@ class WifiFirmwareSourceTests(unittest.TestCase):
 
     def test_keeps_the_last_four_networks(self) -> None:
         self.assertIn("#define PRG32_WIFI_KNOWN_MAX 4", self.header)
-        self.assertIn('nvs_set_blob(nvs, "known"', self.wifi)
+        self.assertIn('prg32_settings_set_blob(nvs, "known"', self.wifi)
 
     def test_forgetting_also_clears_the_driver_copy(self) -> None:
         forget = self.wifi.split("int prg32_wifi_forget_network(const char *ssid) {", 1)[1].split("\n}\n", 1)[0]

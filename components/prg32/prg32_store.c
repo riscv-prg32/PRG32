@@ -2,8 +2,7 @@
 #include "prg32_config.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
-#include "nvs.h"
-#include "nvs_flash.h"
+#include "prg32_settings.h"
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
@@ -49,14 +48,14 @@ int prg32_store_url_get(char *out_url, size_t max_len) {
         return -1;
     }
     out_url[0] = '\0';
-    nvs_handle_t handle;
-    esp_err_t err = nvs_open(STORE_NAMESPACE, NVS_READONLY, &handle);
+    prg32_settings_t handle;
+    esp_err_t err = prg32_settings_open(STORE_NAMESPACE, false, &handle);
     if (err != ESP_OK) {
         return -1;
     }
     size_t required = max_len;
-    err = nvs_get_str(handle, STORE_URL_KEY, out_url, &required);
-    nvs_close(handle);
+    err = prg32_settings_get_str(handle, STORE_URL_KEY, out_url, &required);
+    prg32_settings_close(handle);
     return err == ESP_OK && out_url[0] ? 0 : -1;
 }
 
@@ -64,26 +63,26 @@ int prg32_store_url_set(const char *url) {
     if (!url || !url[0] || strnlen(url, PRG32_STORE_URL_MAX_LEN) >= PRG32_STORE_URL_MAX_LEN) {
         return -1;
     }
-    nvs_handle_t handle;
-    esp_err_t err = nvs_open(STORE_NAMESPACE, NVS_READWRITE, &handle);
+    prg32_settings_t handle;
+    esp_err_t err = prg32_settings_open(STORE_NAMESPACE, true, &handle);
     if (err != ESP_OK) {
         return -1;
     }
-    err = nvs_set_str(handle, STORE_URL_KEY, url);
+    err = prg32_settings_set_str(handle, STORE_URL_KEY, url);
     if (err == ESP_OK) {
-        err = nvs_commit(handle);
+        err = prg32_settings_commit(handle);
     }
-    nvs_close(handle);
+    prg32_settings_close(handle);
     clear_cache();
     return err == ESP_OK ? 0 : -1;
 }
 
 void prg32_store_url_clear(void) {
-    nvs_handle_t handle;
-    if (nvs_open(STORE_NAMESPACE, NVS_READWRITE, &handle) == ESP_OK) {
-        nvs_erase_key(handle, STORE_URL_KEY);
-        nvs_commit(handle);
-        nvs_close(handle);
+    prg32_settings_t handle;
+    if (prg32_settings_open(STORE_NAMESPACE, true, &handle) == ESP_OK) {
+        prg32_settings_erase_key(handle, STORE_URL_KEY);
+        prg32_settings_commit(handle);
+        prg32_settings_close(handle);
     }
     clear_cache();
 }

@@ -63,7 +63,7 @@ DISPLAY_BACKENDS = {
 }
 
 # The firmware sources harness_cart.c drives.
-CART_SOURCES = ("prg32_cart.c", "prg32_storage.c")
+CART_SOURCES = ("prg32_cart.c", "prg32_storage.c", "prg32_settings.c")
 # harness_save.c includes prg32_save.c itself; it links the storage primitives.
 SAVE_SOURCES = ("prg32_storage.c",)
 
@@ -247,6 +247,7 @@ def run_harnesses(work: Path) -> dict[str, Path]:
     cart = build(cc, work / "harness_cart", [
         HERE / "harness_cart.c",
         *[PRG32 / source for source in CART_SOURCES],
+        stubs / "nvs_host_unused.c",
     ], [stubs, PRG32 / "include", PRG32, AUDIO / "include"],
         ("section(name)=aligned(16)",))
 
@@ -283,6 +284,8 @@ def run_harnesses(work: Path) -> dict[str, Path]:
             PRG32 / "prg32_joystick_analog.c",
             PRG32 / "prg32_joystick_digital.c",
             PRG32 / "prg32_diag.c",
+            PRG32 / "prg32_settings.c",
+            stubs / "nvs_host_unused.c",
         ], [config_dir, ROOT / "main", stubs, PRG32 / "include", AUDIO / "include"],
             ("PRG32_HOST_GPIO_HOOK=1",), ("-Wno-format",))))
 

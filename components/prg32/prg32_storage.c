@@ -2,13 +2,11 @@
  *
  * Cartridge slots are the data partitions cart0..cart7 of
  * profiles/partitions_prg32.csv (subtypes 0x40..0x47), the save region is
- * partition "saves" (subtype 0x50); settings are NVS. */
+ * partition "saves" (subtype 0x50). The settings store is in prg32_settings.c. */
 #include "prg32_storage.h"
 #include "prg32.h"
 #include "esp_err.h"
 #include "esp_partition.h"
-#include "nvs.h"
-#include "nvs_flash.h"
 
 static const char *const g_partition_labels[PRG32_CART_SLOT_COUNT] = {
     "cart0", "cart1", "cart2", "cart3", "cart4", "cart5", "cart6", "cart7",
@@ -128,44 +126,4 @@ int prg32_storage_saves_write(size_t offset, const void *src, size_t len) {
 
 const char *prg32_storage_err_name(int err) {
     return esp_err_to_name((esp_err_t)err);
-}
-
-int prg32_settings_init(void) {
-    esp_err_t err = nvs_flash_init();
-    if (err == ESP_ERR_NVS_NO_FREE_PAGES ||
-        err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        ESP_ERROR_CHECK(nvs_flash_erase());
-        err = nvs_flash_init();
-    }
-    return err;
-}
-
-int prg32_settings_open(const char *name_space, bool writable, prg32_settings_t *settings) {
-    nvs_handle_t handle;
-    esp_err_t err = nvs_open(name_space, writable ? NVS_READWRITE : NVS_READONLY, &handle);
-    if (err == ESP_OK) {
-        *settings = (prg32_settings_t)handle;
-    }
-    return err;
-}
-
-int prg32_settings_get_u8(prg32_settings_t settings, const char *key, uint8_t *value) {
-    return nvs_get_u8((nvs_handle_t)settings, key, value);
-}
-
-int prg32_settings_set_u8(prg32_settings_t settings, const char *key, uint8_t value) {
-    return nvs_set_u8((nvs_handle_t)settings, key, value);
-}
-
-int prg32_settings_erase_key(prg32_settings_t settings, const char *key) {
-    esp_err_t err = nvs_erase_key((nvs_handle_t)settings, key);
-    return err == ESP_ERR_NVS_NOT_FOUND ? ESP_OK : err;
-}
-
-int prg32_settings_commit(prg32_settings_t settings) {
-    return nvs_commit((nvs_handle_t)settings);
-}
-
-void prg32_settings_close(prg32_settings_t settings) {
-    nvs_close((nvs_handle_t)settings);
 }

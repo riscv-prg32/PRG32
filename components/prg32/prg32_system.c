@@ -58,8 +58,7 @@ prg32_system_get_boot_checkpoints(prg32_boot_checkpoint_t **out_checkpoints) {
   } while (0)
 #endif
 
-#include "nvs.h"
-#include "nvs_flash.h"
+#include "prg32_settings.h"
 
 #ifndef PRG32_BOOT_SETUP_MODE
 #define PRG32_BOOT_SETUP_MODE 1
@@ -646,13 +645,13 @@ static void draw_volume_bar(int x, int y, uint8_t volume) {
  * PRG32_AUDIO_DEFAULT_VOLUME_PCT and PRG32_AUDIO_DEFAULT_MODE.
  */
 static void prg32_audio_load_global_settings(void) {
-  nvs_handle_t nvs;
+  prg32_settings_t nvs;
   uint8_t vol_pct = PRG32_AUDIO_DEFAULT_VOLUME_PCT;
   uint8_t audio_mode = PRG32_SYS_AUDIO_DEFAULT_MODE;
-  if (nvs_open("prg32", NVS_READONLY, &nvs) == ESP_OK) {
-    nvs_get_u8(nvs, "volume_pct", &vol_pct);
-    nvs_get_u8(nvs, "audio_mode", &audio_mode);
-    nvs_close(nvs);
+  if (prg32_settings_open("prg32", false, &nvs) == ESP_OK) {
+    prg32_settings_get_u8(nvs, "volume_pct", &vol_pct);
+    prg32_settings_get_u8(nvs, "audio_mode", &audio_mode);
+    prg32_settings_close(nvs);
   }
   if (vol_pct > 100)
     vol_pct = 100;
@@ -670,12 +669,12 @@ static void prg32_audio_load_global_settings(void) {
  * Saves the UI volume and mode back to the "prg32" NVS namespace.
  */
 static void prg32_audio_save_global_settings(void) {
-  nvs_handle_t nvs;
-  if (nvs_open("prg32", NVS_READWRITE, &nvs) == ESP_OK) {
-    nvs_set_u8(nvs, "volume_pct", g_setup_audio_volume);
-    nvs_set_u8(nvs, "audio_mode", g_setup_audio_mode);
-    nvs_commit(nvs);
-    nvs_close(nvs);
+  prg32_settings_t nvs;
+  if (prg32_settings_open("prg32", true, &nvs) == ESP_OK) {
+    prg32_settings_set_u8(nvs, "volume_pct", g_setup_audio_volume);
+    prg32_settings_set_u8(nvs, "audio_mode", g_setup_audio_mode);
+    prg32_settings_commit(nvs);
+    prg32_settings_close(nvs);
   }
 }
 
@@ -1304,12 +1303,7 @@ void prg32_init(void) {
   prg32_buzzer_init();
   PRG32_MEM_CHECKPOINT("prg32_audio_pwm");
 
-  esp_err_t nvs_err = nvs_flash_init();
-  if (nvs_err == ESP_ERR_NVS_NO_FREE_PAGES ||
-      nvs_err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-    nvs_flash_erase();
-    nvs_flash_init();
-  }
+  prg32_settings_init();
   PRG32_MEM_CHECKPOINT("nvs");
   prg32_memory_log_stats();
 

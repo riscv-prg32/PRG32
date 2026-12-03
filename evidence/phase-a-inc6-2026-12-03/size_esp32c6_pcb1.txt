@@ -1,0 +1,23 @@
+# before: build-esp32c6 as left by Phase F inc. 2 (6becc15, pcb1); after: incremental pcb1 build of this change
+## before
+Total sizes:
+Used stat D/IRAM:  321262 bytes ( 130850 remain, 71.1% used)
+      .data size:   16617 bytes
+      .bss  size:  108296 bytes
+      .text size:  196346 bytes
+           other:       3 bytes
+Used Flash size : 1430664 bytes
+           .text: 1038632 bytes
+         .rodata:  391776 bytes
+Total image size: 1643627 bytes (.bin may be padded larger)
+## after
+Total sizes:
+Used stat D/IRAM:  321262 bytes ( 130850 remain, 71.1% used)
+      .data size:   16617 bytes
+      .bss  size:  108296 bytes
+      .text size:  196346 bytes
+           other:       3 bytes
+Used Flash size : 1430706 bytes
+           .text: 1038746 bytes
+         .rodata:  391704 bytes
+Total image size: 1643669 bytes (.bin may be padded larger)

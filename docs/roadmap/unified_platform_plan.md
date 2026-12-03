@@ -1,9 +1,8 @@
 # PRG32 Unified Platform Evolution: Implementation Plan
 
 **Status:** normative proposed requirements, adopted as the governing roadmap on
-2026-12-02. Implementation has not started; see
-[roadmap status](README.md) for what is done, what is blocked, and the baseline
-findings. Agents follow the working rules in
+2026-12-02. See [roadmap status](README.md) for what is done, what is blocked,
+and the baseline findings. Agents follow the working rules in
 [unified platform rules](../agents/unified_platform.md).
 
 This page is the specification. It does not describe features that exist

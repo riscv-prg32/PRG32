@@ -26,7 +26,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | Phase | Scope | Status |
 |---|---|---|
 | Baseline freeze | Inventory, builds, tests, hashes | Done: [`baseline.json`](../../evidence/baseline.json) |
-| A | Regression harness, HAL extraction | In progress: [increments 1 to 5](#phase-a-progress) done |
+| A | Regression harness, HAL extraction | Done for ESP32-C6 and QEMU: [increments 1 to 6](#phase-a-progress); [exit record](#phase-a-exit) |
 | B | ESP32-P4 bring-up | Blocked: board revision and hardware not verified |
 | C | Graphics backends, scaling, PPA/DMA | Not started (P4 parts blocked) |
 | D | Portable audio engine, codec, MOD | Not started (codec blocked) |
@@ -217,9 +217,74 @@ setup, system, Wi-Fi) are clipped to the 320x200 viewport on every target
 now, as they already were on the boards. Taking them back to the full panel
 needs a framebuffer mode for firmware screens, not a cartridge change.
 
-**Next increments:** moving the remaining NVS users onto the settings store
-when they are next changed; the Phase F save ABI on top of the storage HAL;
-and the Phase D logical audio clock (finding 2).
+**Increment 6 (2026-12-03)**, evidence in
+[`evidence/phase-a-inc6-2026-12-03/`](../../evidence/phase-a-inc6-2026-12-03/checks.txt):
+
+- [Settings store](../software/platform_port.md#storage-prg32_storage):
+  `prg32_settings.c`/`.h` now hold every NVS call of the firmware (u8, u16,
+  text, and byte values; the `scores` store). The bands, scores, analog stick
+  calibration, multiplayer, Store, system, and Wi-Fi code moved onto it call
+  for call, keeping every namespace, key, and type. The controller and
+  cartridge golden vectors (35) are unchanged. On an ESP32-C6 `pcb1` board,
+  firmware with the change read back the Wi-Fi network that release v1.8.1
+  had stored and joined it.
+- [Platform primitives](../software/platform_port.md) for the rest of the
+  plan's list: executable memory (`prg32_port_exec_check`, shown in the boot
+  capability line; `prg32_port_exec_prepare` before a load), a cross-core
+  critical section (`prg32_port_lock`, now used by the remote keys, the
+  cartridge takeover count, and the metrics queue), and DMA buffers with
+  their cache sync (called around the ILI9341 SPI transfers). All do nothing
+  new on ESP32-C6 and QEMU.
+- COMP-02: `tests/test_common_isa.py` keeps every SDK `-march`/`-mabi`
+  default on `rv32imc_zicsr_zifencei`/`ilp32`.
+- The `pcb1` build keeps `prg32_cart_exec` at `0x408023a0` and its RAM use;
+  QEMU smoke passes on the ESP32-C3 and ESP32-C6 machines.
+
+**Found while doing it:**
+
+10. Removing the leftover tracing of finding 4 made the QEMU ESP32-C3
+    firmware stop answering the device protocol after booting a flash image
+    that a failed run had left (3 of 3 boots; with the four `printf` lines
+    back, 2 of 2 answer, as does the unchanged firmware). The lines only add
+    delay, so they hide a timing race between the setup screen and the
+    protocol task. They were put back and finding 4 stays open until that
+    race is understood. A later probe narrowed it: the unchanged firmware
+    (6becc15), booted on a fresh image with no host input for 10 s, also
+    freezes in 3 of 10 boots, about 3 s after reset (tick near 3025, CPU
+    idling in `vPortYield`, interrupts enabled, nothing pending). The hang
+    is therefore older than Phase A and does not depend on the host; it
+    shows up as an intermittent `prg32 test` HELLO timeout. A rerun passes.
+11. The `pcb1` profile puts P1 DOWN on GPIO13, the native USB D+ line, so a
+    `pcb1` board has no device protocol, USB console, or esptool connection
+    once the firmware runs (as [pcb1](../hardware/profiles/pcb1.md) warns).
+    Board checks used the UART connector's console. Flashing works over that
+    connector's USB-UART bridge too: esptool's automatic reset puts the board
+    in download mode, with no BOOT or RESET press.
+
+### Phase A Exit
+
+Exit criterion: no unexplained baseline regression, and the original commands
+work. Recorded in
+[`evidence/phase-a-inc6-2026-12-03/checks.txt`](../../evidence/phase-a-inc6-2026-12-03/checks.txt):
+
+| Item of the plan | Where |
+|---|---|
+| Fixtures: ABI offsets and signatures | [ABI freeze](../software/golden_vectors.md#abi-freeze) (increment 1) |
+| Fixtures: framebuffer hashes | Sprite/tile and display vectors (increments 1, 2, 5) |
+| Fixtures: input traces | Controller traces per profile, QEMU key trace (increments 1, 3) |
+| Fixtures: `AUD0` output | Default instrument, PCM, Bach demo and Blackjack tracks (increment 1) |
+| Fixtures: service behaviour | Cartridge storage trace (increment 4), save and save transfer traces (Phase F), device protocol and multiplayer wire unit tests, QEMU smoke |
+| HAL interfaces, C6 and QEMU as defaults | Display drivers under one framebuffer, input rules, storage and settings, audio engine/platform split |
+| Platform primitives | Executable memory, cache maintenance, synchronization, clocks, DMA (`prg32_port`) |
+| Scheduler semantics kept | No task, priority, or timing change |
+| Each extraction tested on the original targets | Golden vectors, QEMU smoke on both machines, `breadboard1`/`pcb1` builds; the board boot of increment 6 |
+| Original commands | `prg32 esp32c6 build`, `prg32 qemu build`, `prg32 test`, the CI cartridge checks |
+
+Explained, not regressions: the QEMU display change of increment 5 (a
+decision, recorded above); the Construction Kit parity test, failing since the
+baseline because the sibling checkout is older. Still open and not part of the
+exit criterion: findings 2 (Phase D), 4 and 10; hardware runs of every
+pin profile; the Qt and iOS hosts (Phase G).
 
 ## Phase F Progress
 

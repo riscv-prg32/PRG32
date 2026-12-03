@@ -1,6 +1,7 @@
 #include "prg32.h"
 #include "prg32_config.h"
 #include "prg32_input_common.h"
+#include "prg32_port.h"
 #include "driver/gpio.h"
 #include "esp_log.h"
 #include "esp_system.h"
@@ -61,7 +62,7 @@ static const struct {
  * polls once per frame, and one frame can take longer than a short press, so
  * a remote key follows the hold rule of prg32_input_hold_read(): it stays
  * down until its time has passed AND the game has had its read. */
-static portMUX_TYPE g_remote_lock = portMUX_INITIALIZER_UNLOCKED;
+static prg32_port_lock_t g_remote_lock = PRG32_PORT_LOCK_INITIALIZER;
 static prg32_input_hold_t g_remote;
 
 static uint32_t read_remote_keys(void) {
@@ -70,9 +71,9 @@ static uint32_t read_remote_keys(void) {
         return 0;
     }
     uint32_t now_ms = prg32_ticks_ms();
-    portENTER_CRITICAL(&g_remote_lock);
+    prg32_port_lock(&g_remote_lock);
     uint32_t state = prg32_input_hold_read(&g_remote, now_ms);
-    portEXIT_CRITICAL(&g_remote_lock);
+    prg32_port_unlock(&g_remote_lock);
     return state;
 }
 
@@ -101,15 +102,15 @@ uint32_t prg32_controller_remote_bit(const char *name) {
 
 void prg32_controller_remote_press(uint32_t mask, uint32_t hold_ms) {
     uint32_t now_ms = prg32_ticks_ms();
-    portENTER_CRITICAL(&g_remote_lock);
+    prg32_port_lock(&g_remote_lock);
     prg32_input_hold_press(&g_remote, mask, now_ms, hold_ms);
-    portEXIT_CRITICAL(&g_remote_lock);
+    prg32_port_unlock(&g_remote_lock);
 }
 
 void prg32_controller_remote_release(uint32_t mask) {
-    portENTER_CRITICAL(&g_remote_lock);
+    prg32_port_lock(&g_remote_lock);
     prg32_input_hold_release(&g_remote, mask);
-    portEXIT_CRITICAL(&g_remote_lock);
+    prg32_port_unlock(&g_remote_lock);
 }
 
 uint32_t prg32_controller_remote_active(void) {

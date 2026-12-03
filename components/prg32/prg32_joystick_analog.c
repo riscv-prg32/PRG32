@@ -10,7 +10,7 @@
 static const char *TAG = "prg32_joystick_analog";
 
 #include "esp_adc/adc_oneshot.h"
-#include "nvs.h"
+#include "prg32_settings.h"
 
 /* The stick is sampled on demand: each prg32_joystick_analog_read() performs
  * one conversion per axis. One-shot mode uses no DMA and no interrupt, so it
@@ -80,8 +80,8 @@ static int calibration_valid(const prg32_joystick_calibration_t *cal) {
 
 /* Read a saved calibration; every key must be present and the values valid. */
 static int load_calibration(void) {
-    nvs_handle_t nvs;
-    if (nvs_open(CAL_NVS_NAMESPACE, NVS_READONLY, &nvs) != ESP_OK) {
+    prg32_settings_t nvs;
+    if (prg32_settings_open(CAL_NVS_NAMESPACE, false, &nvs) != ESP_OK) {
         return 0;
     }
     uint16_t v[6];
@@ -89,11 +89,11 @@ static int load_calibration(void) {
                            "joy_xmax", "joy_ymin", "joy_ymax"};
     int found = 1;
     for (int i = 0; i < 6; i++) {
-        if (nvs_get_u16(nvs, keys[i], &v[i]) != ESP_OK) {
+        if (prg32_settings_get_u16(nvs, keys[i], &v[i]) != ESP_OK) {
             found = 0;
         }
     }
-    nvs_close(nvs);
+    prg32_settings_close(nvs);
     if (!found) {
         return 0;
     }
@@ -269,18 +269,18 @@ int prg32_joystick_analog_calibration_save(const prg32_joystick_calibration_t *c
     if (!cal || !calibration_valid(cal)) {
         return -1;
     }
-    nvs_handle_t nvs;
-    if (nvs_open(CAL_NVS_NAMESPACE, NVS_READWRITE, &nvs) != ESP_OK) {
+    prg32_settings_t nvs;
+    if (prg32_settings_open(CAL_NVS_NAMESPACE, true, &nvs) != ESP_OK) {
         return -1;
     }
-    esp_err_t err = nvs_set_u16(nvs, "joy_cx", (uint16_t)cal->center_x);
-    if (err == ESP_OK) err = nvs_set_u16(nvs, "joy_cy", (uint16_t)cal->center_y);
-    if (err == ESP_OK) err = nvs_set_u16(nvs, "joy_xmin", (uint16_t)cal->min_x);
-    if (err == ESP_OK) err = nvs_set_u16(nvs, "joy_xmax", (uint16_t)cal->max_x);
-    if (err == ESP_OK) err = nvs_set_u16(nvs, "joy_ymin", (uint16_t)cal->min_y);
-    if (err == ESP_OK) err = nvs_set_u16(nvs, "joy_ymax", (uint16_t)cal->max_y);
-    if (err == ESP_OK) err = nvs_commit(nvs);
-    nvs_close(nvs);
+    esp_err_t err = prg32_settings_set_u16(nvs, "joy_cx", (uint16_t)cal->center_x);
+    if (err == ESP_OK) err = prg32_settings_set_u16(nvs, "joy_cy", (uint16_t)cal->center_y);
+    if (err == ESP_OK) err = prg32_settings_set_u16(nvs, "joy_xmin", (uint16_t)cal->min_x);
+    if (err == ESP_OK) err = prg32_settings_set_u16(nvs, "joy_xmax", (uint16_t)cal->max_x);
+    if (err == ESP_OK) err = prg32_settings_set_u16(nvs, "joy_ymin", (uint16_t)cal->min_y);
+    if (err == ESP_OK) err = prg32_settings_set_u16(nvs, "joy_ymax", (uint16_t)cal->max_y);
+    if (err == ESP_OK) err = prg32_settings_commit(nvs);
+    prg32_settings_close(nvs);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Saving joystick calibration failed: %s", esp_err_to_name(err));
         return -1;

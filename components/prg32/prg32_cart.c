@@ -153,16 +153,16 @@ static void unlock_cart(void) {
  * with the device protocol stopped meanwhile. Those screens leave while this is
  * nonzero; see prg32_setup_interrupted(). */
 static volatile uint32_t g_takeover_waiters;
-static portMUX_TYPE g_takeover_mux = portMUX_INITIALIZER_UNLOCKED;
+static prg32_port_lock_t g_takeover_mux = PRG32_PORT_LOCK_INITIALIZER;
 
 static int lock_cart_for_takeover(void) {
-    portENTER_CRITICAL(&g_takeover_mux);
+    prg32_port_lock(&g_takeover_mux);
     g_takeover_waiters++;
-    portEXIT_CRITICAL(&g_takeover_mux);
+    prg32_port_unlock(&g_takeover_mux);
     int rc = lock_cart();
-    portENTER_CRITICAL(&g_takeover_mux);
+    prg32_port_lock(&g_takeover_mux);
     g_takeover_waiters--;
-    portEXIT_CRITICAL(&g_takeover_mux);
+    prg32_port_unlock(&g_takeover_mux);
     return rc;
 }
 
@@ -607,6 +607,7 @@ static int load_image_locked(const void *image, size_t image_size) {
     prg32_perf_abort();
     prg32_multiplayer_leave();
     g_loaded = false;
+    prg32_port_exec_prepare(prg32_cart_exec, sizeof(prg32_cart_exec));
     memset(prg32_cart_exec, 0, sizeof(prg32_cart_exec));
     memcpy(prg32_cart_exec, payload, h->code_size);
     prg32_port_exec_sync(prg32_cart_exec, h->code_size);

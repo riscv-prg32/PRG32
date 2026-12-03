@@ -1,4 +1,5 @@
 #include "prg32_metrics.h"
+#include "prg32_port.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -84,7 +85,7 @@ static prg32_metrics_state_config_t g_config = {
     .game_name = "idle",
 };
 
-static portMUX_TYPE g_lock = portMUX_INITIALIZER_UNLOCKED;
+static prg32_port_lock_t g_lock = PRG32_PORT_LOCK_INITIALIZER;
 static prg32_metric_sample_t *g_queue;
 static uint16_t g_head;
 static uint16_t g_tail;
@@ -155,18 +156,18 @@ static bool queue_alloc(void) {
 
 static void queue_free(void) {
     prg32_metric_sample_t *queue = NULL;
-    taskENTER_CRITICAL(&g_lock);
+    prg32_port_lock(&g_lock);
     queue = g_queue;
     g_queue = NULL;
     queue_clear_locked();
-    taskEXIT_CRITICAL(&g_lock);
+    prg32_port_unlock(&g_lock);
     heap_caps_free(queue);
 }
 
 static bool queue_empty(void) {
-    taskENTER_CRITICAL(&g_lock);
+    prg32_port_lock(&g_lock);
     bool empty = g_count == 0 && g_dropped_pending == 0;
-    taskEXIT_CRITICAL(&g_lock);
+    prg32_port_unlock(&g_lock);
     return empty;
 }
 
@@ -321,7 +322,7 @@ static size_t pop_batch(prg32_metric_sample_t *out,
         return 0;
     }
 
-    taskENTER_CRITICAL(&g_lock);
+    prg32_port_lock(&g_lock);
     size_t count = g_count < max_count ? g_count : max_count;
     for (size_t i = 0; i < count; ++i) {
         out[i] = g_queue[g_tail];
@@ -332,15 +333,15 @@ static size_t pop_batch(prg32_metric_sample_t *out,
         *dropped_samples = g_dropped_pending;
     }
     g_dropped_pending = 0;
-    taskEXIT_CRITICAL(&g_lock);
+    prg32_port_unlock(&g_lock);
     return count;
 }
 
 static void restore_dropped(uint32_t already_counted, uint32_t newly_lost) {
-    taskENTER_CRITICAL(&g_lock);
+    prg32_port_lock(&g_lock);
     g_dropped_pending += already_counted + newly_lost;
     g_dropped_total += newly_lost;
-    taskEXIT_CRITICAL(&g_lock);
+    prg32_port_unlock(&g_lock);
 }
 
 static void metrics_upload_task(void *arg) {
@@ -443,10 +444,10 @@ int prg32_metrics_start_run(void) {
         return -1;
     }
 
-    taskENTER_CRITICAL(&g_lock);
+    prg32_port_lock(&g_lock);
     queue_clear_locked();
     g_dropped_total = 0;
-    taskEXIT_CRITICAL(&g_lock);
+    prg32_port_unlock(&g_lock);
 
     g_run_started_us = esp_timer_get_time();
     g_run_finished_us = 0;
@@ -481,11 +482,11 @@ int prg32_metrics_record(const prg32_metric_sample_t *sample) {
         return 0;
     }
 
-    taskENTER_CRITICAL(&g_lock);
+    prg32_port_lock(&g_lock);
     if (g_count >= PRG32_METRICS_QUEUE_CAP) {
         g_dropped_pending++;
         g_dropped_total++;
-        taskEXIT_CRITICAL(&g_lock);
+        prg32_port_unlock(&g_lock);
         return -1;
     }
 
@@ -494,7 +495,7 @@ int prg32_metrics_record(const prg32_metric_sample_t *sample) {
     g_queue[g_head] = copy;
     g_head = (uint16_t)((g_head + 1u) % PRG32_METRICS_QUEUE_CAP);
     g_count++;
-    taskEXIT_CRITICAL(&g_lock);
+    prg32_port_unlock(&g_lock);
     return 0;
 }
 
