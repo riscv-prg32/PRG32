@@ -1,0 +1,8 @@
+# Run 1 (14:48): HELLO timeout
+[OK] stage-cartridge-qemu
+[ERROR] firmware did not answer HELLO within 60 s (timed out); see build-qemu/smoke_qemu.log
+
+# Run 2 (14:51): HELLO answered, no answer to request 7 (UPLOAD_END)
+[OK] stage-cartridge-qemu
+[OK] qemu-hello (target esp32c3, firmware v1.8.1-13-g7e51611-dirty)
+PRG32 device did not answer protocol request 7

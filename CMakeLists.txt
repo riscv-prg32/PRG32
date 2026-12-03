@@ -68,6 +68,9 @@ if(NOT SDKCONFIG_DEFAULTS MATCHES "sdkconfig\\.pins\\." AND
             elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_PCB1=y" AND NOT PRG32_AUTOPROFILE)
                 set(PRG32_AUTOPROFILE "pcb1")
                 set(PRG32_IS_CUSTOM FALSE)
+            elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1=y" AND NOT PRG32_AUTOPROFILE)
+                set(PRG32_AUTOPROFILE "p4devkit1")
+                set(PRG32_IS_CUSTOM FALSE)
             endif()
         endforeach()
     endforeach()
@@ -107,6 +110,26 @@ if(IDF_TARGET STREQUAL "esp32c6" AND CONFIG_ETH_USE_OPENETH)
     target_compile_definitions(${prg32_esp_eth_lib} PRIVATE
         DR_REG_EMAC_BASE=0x600CD000
         ETS_ETH_MAC_INTR_SOURCE=ETS_WIFI_MAC_INTR_SOURCE)
+endif()
+
+# ESP32-P4 board builds (Phase B bring-up) take an ESP32-P4 pin profile; the
+# ESP32-C6 profiles name GPIOs of another chip. Kconfig hides the P4 profile
+# from other targets, so the reverse cannot happen.
+if(IDF_TARGET STREQUAL "esp32p4" AND
+   NOT (CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1 OR CONFIG_PRG32_PIN_PROFILE_CUSTOM))
+    message(FATAL_ERROR
+        "\n=================================================================\n"
+        "ERROR: ESP32-P4 builds need an ESP32-P4 pin profile.\n"
+        "  python3 -m prg32 esp32p4 build --pin-profile p4devkit1\n"
+        "The ESP32-C6 profiles (breadboard1, breadboard2, pcb1) do not apply.\n"
+        "=================================================================\n"
+    )
+endif()
+
+if(NOT IDF_TARGET STREQUAL "esp32p4" AND SDKCONFIG_DEFAULTS MATCHES "sdkconfig\\.pins\\.p4")
+    message(FATAL_ERROR
+        "\nThe ESP32-P4 pin profile names GPIOs that ${IDF_TARGET} does not have.\n"
+        "Build it for the ESP32-P4: python3 -m prg32 esp32p4 build -p p4devkit1\n")
 endif()
 
 if(IDF_TARGET STREQUAL "esp32c6" AND NOT CONFIG_PRG32_PINS_CONFIGURED)

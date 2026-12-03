@@ -35,7 +35,10 @@ typedef struct __attribute__((packed)) {
 
 static const char *TAG = "prg32_cart";
 
-uint8_t prg32_cart_exec[PRG32_CART_RAM_SIZE] __attribute__((section(".iram1.data"))) __attribute__((aligned(16)));
+/* The section and alignment come from prg32_port.h: IRAM and 16 bytes on
+ * ESP32-C6 and QEMU, where the legacy address does not move; ordinary data
+ * aligned to a cache line on the ESP32-P4. */
+uint8_t prg32_cart_exec[PRG32_CART_RAM_SIZE] PRG32_PORT_EXEC_SECTION __attribute__((aligned(PRG32_PORT_EXEC_ALIGN)));
 
 /* Slot names shown to users and in errors. The flash behind each slot is
  * reached through prg32_storage.h; on ESP32-C6 and QEMU the partitions carry

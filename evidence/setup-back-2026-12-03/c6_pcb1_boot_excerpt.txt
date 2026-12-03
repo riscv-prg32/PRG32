@@ -1,0 +1,4 @@
+I (495) app_init: App version:      v1.8.1-13-g7e51611-dirty
+I (3147) prg32_port: target=esp32c6 cores=1 display=ili9341 game=320x200 exec=0x408023a0+131072 slots=8 audio=mono voices=8 rate=22050
+prg32_init: stored cartridges=8
+setup_menu => start

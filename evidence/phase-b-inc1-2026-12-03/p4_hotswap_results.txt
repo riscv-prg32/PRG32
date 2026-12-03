@@ -1,0 +1,30 @@
+{'round': 0, 'cart': 'poing-esp32c6.prg32', 'slot': 'cart1', 'ok': True, 'running': True, 'upload_s': 9.12, 'bad': []}
+{'round': 0, 'cart': 'devicedemo-esp32c6.prg32', 'slot': 'cart2', 'ok': True, 'running': True, 'upload_s': 4.57, 'bad': []}
+{'round': 0, 'cart': 'bach-stereo-showcase-esp32c6.prg32', 'slot': 'cart1', 'ok': True, 'running': True, 'upload_s': 5.6, 'bad': []}
+{'round': 0, 'cart': 'blackjack-esp32c6.prg32', 'slot': 'cart2', 'ok': True, 'running': True, 'upload_s': 6.78, 'bad': []}
+{'round': 0, 'cart': 'performancetest-esp32c6.prg32', 'slot': 'cart1', 'ok': True, 'running': True, 'upload_s': 3.8, 'bad': []}
+{'round': 1, 'cart': 'poing-esp32c6.prg32', 'slot': 'cart1', 'ok': True, 'running': True, 'upload_s': 9.2, 'bad': []}
+{'round': 1, 'cart': 'devicedemo-esp32c6.prg32', 'slot': 'cart2', 'ok': True, 'running': True, 'upload_s': 4.71, 'bad': []}
+{'round': 1, 'cart': 'bach-stereo-showcase-esp32c6.prg32', 'slot': 'cart1', 'ok': True, 'running': True, 'upload_s': 5.62, 'bad': []}
+{'round': 1, 'cart': 'blackjack-esp32c6.prg32', 'slot': 'cart2', 'ok': True, 'running': True, 'upload_s': 6.82, 'bad': []}
+{'round': 1, 'cart': 'performancetest-esp32c6.prg32', 'slot': 'cart1', 'ok': True, 'running': True, 'upload_s': 3.78, 'bad': []}
+{'round': 2, 'cart': 'poing-esp32c6.prg32', 'slot': 'cart1', 'ok': True, 'running': True, 'upload_s': 9.21, 'bad': []}
+{'round': 2, 'cart': 'devicedemo-esp32c6.prg32', 'slot': 'cart2', 'ok': True, 'running': True, 'upload_s': 4.71, 'bad': []}
+{'round': 2, 'cart': 'bach-stereo-showcase-esp32c6.prg32', 'slot': 'cart1', 'ok': True, 'running': True, 'upload_s': 5.62, 'bad': []}
+{'round': 2, 'cart': 'blackjack-esp32c6.prg32', 'slot': 'cart2', 'ok': True, 'running': True, 'upload_s': 6.83, 'bad': []}
+{'round': 2, 'cart': 'performancetest-esp32c6.prg32', 'slot': 'cart1', 'ok': True, 'running': True, 'upload_s': 3.8, 'bad': []}
+{'round': 3, 'cart': 'poing-esp32c6.prg32', 'slot': 'cart1', 'ok': True, 'running': True, 'upload_s': 9.22, 'bad': []}
+{'round': 3, 'cart': 'devicedemo-esp32c6.prg32', 'slot': 'cart2', 'ok': True, 'running': True, 'upload_s': 4.7, 'bad': []}
+{'round': 3, 'cart': 'bach-stereo-showcase-esp32c6.prg32', 'slot': 'cart1', 'ok': True, 'running': True, 'upload_s': 5.65, 'bad': []}
+{'round': 3, 'cart': 'blackjack-esp32c6.prg32', 'slot': 'cart2', 'ok': True, 'running': True, 'upload_s': 6.81, 'bad': []}
+{'round': 3, 'cart': 'performancetest-esp32c6.prg32', 'slot': 'cart1', 'ok': True, 'running': True, 'upload_s': 3.82, 'bad': []}
+{'round': 4, 'cart': 'poing-esp32c6.prg32', 'slot': 'cart1', 'ok': True, 'running': True, 'upload_s': 9.2, 'bad': []}
+{'round': 4, 'cart': 'devicedemo-esp32c6.prg32', 'slot': 'cart2', 'ok': True, 'running': True, 'upload_s': 4.7, 'bad': []}
+{'round': 4, 'cart': 'bach-stereo-showcase-esp32c6.prg32', 'slot': 'cart1', 'ok': True, 'running': True, 'upload_s': 5.64, 'bad': []}
+{'round': 4, 'cart': 'blackjack-esp32c6.prg32', 'slot': 'cart2', 'ok': True, 'running': True, 'upload_s': 6.84, 'bad': []}
+{'round': 4, 'cart': 'performancetest-esp32c6.prg32', 'slot': 'cart1', 'ok': True, 'running': True, 'upload_s': 3.8, 'bad': []}
+{'case': 'payload_byte_flipped', 'reply': {'ok': False, 'error': 'cartridge payload CRC mismatch expected=0x78ba6f1e got=0x8b435e61'}, 'hello_after': True, 'bad': []}
+{'case': 'truncated_to_40_bytes', 'reply': {'ok': False, 'error': 'cartridge image is too small'}, 'hello_after': True, 'bad': []}
+{'case': 'bad_magic', 'reply': {'ok': False, 'error': 'failed to verify streamed cartridge'}, 'hello_after': True, 'bad': []}
+{'case': 'empty_image', 'reply': {'ok': False, 'error': 'invalid upload metadata'}, 'hello_after': True, 'bad': []}
+SUMMARY {"swaps": 25, "swap_failures": [], "invalid_accepted": [], "invalid_board_dead": []}

@@ -46,6 +46,7 @@ void prg32_input_init(void) {
 #endif
 
     pin_in("A", PRG32_PIN_BTN_A);
+    pin_in("CLICK (A)", PRG32_PIN_JOYSTICK_CLICK);
     pin_in("B", PRG32_PIN_BTN_B);
     pin_in("C", PRG32_PIN_BTN_C);
     pin_in("D", PRG32_PIN_BTN_D);

@@ -655,12 +655,12 @@ static int choose_mode(prg32_wifi_config_t *config) {
         if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
             choice--;
         }
-        if ((input & PRG32_BTN_DOWN) && !(last & PRG32_BTN_DOWN) && choice < 2) {
+        if ((input & PRG32_BTN_DOWN) && !(last & PRG32_BTN_DOWN) && choice < 3) {
             choice++;
         }
         if ((input & MENU_ACCEPT) && !(last & MENU_ACCEPT)) {
             prg32_input_wait_released(MENU_ACCEPT);
-            return choice;
+            return choice == 3 ? -1 : choice; /* 3 is BACK */
         }
         if ((input & MENU_CANCEL) && !(last & MENU_CANCEL)) {
             prg32_input_wait_released(MENU_CANCEL);
@@ -685,6 +685,11 @@ static int choose_mode(prg32_wifi_config_t *config) {
         prg32_gfx_text8(8,
                          72,
                          choice == 2 ? "> FORGET NETWORK" : "  FORGET NETWORK",
+                         PRG32_COLOR_WHITE,
+                         0);
+        prg32_gfx_text8(8,
+                         88,
+                         choice == 3 ? "> BACK" : "  BACK",
                          PRG32_COLOR_WHITE,
                          0);
         draw_status(config);
@@ -1077,14 +1082,20 @@ static int choose_ssid(char *ssid, size_t ssid_size) {
         if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
             choice--;
         }
+        /* The row after the networks is BACK. */
         if ((input & PRG32_BTN_DOWN) &&
             !(last & PRG32_BTN_DOWN) &&
-            choice + 1 < count) {
+            choice < count) {
             choice++;
         }
         if ((input & PRG32_BTN_B) && !(last & PRG32_BTN_B)) {
             heap_caps_free(records);
             prg32_input_wait_released(PRG32_BTN_B);
+            return -1;
+        }
+        if (choice == count && (input & MENU_ACCEPT) && !(last & MENU_ACCEPT)) {
+            heap_caps_free(records);
+            prg32_input_wait_released(MENU_ACCEPT);
             return -1;
         }
         if ((input & MENU_ACCEPT) && !(last & MENU_ACCEPT)) {
@@ -1106,11 +1117,14 @@ static int choose_ssid(char *ssid, size_t ssid_size) {
             first = choice - PRG32_WIFI_SCAN_VISIBLE + 1;
         }
         char page[24];
-        snprintf(page, sizeof(page), "%d/%d", choice + 1, count);
+        snprintf(page, sizeof(page), "%d/%d", choice < count ? choice + 1 : count, count);
         prg32_gfx_text8(264, 24, page, PRG32_COLOR_CYAN, 0);
         for (int row = 0; row < PRG32_WIFI_SCAN_VISIBLE; ++row) {
             int i = first + row;
-            if (i >= count) {
+            if (i == count) {
+                int back_y = 48 + row * 15;
+                prg32_gfx_text8(8, back_y, i == choice ? ">" : " ", PRG32_COLOR_GREEN, 0);
+                prg32_gfx_text8(24, back_y, "BACK", PRG32_COLOR_WHITE, 0);
                 break;
             }
             int y = 48 + row * 15;
@@ -1186,8 +1200,9 @@ static void forget_network_menu(void) {
             if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
                 choice--;
             }
+            /* The row after the saved networks is BACK. */
             if ((input & PRG32_BTN_DOWN) && !(last & PRG32_BTN_DOWN) &&
-                choice + 1 < count) {
+                choice < count) {
                 choice++;
             }
         }
@@ -1202,6 +1217,9 @@ static void forget_network_menu(void) {
         if ((input & MENU_ACCEPT) && !(last & MENU_ACCEPT)) {
             prg32_input_wait_released(MENU_ACCEPT);
             input = 0;
+            if (!confirming && choice == count) {
+                return; /* BACK */
+            }
             if (!confirming) {
                 confirming = true;
             } else {
@@ -1232,6 +1250,9 @@ static void forget_network_menu(void) {
                                  PRG32_COLOR_GREEN, 0);
                 prg32_gfx_text8(24, y, ssids[i], PRG32_COLOR_WHITE, 0);
             }
+            prg32_gfx_text8(8, 48 + count * 16, choice == count ? ">" : " ",
+                             PRG32_COLOR_GREEN, 0);
+            prg32_gfx_text8(24, 48 + count * 16, "BACK", PRG32_COLOR_WHITE, 0);
             prg32_gfx_text8(8, 204, "UP/DOWN  SELECT/A FORGET  B BACK",
                              PRG32_COLOR_CYAN, 0);
         }
@@ -1611,7 +1632,52 @@ int prg32_wifi_forget_network(const char *ssid) {
 
 #else
 
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include <stdio.h>
+
+static const char *TAG = "prg32_wifi";
+
+/* Builds without Wi-Fi (QEMU, the ESP32-P4 until ESP-Hosted is integrated)
+ * still open the WIFI SETUP screen, so choosing it is never a silent no-op:
+ * it says why there is no Wi-Fi and offers BACK. */
+static void wifi_unavailable_screen(void) {
+    int was_fullscreen = prg32_gfx_fullscreen_enabled();
+    prg32_gfx_set_fullscreen(1);
+    ESP_LOGI(TAG, "Wi-Fi setup: not available in this build");
+    prg32_input_wait_released(MENU_ACCEPT | MENU_CANCEL);
+    uint32_t last = 0;
+    while (1) {
+        if (prg32_setup_interrupted()) {
+            break;
+        }
+        uint32_t input = prg32_input_read_menu();
+        if (((input & MENU_ACCEPT) && !(last & MENU_ACCEPT)) ||
+            ((input & MENU_CANCEL) && !(last & MENU_CANCEL))) {
+            prg32_input_wait_released(MENU_ACCEPT | MENU_CANCEL);
+            break;
+        }
+        prg32_gfx_clear(PRG32_COLOR_BLACK);
+        prg32_gfx_text8(8, 8, "PRG32 WIFI SETUP", PRG32_COLOR_WHITE, 0);
+        prg32_gfx_text8(8, 40, "WIFI IS NOT AVAILABLE", PRG32_COLOR_YELLOW, 0);
+        prg32_gfx_text8(8, 56, "ON THIS CONSOLE", PRG32_COLOR_YELLOW, 0);
+#if CONFIG_IDF_TARGET_ESP32P4
+        prg32_gfx_text8(8, 80, "THE ESP32-P4 HAS NO RADIO;", PRG32_COLOR_CYAN, 0);
+        prg32_gfx_text8(8, 92, "ESP-HOSTED IS NOT SUPPORTED YET", PRG32_COLOR_CYAN, 0);
+#else
+        prg32_gfx_text8(8, 80, "THIS BUILD HAS NO WIFI", PRG32_COLOR_CYAN, 0);
+#endif
+        prg32_gfx_text8(8, 112, "UPLOAD GAMES OVER USB OR SERIAL", PRG32_COLOR_CYAN, 0);
+        prg32_gfx_text8(8, 140, ">", PRG32_COLOR_GREEN, 0);
+        prg32_gfx_text8(24, 140, "BACK", PRG32_COLOR_WHITE, 0);
+        prg32_gfx_text8(8, 204, "SELECT/A / B BACK", PRG32_COLOR_CYAN, 0);
+        prg32_gfx_present();
+        last = input;
+        vTaskDelay(pdMS_TO_TICKS(80));
+    }
+    prg32_gfx_set_fullscreen(was_fullscreen);
+}
 
 void prg32_wifi_scores_init(void) {}
 int prg32_wifi_start_mode(const prg32_wifi_config_t *config) {
@@ -1631,7 +1697,8 @@ int prg32_wifi_setup_requested(void) {
     return 0;
 }
 int prg32_wifi_setup_run(void) {
-    return 0;
+    wifi_unavailable_screen();
+    return -1;
 }
 int prg32_wifi_scan_networks(prg32_wifi_network_t *out, int max, char *status,
                              size_t status_size) {

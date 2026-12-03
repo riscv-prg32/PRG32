@@ -109,6 +109,15 @@ void prg32_audio_synth_release(prg32_audio_voice_t *voice,
 int32_t prg32_audio_synth_next(prg32_audio_voice_t *voice,
                                uint32_t sample_rate);
 
+#if CONFIG_PRG32_AUDIO_ES8311
+/* ESP32-P4 DEV-KIT onboard codec (audio_es8311.c). audio_i2s.c starts it
+ * after the I2S channel, which supplies its master clock, and stops it before
+ * the channel. */
+#define PRG32_AUDIO_ES8311_MCLK_MULTIPLE 256u
+int prg32_audio_es8311_start(uint32_t sample_rate, char *error, size_t error_size);
+void prg32_audio_es8311_stop(void);
+#endif
+
 int prg32_audio_i2s_start(const prg32_audio_config_t *config);
 void prg32_audio_i2s_stop(void);
 int prg32_audio_i2s_write(const int16_t *samples,

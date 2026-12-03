@@ -1,0 +1,61 @@
+# PRG32 Hardware Pin Profile: p4devkit1 (ESP32-P4 bring-up, Phase B)
+# Waveshare ESP32-P4-Module DEV-KIT, GPIO labels of its 40-pin header.
+# Wiring supplied by the user on 2026-12-03 and recorded in
+# docs/hardware/profiles/p4devkit1.md. ESP32-P4 builds only:
+#   python3 -m prg32 esp32p4 build -p p4devkit1
+CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1=y
+CONFIG_PRG32_PINS_CONFIGURED=y
+CONFIG_PRG32_PIN_PROFILE_NAME="p4devkit1"
+
+# Display (ILI9341 SPI TFT). The panel's MISO is not wired.
+CONFIG_PRG32_PIN_LCD_SCLK=4
+CONFIG_PRG32_PIN_LCD_MOSI=5
+CONFIG_PRG32_PIN_LCD_MISO=-1
+CONFIG_PRG32_PIN_LCD_CS=6
+CONFIG_PRG32_PIN_LCD_DC=3
+CONFIG_PRG32_PIN_LCD_RST=2
+CONFIG_PRG32_PIN_LCD_BL=26
+# The P4's default SPI clock source is the 40 MHz crystal, and the SPI master
+# accepts at most half of it (ESP-IDF v5.4 spi_bus_add_device: 27 MHz fails
+# with "invalid sclk speed"). Faster needs the PLL source (Phase C).
+CONFIG_PRG32_LCD_SPI_CLOCK_HZ=20000000
+
+# Joystick (analog, ADC1: GPIO21 = channel 5, GPIO22 = channel 6). Its click
+# reads as A, like the dedicated A button.
+CONFIG_PRG32_JOYSTICK_ANALOG=y
+CONFIG_PRG32_PIN_JOYSTICK_X=21
+CONFIG_PRG32_PIN_JOYSTICK_Y=22
+CONFIG_PRG32_PIN_JOYSTICK_CLICK=23
+CONFIG_PRG32_JOYSTICK_DIRECTION_THRESHOLD=40
+
+# Buttons (normally open, to GND; internal pull-ups). No START/SELECT button
+# and no L/R bumpers are wired: menus accept with A, and START can be pressed
+# remotely (python3 -m prg32 esp32p4 key START).
+CONFIG_PRG32_START_BUTTON_REQUIRED=n
+CONFIG_PRG32_PIN_BTN_START=-1
+CONFIG_PRG32_PIN_BTN_A=33
+CONFIG_PRG32_PIN_BTN_B=46
+CONFIG_PRG32_PIN_BTN_C=47
+CONFIG_PRG32_PIN_BTN_D=48
+CONFIG_PRG32_ENABLE_LR_BUTTONS=n
+CONFIG_PRG32_PIN_SETUP=-1
+
+# Audio: onboard ES8311 codec by default (CONFIG_PRG32_AUDIO_ES8311).
+CONFIG_PRG32_AUDIO_ES8311_I2C_SDA_GPIO=7
+CONFIG_PRG32_AUDIO_ES8311_I2C_SCL_GPIO=8
+CONFIG_PRG32_AUDIO_ES8311_MCLK_GPIO=13
+CONFIG_PRG32_AUDIO_ES8311_BCLK_GPIO=12
+CONFIG_PRG32_AUDIO_ES8311_WS_GPIO=10
+CONFIG_PRG32_AUDIO_ES8311_DOUT_GPIO=9
+CONFIG_PRG32_AUDIO_ES8311_PA_GPIO=53
+# External MAX98357A on the header, used when CONFIG_PRG32_AUDIO_MAX98357A is
+# chosen in menuconfig (PRG32 Audio > Audio output device).
+CONFIG_PRG32_AUDIO_I2S_BCLK_GPIO=20
+CONFIG_PRG32_AUDIO_I2S_LRCLK_GPIO=27
+CONFIG_PRG32_AUDIO_I2S_DATA_GPIO=32
+CONFIG_PRG32_AUDIO_I2S_SD_GPIO=-1
+
+# Optional Peripherals
+CONFIG_PRG32_PIN_BUZZER=-1
+CONFIG_PRG32_PIN_RGB_LED=-1
+CONFIG_PRG32_PIN_SHARED_RGB_LED=-1

@@ -1,0 +1,24 @@
+# ESP32-P4 board builds (Phase B bring-up, docs/roadmap/README.md).
+# Applied after profiles/sdkconfig.defaults, before the pin profile:
+#   python3 -m prg32 esp32p4 build -p p4devkit1
+#
+# The Waveshare ESP32-P4-Module DEV-KIT reports 16 MB of flash (esptool
+# flash_id, evidence/phase-b-inc1-2026-12-03/). The partition table keeps the
+# 4 MB ESP32-C6 layout, so slots and saves sit at the same offsets.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+# The console and the device protocol share UART0, which the board's USB-UART
+# bridge (WCH CH343) carries; the P4's USB Serial/JTAG is not the connector
+# used here.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+# CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG is not set
+# CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG is not set
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+CONFIG_PRG32_DISPLAY_ILI9341=y
+# The P4 has no Wi-Fi radio of its own. Until ESP-Hosted is integrated (a later
+# Phase B increment), the board has no network: no SoftAP upload, no scores,
+# no multiplayer transport, no Store downloads.
+# CONFIG_PRG32_GAME_UPLOAD_ENABLE is not set
+CONFIG_PRG32_MULTIPLAYER_OFFLINE_STUB=y
+# The ES8311 path: 16 kHz, 16-bit Philips I2S, MCLK = 256 x fs.
+CONFIG_PRG32_AUDIO_SAMPLE_RATE=16000

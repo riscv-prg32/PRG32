@@ -12,7 +12,7 @@ PRG32 supports three Wi-Fi runtime modes:
 
 ## Setup Menu Configuration
 
-The **Wi-Fi setup screen** lets the user choose access-point mode, infrastructure mode, or **FORGET NETWORK**. You can access the setup menu by holding the **A** and **B** buttons simultaneously during boot.
+The **Wi-Fi setup screen** lets the user choose access-point mode, infrastructure mode, **FORGET NETWORK**, or **BACK**. Builds without Wi-Fi (QEMU and the [ESP32-P4](esp32p4.md) until ESP-Hosted is integrated) open a screen that says Wi-Fi is not available on this console, with **BACK**, instead of ignoring the choice. You can access the setup menu by holding the **A** and **B** buttons simultaneously during boot.
 
 - **Infrastructure mode** scans for nearby SSIDs, lists them on screen, and uses UP/DOWN plus SELECT or A to select. B cancels back. The password of a stored network is filled in already.
 - **The scan stops the radio**, so the console is off the network, and its HTTP API does not answer, from the scan until you leave these screens. Leaving without connecting, with B from the network list, keyboard, or confirmation screen, or because a cartridge [took over](../software/usb_protocol.md#device-behavior), starts the saved Wi-Fi mode again; a station reconnects and the HTTP API usually answers within 5 to 15 s, though it took up to 35 s in testing. Nothing you chose on these screens is saved until you confirm it.

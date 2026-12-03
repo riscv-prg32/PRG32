@@ -32,9 +32,10 @@ def upload_esp32c6_usb(args: argparse.Namespace, data: bytes) -> None:
             f"({cart_size} bytes from {partitions})"
         )
 
+    # The ESP32-P4 commands reuse this upload with their own build directory.
     cart_ram_size, ram_source = resolve_cart_ram_size(
         args.cart_ram_kib,
-        Path("build-esp32c6/sdkconfig"),
+        Path(getattr(args, "sdkconfig", None) or "build-esp32c6/sdkconfig"),
     )
     log_info(f"Cartridge RAM limit: {cart_ram_size} bytes ({ram_source})")
     validate_cartridge_contract(

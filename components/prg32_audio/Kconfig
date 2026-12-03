@@ -34,6 +34,77 @@ config PRG32_AUDIO_MODE_STEREO
 
 endchoice
 
+choice PRG32_AUDIO_OUTPUT
+    prompt "Audio output device"
+    depends on PRG32_AUDIO_ENABLED
+    default PRG32_AUDIO_ES8311 if IDF_TARGET_ESP32P4
+    default PRG32_AUDIO_MAX98357A
+    help
+        Where the I2S audio goes. Every ESP32-C6 profile uses an external
+        MAX98357A; the ESP32-P4 DEV-KIT defaults to its onboard ES8311 codec
+        and speaker amplifier.
+
+config PRG32_AUDIO_MAX98357A
+    bool "External MAX98357A I2S amplifier"
+    help
+        Send I2S to an external MAX98357A on the I2S BCLK, LRCLK/WS, and DATA
+        GPIOs of the pin profile. No codec is configured.
+
+config PRG32_AUDIO_ES8311
+    bool "Onboard ES8311 codec (ESP32-P4 DEV-KIT)"
+    depends on IDF_TARGET_ESP32P4
+    help
+        Configure the DEV-KIT's ES8311 codec over I2C, send I2S with MCLK to
+        it, and turn on its speaker amplifier. Uses the ES8311 GPIOs below,
+        not the MAX98357A ones.
+
+endchoice
+
+config PRG32_AUDIO_ES8311_I2C_SDA_GPIO
+    int "ES8311 I2C SDA GPIO"
+    depends on PRG32_AUDIO_ES8311
+    default -1
+
+config PRG32_AUDIO_ES8311_I2C_SCL_GPIO
+    int "ES8311 I2C SCL GPIO"
+    depends on PRG32_AUDIO_ES8311
+    default -1
+
+config PRG32_AUDIO_ES8311_MCLK_GPIO
+    int "ES8311 I2S MCLK GPIO"
+    depends on PRG32_AUDIO_ES8311
+    default -1
+
+config PRG32_AUDIO_ES8311_BCLK_GPIO
+    int "ES8311 I2S BCLK GPIO"
+    depends on PRG32_AUDIO_ES8311
+    default -1
+
+config PRG32_AUDIO_ES8311_WS_GPIO
+    int "ES8311 I2S WS GPIO"
+    depends on PRG32_AUDIO_ES8311
+    default -1
+
+config PRG32_AUDIO_ES8311_DOUT_GPIO
+    int "ES8311 I2S data to the codec GPIO"
+    depends on PRG32_AUDIO_ES8311
+    default -1
+
+config PRG32_AUDIO_ES8311_PA_GPIO
+    int "ES8311 speaker amplifier enable GPIO"
+    depends on PRG32_AUDIO_ES8311
+    default -1
+    help
+        Driven high while audio runs. -1 when the amplifier is always on.
+
+config PRG32_AUDIO_ES8311_VOLUME_PCT
+    int "ES8311 output volume (%)"
+    depends on PRG32_AUDIO_ES8311
+    range 0 100
+    default 70
+    help
+        Codec DAC volume. The PRG32 master volume still applies in the mixer.
+
 config PRG32_AUDIO_MAX_VOICES
     int "Maximum mixer voices"
     depends on PRG32_AUDIO_ENABLED

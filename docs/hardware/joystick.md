@@ -163,6 +163,14 @@ All PRG32 hardware setups use at least two tactile momentary pushbuttons:
   Otherwise the firmware configures no GPIO for them and the bits always read
   as released. They are separate from the joystick directions
   `PRG32_BTN_LEFT` and `PRG32_BTN_RIGHT`.
+- **Joystick click** (`p4devkit1`): an analog stick's push switch can be a
+  second A button. `CONFIG_PRG32_PIN_JOYSTICK_CLICK` (analog joysticks only,
+  default `-1`) sets its GPIO; a press reads as `PRG32_BTN_A`, exactly like the
+  A button.
+- **START / SELECT**: every ESP32-C6 profile wires it, and the firmware halts
+  at boot when it is missing. A board without one (`p4devkit1`) turns off
+  `CONFIG_PRG32_START_BUTTON_REQUIRED`; its menus accept with A, and START can
+  still be pressed remotely with the `key` command.
 - **Wiring**: Normally-open switches connected directly between the assigned signal GPIO and GND. The internal pull-up holds the pin HIGH until pressed.
 
 ---

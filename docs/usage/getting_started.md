@@ -73,6 +73,7 @@ See the [Performance Test Guide](../performance_test.md).
 - **Joystick**: Navigate menus (QEMU: keyboard arrows)
 - **Button A (SET)**: Confirm selection (QEMU: keyboard 'Z')
 - **Button B (RST)**: Go back (QEMU: keyboard 'X')
+- **BACK row**: every setup menu also lists **BACK** as its last choice (in the Store list, above SEARCH), so a menu can be left with A as well as with B
 - **A + B + DOWN (Hold)**: Restart the PRG32 firmware
 - **A + B (Hold during boot)**: Force enter setup (requires `Enable A+B Setup Shortcut` to be enabled in menuconfig)
 

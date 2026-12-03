@@ -1,0 +1,301 @@
+� �ESP-ROM:esp32p4-eco2-20240710
+Build:Jul 10 2024
+rst:0x1 (POWERON),boot:0x30f (SPI_FAST_FLASH_BOOT)
+SPI mode:DIO, clock div:1
+load:0x4ff33ce0,len:0x162c
+load:0x4ff2abd0,len:0xd70
+load:0x4ff2cbd0,len:0x32fc
+entry 0x4ff2abda
+I (25) boot: ESP-IDF v5.4 2nd stage bootloader
+I (26) boot: compile time Dec  3 2026 14:27:35
+I (26) boot: Multicore bootloader
+I (27) boot: chip revision: v1.3
+I (28) boot: efuse block revision: v0.3
+I (32) boot.esp32p4: SPI Speed      : 80MHz
+I (36) boot.esp32p4: SPI Mode       : DIO
+I (40) boot.esp32p4: SPI Flash Size : 16MB
+I (43) boot: Enabling RNG early entropy source...
+I (48) boot: Partition Table:
+I (51) boot: ## Label            Usage          Type ST Offset   Length
+I (57) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (63) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (70) boot:  2 factory          factory app      00 00 00010000 00200000
+I (76) boot:  3 cart0            Unknown data     01 40 00210000 00020000
+I (83) boot:  4 cart1            Unknown data     01 41 00230000 00020000
+I (89) boot:  5 cart2            Unknown data     01 42 00250000 00020000
+I (96) boot:  6 cart3            Unknown data     01 43 00270000 00020000
+I (102) boot:  7 cart4            Unknown data     01 44 00290000 00020000
+I (109) boot:  8 cart5            Unknown data     01 45 002b0000 00020000
+I (116) boot:  9 cart6            Unknown data     01 46 002d0000 00020000
+I (122) boot: 10 cart7            Unknown data     01 47 002f0000 00020000
+I (129) boot: 11 scores           WiFi data        01 02 00310000 00020000
+I (135) boot: 12 saves            Unknown data     01 50 00330000 00080000
+I (143) boot: End of partition table
+I (145) esp_image: segment 0: paddr=00010020 vaddr=400a0020 size=52a0ch (338444) map
+I (210) esp_image: segment 1: paddr=00062a34 vaddr=30100000 size=00044h (    68) load
+I (212) esp_image: segment 2: paddr=00062a80 vaddr=4ff00000 size=0d598h ( 54680) load
+I (226) esp_image: segment 3: paddr=00070020 vaddr=40000020 size=9ab68h (633704) map
+I (333) esp_image: segment 4: paddr=0010ab90 vaddr=4ff0d598 size=06c00h ( 27648) load
+I (340) esp_image: segment 5: paddr=00111798 vaddr=4ff14200 size=02628h (  9768) load
+I (343) esp_image: segment 6: paddr=00113dc8 vaddr=50108080 size=0001ch (    28) load
+I (349) boot: Loaded app from partition at offset 0x10000
+I (349) boot: Disabling RNG early entropy source...
+I (366) cpu_start: Multicore app
+I (376) cpu_start: Pro cpu start user code
+I (376) cpu_start: cpu freq: 360000000 Hz
+I (376) app_init: Application information:
+I (376) app_init: Project name:     PRG32
+I (380) app_init: App version:      v1.8.1-13-g7e51611-dirty
+I (385) app_init: Compile time:     Dec  3 2026 14:35:58
+I (390) app_init: ELF file SHA256:  9104b2382...
+I (394) app_init: ESP-IDF:          v5.4
+I (398) efuse_init: Min chip rev:     v0.1
+I (402) efuse_init: Max chip rev:     v1.99 
+I (406) efuse_init: Chip rev:         v1.3
+I (410) heap_init: Initializing. RAM available for dynamic allocation:
+I (416) heap_init: At 4FF17AB0 len 00023510 (141 KiB): RAM
+I (421) heap_init: At 4FF3AFC0 len 00004BF0 (18 KiB): RAM
+I (426) heap_init: At 4FF75810 len 0002A7F0 (169 KiB): RAM
+I (432) heap_init: At 5010809C len 00007F64 (31 KiB): RTCRAM
+I (437) heap_init: At 30100044 len 00001FBC (7 KiB): TCM
+I (443) spi_flash: detected chip: generic
+I (446) spi_flash: flash io: dio
+W (449) i2c: This driver is an old driver, please migrate your application code to adapt `driver/i2c_master.h`
+I (459) main_task: Started on CPU0
+I (469) main_task: Calling app_main()
+PRG32 ROM: app_main entered
+PRG32 boot: app_main entered
+I (469) prg32_main: starting PRG32 runtime
+prg32_init()
+prg32_init => prg32_display_init()
+I (479) prg32_gfx: indexed framebuffer=64000 palette=512 bytes
+I (479) prg32_lcd: flush buffer=5120 bytes
+I (489) prg32_lcd: ILI9341 SPI2 MOSI=5 MISO=-1 SCLK=4 CS=6 DC=3 RST=2 BL=26 clock=20000000
+I (499) gpio: GPIO[3]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (509) gpio: GPIO[6]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (509) gpio: GPIO[2]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (519) gpio: GPIO[26]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (529) gpio: GPIO[5]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (539) gpio: GPIO[4]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (979) prg32_lcd: ILI9341 read ID: ff ff ff ff
+I (979) prg32_lcd: ILI9341 read status: ff ff ff ff ff
+I (979) prg32_lcd: ILI9341 initialization complete
+I (979) prg32_lcd: heap after display init: free=356244 largest=172032 minimum=356176
+prg32_init => prg32_rgb_led_init()
+prg32_init => prg32_buzzer_init()
+
+--- MEMORY STATS ---
+Static BSS: 223784 B
+Static DATA: 9765 B
+Heap Total: 374832 B
+Heap Free: 354380 B
+Heap Alloc: 20452 B
+Heap Largest Free: 172032 B
+prg32_init => prg32_audio_load_global_settings()
+prg32_init => detect_audio_output()
+I (1019) gpio: GPIO[53]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 
+I (1049) ES8311: ES8311 in Slave mode and I2S format
+I (1049) prg32_es8311: ES8311 ready: 16000 Hz, MCLK 4096000 Hz, volume 70%
+prg32_init => prg32_splash_show_default()
+W (1059) prg32_gfx: fullscreen requested; drawing stays in the 320x200 game area
+prg32_init => prg32_input_init()
+I (2189) prg32_input: prg32_input_init START
+I (2189) prg32_joystick_analog: Initializing ADC one-shot mode for Joystick: X=GPIO21 (ADC1 CH5), Y=GPIO22 (ADC1 CH6)
+I (2189) gpio: GPIO[21]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 
+I (2199) gpio: GPIO[22]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 
+I (2209) prg32_joystick_analog: ADC one-shot driver ready, rest position X=1684 Y=1640 (measured at boot)
+I (2219) prg32_input: input init: A GPIO33 reset
+I (2219) gpio: GPIO[33]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (2229) prg32_input: input init: A GPIO33 input
+I (2229) prg32_input: input init: A GPIO33 pullup
+I (2239) prg32_input: input init: CLICK (A) GPIO23 reset
+I (2239) gpio: GPIO[23]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (2249) prg32_input: input init: CLICK (A) GPIO23 input
+I (2259) prg32_input: input init: CLICK (A) GPIO23 pullup
+I (2259) prg32_input: input init: B GPIO46 reset
+I (2269) gpio: GPIO[46]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (2279) prg32_input: input init: B GPIO46 input
+I (2279) prg32_input: input init: B GPIO46 pullup
+I (2279) prg32_input: input init: C GPIO47 reset
+I (2289) gpio: GPIO[47]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (2299) prg32_input: input init: C GPIO47 input
+I (2299) prg32_input: input init: C GPIO47 pullup
+I (2309) prg32_input: input init: D GPIO48 reset
+I (2309) gpio: GPIO[48]| InputEn: 0| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 
+I (2319) prg32_input: input init: D GPIO48 input
+I (2319) prg32_input: input init: D GPIO48 pullup
+I (2329) prg32_input: prg32_input_init END
+prg32_init => prg32_abi_exports_keep()
+prg32_init => prg32_cart_init()
+I (2339) prg32_port: target=esp32p4 cores=2 display=ili9341 game=320x200 exec=0x4ff40000+131072 slots=8 audio=mono voices=8 rate=16000
+prg32_init => prg32_usb_protocol_start()
+I (2349) prg32_usb: PRG32 runtime upload protocol ready
+prg32_init => prg32_band_load_config()
+prg32_init => prg32_cart_stored_count()
+prg32_init: stored cartridges=0
+prg32_init => prg32_wifi_setup_requested()
+prg32_init => prg32_cart_default_slot()
+prg32_init => autoload_cartridge()
+I (2369) prg32_lcd: heap before cartridge load: free=331004 largest=172032 minimum=331004
+W (2379) prg32_gfx: fullscreen requested; drawing stays in the 320x200 game area
+prg32_init => wifi_scores_init()
+prg32_init => scores_api_start()
+prg32_init => setup_menu()
+setup_menu => start
+setup_menu => input_wait_released(SETUP_KEYS)
+prg32_input_wait_released START
+prg32_input_wait_released mask=127
+prg32_input_wait_released => prg32_input_read_menu()
+prg32_input_read_menu() = 0
+prg32_input_wait_released => prg32_input_read_menu()
+prg32_input_read_menu() = 0
+setup_menu => prg32_cart_stored_count
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()

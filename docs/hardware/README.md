@@ -16,11 +16,12 @@ For PCB fabrication files and Fritzing designs, please see the [PCB Reference De
 > All GPIO pin configurations, schematics, and wiring tables are maintained exclusively in the [**`profiles/`**](profiles/README.md) directory and their corresponding build fragment files in `profiles/sdkconfig.pins.*`.
 
 > [!NOTE]
-> **ESP32-P4 is planned, not supported.** The
-> [roadmap](../roadmap/README.md) plans an ESP32-P4 target (Waveshare
-> ESP32-P4-Module-DEV-KIT, revision to be verified) built from this same
-> firmware tree. No P4 profile, wiring, or bill of materials exists yet; they
-> will be added here only after the board is verified on real hardware.
+> **ESP32-P4 is in bring-up, not supported.** The
+> [roadmap](../roadmap/README.md) plans an ESP32-P4 target built from this
+> same firmware tree. Phase B increment 1 brought up one Waveshare
+> ESP32-P4-Module DEV-KIT (chip revision v1.3, 16 MB flash) with the
+> [`p4devkit1`](profiles/p4devkit1.md) profile; what works is listed in
+> [ESP32-P4](../usage/esp32p4.md). No P4 bill of materials exists yet.
 
 ## Component Hardware Guides
 
@@ -34,7 +35,7 @@ PRG32 hardware documentation is organized into modular guides covering each subs
 | **RGB LED** | [**Onboard RGB LED Guide**](rgb_led.md) | WS2812 addressable LED driver API, pin allocation considerations, and status/visualizer integration. |
 | **Memory** | [**Memory Architecture Guide**](memory.md) | ESP32-C6 SRAM partitions (IRAM, DRAM, LP SRAM), cartridge RAM windows, and build/runtime memory profiling tools. |
 | **Multiplayer / External** | [**External Controllers & Multiplayer**](external_controllers.md) | Local single-player architecture, Wi-Fi multi-console multiplayer, and input packet synchronization. |
-| **Hardware Profiles** | [**Pin Profiles Directory**](profiles/README.md) | Complete comparison and wiring tables for [`breadboard1`](profiles/breadboard1.md) and [`breadboard2`](profiles/breadboard2.md). |
+| **Hardware Profiles** | [**Pin Profiles Directory**](profiles/README.md) | Complete comparison and wiring tables for [`breadboard1`](profiles/breadboard1.md), [`breadboard2`](profiles/breadboard2.md), [`pcb1`](profiles/pcb1.md), and the ESP32-P4 bring-up [`p4devkit1`](profiles/p4devkit1.md). |
 | **Bill of Materials** | [**Where to Buy & Sourcing Guide**](where_to_buy.md) | Central parts list, component specifications, and direct Amazon search links across 23 countries. |
 | **Availability** | [**Hardware Availability**](availability.md) | What fits the PRG32 specification and third-party boards that may fit. The University of Naples "Parthenope" has no agreement with any seller. |
 
@@ -82,6 +83,7 @@ PRG32 completely decouples physical GPIO numbers from Kconfig defaults. All pin 
 - **`breadboard1`**: First breadboard using the digital 5-way navigation joystick, the display harness with reset wired to the ESP32-C6 EN pin, buttons A/B/C/D (no L/R bumpers), and I2S audio. Full pinout and wiring tables are detailed in [`breadboard1.md`](profiles/breadboard1.md).
 - **`pcb1`**: Soldered PCB with the digital 5-way joystick (P1 DOWN on GPIO13, the native USB D+ line), display, and I2S audio. Full pinout, schematic, and board layout are detailed in [`pcb1.md`](profiles/pcb1.md).
 - **`breadboard2`**: Second breadboard using the KY-023 analog joystick read by the ADC, updated display harness with the display reset wired to the ESP32-C6 EN pin, buttons A/B/C/D, L/R bumpers, and I2S audio. Full pinout and wiring tables are detailed in [`breadboard2.md`](profiles/breadboard2.md).
+- **`p4devkit1`** (ESP32-P4 bring-up, not supported yet): Waveshare ESP32-P4-Module DEV-KIT with the ILI9341, an analog joystick whose click reads as A, buttons A to D, no START button, and the onboard ES8311 codec. Built only with `python3 -m prg32 esp32p4 build`. Full pinout in [`p4devkit1.md`](profiles/p4devkit1.md).
 
 ### Compiling for a Specific Profile
 

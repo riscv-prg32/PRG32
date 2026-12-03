@@ -3,7 +3,7 @@
 import subprocess
 import argparse
 from prg32.utilities.logging import *
-from prg32.utilities.pin_profiles import resolve_pin_profile, list_pin_profiles
+from prg32.utilities.pin_profiles import resolve_pin_profile, list_pin_profiles, check_pin_profile_target
 from prg32.utilities.local_config import erase_sdkconfigs, apply_local_config_to_sdkconfig
 from prg32.utilities.env_variables import (
     ESP32C6_BUILD_DIR,
@@ -90,6 +90,7 @@ def get_esp32c6_sdkconfig_defaults(args: argparse.Namespace) -> str:
 
     if pin_profile:
         try:
+            check_pin_profile_target(pin_profile, "esp32c6")
             profile_path = resolve_pin_profile(pin_profile)
             try:
                 rel_path = profile_path.relative_to(ROOT_DIR)

@@ -41,6 +41,7 @@ Under `Component config` -> `PRG32 Framework` -> `PRG32 Board Configuration`:
   - `breadboard1 (First Breadboard)`: Designates the reference breadboard pin profile. The GPIO numbers are defined in `profiles/sdkconfig.pins.breadboard1` and merged during the build (pin fields in menuconfig remain `-1` and are overridden by the profile).
   - `breadboard2 (Second Breadboard with Analog Joystick)`: Designates the second breadboard pin profile with analog thumbstick on GPIO0/1 and updated display wiring in `profiles/sdkconfig.pins.breadboard2`.
   - `pcb1 (Soldered PCB, DOWN on GPIO13)`: Designates the soldered PCB pin profile in `profiles/sdkconfig.pins.pcb1` (see [PCB 1](../hardware/profiles/pcb1.md)).
+  - `p4devkit1 (ESP32-P4 DEV-KIT, ILI9341 and analog joystick)`: Shown only for the ESP32-P4 target; the bring-up profile in `profiles/sdkconfig.pins.p4devkit1` (see [P4 DEV-KIT 1](../hardware/profiles/p4devkit1.md)).
   - `Custom Profile (configure pins manually in menuconfig)`: If and only if Custom profile is activated, the build uses the GPIO pin numbers configured manually in `menuconfig` and saved in `sdkconfig`. No external profile file is appended.
 
 ### L and R Bumper Buttons
@@ -57,6 +58,7 @@ remote KEY messages can still press them). Each pin profile sets it:
 | `breadboard1` | `n` |
 | `breadboard2` | `y` (L on GPIO21, R on GPIO22) |
 | `pcb1` | `n` |
+| `p4devkit1` | `n` |
 
 A custom board with bumpers turns the option on and sets both GPIOs, in
 menuconfig or in its profile file.

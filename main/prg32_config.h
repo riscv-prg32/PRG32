@@ -51,6 +51,7 @@
 
 #define PRG32_PIN_JOYSTICK_X -1
 #define PRG32_PIN_JOYSTICK_Y -1
+#define PRG32_PIN_JOYSTICK_CLICK -1
 #define PRG32_JOYSTICK_DIRECTION_THRESHOLD 40
 #define PRG32_JOYSTICK_INVERT_X 0
 #define PRG32_JOYSTICK_INVERT_Y 0
@@ -67,7 +68,7 @@
 
 #define PRG32_WIFI_SCORES_ENABLE 0
 
-#else /* Physical ESP32-C6 build. */
+#else /* Physical board build: ESP32-C6, or the ESP32-P4 bring-up profile. */
 
 #if !defined(CONFIG_PRG32_PINS_CONFIGURED) || !CONFIG_PRG32_PINS_CONFIGURED
 #error                                                                         \
@@ -147,6 +148,13 @@
 #define PRG32_PIN_JOYSTICK_Y -1
 #endif
 
+/* The stick's push switch reads as A (p4devkit1); -1 when not wired. */
+#ifdef CONFIG_PRG32_PIN_JOYSTICK_CLICK
+#define PRG32_PIN_JOYSTICK_CLICK CONFIG_PRG32_PIN_JOYSTICK_CLICK
+#else
+#define PRG32_PIN_JOYSTICK_CLICK -1
+#endif
+
 #ifdef CONFIG_PRG32_JOYSTICK_DIRECTION_THRESHOLD
 #define PRG32_JOYSTICK_DIRECTION_THRESHOLD CONFIG_PRG32_JOYSTICK_DIRECTION_THRESHOLD
 #else
@@ -174,6 +182,7 @@
 #else
 #define PRG32_PIN_JOYSTICK_X -1
 #define PRG32_PIN_JOYSTICK_Y -1
+#define PRG32_PIN_JOYSTICK_CLICK -1
 #define PRG32_JOYSTICK_DIRECTION_THRESHOLD 40
 #define PRG32_JOYSTICK_INVERT_X 0
 #define PRG32_JOYSTICK_INVERT_Y 0
@@ -274,7 +283,10 @@
 #define PRG32_WIFI_AP_ENABLE                                                   \
   (PRG32_GAME_UPLOAD_ENABLE || CONFIG_PRG32_WIFI_BOOT_MODE_AP)
 
-#if CONFIG_PRG32_DISPLAY_QEMU_RGB
+/* QEMU has no radio. The ESP32-P4 has none either: its Wi-Fi goes through
+ * the DEV-KIT's ESP32-C6 coprocessor (ESP-Hosted), which is not integrated
+ * yet (docs/roadmap/README.md, Phase B). */
+#if CONFIG_PRG32_DISPLAY_QEMU_RGB || CONFIG_IDF_TARGET_ESP32P4
 #define PRG32_WIFI_ENABLE 0
 #else
 #define PRG32_WIFI_ENABLE (PRG32_WIFI_STA_ENABLE || PRG32_WIFI_AP_ENABLE)

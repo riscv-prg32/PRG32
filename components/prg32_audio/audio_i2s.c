@@ -68,13 +68,19 @@ int prg32_audio_i2s_start(const prg32_audio_config_t *config) {
         return audio_i2s_fail_err("I2S channel", err);
     }
 
+#if CONFIG_PRG32_AUDIO_ES8311
+    /* The ES8311 needs a master clock; MAX98357A boards do not. */
+    const int gpio_mclk = CONFIG_PRG32_AUDIO_ES8311_MCLK_GPIO;
+#else
+    const int gpio_mclk = I2S_GPIO_UNUSED;
+#endif
     i2s_std_config_t std_cfg = {
         .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(config->sample_rate),
         .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(
             I2S_DATA_BIT_WIDTH_16BIT,
             I2S_SLOT_MODE_STEREO),
         .gpio_cfg = {
-            .mclk = I2S_GPIO_UNUSED,
+            .mclk = gpio_mclk,
             .bclk = config->gpio_bclk,
             .ws = config->gpio_lrclk,
             .dout = config->gpio_data,
@@ -96,6 +102,16 @@ int prg32_audio_i2s_start(const prg32_audio_config_t *config) {
         g_i2s_tx = NULL;
         return audio_i2s_fail_err("I2S std mode", err);
     }
+#if CONFIG_PRG32_AUDIO_ES8311
+    /* MCLK now runs, so the codec can be set up. */
+    if (prg32_audio_es8311_start(config->sample_rate, g_i2s_error,
+                                 sizeof(g_i2s_error)) != 0) {
+        i2s_channel_disable(g_i2s_tx);
+        i2s_del_channel(g_i2s_tx);
+        g_i2s_tx = NULL;
+        return -1;
+    }
+#endif
     snprintf(g_i2s_error, sizeof(g_i2s_error), "OK");
     return 0;
 #endif
@@ -103,6 +119,9 @@ int prg32_audio_i2s_start(const prg32_audio_config_t *config) {
 
 void prg32_audio_i2s_stop(void) {
     if (g_i2s_tx) {
+#if CONFIG_PRG32_AUDIO_ES8311
+        prg32_audio_es8311_stop();
+#endif
         i2s_channel_disable(g_i2s_tx);
         i2s_del_channel(g_i2s_tx);
         g_i2s_tx = NULL;

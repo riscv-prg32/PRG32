@@ -22,6 +22,7 @@ from prg32.esp32c6.wifi_esp32c6 import wifi_scan_esp32c6, wifi_set_esp32c6, wifi
 from prg32.esp32c6.key_esp32c6 import key_esp32c6
 from prg32.esp32c6.saves_esp32c6 import save_list_cli, save_export_cli, save_import_cli, save_delete_cli
 from prg32.esp32c6.find_port import list_ports_esp32c6
+from prg32.esp32p4.build_esp32p4 import build_esp32p4, flash_esp32p4, list_ports_esp32p4
 
 from prg32.qemu.launch_qemu import launch_qemu
 from prg32.qemu.upload_qemu import upload_qemu
@@ -274,6 +275,75 @@ def main(argv: list[str]) -> int:
     p.add_argument("--top-symbols", type=int, metavar="N", help="Print the top N largest variables/functions in the firmware using nm")
     p.add_argument("--symbol-filter", help="Filter top symbols by type. Options: 'ram', 'flash', 'bss', 'data', 'code', or exact nm type characters (e.g. 'BbDd')")
     p.set_defaults(func=memory_esp32c6)
+
+    # ==========================================
+    # 'esp32p4' Subcommand Menu (Phase B bring-up, docs/usage/esp32p4.md)
+    # ==========================================
+    esp32p4_p = sub.add_parser("esp32p4", help="ESP32-P4 SoC tasks (bring-up: build, flash, device protocol)")
+    esp32p4_sub = esp32p4_p.add_subparsers(dest="sub_cmd", required=True, action=AbbrevSubParsersAction)
+    p4_port_help = ("The board's USB-UART bridge port (see `prg32 esp32p4 ports`), "
+                    "or socket://HOST:PORT. Required: the bridge cannot be told from other serial devices.")
+
+    def require_port(parser):
+        for action in parser._actions:
+            if action.dest == "port":
+                action.required = True
+                action.default = None
+                action.help = p4_port_help
+        return parser
+
+    p = esp32p4_sub.add_parser("build", help="build the ESP32-P4 firmware into build-esp32p4/")
+    p.add_argument("-s", "--skip-target", action="store_true",
+        help="Skip setting the target to esp32p4 (only when build-esp32p4/ is already set up)")
+    p.add_argument("-p", "--pin-profile", "--pins", dest="pin_profile", default=ESP32P4_DEFAULT_PIN_PROFILE,
+        help=f"ESP32-P4 pin profile (default: {ESP32P4_DEFAULT_PIN_PROFILE})")
+    p.add_argument("-d", "--debug", action="store_true", help="Enable the debug profile")
+    p.add_argument("-k", "--keep-sdkconfig", "--no-erase-sdkconfig", dest="no_erase_sdkconfig", action="store_true",
+        help="Do not erase build-esp32p4/sdkconfig before building")
+    p.set_defaults(func=build_esp32p4)
+
+    p = esp32p4_sub.add_parser("flash", help="flash the ESP32-P4 firmware (cartridge slots and saves are kept)")
+    p.add_argument("--port", required=True, help="The board's USB-UART bridge port (see `prg32 esp32p4 ports`)")
+    p.add_argument("--flash-baud", type=int, default=921600, help="esptool baud rate")
+    p.add_argument("-p", "--pin-profile", "--pins", dest="pin_profile", default=ESP32P4_DEFAULT_PIN_PROFILE,
+        help=f"ESP32-P4 pin profile (default: {ESP32P4_DEFAULT_PIN_PROFILE})")
+    p.add_argument("-d", "--debug", action="store_true", help="Enable the debug profile")
+    p.add_argument("--monitor", action="store_true", help="Open idf.py monitor after flashing (needs a terminal)")
+    p.set_defaults(func=flash_esp32p4)
+
+    p = esp32p4_sub.add_parser("ports", help="list serial ports, marking WCH CH343 bridges like the DEV-KIT's")
+    p.set_defaults(func=list_ports_esp32p4)
+
+    p = esp32p4_sub.add_parser("upload", help="upload a cartridge to the ESP32-P4 over the device protocol",
+        usage="%(prog)s CARTRIDGE --port PORT [options]")
+    p.add_argument("cartridge", help="Path to the compiled cartridge file (.prg32)")
+    p.add_argument("--port", required=True, help=p4_port_help)
+    p.add_argument("--baud", default="115200", help="Device protocol baud rate")
+    p.add_argument("--timeout", type=float, default=10.0, help="Protocol response timeout in seconds")
+    p.add_argument("--chunk-size", type=int, default=1024, choices=range(256, 4097), metavar="BYTES",
+        help="Upload chunk size from 256 through 4096 bytes")
+    p.add_argument("--partitions", default=str(DEFAULT_PARTITION_TABLE), help="Partition table used to validate the selected slot")
+    p.add_argument("--slot", default=DEFAULT_CART_SLOT, help="Partition slot to upload into")
+    p.add_argument("--command", choices=["store", "run", "performance"], default="store",
+        help="Action requested after a successful upload")
+    p.add_argument("--cart-ram-kib", type=parse_cart_ram_kib, default=None,
+        help="Executable cartridge RAM of the device firmware in KiB (default: build-esp32p4/sdkconfig)")
+    p.set_defaults(func=upload_esp32c6, sdkconfig=ESP32P4_SDKCONFIG)
+
+    p = esp32p4_sub.add_parser("run", help="run a stored cartridge over the device protocol", usage="%(prog)s --port PORT [options]")
+    p.add_argument("--port", required=True, help=p4_port_help)
+    p.add_argument("--baud", default="115200", help="Device protocol baud rate")
+    p.add_argument("--timeout", type=float, default=10.0, help="Protocol response timeout")
+    p.add_argument("--slot", default=DEFAULT_CART_SLOT, help="Partition slot to run")
+    p.set_defaults(func=run_esp32c6)
+
+    p = esp32p4_sub.add_parser("key", help="press controller keys on a running ESP32-P4 over the device protocol")
+    add_key_command(p, None)
+    require_port(p)
+
+    add_save_commands(esp32p4_sub, "ESP32-P4", None)
+    for name in ("save-list", "save-export", "save-import", "save-delete"):
+        require_port(esp32p4_sub.choices[name])
 
     # ==========================================
     # 'qemu' Subcommand Menu

@@ -1,0 +1,164 @@
+# Phase B increment 1: ESP32-P4 bring-up (board, build, native execution)
+# Date: 2026-12-03. Base commit 7e51611 on development-c6, working tree not committed
+# (firmware reports v1.8.1-13-g7e51611-dirty). macOS host, ESP-IDF v5.4, esptool v4.11.0.
+# Board: Waveshare ESP32-P4-Module DEV-KIT on its USB-UART bridge (WCH CH343, 1a86:55d3),
+# port /dev/cu.usbmodem5B610972351. Wiring as supplied by the user (docs/hardware/profiles/p4devkit1.md).
+# MAC addresses are left out of every file here.
+#
+# command                                                               exit  result
+#
+# --- Board identity ---------------------------------------------------------------------------------
+esptool.py --chip esp32p4 -p PORT flash_id                              0   p4_flash_id.txt: ESP32-P4 revision v1.3,
+                                                                            "High-Performance MCU", 40 MHz crystal,
+                                                                            flash manufacturer c8 device 4018, 16MB
+boot console (p4_boot_console.txt)                                      -   ROM esp32p4-eco2-20240710, chip revision v1.3,
+                                                                            efuse block v0.3, 360 MHz, multicore app,
+                                                                            SPI flash DIO 80 MHz 16MB; PSRAM not enabled
+#
+# --- What the board held before ----------------------------------------------------------------------
+esptool.py ... read_flash 0 0x1000000 p4_backup_16MB.bin                0   whole 16 MB read back before any write: an older
+                                                                            prg32_p4 prototype firmware (0.1.0-p4) with its
+                                                                            own slots near 0xE20000. SHA-256
+                                                                            be867636d2e7b9abc3fbe27c278d717848ceee8997ee173e05c6017accb8f06f
+                                                                            (16,777,216 bytes; kept outside git, not committed)
+esptool.py ... erase_region 0x210000 0x1A0000                           0   slots cart0..cart7, scores, saves erased once
+#
+# --- Build -------------------------------------------------------------------------------------------
+python3 -m prg32 esp32p4 build (first attempts)                         1   1) mdns.h missing: mdns added to the P4 PRIV_REQUIRES
+                                                                            2) link: .sdata discarded, sram_low overflow: the
+                                                                               128 KiB window does not fit the IRAM text region;
+                                                                               moved to .bss on the P4 (PRG32_PORT_EXEC_SECTION)
+                                                                            3) undefined _bss_end/_data_start: P4 linker script
+                                                                               splits them; prg32_port_static_ram() added
+python3 -m prg32 esp32p4 build (full, final source)                     0   no compiler warnings; text 1,054,248 data 10,085
+                                                                            bss 879,405; PRG32.bin 1,064,464 bytes;
+                                                                            prg32_cart_exec = 0x4ff40000 (B, .bss)
+python3 -m prg32 esp32p4 build -p pcb1                                  1   refused: "pin profile 'pcb1' is for the esp32c6";
+                                                                            the first version deleted build-esp32p4/sdkconfig
+                                                                            before refusing: fixed (profile checked first),
+                                                                            covered by tests/test_esp32p4_profile.py
+python3 -m prg32 esp32c6 build -p p4devkit1                             1   refused: "pin profile 'p4devkit1' is for the esp32p4"
+#
+# --- Boot ---------------------------------------------------------------------------------------------
+boot 1 (p4_boot1)                                                       -   "FATAL: PRG32 hardware pins were not configured":
+                                                                            START is -1 on this board. Added
+                                                                            CONFIG_PRG32_START_BUTTON_REQUIRED (default y, n in
+                                                                            p4devkit1); the first guard used !defined(X) || X,
+                                                                            wrong because sdkconfig.h omits n booleans
+boot 2 (p4_boot2)                                                       -   "spi_master: invalid sclk speed" at 27 MHz: the P4
+                                                                            SPI clock source is the 40 MHz crystal; p4devkit1
+                                                                            now sets 20 MHz
+boot 3, 4 (p4_boot_console.txt is boot 4)                               -   ILI9341 init complete at 20 MHz (ID reads ff: MISO
+                                                                            not wired); ES8311 ready 16000 Hz, MCLK 4096000 Hz,
+                                                                            volume 70%; joystick ADC1 CH5/CH6 rest X=1684
+                                                                            Y=1640; buttons and click configured with pull-ups;
+                                                                            capability line:
+  target=esp32p4 cores=2 display=ili9341 game=320x200 exec=0x4ff40000+131072 slots=8 audio=mono voices=8 rate=16000
+                                                                            heap free 354,380 at boot, 330,912 before a
+                                                                            cartridge starts
+#
+# --- Device protocol and native execution (all cartridges are the ESP32-C6 builds, abi-table) ---------
+#   poing-esp32c6.prg32              4c4464e73a91f7da6daabc4214f30922b5175e7f7f1f1c276049add8e66b365b
+#   devicedemo-esp32c6.prg32         3dcf164b2561cfdb733d57e81dc17cb1dafa9cbfc88abad64180fef099bb511c
+#   bach-stereo-showcase-esp32c6     ef4db370ed463344f64647339daa0ace7245b4a8a0cac0b5e4022ec47157bcf8
+#   blackjack-esp32c6.prg32 (store)  ed717a5876302311ec3bed2b3c990bfe8a0ab948474c47bf003e631690d3899c
+#   performancetest-esp32c6.prg32    1c1237faba04efa8217728118f3c6c784ceb87939b8b937de1941a7a60391f38
+HELLO over the bridge                                                   0   target esp32p4; capabilities upload, run,
+                                                                            performance, keys, saves (no wifi);
+                                                                            cart_ram_size 131072; rtt 43 ms
+upload poing to cart0, command run                                      0   {'ok': True, 'name': 'Poing', 'slot': 'cart0',
+                                                                            'size': 61153, 'running': True}; console shows the
+                                                                            cartridge starting, no fault
+python3 p4_hotswap.py PORT 5 <the five cartridges above>                0   p4_hotswap_results.txt: 25 uploads and runs in a
+                                                                            row, alternating cart1 and cart2, all ok and
+                                                                            running; no panic, reset, or fault string in the
+                                                                            console (p4_hotswap_console.txt); console tick
+                                                                            68,389 -> 306,569 ms with no reboot
+  same script, malformed images to cart3                                0   refused: CRC mismatch, "too small", "failed to
+                                                                            verify streamed cartridge" (bad magic), "invalid
+                                                                            upload metadata" (empty); HELLO answered after
+                                                                            each
+#
+# --- CLI on the board ---------------------------------------------------------------------------------
+python3 -m prg32 esp32p4 ports                                          0   the CH343 bridge listed and marked
+python3 -m prg32 esp32p4 upload poing-esp32c6.prg32 --port PORT \      0   uploaded and running
+    --command run
+python3 -m prg32 esp32p4 key START --port PORT; key A B                 0   keys accepted
+python3 -m prg32 esp32p4 run --port PORT --slot cart0                   0   running
+python3 -m prg32 esp32p4 save-list --port PORT                          0   lists the saves below
+python3 -m prg32 esp32p4 flash --port PORT                              0   esptool reset into download mode by itself;
+                                                                            HELLO answers afterwards; slots kept
+#
+# --- Saves (ABI 1.9) on the board -----------------------------------------------------------------------
+build examples/features/save_data once (portable, --required-feature    0   save_data_c.prg32, SHA-256
+    saves), upload to cart3, run                                            02aee3d1388126837f4265baec3e9f8c76abebedfaeb680b677fa9fc431259e1
+save slot 0 and slot 1 from the cartridge, esptool hard reset,          0   both slots listed again for name:SaveDataC;
+    save-list                                                               slot 1 kept sequence 9
+# A first "loss" after a reboot was the A+B+DOWN restart combo: it pressed B, which deletes slot 1
+# in that demo. Not a firmware fault.
+#
+# --- A reset that was not the firmware --------------------------------------------------------------------
+# A console script that set dtr=False and rts=False one after the other reset the board through the
+# bridge, which looked like a reboot after an upload. With prg32.usb_protocol.open_stream (OS line state
+# kept) no reset happened in any later run.
+#
+# --- Regressions on the original targets ------------------------------------------------------------------
+python3 -m prg32 esp32c6 build -p pcb1 (full)                           0   no warnings; prg32_cart_exec 408023a0 (unchanged);
+                                                                            text 1,247,077 -> 1,247,103 (+26),
+                                                                            data 408,245 -> 408,253 (+8), bss unchanged
+                                                                            (START guard and the joystick click branch)
+script -q ... python3 -m prg32 test                                     1   264 tests, 1 failure: ConstructionKitParityTests
+                                                                            (failing since the baseline); the runner stops
+                                                                            before the smoke step, so the smoke ran alone:
+script -q ... python3 prg32/qemu/smoke_test.py (run 1)                  1   full QEMU build ok; no HELLO in 60 s
+script -q ... python3 prg32/qemu/smoke_test.py (run 2)                  1   HELLO ok, then no answer to request 7 (UPLOAD_END)
+                                                                            Both are roadmap finding 10 (QEMU threshold freeze,
+                                                                            older than Phase A): booted by hand from the same
+                                                                            image, the firmware reached the setup menu with
+                                                                            the protocol task ready.
+                                                                            qemu_smoke_esp32c3_failed_runs.txt
+script -q ... python3 prg32/qemu/smoke_test.py (run 3)                  0   qemu_smoke_esp32c3.txt: HELLO, upload-run (pong in
+                                                                            cart0), frames advance; prg32_cart_exec 40381a80
+PRG32_QEMU=<patched esp-develop> script -q ... python3 \               0   qemu_smoke_esp32c6.txt: ESP32-C6 machine, full build,
+    prg32/qemu/smoke_test.py --chip esp32c6                                 same checks
+#
+# dependencies.lock: the C6 QEMU build and the P4 build each re-solved it (idf 5.4.1 -> 5.4.0, mdns
+# 1.14.1 -> 1.15.1, target). Restored from git with only the new manifest_hash
+# (8e79eb02082b4ea2be9231773de287e25355abf6f4dbb31c01d859eb23359e75), which components/prg32_audio/
+# idf_component.yml changes. es8311 is a P4-only dependency (rule target == esp32p4).
+#
+# --- Phase 4 checks of AGENTS.md on the final source ------------------------------------------------------
+git diff --check                                                        0
+python3 -m compileall prg32 tests tools                                 0
+python3 -m prg32 doctor                                                 0
+python3 -m prg32 test --unit-only                                       1   264 tests, 1 failure: ConstructionKitParityTests,
+                                                                            failing since the baseline; not this change
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test --unit-only  0   264 tests OK (1 skipped)
+python3 -m prg32 abi check                                              0
+cartridges/devicedemo/tests/check_source.sh                             0
+cartridges/bachdemo/scripts/test.sh                                     0
+cartridges/poing/tests/run.sh                                           0
+cartridges/poingwall/tests/run.sh                                       0
+cc -std=c11 -Wall -Wextra -Werror cartridges/blackjack/tests/...        0
+/tmp/prg32-blackjack-rules                                              0
+sha256sum --check cartridges/blackjack/SHA256SUMS                       0
+python3 tests/golden/golden.py                                          0   35 vectors, 0 mismatches
+python3 -m unittest discover -s tests -p test_abi_freeze.py             0
+python3 -m unittest discover -s tests -p test_esp32p4_profile.py        0   9 tests (new)
+#
+# --- Not verified ---------------------------------------------------------------------------------------
+# - What the ILI9341 shows and what the ES8311 speaker plays: need a person at the board.
+# - Joystick and buttons pressed by hand (only remote KEY messages were used).
+# - The external MAX98357A option on the P4 (built, not run).
+# - Pins against the Waveshare schematic (they are the user's wiring, checked by the firmware).
+# - ESP-Hosted Wi-Fi, Ethernet, PSRAM: NOT RUN.
+# - Stack alignment, relocation bounds, multicore synchronization under load: not tested on their own.
+# - A p4devkit1 controller golden trace (harness assumes ADC channel = GPIO, scans GPIO 0..30).
+#
+# --- Cartridge slots written or erased ---------------------------------------------------------------------
+# ESP32-P4 board: 0x210000..0x3B0000 erased once (all slots, scores, saves). cart0: poing, then
+# devicedemo. cart1 and cart2: the hot-swap cartridges (last: performancetest in cart1, blackjack in
+# cart2). cart3: save_data; the malformed uploads also targeted cart3 and were refused (a failed upload
+# erases its slot). Saves of name:SaveDataC slots 0 and 1. The board's older prototype firmware and
+# data are overwritten; the read-back above is the only copy.
+# ESP32-C6 board: not touched. QEMU: cart0 (pong) in the smoke images.

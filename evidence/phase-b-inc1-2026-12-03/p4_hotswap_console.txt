@@ -1,0 +1,129 @@
+1 complete (run)
+I (68389) prg32_lcd: heap immediately before cartridge init: free=330912 largest=172032 minimum=324696
+ cart2 complete (run)
+I (76039) prg32_lcd: heap immediately before cartridge init: free=330904 largest=172032 minimum=324696
+ upload to cart1 complete (run)
+I (84729) prg32_lcd: heap immediately before cartridge init: free=330912 largest=172032 minimum=324688
+PLAY_TRACK SUCCESS: Starting track 0
+cart2 complete (run)
+I (94589) prg32_lcd: heap immediately before cartridge init: free=330904 largest=172032 minimum=324688
+PLAY_TRACK SUCCESS: Starting track 0
+oad to cart1 complete (run)
+I (101479) prg32_lcd: heap immediately before cartridge init: free=330912 largest=172032 minimum=324688
+W (101479) prg32_gfx: fullscreen requested; drawing stays in the 320x200 game area
+t1 complete (run)
+I (113779) prg32_lcd: heap immediately before cartridge init: free=330912 largest=172032 minimum=324688
+o cart2 complete (run)
+I (121569) prg32_lcd: heap immediately before cartridge init: free=330912 largest=172032 minimum=324688
+: upload to cart1 complete (run)
+I (130279) prg32_lcd: heap immediately before cartridge init: free=330904 largest=172032 minimum=324688
+PLAY_TRACK SUCCESS: Starting track 0
+ cart2 complete (run)
+I (140179) prg32_lcd: heap immediately before cartridge init: free=330912 largest=172032 minimum=324688
+PLAY_TRACK SUCCESS: Starting track 0
+oad to cart1 complete (run)
+I (147059) prg32_lcd: heap immediately before cartridge init: free=330904 largest=172032 minimum=324688
+W (147059) prg32_gfx: fullscreen requested; drawing stays in the 320x200 game area
+t1 complete (run)
+I (159369) prg32_lcd: heap immediately before cartridge init: free=330912 largest=172032 minimum=324688
+o cart2 complete (run)
+I (167159) prg32_lcd: heap immediately before cartridge init: free=330912 largest=172032 minimum=324688
+: upload to cart1 complete (run)
+I (175879) prg32_lcd: heap immediately before cartridge init: free=330904 largest=172032 minimum=324688
+PLAY_TRACK SUCCESS: Starting track 0
+ cart2 complete (run)
+I (185799) prg32_lcd: heap immediately before cartridge init: free=330912 largest=172032 minimum=324688
+PLAY_TRACK SUCCESS: Starting track 0
+oad to cart1 complete (run)
+I (192679) prg32_lcd: heap immediately before cartridge init: free=330904 largest=172032 minimum=324688
+W (192679) prg32_gfx: fullscreen requested; drawing stays in the 320x200 game area
+t1 complete (run)
+I (204989) prg32_lcd: heap immediately before cartridge init: free=330912 largest=172032 minimum=324688
+o cart2 complete (run)
+I (212789) prg32_lcd: heap immediately before cartridge init: free=330912 largest=172032 minimum=324688
+: upload to cart1 complete (run)
+I (221509) prg32_lcd: heap immediately before cartridge init: free=330904 largest=172032 minimum=324688
+PLAY_TRACK SUCCESS: Starting track 0
+ cart2 complete (run)
+I (231419) prg32_lcd: heap immediately before cartridge init: free=330912 largest=172032 minimum=324688
+PLAY_TRACK SUCCESS: Starting track 0
+oad to cart1 complete (run)
+I (238299) prg32_lcd: heap immediately before cartridge init: free=330904 largest=172032 minimum=324688
+W (238299) prg32_gfx: fullscreen requested; drawing stays in the 320x200 game area
+t1 complete (run)
+I (250609) prg32_lcd: heap immediately before cartridge init: free=330912 largest=172032 minimum=324688
+o cart2 complete (run)
+I (258399) prg32_lcd: heap immediately before cartridge init: free=330912 largest=172032 minimum=324688
+: upload to cart1 complete (run)
+I (267119) prg32_lcd: heap immediately before cartridge init: free=330904 largest=172032 minimum=324688
+PLAY_TRACK SUCCESS: Starting track 0
+ cart2 complete (run)
+I (277049) prg32_lcd: heap immediately before cartridge init: free=330912 largest=172032 minimum=324688
+PLAY_TRACK SUCCESS: Starting track 0
+oad to cart1 complete (run)
+I (283939) prg32_lcd: heap immediately before cartridge init: free=330904 largest=172032 minimum=324688
+W (283939) prg32_gfx: fullscreen requested; drawing stays in the 320x200 game area
+W (294959) prg32_usb: upload to cart3 failed: cartridge payload CRC mismatch expected=0x78ba6f1e got=0x8b435e61
+I (295089) prg32_cart: cart erase: done cart3
+W (296289) prg32_gfx: fullscreen requested; drawing stays in the 320x200 game area
+setup_menu => start
+setup_menu => input_wait_released(SETUP_KEYS)
+prg32_input_wait_released START
+prg32_input_wait_released mask=127
+prg32_input_wait_released => prg32_input_read_menu()
+prg32_input_read_menu() = 0
+prg32_input_wait_released => prg32_input_read_menu()
+prg32_input_read_menu() = 0
+setup_menu => prg32_cart_stored_count
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_cart_stored_count
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+W (306439) prg32_usb: upload to cart3 failed: failed to verify streamed cartridge
+I (306569) prg32_cart: cart erase: done cart3
+setup_menu => prg32_cart_stored_count
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()
+setup_menu => prg32_input_read_menu()
+setup_menu => prg32_gfx_present()

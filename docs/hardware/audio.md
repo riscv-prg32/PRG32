@@ -111,6 +111,27 @@ If and only if you are using `Custom Profile` mode in `menuconfig`:
 - `CONFIG_PRG32_AUDIO_I2S_DIN_GPIO`: GPIO number for Data In.
 - `CONFIG_PRG32_AUDIO_I2S_SD_GPIO`: Optional GPIO for hardware shutdown control (`-1` when hardwired).
 
+### ESP32-P4: ES8311 Codec (bring-up)
+
+On the ESP32-P4 ([bring-up](../usage/esp32p4.md), not supported yet) the
+**Audio output device** choice (`PRG32 Audio` in menuconfig) selects where
+I2S goes:
+
+- `CONFIG_PRG32_AUDIO_ES8311` (default on the ESP32-P4, the only target that
+  offers it): the board's ES8311 codec. At boot the firmware sets the codec up
+  over I2C (address 0x18, through the `espressif/es8311` component), drives
+  MCLK at 256 x the sample rate, sets the volume
+  (`CONFIG_PRG32_AUDIO_ES8311_VOLUME_PCT`, default 70 %), and turns on the
+  speaker amplifier enable line. The codec drives the board's own speaker
+  amplifier, so no MAX98357A is needed.
+- `CONFIG_PRG32_AUDIO_MAX98357A` (default everywhere else): plain I2S to a
+  MAX98357A, as on the ESP32-C6; on the P4 it skips the codec setup.
+
+The P4 runs the mixer at 16 kHz (`CONFIG_PRG32_AUDIO_SAMPLE_RATE=16000` in
+`profiles/sdkconfig.defaults.esp32p4`), 16-bit Philips I2S, mono duplicated
+into both slots. The pins of both paths are in the
+[`p4devkit1` profile](profiles/p4devkit1.md).
+
 ### QEMU Emulator Emulation
 
 In QEMU emulator builds (`profiles/sdkconfig.defaults.qemu`):

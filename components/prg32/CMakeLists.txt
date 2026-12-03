@@ -26,6 +26,14 @@ if(IDF_TARGET STREQUAL "esp32c6")
     list(APPEND PRG32_PRIV_REQUIRES esp_websocket_client mdns esp_driver_usb_serial_jtag lwip esp_eth)
 endif()
 
+if(IDF_TARGET STREQUAL "esp32p4")
+    # ESP32-P4 bring-up: the protocol runs on UART0 and the network is not
+    # integrated yet (no native radio; ESP-Hosted comes later). esp_mm holds
+    # the cache maintenance of prg32_port.c; mdns keeps the Store and
+    # multiplayer discovery code building for the network to come.
+    list(APPEND PRG32_PRIV_REQUIRES esp_mm lwip mdns)
+endif()
+
 if(CONFIG_PRG32_DISPLAY_QEMU_RGB)
     set(PRG32_DISPLAY_SRC "prg32_display_qemu_rgb.c" "prg32_qemu_rgb_panel.c")
 endif()

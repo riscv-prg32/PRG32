@@ -41,6 +41,8 @@ SETUP_SCREENS = {
         "show_wifi_message",
         "forget_network_menu",
         "prg32_wifi_setup_run",
+        # The screen of builds without Wi-Fi (QEMU, ESP32-P4).
+        "wifi_unavailable_screen",
     ),
     "prg32_keyboard.c": ("prg32_text_input",),
     # Opened by cartridges only, through the ABI table.

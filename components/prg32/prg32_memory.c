@@ -1,20 +1,15 @@
 #include "prg32.h"
+#include "prg32_port.h"
 #include "esp_heap_caps.h"
 #include <stdio.h>
 #include <string.h>
-
-extern uint8_t _bss_start;
-extern uint8_t _bss_end;
-extern uint8_t _data_start;
-extern uint8_t _data_end;
 
 void prg32_memory_get_stats(prg32_memory_stats_t *stats) {
     if (!stats) return;
     
     memset(stats, 0, sizeof(*stats));
 
-    stats->static_bss_bytes = (uint32_t)(&_bss_end - &_bss_start);
-    stats->static_data_bytes = (uint32_t)(&_data_end - &_data_start);
+    prg32_port_static_ram(&stats->static_bss_bytes, &stats->static_data_bytes);
 
     multi_heap_info_t info;
     heap_caps_get_info(&info, MALLOC_CAP_INTERNAL);

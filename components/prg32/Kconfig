@@ -5,15 +5,16 @@ choice PRG32_DISPLAY_BACKEND
     default PRG32_DISPLAY_ILI9341
     help
         Select the display implementation used by the PRG32 graphics ABI.
-        The ILI9341 backend is for the physical ESP32-C6 classroom board. The
-        QEMU RGB backend is for desktop screen testing with Espressif's
-        ESP32-C3 RISC-V QEMU target and idf.py qemu --graphics.
+        The ILI9341 backend is for the physical ESP32-C6 classroom board and
+        the ESP32-P4 bring-up profile (p4devkit1). The QEMU RGB backend is for
+        desktop screen testing with Espressif's ESP32-C3 RISC-V QEMU target
+        and idf.py qemu --graphics.
 
 config PRG32_DISPLAY_ILI9341
     bool "ILI9341 SPI TFT"
     help
         Use the reference ILI9341 320x240 SPI TFT display connected to the
-        ESP32-C6 pins configured in main/prg32_config.h.
+        pins of the selected pin profile (main/prg32_config.h).
 
 config PRG32_DISPLAY_QEMU_RGB
     bool "QEMU virtual RGB panel"
@@ -250,6 +251,8 @@ choice PRG32_PIN_PROFILE_CHOICE
         "None": pins are unconfigured and the build will halt unless a profile is specified.
         "breadboard1": reference breadboard pin profile loaded from profiles/sdkconfig.pins.breadboard1.
         "pcb1": soldered PCB pin profile loaded from profiles/sdkconfig.pins.pcb1.
+        "p4devkit1": ESP32-P4 bring-up profile (Waveshare ESP32-P4-Module
+        DEV-KIT), loaded from profiles/sdkconfig.pins.p4devkit1.
         "Custom": configure GPIO pins manually below in menuconfig.
 
 config PRG32_PIN_PROFILE_NONE
@@ -280,6 +283,16 @@ config PRG32_PIN_PROFILE_PCB1
         Pin configuration profile loaded from profiles/sdkconfig.pins.pcb1.
         It is the profile for the first version of the Maypad.
 
+config PRG32_PIN_PROFILE_P4DEVKIT1
+    bool "p4devkit1 (ESP32-P4 DEV-KIT, ILI9341 and analog joystick)"
+    depends on IDF_TARGET_ESP32P4
+    help
+        ESP32-P4 bring-up profile loaded from
+        profiles/sdkconfig.pins.p4devkit1: an ILI9341 panel, an analog
+        joystick with a click button, and four buttons on the 40-pin header
+        of the Waveshare ESP32-P4-Module DEV-KIT. Only for ESP32-P4 builds
+        (python3 -m prg32 esp32p4 build); docs/hardware/profiles/p4devkit1.md.
+
 config PRG32_PIN_PROFILE_CUSTOM
     bool "Custom Profile (configure pins manually in menuconfig)"
     help
@@ -300,6 +313,7 @@ config PRG32_DEFAULT_PIN_PROFILE
     default "breadboard1" if PRG32_PIN_PROFILE_BREADBOARD1
     default "breadboard2" if PRG32_PIN_PROFILE_BREADBOARD2
     default "pcb1" if PRG32_PIN_PROFILE_PCB1
+    default "p4devkit1" if PRG32_PIN_PROFILE_P4DEVKIT1
     default PRG32_PIN_PROFILE_CUSTOM_NAME if PRG32_PIN_PROFILE_CUSTOM
     default ""
     help
@@ -386,6 +400,15 @@ config PRG32_PIN_JOYSTICK_Y
     help
         GPIO connected to joystick vertical (Y) axis potentiometer (e.g. GPIO1).
 
+config PRG32_PIN_JOYSTICK_CLICK
+    int "Joystick click (push) Button GPIO"
+    depends on PRG32_JOYSTICK_ANALOG
+    default -1
+    help
+        Optional GPIO of the stick's push switch, wired to GND like the other
+        buttons. A click reads as the A button, so existing games and menus
+        need no change. -1 when the click is not wired.
+
 config PRG32_JOYSTICK_DIRECTION_THRESHOLD
     int "Analog Joystick Direction Threshold (8-120)"
     depends on PRG32_JOYSTICK_ANALOG
@@ -447,6 +470,16 @@ config PRG32_PIN_BTN_RIGHT
 config PRG32_PIN_BTN_START
     int "START Button GPIO"
     default -1
+
+config PRG32_START_BUTTON_REQUIRED
+    bool "Halt at boot when no START button GPIO is set"
+    default y
+    help
+        Every ESP32-C6 profile wires START (SELECT), and the firmware stops
+        at boot when it is missing, to catch an incomplete profile. Turn it
+        off for a board without that button, such as p4devkit1: menus accept
+        with A, and START can still be pressed remotely
+        (python3 -m prg32 esp32p4 key START).
 
 config PRG32_PIN_BTN_A
     int "A Button GPIO"
@@ -596,7 +629,12 @@ config PRG32_DEBUG
 config PRG32_GAME_UPLOAD_ENABLE
     bool "Enable Game Upload (SoftAP + HTTP)"
     default n if PRG32_DISPLAY_QEMU_RGB
+    default n if IDF_TARGET_ESP32P4
     default y
+    help
+        Off on QEMU and on the ESP32-P4, which has no Wi-Fi radio of its own
+        (ESP-Hosted is not integrated yet); both upload over the device
+        protocol instead.
 
 config PRG32_WIFI_SCORES_ENABLE
     bool "Enable Wi-Fi Scores API"

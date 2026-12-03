@@ -60,7 +60,8 @@ def erase_sdkconfigs(target: str) -> None:
     """
     Erases ./sdkconfig and target-specific sdkconfig (build-esp32c6/sdkconfig or build-qemu/sdkconfig)
     to ensure profiles/sdkconfig.defaults.local is always applied correctly.
-    target is esp32c6, qemu, qemu-esp32c6 (build-qemu-esp32c6/), or all.
+    target is esp32c6, esp32p4 (build-esp32p4/), qemu, qemu-esp32c6
+    (build-qemu-esp32c6/), or all.
     """
     for fname in ["sdkconfig", "sdkconfig.old"]:
         (ROOT_DIR / fname).unlink(missing_ok=True)
@@ -70,6 +71,8 @@ def erase_sdkconfigs(target: str) -> None:
             (ROOT_DIR / "build-qemu" / fname).unlink(missing_ok=True)
         elif target == "qemu-esp32c6":
             (ROOT_DIR / "build-qemu-esp32c6" / fname).unlink(missing_ok=True)
+        elif target == "esp32p4":
+            (ROOT_DIR / "build-esp32p4" / fname).unlink(missing_ok=True)
         elif target == "all":
             (ROOT_DIR / "build-esp32c6" / fname).unlink(missing_ok=True)
             (ROOT_DIR / "build-qemu" / fname).unlink(missing_ok=True)
@@ -93,6 +96,8 @@ def apply_local_config_to_sdkconfig(target: str) -> None:
         target_files.append(ROOT_DIR / "build-qemu" / "sdkconfig")
     if target == "qemu-esp32c6":
         target_files.append(ROOT_DIR / "build-qemu-esp32c6" / "sdkconfig")
+    if target == "esp32p4":
+        target_files.append(ROOT_DIR / "build-esp32p4" / "sdkconfig")
 
     for tf in target_files:
         if tf.is_file():

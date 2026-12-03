@@ -173,8 +173,9 @@ advancing, and the smoke test
 ([evidence](../../evidence/qemu-c6-2026-12-03/checks.txt)). Not exercised yet on
 this machine: multiplayer over its Ethernet, and the audio player.
 
-There is no QEMU build for the ESP32-P4: the PRG32 tree has no P4 target yet
-([roadmap](../roadmap/README.md)).
+There is no QEMU build for the ESP32-P4. The tree builds the P4 board firmware
+([ESP32-P4](esp32p4.md)), but QEMU's `esp32p4` machine has no display or I2S
+model, so the firmware cannot run there yet ([roadmap](../roadmap/README.md)).
 
 ## Running Several Emulators
 

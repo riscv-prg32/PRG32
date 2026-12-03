@@ -673,7 +673,10 @@ static void draw_store_list(int selected, int page, const char *note) {
   prg32_gfx_clear(PRG32_COLOR_BLACK);
   snprintf(line, sizeof(line), "BROWSE STORE  [page %d/%d]", page + 1, pages);
   prg32_gfx_text8(8, 8, line, PRG32_COLOR_WHITE, 0);
-  prg32_gfx_text8(8, 26, "SEARCH",
+  /* The header row holds BACK (selected -2) and SEARCH (selected -1). */
+  prg32_gfx_text8(8, 26, selected == -2 ? "> BACK" : "  BACK",
+                  selected == -2 ? PRG32_COLOR_GREEN : PRG32_COLOR_CYAN, 0);
+  prg32_gfx_text8(80, 26, selected == -1 ? "> SEARCH" : "  SEARCH",
                   selected == -1 ? PRG32_COLOR_GREEN : PRG32_COLOR_CYAN, 0);
   int start = page * STORE_PAGE_SIZE;
   for (int i = 0; i < STORE_PAGE_SIZE && start + i < game_count; ++i) {
@@ -918,12 +921,14 @@ void prg32_setup_store_browse_run(void) {
       if (selected > 0) {
         selected--;
         page = selected / STORE_PAGE_SIZE;
-      } else if (selected == 0) {
-        selected = -1;
+      } else if (selected > -2) {
+        selected--; /* game 0 -> SEARCH -> BACK */
       }
       prg32_input_wait_released(PRG32_BTN_UP);
     } else if (input & PRG32_BTN_DOWN) {
-      if (selected < 0 && game_count > 0) {
+      if (selected == -2) {
+        selected = -1;
+      } else if (selected < 0 && game_count > 0) {
         selected = 0;
         page = 0;
       } else if (selected + 1 < game_count) {
@@ -945,6 +950,10 @@ void prg32_setup_store_browse_run(void) {
       }
       prg32_input_wait_released(PRG32_BTN_RIGHT);
     } else if (input & MENU_ACCEPT) {
+      if (selected == -2) {
+        prg32_input_wait_released(MENU_ACCEPT);
+        goto done; /* BACK */
+      }
       if (selected < 0) {
         char query[40] = "";
         if (prg32_text_input(query, sizeof(query), "SEARCH STORE") >= 0) {

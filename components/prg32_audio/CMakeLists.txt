@@ -1,7 +1,14 @@
+set(PRG32_AUDIO_PRIV_REQUIRES driver freertos esp_timer)
+if(IDF_TARGET STREQUAL "esp32p4")
+    # Onboard ES8311 codec of the ESP32-P4 DEV-KIT (audio_es8311.c).
+    list(APPEND PRG32_AUDIO_PRIV_REQUIRES espressif__es8311)
+endif()
+
 idf_component_register(
     SRCS
         "audio.c"
         "audio_assets.c"
+        "audio_es8311.c"
         "audio_i2s.c"
         "audio_mixer.c"
         "audio_synth.c"
@@ -9,5 +16,5 @@ idf_component_register(
         "prg32_qemu_audio.c"
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "."
-    PRIV_REQUIRES driver freertos esp_timer
+    PRIV_REQUIRES ${PRG32_AUDIO_PRIV_REQUIRES}
 )

@@ -1,0 +1,69 @@
+# Setup menus: BACK rows, and a Wi-Fi screen on builds without Wi-Fi
+# Date: 2026-12-03. Base commit 7e51611 on development-c6 plus the Phase B increment 1 working tree.
+# Request: every menu has a Back option; SETUP > WIFI SETUP did nothing on the ESP32-P4; test on QEMU,
+# ESP32-C6, ESP32-P4.
+#
+# Cause of the P4 report: PRG32_WIFI_ENABLE is 0 on the P4 and on QEMU, and the stub
+# prg32_wifi_setup_run() returned 0 without drawing anything, so the choice looked ignored.
+# Now it opens wifi_unavailable_screen() (log line "Wi-Fi setup: not available in this build").
+#
+# command                                                               exit  result
+#
+python3 -m unittest discover -s tests -p "test_setup_*.py"             0   6 tests: every menu draws a BACK row; the no-Wi-Fi
+                                                                            build opens the screen; every new loop can be
+                                                                            interrupted by an upload
+#
+# --- QEMU, ESP32-C6 machine (patched esp-develop, screendump) ---------------------------------------------
+PRG32_QEMU=<qemu> python3 -m prg32 qemu build --chip esp32c6 -s -k      0   no warnings
+$PRG32_QEMU -M esp32c6 ... -display sdl -serial tcp:...:5555 \         0   qemu_esp32c6_walk.txt and qemu_esp32c6_screens/:
+    -monitor tcp:...:5556; python3 menu_walk.py socket://...:5555 \         21 steps; every BACK row returns to the screen it
+    OUT build-qemu-esp32c6/pong.prg32 127.0.0.1:5556                        belongs to; WIFI SETUP shows the screen twice
+                                                                            (BACK returned to SETUP, from where it opens
+                                                                            again); HELLO answers after the walk
+# First run found About's BACK row at y=206 and the default picker status at y=196, below the
+# 320x200 game area (not drawn since Phase A increment 5); moved to y=191 and y=188 and run again.
+# The same screens show that the key hints drawn at y=204..228 by every setup screen are not
+# visible on any target (roadmap Phase B finding 10); not changed here.
+#
+# --- QEMU, ESP32-C3 machine ---------------------------------------------------------------------------
+script -q ... python3 prg32/qemu/smoke_test.py                          0   qemu_smoke_esp32c3.txt: HELLO, upload-run, frames
+#
+# --- ESP32-P4 board (p4devkit1, /dev/cu.usbmodem5B610972351) ----------------------------------------------
+python3 -m prg32 esp32p4 build -s -k                                    0   no warnings; text 1,055,292 (+1,044), data and
+                                                                            bss unchanged
+python3 -m prg32 esp32p4 flash --port PORT                              0   slots kept
+python3 menu_walk.py PORT OUT cartridges/poing/dist/poing-esp32c6.prg32 0   p4_walk.txt: the same 21 steps with keys over the
+                                                                            device protocol. No screenshot path on the P4, so
+                                                                            the console is the record: the main menu prints a
+                                                                            trace each frame, the other screens do not. Main
+                                                                            menu frames appear exactly after each BACK that
+                                                                            leads to it (steps 04, 07, 12, 14, 19) and nowhere
+                                                                            else; "Wi-Fi setup: not available" at steps 09 and
+                                                                            10b; no panic or reset; HELLO answers after
+#
+# --- ESP32-C6 board (pcb1, UART bridge /dev/cu.usbserial-10) --------------------------------------------
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   no warnings; prg32_cart_exec 408023a0; text
+                                                                            1,247,103 -> 1,247,717 (+614), data +16, bss same
+idf.py --ccache -B build-esp32c6 ... -p /dev/cu.usbserial-10 flash      0   application only; slots kept
+console after reset (c6_pcb1_boot_excerpt.txt)                          -   boots to the setup menu (8 cartridges, no default)
+# Not run on the C6 board: walking the menus. On pcb1 the native USB port is GPIO13 (DOWN), so the
+# board has no device protocol and no remote keys; the menus need the physical buttons. The same
+# menu code ran on QEMU's ESP32-C6 machine above, except the Wi-Fi screens of a Wi-Fi build
+# (mode chooser, network list, Forget Network BACK rows), which only a C6 board shows.
+#
+# --- Phase 4 checks of AGENTS.md ---------------------------------------------------------------------------
+git diff --check                                                        0
+python3 -m compileall prg32 tests tools                                 0
+python3 -m prg32 doctor                                                 0
+python3 -m prg32 test --unit-only                                       1   266 tests, 1 failure: ConstructionKitParityTests
+                                                                            (failing since the baseline)
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test --unit-only  0   266 tests OK (1 skipped)
+python3 -m prg32 abi check                                              0
+cartridges/devicedemo, bachdemo, poing, poingwall scripts               0
+blackjack rules (cc, run), sha256sum --check                            0
+python3 tests/golden/golden.py                                          0   35 vectors, 0 mismatches
+python3 -m unittest discover -s tests -p test_abi_freeze.py             0
+#
+# --- Cartridge slots written ---------------------------------------------------------------------------------
+# ESP32-P4: cart1 and cart2 now hold poing (stored with command "store"); other slots and saves unchanged.
+# ESP32-C6: none (application flash only). QEMU: cart1 and cart2 (pong) in a scratch copy of the image.

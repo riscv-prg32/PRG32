@@ -212,6 +212,7 @@ static cart_action_result_t cartridge_context_menu(uint8_t slot) {
       "RUN CARTRIDGE",
       "RESET LOCAL SCOREBOARD",
       "REMOVE FROM SLOT",
+      "BACK",
   };
   const int action_count = (int)(sizeof(actions) / sizeof(actions[0]));
   int choice = 0;
@@ -240,6 +241,9 @@ static cart_action_result_t cartridge_context_menu(uint8_t slot) {
       prg32_input_wait_released(MENU_ACCEPT);
       if (choice == 0) {
         return CART_ACTION_RUN;
+      }
+      if (choice == action_count - 1) {
+        return CART_ACTION_NONE;
       }
       if (choice == 1) {
         int removed = prg32_score_reset_local(info.name[0] ? info.name : NULL);
@@ -308,8 +312,13 @@ static int cartridge_picker(const char *title, bool force_choice) {
       choice--;
     }
     if ((input & PRG32_BTN_DOWN) && !(last & PRG32_BTN_DOWN) &&
-        choice + 1 < count) {
+        choice < count) {
       choice++;
+    }
+    /* The row after the slots is BACK: A or SELECT on it leaves. */
+    if (choice == count && (input & MENU_ACCEPT) && !(last & MENU_ACCEPT)) {
+      prg32_input_wait_released(MENU_ACCEPT);
+      return -1;
     }
     if ((input & PRG32_BTN_SELECT) && !(last & PRG32_BTN_SELECT)) {
       cart_action_result_t action = cartridge_context_menu(slots[choice]);
@@ -340,16 +349,20 @@ static int cartridge_picker(const char *title, bool force_choice) {
     prg32_gfx_clear(PRG32_COLOR_BLACK);
     prg32_gfx_text8(8, 8, title ? title : "SELECT CARTRIDGE", PRG32_COLOR_WHITE,
                     0);
+    /* Eight slots and BACK fit at 16 pixels per row above the status. */
     for (int i = 0; i < count; ++i) {
       prg32_cart_info_t info;
       prg32_cart_get_slot_info(slots[i], &info);
-      int y = 36 + i * 18;
+      int y = 30 + i * 16;
       prg32_gfx_text8(8, y, i == choice ? ">" : " ", PRG32_COLOR_GREEN, 0);
       prg32_gfx_text8(24, y, info.slot_name, PRG32_COLOR_CYAN, 0);
       prg32_gfx_text8(80, y, info.name[0] ? info.name : "(unnamed)",
                       PRG32_COLOR_WHITE, 0);
     }
-    draw_setup_status(144);
+    prg32_gfx_text8(8, 30 + count * 16, choice == count ? ">" : " ",
+                    PRG32_COLOR_GREEN, 0);
+    prg32_gfx_text8(24, 30 + count * 16, "BACK", PRG32_COLOR_WHITE, 0);
+    draw_setup_status(180);
     prg32_gfx_text8(8, 216, "A RUN  SELECT MENU  B BACK", PRG32_COLOR_CYAN, 0);
     prg32_gfx_present();
     last = input;
@@ -385,7 +398,7 @@ static int default_cartridge_picker(void) {
       choice--;
     }
     if ((input & PRG32_BTN_DOWN) && !(last & PRG32_BTN_DOWN) &&
-        choice < count) {
+        choice <= count) {
       choice++;
     }
     if ((input & MENU_CANCEL) && !(last & MENU_CANCEL)) {
@@ -394,6 +407,9 @@ static int default_cartridge_picker(void) {
     }
     if ((input & MENU_ACCEPT) && !(last & MENU_ACCEPT)) {
       prg32_input_wait_released(MENU_ACCEPT);
+      if (choice == count + 1) {
+        return -1; /* BACK */
+      }
       int rc = choice < count ? prg32_cart_set_default_slot(slots[choice])
                               : prg32_cart_set_default_slot(-1);
       show_setup_message("DEFAULT CARTRIDGE",
@@ -404,10 +420,11 @@ static int default_cartridge_picker(void) {
 
     prg32_gfx_clear(PRG32_COLOR_BLACK);
     prg32_gfx_text8(8, 8, "DEFAULT CARTRIDGE", PRG32_COLOR_WHITE, 0);
+    /* Eight slots, NO DEFAULT, and BACK fit at 16 pixels per row. */
     for (int i = 0; i < count; ++i) {
       prg32_cart_info_t info;
       prg32_cart_get_slot_info(slots[i], &info);
-      int y = 40 + i * 18;
+      int y = 30 + i * 16;
       prg32_gfx_text8(8, y, i == choice ? ">" : " ", PRG32_COLOR_GREEN, 0);
       prg32_gfx_text8(24, y, slots[i] == default_slot ? "*" : " ",
                       PRG32_COLOR_YELLOW, 0);
@@ -415,11 +432,14 @@ static int default_cartridge_picker(void) {
       prg32_gfx_text8(96, y, info.name[0] ? info.name : "(unnamed)",
                       PRG32_COLOR_WHITE, 0);
     }
-    int clear_y = 40 + count * 18;
+    int clear_y = 30 + count * 16;
     prg32_gfx_text8(8, clear_y, choice == count ? ">" : " ", PRG32_COLOR_GREEN,
                     0);
     prg32_gfx_text8(40, clear_y, "NO DEFAULT", PRG32_COLOR_WHITE, 0);
-    draw_setup_status(144);
+    prg32_gfx_text8(8, clear_y + 16, choice == count + 1 ? ">" : " ",
+                    PRG32_COLOR_GREEN, 0);
+    prg32_gfx_text8(40, clear_y + 16, "BACK", PRG32_COLOR_WHITE, 0);
+    draw_setup_status(188);
     prg32_gfx_text8(8, 216, "SELECT/A SAVE  B BACK", PRG32_COLOR_CYAN, 0);
     prg32_gfx_present();
     last = input;
@@ -909,12 +929,15 @@ static void about_menu(void) {
     prg32_gfx_text8(152, 136, "MSC CS STUDENT", PRG32_COLOR_CYAN, 0);
     prg32_gfx_text8(8, 148, "GIUSEPPE COVIELLO", PRG32_COLOR_WHITE, 0);
     prg32_gfx_text8(152, 148, "CONTRIBUTOR", PRG32_COLOR_CYAN, 0);
-    prg32_gfx_text8(8, 168, "UNIVERSITY OF NAPLES PARTHENOPE",
+    prg32_gfx_text8(8, 160, "UNIVERSITY OF NAPLES PARTHENOPE",
                     PRG32_COLOR_GREEN, 0);
-    prg32_gfx_text8(8, 180, "OPEN SOURCE - OPEN HARDWARE", PRG32_COLOR_GREEN,
+    prg32_gfx_text8(8, 170, "OPEN SOURCE - OPEN HARDWARE", PRG32_COLOR_GREEN,
                     0);
-    prg32_gfx_text8(8, 192, "NON-PROFIT RESEARCH PROTOTYPE", PRG32_COLOR_GREEN,
+    prg32_gfx_text8(8, 180, "NON-PROFIT RESEARCH PROTOTYPE", PRG32_COLOR_GREEN,
                     0);
+    /* The game area ends at y=200, so BACK is the last line drawn. */
+    prg32_gfx_text8(8, 191, ">", PRG32_COLOR_GREEN, 0);
+    prg32_gfx_text8(24, 191, "BACK", PRG32_COLOR_WHITE, 0);
     prg32_gfx_text8(8, 224, "A / SELECT / B BACK", PRG32_COLOR_CYAN, 0);
     prg32_gfx_present();
     last = input;
@@ -1017,16 +1040,19 @@ static void joystick_calibration_menu(void) {
 
 static void settings_menu(void) {
   int choice = 0;
-  /* Joystick calibration is listed only when an analog stick is sampled. */
-  const int option_count = prg32_joystick_analog_available() ? 6 : 5;
-  static const char *options[] = {
+  /* Joystick calibration is listed only when an analog stick is sampled;
+   * BACK is always the last row. */
+  const bool has_calibration = prg32_joystick_analog_available();
+  const int option_count = has_calibration ? 7 : 6;
+  const char *options[7] = {
       "WIFI SETUP",
       "STORE SETUP",
       "MULTIPLAYER SETUP",
       "AUDIO SETUP",
       "DEVELOPER SETTINGS",
-      "JOYSTICK CALIBRATION",
   };
+  options[5] = has_calibration ? "JOYSTICK CALIBRATION" : "BACK";
+  options[6] = "BACK";
   prg32_input_wait_released(SETUP_KEYS);
   uint32_t last = 0;
   while (1) {
@@ -1047,6 +1073,9 @@ static void settings_menu(void) {
     }
     if ((input & MENU_ACCEPT) && !(last & MENU_ACCEPT)) {
       prg32_input_wait_released(MENU_ACCEPT);
+      if (choice == option_count - 1) {
+        return; /* BACK */
+      }
       if (choice == 0) {
         prg32_wifi_setup_run();
         prg32_scores_api_start();
@@ -1264,10 +1293,15 @@ static bool prg32_pins_validate(void) {
 #else
   if (PRG32_PIN_LCD_MOSI < 0 || PRG32_PIN_LCD_SCLK < 0 ||
       PRG32_PIN_LCD_CS < 0 || PRG32_PIN_LCD_DC < 0 ||
-      PRG32_PIN_BTN_A < 0 || PRG32_PIN_BTN_B < 0 ||
-      PRG32_PIN_BTN_START < 0) {
+      PRG32_PIN_BTN_A < 0 || PRG32_PIN_BTN_B < 0) {
     return false;
   }
+  /* Kconfig default y; a profile without START (p4devkit1) turns it off. */
+#if defined(CONFIG_PRG32_START_BUTTON_REQUIRED) && CONFIG_PRG32_START_BUTTON_REQUIRED
+  if (PRG32_PIN_BTN_START < 0) {
+    return false;
+  }
+#endif
 #if defined(CONFIG_PRG32_JOYSTICK_ANALOG) && CONFIG_PRG32_JOYSTICK_ANALOG
   if (PRG32_PIN_JOYSTICK_X < 0 || PRG32_PIN_JOYSTICK_Y < 0) {
     return false;

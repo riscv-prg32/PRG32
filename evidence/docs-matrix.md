@@ -157,6 +157,42 @@ file reviewed; unchanged files say why.
 | `docs/software/save_abi.md`, `docs/software/usb_protocol.md`, `docs/software/abi.md` | Unchanged: no ABI, save, or protocol change | — | `prg32 abi check`, unit tests | Not affected |
 | `docs/hardware/joystick.md`, `docs/usage/network.md`, `docs/cartridge_store/*`, `docs/software/multiplayer_protocol.md` | Unchanged: calibration, Wi-Fi, Store, and multiplayer settings keep their namespaces, keys, and behaviour | — | Golden controller traces, board Wi-Fi join | Storage moved, behaviour did not |
 
+## 2026-12-03: Phase B increment 1 (ESP32-P4 bring-up)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/usage/esp32p4.md` | New: what works on the P4 and what does not, build, ports, flash, upload, run, keys, saves, differences from the C6 | P4-01, DOC-01 | Commands run on the board ([checks](phase-b-inc1-2026-12-03/checks.txt)) | Referenced by the CLI help and the build code |
+| `docs/hardware/profiles/p4devkit1.md` | New: the profile document in the required sections; pin source stated (the user's wiring, not the schematic); no figure exists | P4-01, AUD-03 | `tests/test_esp32p4_profile.py` checks the pins against the profile file | Every pin file has one document |
+| `docs/hardware/profiles/README.md` | `p4devkit1` row; ESP32-P4 build command; menuconfig entry; adding a profile for another chip | DOC-01 | Relative-link check | Profile index |
+| `docs/hardware/README.md` | P4 note: in bring-up, not supported; profile list | DOC-01 | Review | The note said no P4 profile existed |
+| `docs/hardware/audio.md` | ES8311 codec section (output choice, 16 kHz, MCLK, volume, PA) | AUD-03 | Board boot console | New audio path, no pins here |
+| `docs/hardware/joystick.md` | Joystick click as a second A; boards without START | DOC-01 | Board boot console | New Kconfig options |
+| `docs/hardware/ili9341.md`, `docs/hardware/memory.md` | The P4's 20 MHz SPI limit; the P4 window in `.bss` | GFX-01, P4-01 | Board boot console, `nm` | One line each, linking to the details |
+| `docs/software/platform_port.md` | ESP32-P4 column for every primitive; `prg32_port_static_ram`; P4 boot line; window section and alignment rule; fixed a duplicated table header | ARCH-01, P4-01 | Board boot console, `pcb1` and P4 `nm` | The reference for the P4 primitives |
+| `docs/usage/tooling.md` | `esp32p4` command group | DOC-01 | `python3 -m prg32 esp32p4 --help`, unit tests | New CLI commands |
+| `docs/usage/profiles.md`, `docs/usage/configuration.md` | `p4devkit1` entries; bumper table row | DOC-01 | Review | Profile lists |
+| `docs/usage/qemu.md` | No QEMU P4 build, now because the machine lacks display and I2S, not because the tree has no P4 target | DOC-01 | Review | The old sentence was no longer true |
+| `docs/roadmap/README.md` | P4 status "in bring-up"; Phase B in progress; increment 1 and findings 1 to 9 | DOC-01, P4-01 | Review | Status page |
+| `docs/agents/hardware_guidelines.md`, `docs/agents/cartridge_abi_compatibility.md` | "planned" changed to "in bring-up" | DOC-01 | Review | Status words |
+| `docs/repository_structure.md` | `prg32/esp32p4/`, P4 defaults and profile, `audio_es8311.c`, `idf_component.yml`, `prg32_port` scope, the new test | DOC-01 | Review | Required after every change |
+| `evidence/traceability.md`, `evidence/README.md` | ARCH-01, COMP-01, COMP-02, P4-01 (BLOCKED to NOT RUN), GFX-01, AUD-03 (BLOCKED to NOT RUN), QA-01; inventory rows; the increment directory | QA-01 | Review | Evidence rules |
+| `AGENTS.md` | P4 status "in bring-up, not supported"; Phase 1 builds the bring-up P4 target when asked (QEMU P4 stays BLOCKED); Phase 4 P4 build, flash, and `--port` commands | DOC-01 | `git diff --check`, link check | The text said the tree had no P4 build; changed at the user's request |
+| `README.md` | Unchanged (not requested) | — | — | AGENTS.md |
+| `docs/hardware/where_to_buy.md` | Unchanged | — | Review | `p4devkit1` is a development kit, not a breadboard build; a P4 bill of materials comes with a supported P4 |
+| `docs/software/abi.md`, `docs/software/save_abi.md`, `docs/software/usb_protocol.md`, `docs/software/cartridges.md` | Unchanged | — | `prg32 abi check`, unit tests, board runs | No ABI, save, protocol, or package change; the P4 runs them as they are |
+| `docs/agents/unified_platform.md`, `docs/agents/device_protocol_consistency.md` | Unchanged | — | Review | Their rules held (one tree, schematic source recorded as open, DTR/RTS rule) |
+
+## 2026-12-03: setup menus (BACK rows, Wi-Fi screen without Wi-Fi)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/usage/getting_started.md` | Navigation: every setup menu lists BACK | DOC-01 | QEMU screendumps ([checks](setup-back-2026-12-03/checks.txt)) | New menu rows |
+| `docs/usage/network.md` | The Wi-Fi setup screen lists BACK; builds without Wi-Fi show a screen | DOC-01 | QEMU screendump | The choice did nothing before |
+| `docs/usage/esp32p4.md` | WIFI SETUP shows the not-available screen | P4-01 | QEMU (same code path) and the P4 board | Status table |
+| `docs/roadmap/README.md` | Phase B finding 10: the empty Wi-Fi screen, the BACK rows, and the key hints clipped below y=200 | DOC-01 | Review | Status page |
+| `docs/repository_structure.md` | `test_setup_back.py` | DOC-01 | Review | Required after every change |
+| `docs/software/framework_manual.md`, `prg32/abi/prg32_abi.json` | Unchanged | — | `prg32 abi check` | `prg32_wifi_setup_run()` keeps its signature; without Wi-Fi it now returns -1 (left with BACK), as the Wi-Fi build does when the player backs out |
+
 ## Reviewed and unchanged
 
 | File | Rationale |

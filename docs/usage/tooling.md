@@ -11,6 +11,7 @@ python3 -m prg32 <command> [subcommand] [options]
 > The PRG32 CLI supports command and subcommand abbreviations! You can type unique prefixes instead of full names. For example, `python3 -m prg32 e b` is equivalent to `python3 -m prg32 esp32c6 build`.
 ## Main Commands
 - `esp32c6`: ESP32C6 SoC tasks
+- `esp32p4`: ESP32-P4 bring-up tasks (not a supported target yet)
 - `qemu`: QEMU emulator tasks
 - `cartridge`: Cartridge tasks (build, summary, etc.)
 - `python`: PRG32 Python tasks (new, check, to-c, to-asm, build)
@@ -91,6 +92,28 @@ python3 -m prg32 esp32c6 save-list
 python3 -m prg32 esp32c6 save-export --all --out-dir saves/
 python3 -m prg32 esp32c6 save-import saves/name_Pong.slot0.prg32sav
 ```
+## ESP32-P4 Bring-Up Tasks (`esp32p4`)
+The ESP32-P4 is in bring-up and not supported yet; what works is listed in
+[ESP32-P4](esp32p4.md).
+
+- `build`: build the ESP32-P4 firmware into `build-esp32p4/`, with the same
+  `-s`, `-k`, `-d`, and `-p` options as `esp32c6 build`. The default pin
+  profile is `p4devkit1`; ESP32-C6 profiles are refused (and
+  `esp32c6 build` refuses `p4devkit1`).
+- `flash --port PORT`: flash bootloader, partition table, and firmware through
+  the board's USB-UART bridge (`--flash-baud`, default 921600; `--monitor`).
+  Cartridge slots, scores, and saves are kept.
+- `ports`: list serial ports, marking WCH CH343 bridges like the DEV-KIT's.
+- `upload`, `run`, `key`, `save-list`, `save-export`, `save-import`,
+  `save-delete`: the `esp32c6` device protocol commands, with `--port`
+  required because the bridge cannot be found automatically.
+
+```bash
+python3 -m prg32 esp32p4 build
+python3 -m prg32 esp32p4 flash --port /dev/cu.usbmodemXXXX
+python3 -m prg32 esp32p4 upload game.prg32 --port /dev/cu.usbmodemXXXX --command run
+```
+
 ## QEMU Emulator Tasks (`qemu`)
 - `build`: build QEMU and generate the flash image. Cleans `./sdkconfig` and `build-qemu/sdkconfig` before configuring to guarantee local default configurations (`profiles/sdkconfig.defaults.local`) are always applied. Use `-k` / `--keep-sdkconfig` (or `--no-erase-sdkconfig`) to disable erasing `sdkconfig` files and preserve existing manual menuconfig changes. Use `-s` / `--skip-target` to decrease compilation time if the QEMU target chip was already set (e.g. from a previous build).
 - `run`: run the QEMU emulator environment

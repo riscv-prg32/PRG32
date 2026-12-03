@@ -1,0 +1,237 @@
+# PRG32 Hardware Pin Profile: P4 DEV-KIT 1
+
+This document specifies the pinout and wiring for the **`p4devkit1`**
+hardware profile (`profiles/sdkconfig.pins.p4devkit1`), the ESP32-P4 bring-up
+board of [Phase B](../../roadmap/README.md#phase-b-progress): a Waveshare
+ESP32-P4-Module DEV-KIT with an ILI9341 display, an analog joystick with a
+push switch, four action buttons, the board's ES8311 audio codec, and an
+optional external MAX98357A on the 40-pin header.
+
+> [!IMPORTANT]
+> The ESP32-P4 is in bring-up, **not supported**: see the
+> [roadmap](../../roadmap/README.md) and the
+> [traceability matrix](../../../evidence/traceability.md). This profile builds
+> only for the ESP32-P4 (`python3 -m prg32 esp32p4 build`); the ESP32-C6 build
+> refuses it.
+
+*No figure yet: no schematic or breadboard drawing of this wiring exists.*
+
+**Source of the pins.** The GPIO numbers below are the wiring the user
+supplied on 2026-12-03, by the board's 40-pin header labels, not a reading of
+the manufacturer schematic. On the board they were checked as far as the
+firmware can see: the ES8311 answered on its I2C pins, the joystick ADC and
+every button GPIO initialized, the device protocol ran over UART0, and the
+ILI9341 accepted its initialization ([evidence](../../../evidence/phase-b-inc1-2026-12-03/checks.txt)).
+What the panel shows and what the speaker plays still need a person to
+confirm.
+
+> [!WARNING]
+> - **GPIO32 and GPIO33** are shared with the board's I3C connector. Leave
+>   that connector unused: GPIO33 is the A button and GPIO32 is the
+>   MAX98357A data line.
+> - **GPIO37 and GPIO38** are UART0 TX and RX, which carry the console, the
+>   [device protocol](../../software/usb_protocol.md), and esptool through the
+>   board's USB-UART bridge. Do not wire anything else to them.
+> - **GPIO21 and GPIO22** are ADC inputs for the joystick: 3.3V only. Never
+>   feed the joystick potentiometers from 5V.
+> - **GPIO53** switches the onboard speaker amplifier of the ES8311 path.
+
+## Overview
+
+- **Architecture Target**: ESP32-P4 (chip revision v1.3, 16 MB flash, 40 MHz crystal, 360 MHz CPU, two cores, as read from the board)
+- **Board**: Waveshare ESP32-P4-Module DEV-KIT; USB-UART bridge WCH CH343 (USB `1a86:55d3`) on UART0
+- **Display**: ILI9341 2.8" SPI TFT (320x240), SPI at 20 MHz, MISO not wired
+- **Input Type**: Analog 2-axis joystick on ADC1 (GPIO21 = channel 5, GPIO22 = channel 6); its push switch (GPIO23) reads as A
+- **Action Buttons**: A, B, C, D, normally open to GND with internal pull-ups; no START/SELECT button
+- **Bumper Buttons**: None (`CONFIG_PRG32_ENABLE_LR_BUTTONS=n`)
+- **Audio**: Onboard ES8311 codec and speaker amplifier (default); external MAX98357A on the header as an option; 16 kHz, 16-bit Philips I2S, mono duplicated into both slots
+- **RGB LED**: None (`CONFIG_PRG32_PIN_RGB_LED=-1`, `CONFIG_PRG32_PIN_SHARED_RGB_LED=-1`)
+- **Configuration Profile**: `profiles/sdkconfig.pins.p4devkit1`, with `profiles/sdkconfig.defaults.esp32p4`
+
+## Pinout and Wiring
+
+### Display (ILI9341 SPI TFT)
+
+| ESP32-P4 GPIO | ILI9341 Signal | Description |
+|---|---|---|
+| 3V3 | VCC | 3.3V Logic Supply |
+| GND | GND | Ground |
+| GPIO5 | MOSI / SDI | SPI Master Out Slave In |
+| Not wired (-1) | MISO / SDO | Not used: the firmware reads `ff` for the panel ID |
+| GPIO4 | SCLK / SCK | SPI Serial Clock, 20 MHz |
+| GPIO6 | CS | Display Chip Select (active-low) |
+| GPIO3 | DC | Data / Command Select |
+| GPIO2 | RST / RESET | Hardware Reset (active-low) |
+| GPIO26 | BL / LED | Backlight control (active-high) |
+
+The SPI clock is 20 MHz, not the 27 MHz of the ESP32-C6 profiles: the P4's
+default SPI clock source is the 40 MHz crystal and the SPI master accepts at
+most half of it (ESP-IDF v5.4 rejects 27 MHz with `invalid sclk speed`).
+A faster clock from the PLL source is Phase C work.
+
+### Controls: Analog Joystick & Buttons
+
+The firmware enables internal pull-ups on every button input. A press shorts
+the pin to GND; no external pull-up resistors are needed.
+
+| ESP32-P4 GPIO | Input Signal | Description |
+|---|---|---|
+| GPIO21 | Joystick X (VRx) | ADC1 channel 5, 3.3V only |
+| GPIO22 | Joystick Y (VRy) | ADC1 channel 6, 3.3V only |
+| GPIO23 | Joystick click (SW) | Push switch to GND; reads as **A** |
+| GPIO33 | A | Action button A (shared with the I3C connector) |
+| GPIO46 | B | Action button B / BACK |
+| GPIO47 | C | Action button C |
+| GPIO48 | D | Action button D |
+| Not wired (-1) | START / SELECT | No button: menus accept with A; press START remotely with `python3 -m prg32 esp32p4 key START --port PORT` |
+| Not wired (-1) | L, R | No bumpers |
+| Not wired (-1) | SETUP | No setup button (`CONFIG_PRG32_PIN_SETUP=-1`) |
+
+The joystick potentiometers take 3.3V and GND from the header. The rest
+position is measured at boot (X=1684, Y=1640 on the bring-up board), and
+the direction threshold is 40 % (`CONFIG_PRG32_JOYSTICK_DIRECTION_THRESHOLD=40`);
+see [joystick](../joystick.md) for the scaling and dead zone.
+
+### Audio: Onboard ES8311 Codec (default)
+
+`CONFIG_PRG32_AUDIO_ES8311` (the default on the ESP32-P4) sets up the codec
+over I2C at boot and sends I2S to it. The codec drives the board's speaker
+amplifier.
+
+| ESP32-P4 GPIO | ES8311 Signal | Description |
+|---|---|---|
+| GPIO7 | I2C SDA | Codec control (address 0x18), 100 kHz |
+| GPIO8 | I2C SCL | Codec control |
+| GPIO13 | MCLK | Master clock, 256 x sample rate (4.096 MHz at 16 kHz) |
+| GPIO12 | BCLK / SCLK | I2S bit clock |
+| GPIO10 | WS / LRCK | I2S word select |
+| GPIO9 | DSDIN | I2S data to the codec |
+| GPIO53 | PA enable | Speaker amplifier enable (high = on) |
+
+### Audio: External MAX98357A (option)
+
+Choosing **PRG32 Audio > Audio output device > MAX98357A**
+(`CONFIG_PRG32_AUDIO_MAX98357A`) in menuconfig sends I2S to the header
+instead and skips the ES8311 setup.
+
+| ESP32-P4 GPIO | MAX98357A Pin | Description |
+|---|---|---|
+| 5V (if the breakout supports it) | VIN | Amplifier supply |
+| GND | GND | Board ground |
+| GPIO20 | BCLK | I2S bit clock |
+| GPIO27 | LRC / WS | I2S word select |
+| GPIO32 | DIN | I2S data (shared with the I3C connector) |
+| Not wired (-1) | SD / MODE | Strap for the channel ([channel modes](../audio.md#channel-mode-voltage-thresholds-sd--mode)); not driven by a GPIO |
+| — | OUT+ / OUT- | Speaker across the two outputs |
+
+Mono only: the mixer duplicates the mono stream into both I2S slots.
+
+### Not Used by This Profile
+
+| Signal | Setting |
+|---|---|
+| Buzzer | `CONFIG_PRG32_PIN_BUZZER=-1` |
+| RGB LED | `CONFIG_PRG32_PIN_RGB_LED=-1`, `CONFIG_PRG32_PIN_SHARED_RGB_LED=-1` |
+| Wi-Fi | Not available: the P4 has no radio, and ESP-Hosted is not integrated yet |
+
+### GPIO Usage Summary
+
+Every GPIO this profile uses. Other header pins are not used by PRG32; the
+header itself is not listed here because its full pin map was not verified.
+
+| ESP32-P4 GPIO | Function |
+|---|---|
+| GPIO2 | LCD RST |
+| GPIO3 | LCD DC |
+| GPIO4 | LCD SCLK |
+| GPIO5 | LCD MOSI |
+| GPIO6 | LCD CS |
+| GPIO7 | ES8311 I2C SDA |
+| GPIO8 | ES8311 I2C SCL |
+| GPIO9 | ES8311 I2S data |
+| GPIO10 | ES8311 I2S WS |
+| GPIO12 | ES8311 I2S BCLK |
+| GPIO13 | ES8311 MCLK |
+| GPIO20 | MAX98357A BCLK (option) |
+| GPIO21 | Joystick X (ADC1 CH5) |
+| GPIO22 | Joystick Y (ADC1 CH6) |
+| GPIO23 | Joystick click (A) |
+| GPIO26 | LCD backlight |
+| GPIO27 | MAX98357A WS (option) |
+| GPIO32 | MAX98357A DIN (option); I3C connector |
+| GPIO33 | Button A; I3C connector |
+| GPIO37 | UART0 TX (console, device protocol, esptool) |
+| GPIO38 | UART0 RX |
+| GPIO46 | Button B |
+| GPIO47 | Button C |
+| GPIO48 | Button D |
+| GPIO53 | ES8311 speaker amplifier enable |
+
+## Power Distribution
+
+The bring-up board was powered from the USB port of its USB-UART bridge.
+
+| Net | Voltage | Connections |
+|---|---:|---|
+| 3V3 | 3.3V | ILI9341 VCC, joystick potentiometers |
+| 5V | 5V | MAX98357A VIN, only if the breakout accepts 5V |
+| GND | 0V | Every part; the buttons and the joystick switch close to GND |
+
+Before powering: check that no 5V wire reaches GPIO21, GPIO22, or any
+display pin, and that nothing is plugged into the I3C connector.
+
+## Profile File
+
+`profiles/sdkconfig.pins.p4devkit1` sets the pins above and:
+
+```text
+CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1=y
+CONFIG_PRG32_PINS_CONFIGURED=y
+CONFIG_PRG32_PIN_PROFILE_NAME="p4devkit1"
+CONFIG_PRG32_LCD_SPI_CLOCK_HZ=20000000
+CONFIG_PRG32_JOYSTICK_ANALOG=y
+CONFIG_PRG32_JOYSTICK_DIRECTION_THRESHOLD=40
+CONFIG_PRG32_START_BUTTON_REQUIRED=n
+CONFIG_PRG32_ENABLE_LR_BUTTONS=n
+```
+
+`CONFIG_PRG32_START_BUTTON_REQUIRED` (default `y`) makes the firmware halt
+at boot when no START GPIO is set, which catches an incomplete ESP32-C6
+profile; this board has no START button, so it turns the check off.
+
+`profiles/sdkconfig.defaults.esp32p4` holds the chip settings: 16 MB flash,
+the UART console, the ILI9341 driver, no streamed upload over HTTP
+(`CONFIG_PRG32_GAME_UPLOAD_ENABLE` off: there is no network), the offline
+multiplayer stub, and the 16 kHz sample rate. The ES8311 output is the
+Kconfig default on the ESP32-P4 (`components/prg32_audio/Kconfig`).
+
+## Software & Build Selection
+
+```bash
+python3 -m prg32 esp32p4 build -p p4devkit1
+python3 -m prg32 esp32p4 flash --port /dev/cu.usbmodemXXXX
+```
+
+The direct ESP-IDF command:
+
+```bash
+idf.py --ccache -B build-esp32p4 -D SDKCONFIG=build-esp32p4/sdkconfig \
+  -D "SDKCONFIG_DEFAULTS=profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32p4;profiles/sdkconfig.pins.p4devkit1" \
+  set-target esp32p4 build
+```
+
+In menuconfig (ESP32-P4 target only): `Component config` -> `PRG32 Framework`
+-> `PRG32 Board Configuration` -> `Hardware Pin Profile` ->
+`p4devkit1 (ESP32-P4 DEV-KIT, ILI9341 and analog joystick)`.
+
+## History
+
+- 2026-12-03: created in Phase B increment 1 from the wiring the user
+  supplied; boot, native cartridge execution, hot replacement, and saves
+  checked on the board.
+
+## Related Documentation
+
+- [ESP32-P4 usage](../../usage/esp32p4.md): build, flash, upload, and what works
+- [Platform primitives](../../software/platform_port.md): the P4 cache maintenance and execution window
+- [ILI9341](../ili9341.md), [joystick](../joystick.md), [audio](../audio.md): component behaviour

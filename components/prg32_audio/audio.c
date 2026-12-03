@@ -232,10 +232,19 @@ static prg32_audio_config_t default_config(void) {
       .sample_rate = CONFIG_PRG32_AUDIO_SAMPLE_RATE,
       .mode = PRG32_AUDIO_DEFAULT_MODE,
       .max_voices = CONFIG_PRG32_AUDIO_MAX_VOICES,
+#if CONFIG_PRG32_AUDIO_ES8311
+      /* ESP32-P4 DEV-KIT onboard codec; its amplifier enable is switched by
+       * audio_es8311.c, so no SD pin. */
+      .gpio_bclk = CONFIG_PRG32_AUDIO_ES8311_BCLK_GPIO,
+      .gpio_lrclk = CONFIG_PRG32_AUDIO_ES8311_WS_GPIO,
+      .gpio_data = CONFIG_PRG32_AUDIO_ES8311_DOUT_GPIO,
+      .gpio_sd = -1,
+#else
       .gpio_bclk = CONFIG_PRG32_AUDIO_I2S_BCLK_GPIO,
       .gpio_lrclk = CONFIG_PRG32_AUDIO_I2S_LRCLK_GPIO,
       .gpio_data = CONFIG_PRG32_AUDIO_I2S_DATA_GPIO,
       .gpio_sd = CONFIG_PRG32_AUDIO_I2S_SD_GPIO,
+#endif
   };
   return config;
 }

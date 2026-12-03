@@ -5,6 +5,27 @@ from prg32.utilities.env_variables import ROOT_DIR
 
 PROFILES_DIR = ROOT_DIR / "profiles"
 
+# The chip each pin profile is written for. A profile names GPIOs of one chip,
+# so the build of another chip refuses it. Profiles not listed are ESP32-C6.
+PIN_PROFILE_TARGETS = {
+    "p4devkit1": "esp32p4",
+}
+
+
+def pin_profile_target(name: str) -> str:
+    """Return the ESP-IDF target a pin profile is written for."""
+    return PIN_PROFILE_TARGETS.get(Path(name).name.removeprefix("sdkconfig.pins.").strip().lower(), "esp32c6")
+
+
+def check_pin_profile_target(name: str, target: str) -> None:
+    """Raise ValueError when a pin profile belongs to another chip."""
+    profile_target = pin_profile_target(name)
+    if profile_target != target:
+        raise ValueError(
+            f"pin profile '{name}' is for the {profile_target}, not the {target}; "
+            f"build it with: python3 -m prg32 {profile_target} build -p {name}"
+        )
+
 
 def list_pin_profiles(profiles_dir: Path | None = None) -> dict[str, Path]:
     """

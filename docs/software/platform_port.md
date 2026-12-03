@@ -6,20 +6,19 @@ cartridge sees them, and they are not part of the [ABI](abi.md). The
 [unified platform plan](../roadmap/unified_platform_plan.md) adds new targets
 (the ESP32-P4) by changing this file pair and the drivers, not the runtime.
 
-| Function | Purpose | ESP32-C6 and ESP32-C3 QEMU |
-|---|---|---|
-| Group | Function | Purpose | ESP32-C6 and ESP32-C3 QEMU |
-|---|---|---|---|
-| Executable memory | `prg32_port_exec_check(code, size)` | 1 when every byte of the region can be fetched as instructions | `esp_ptr_executable()` on the first and last byte; the window is in IRAM |
-| | `prg32_port_exec_prepare(code, size)` | Called by the loader before it overwrites the window with a new cartridge, once no task runs the old one | Nothing: internal SRAM is always writable and executable |
-| Cache maintenance | `prg32_port_exec_sync(code, size)` | Make code just copied into the window visible to instruction fetch. The loader calls it after the copy and before the first entry call. | `fence.i`: no instruction cache in front of the window |
-| Clocks | `prg32_port_time_us()` | Monotonic microseconds since boot | `esp_timer_get_time()` |
-| | `prg32_ticks_ms()` | The cartridge ABI clock (index 0), wrapping 32-bit milliseconds | `esp_timer_get_time() / 1000`; previously defined identically in each display backend |
-| Synchronization | `prg32_port_lock_t`, `PRG32_PORT_LOCK_INITIALIZER`, `prg32_port_lock()`, `prg32_port_unlock()` | A short critical section, safe between tasks and between CPU cores; used by the remote keys (`prg32_controller.c`), the cartridge takeover count (`prg32_cart.c`), and the metrics queue (`prg32_metrics.c`) | `portENTER_CRITICAL`/`portEXIT_CRITICAL` on a `portMUX_TYPE`, inline in `prg32_port.h` |
-| DMA | `prg32_port_dma_alloc(size)`, `prg32_port_dma_free()` | Zeroed DMA-capable memory | `heap_caps_calloc(..., MALLOC_CAP_DMA \| MALLOC_CAP_INTERNAL)` |
-| | `prg32_port_dma_sync_for_device(buf, size)`, `prg32_port_dma_sync_for_cpu(buf, size)` | Before a DMA engine reads a buffer the CPU wrote, and before the CPU reads one a DMA engine wrote; the ILI9341 driver calls them around its SPI transfers | Nothing: internal SRAM has no data cache |
-| Capabilities | `prg32_port_get_caps(&caps)` | Capability descriptor of the build: target, display backend, execution window base, size, and whether it is executable, logical framebuffer, slots, CPU cores, audio mode, voices, and rate | Filled from `sdkconfig` and `prg32_port_exec_check()` |
-| | `prg32_port_log_caps()` | Prints the descriptor once, when the cartridge runtime starts | — |
+| Group | Function | Purpose | ESP32-C6 and ESP32-C3 QEMU | ESP32-P4 (bring-up) |
+|---|---|---|---|---|
+| Executable memory | `prg32_port_exec_check(code, size)` | 1 when every byte of the region can be fetched as instructions | `esp_ptr_executable()` on the first and last byte; the window is in IRAM | Same call; the window is in `.bss`, which is executable because `CONFIG_ESP_SYSTEM_PMP_IDRAM_SPLIT` is off (see below) |
+| | `prg32_port_exec_prepare(code, size)` | Called by the loader before it overwrites the window with a new cartridge, once no task runs the old one | Nothing: internal SRAM is always writable and executable | Nothing |
+| Cache maintenance | `prg32_port_exec_sync(code, size)` | Make code just copied into the window visible to instruction fetch. The loader calls it after the copy and before the first entry call. | `fence.i`: no instruction cache in front of the window | `esp_cache_msync()` write-back of the data cache, then invalidate of the instruction cache, over the range widened to whole cache lines; then `fence.i` |
+| Clocks | `prg32_port_time_us()` | Monotonic microseconds since boot | `esp_timer_get_time()` | Same |
+| | `prg32_ticks_ms()` | The cartridge ABI clock (index 0), wrapping 32-bit milliseconds | `esp_timer_get_time() / 1000`; previously defined identically in each display backend | Same |
+| Synchronization | `prg32_port_lock_t`, `PRG32_PORT_LOCK_INITIALIZER`, `prg32_port_lock()`, `prg32_port_unlock()` | A short critical section, safe between tasks and between CPU cores; used by the remote keys (`prg32_controller.c`), the cartridge takeover count (`prg32_cart.c`), and the metrics queue (`prg32_metrics.c`) | `portENTER_CRITICAL`/`portEXIT_CRITICAL` on a `portMUX_TYPE`, inline in `prg32_port.h` | Same; the spinlock holds off the second core |
+| DMA | `prg32_port_dma_alloc(size)`, `prg32_port_dma_free()` | Zeroed DMA-capable memory | `heap_caps_calloc(..., MALLOC_CAP_DMA \| MALLOC_CAP_INTERNAL)` | `heap_caps_aligned_calloc()` on a 128-byte cache line, size rounded up to whole lines |
+| | `prg32_port_dma_sync_for_device(buf, size)`, `prg32_port_dma_sync_for_cpu(buf, size)` | Before a DMA engine reads a buffer the CPU wrote, and before the CPU reads one a DMA engine wrote; the ILI9341 driver calls them around its SPI transfers | Nothing: internal SRAM has no data cache | Write-back of the data cache; invalidate only when buffer and size are whole cache lines (an invalidate of a shared line would drop the neighbour's writes) |
+| Memory statistics | `prg32_port_static_ram(&bss, &data)` | Static `.bss` and `.data` bytes for the memory statistics (`prg32_memory.c`) | `_bss_start`..`_bss_end`, `_data_start`..`_data_end` | Sum of the `_low` and `_high` sections of the P4 linker script |
+| Capabilities | `prg32_port_get_caps(&caps)` | Capability descriptor of the build: target, display backend, execution window base, size, and whether it is executable, logical framebuffer, slots, CPU cores, audio mode, voices, and rate | Filled from `sdkconfig` and `prg32_port_exec_check()` | Same |
+| | `prg32_port_log_caps()` | Prints the descriptor once, when the cartridge runtime starts | — | — |
 
 The boot console shows the descriptor, for example on an ESP32-C6 `pcb1`
 board:
@@ -28,9 +27,16 @@ board:
 I (3147) prg32_port: target=esp32c6 cores=1 display=ili9341 game=320x200 exec=0x408023a0+131072 slots=8 audio=mono voices=8 rate=22050
 ```
 
+and on the ESP32-P4 `p4devkit1` bring-up board
+([evidence](../../evidence/phase-b-inc1-2026-12-03/checks.txt)):
+
+```text
+I (2339) prg32_port: target=esp32p4 cores=2 display=ili9341 game=320x200 exec=0x4ff40000+131072 slots=8 audio=mono voices=8 rate=16000
+```
+
 A window that fails `prg32_port_exec_check()` adds ` NOT-EXECUTABLE` after
 its size. FreeRTOS tasks, queues, and mutexes are the operating system of
-every firmware target (ESP32-C6, ESP32-C3 QEMU, and the planned ESP32-P4), so
+every firmware target (ESP32-C6, ESP32-C3 QEMU, and the ESP32-P4 in bring-up), so
 firmware code keeps using them directly; the lock above exists because a
 critical section must also hold off the second core of the ESP32-P4.
 
@@ -150,11 +156,19 @@ Rules:
   where it is. Legacy absolute-import cartridges depend on its address
   (`0x408023a0` on the ESP32-C6 `breadboard1` build); see
   [ABI compatibility](../agents/cartridge_abi_compatibility.md).
+  `PRG32_PORT_EXEC_SECTION` and `PRG32_PORT_EXEC_ALIGN` in `prg32_port.h`
+  place it: `.iram1.data`, 16-byte aligned, on the ESP32-C6 and QEMU
+  (unchanged); `.bss`, 128-byte aligned, on the ESP32-P4. The P4 IRAM text
+  region ends where the bootloader's RAM begins, so a 128 KiB window does not
+  fit there, and the 128-byte alignment keeps the cache-line invalidate of
+  `prg32_port_exec_sync()` off neighbouring variables. Only portable
+  (`abi-table`) cartridges run on the P4; their code does not depend on the
+  window address.
 - Add a primitive only when common code needs it. Every primitive the
   [unified platform plan](../roadmap/unified_platform_plan.md) asks of Phase A
   (executable memory, cache maintenance, synchronization, clocks, DMA) is in
-  place, with the ESP32-C6 and QEMU implementations above; the ESP32-P4 fills
-  in the ones that do nothing here.
+  place, with the ESP32-C6 and QEMU implementations above; the ESP32-P4
+  bring-up (Phase B) fills in cache maintenance and DMA alignment.
 - New input sources map to the existing button bits and axes through these
   rules; they add no input ABI.
 - Golden vectors and the ABI freeze ([golden vectors](golden_vectors.md)) must

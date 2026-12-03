@@ -19,6 +19,32 @@
  * fixed array, because legacy cartridges are linked to its address. These
  * calls tell the target what the loader does with it. */
 
+/* Alignment of the cartridge execution window. ESP32-C6 and ESP32-C3 keep
+ * the historical 16 bytes, so prg32_cart_exec stays at the address legacy
+ * cartridges are linked against (0x408023a0 on ESP32-C6). The ESP32-P4 runs
+ * its internal SRAM through L1 caches: the window starts and ends on a cache
+ * line there, so the cache maintenance after a load never touches a line it
+ * shares with other variables. 128 bytes covers the P4's 64-byte L1 lines. */
+#if defined(CONFIG_IDF_TARGET_ESP32P4) && CONFIG_IDF_TARGET_ESP32P4
+#define PRG32_PORT_EXEC_ALIGN 128
+#else
+#define PRG32_PORT_EXEC_ALIGN 16
+#endif
+
+/* Where the window lives. ESP32-C6 and ESP32-C3 have separate instruction
+ * and data address ranges, and only the instruction range executes, so the
+ * window is placed with the firmware's IRAM code (.iram1). The ESP32-P4 has
+ * one address range for both; its IRAM code region ends at the bootloader's
+ * reserved RAM (about 179 KiB) and cannot also hold the window, so the window
+ * is ordinary zeroed data there. It still executes because the project turns
+ * off the IRAM/DRAM split (CONFIG_ESP_SYSTEM_PMP_IDRAM_SPLIT=n), which leaves
+ * all internal SRAM readable, writable, and executable. */
+#if defined(CONFIG_IDF_TARGET_ESP32P4) && CONFIG_IDF_TARGET_ESP32P4
+#define PRG32_PORT_EXEC_SECTION
+#else
+#define PRG32_PORT_EXEC_SECTION __attribute__((section(".iram1.data")))
+#endif
+
 /* 1 when every byte of [code, code + size) can be fetched as instructions on
  * this target, 0 otherwise. Checked once at boot for the window and shown in
  * the capability line. */
@@ -33,8 +59,8 @@ void prg32_port_exec_prepare(void *code, size_t size);
 /* Make code just written to the cartridge execution window visible to
  * instruction fetch. Call after copying the code and before calling into it.
  * ESP32-C6 and ESP32-C3 execute the window from internal SRAM, so a RISC-V
- * `fence.i` is enough; a target with an instruction cache in front of the
- * window also writes back and invalidates that cache here. */
+ * `fence.i` is enough. The ESP32-P4 also writes the data cache back to the
+ * SRAM and invalidates the instruction caches of both cores for the window. */
 void prg32_port_exec_sync(void *code, size_t size);
 
 /* ---- Clocks ---- */
@@ -64,8 +90,9 @@ static inline void prg32_port_unlock(prg32_port_lock_t *lock) {
  *
  * Buffers that a peripheral reads or writes by DMA (a panel transfer, I2S
  * audio). On ESP32-C6 and ESP32-C3 DMA works on internal SRAM, which has no
- * data cache, so the two sync calls do nothing; a target with a data cache
- * in front of DMA memory writes it back or invalidates it there. */
+ * data cache, so the two sync calls do nothing. On the ESP32-P4 the L1 data
+ * cache sits in front of internal SRAM: the calls write it back or
+ * invalidate it. */
 
 /* Zeroed DMA-capable memory aligned for the target's DMA and cache line, or
  * NULL. Free it with prg32_port_dma_free(). */
@@ -78,12 +105,19 @@ void prg32_port_dma_sync_for_device(const void *buffer, size_t size);
 /* After a DMA engine wrote buf and before the CPU reads it. */
 void prg32_port_dma_sync_for_cpu(void *buffer, size_t size);
 
+/* ---- Static memory ---- */
+
+/* Bytes of zeroed (.bss) and initialised (.data) firmware variables in
+ * internal SRAM, from the linker's symbols, which differ per target (the
+ * ESP32-P4 splits both into a low and a high part). */
+void prg32_port_static_ram(uint32_t *bss_bytes, uint32_t *data_bytes);
+
 /* ---- Capabilities ---- */
 
 /* What this firmware build provides. Filled from the build configuration;
  * nothing is probed at run time. */
 typedef struct {
-    const char *target;            /* ESP-IDF target, e.g. "esp32c6", "esp32c3" (QEMU) */
+    const char *target;            /* ESP-IDF target: "esp32c6", "esp32p4", "esp32c3" (QEMU) */
     const char *display;           /* "ili9341" or "qemu-rgb" */
     uintptr_t exec_base;           /* cartridge execution window */
     uint32_t exec_size;            /* bytes */

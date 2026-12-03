@@ -7,7 +7,7 @@ desktop) into one platform with five targets that run the same cartridge bytes:
 |---|---|---|
 | ESP32-C6 | Native RISC-V, resident firmware | Supported |
 | ESP32-C3 QEMU | Native RISC-V in Espressif QEMU, same firmware | Supported |
-| ESP32-P4 | Native RISC-V, same firmware | **Planned, not supported** |
+| ESP32-P4 | Native RISC-V, same firmware | **In bring-up (Phase B), not supported** |
 | PRG32-QT | Host engine (desktop, mobile, TV) | Supported by its own repository |
 | PRG32-iOS | Host engine (iPhone, iPad) | Supported by its own repository |
 
@@ -27,7 +27,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 |---|---|---|
 | Baseline freeze | Inventory, builds, tests, hashes | Done: [`baseline.json`](../../evidence/baseline.json) |
 | A | Regression harness, HAL extraction | Done for ESP32-C6 and QEMU: [increments 1 to 6](#phase-a-progress); [exit record](#phase-a-exit) |
-| B | ESP32-P4 bring-up | Blocked: board revision and hardware not verified |
+| B | ESP32-P4 bring-up | In progress: [increment 1](#phase-b-progress) (board, build, native execution); Wi-Fi and Ethernet not started |
 | C | Graphics backends, scaling, PPA/DMA | Not started (P4 parts blocked) |
 | D | Portable audio engine, codec, MOD | Not started (codec blocked) |
 | E | USB and BLE HID input | Not started (P4 parts blocked) |
@@ -35,7 +35,8 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | G | SDK, Construction Kit, Qt, iOS, Store integration | Not started |
 
 Phases A, D (engine and golden vectors), E (shared mapping), and F can advance
-on ESP32-C6, QEMU, and the hosts without P4 hardware.
+on ESP32-C6, QEMU, and the hosts without P4 hardware. Since Phase B
+increment 1 one P4 board is available for the P4 parts of C, D, and E.
 
 ## Baseline Findings
 
@@ -286,6 +287,101 @@ baseline because the sibling checkout is older. Still open and not part of the
 exit criterion: findings 2 (Phase D), 4 and 10; hardware runs of every
 pin profile; the Qt and iOS hosts (Phase G).
 
+## Phase B Progress
+
+**Increment 1 (2026-12-03)**, evidence in
+[`evidence/phase-b-inc1-2026-12-03/`](../../evidence/phase-b-inc1-2026-12-03/checks.txt):
+
+- **Board.** Waveshare ESP32-P4-Module DEV-KIT: ESP32-P4 chip revision v1.3
+  (ROM `esp32p4-eco2`), 16 MB flash (manufacturer `c8`, device `4018`),
+  40 MHz crystal, 360 MHz CPU, two cores, ESP-IDF v5.4. The USB-UART bridge
+  is a WCH CH343 (`1a86:55d3`) on UART0. PSRAM is not enabled.
+- **Pin and resource matrix** in [`p4devkit1`](../hardware/profiles/p4devkit1.md):
+  ILI9341 on SPI2, analog joystick on ADC1, four buttons, ES8311 on I2C0 and
+  I2S with MCLK, optional MAX98357A, UART0 for console and protocol. The
+  pins are the wiring the user supplied, checked by the firmware on the board
+  (finding 9).
+- **Build.** The same tree and ESP-IDF project, target `esp32p4`, into
+  `build-esp32p4/` (`profiles/sdkconfig.defaults.esp32p4`,
+  `profiles/sdkconfig.pins.p4devkit1`). The C6 and QEMU builds are kept and
+  refuse the P4 profile; the P4 build refuses the C6 profiles.
+- **Platform primitives** ([platform port](../software/platform_port.md)):
+  instruction sync writes back the data cache and invalidates the instruction
+  cache over whole 128-byte lines; DMA buffers are line-aligned and synced;
+  the execution window is in `.bss` (finding 2).
+- **Audio.** ES8311 codec output (`CONFIG_PRG32_AUDIO_ES8311`, default on the
+  P4) at 16 kHz with MCLK 256 x fs; the MAX98357A stays an option
+  ([audio](../hardware/audio.md#esp32-p4-es8311-codec-bring-up)).
+- **CLI** ([ESP32-P4](../usage/esp32p4.md)): `esp32p4 build`, `flash`,
+  `ports`, `upload`, `run`, `key`, and `save-*`.
+- **On the board:** the portable cartridges `poing`, `devicedemo`,
+  `bachdemo`, `blackjack`, and `performancetest`, built once for the
+  ESP32-C6, ran natively; 25 hot replacements in a row (upload and run, two
+  slots) with no reset; four malformed images refused with the device still
+  answering; `save_data` saves survived a hard reset. This also confirms the
+  common ISA (`rv32imc_zicsr_zifencei`, baseline finding 3) on the P4 cores
+  for these cartridges.
+- **Regressions:** the `pcb1` build keeps `prg32_cart_exec` at `0x408023a0`
+  (text +26 bytes, data +8 bytes); QEMU smoke passes on the ESP32-C3 and
+  ESP32-C6 machines (the C3 run after two finding-10 failures); the unit
+  tests (but the Construction Kit parity test, failing since the baseline),
+  golden vectors, and the ABI freeze pass.
+
+**Found while doing it:**
+
+1. **SPI clock.** The P4 SPI master's default clock source is the 40 MHz
+   crystal, so 20 MHz is the highest display clock; 27 MHz fails with
+   `invalid sclk speed`. A faster clock needs the PLL source (Phase C).
+2. **Execution window.** The P4 IRAM text region ends at the RAM the
+   bootloader reserves, so the 128 KiB window does not fit there (the link
+   fails). It is in `.bss` at `0x4ff40000`, executable because
+   `CONFIG_ESP_SYSTEM_PMP_IDRAM_SPLIT` is off. Legacy absolute-import
+   cartridges, bound to `0x408023a0`, cannot run on the P4; portable ones
+   can.
+3. **No START button.** The board has none, and the firmware halted at boot
+   without one. `CONFIG_PRG32_START_BUTTON_REQUIRED` (default `y`, `n` in
+   `p4devkit1`) keeps the check for every other profile.
+4. **No network.** The P4 has no radio; until ESP-Hosted is integrated,
+   Wi-Fi, SoftAP upload, the Store, scores, and multiplayer are off
+   (`PRG32_WIFI_ENABLE` 0, offline multiplayer stub). Uploads use the device
+   protocol over UART0.
+5. **Serial line state.** Setting DTR and RTS one after the other resets the
+   board through the CH343 bridge (it looked like a firmware reboot). The
+   PRG32 tools keep the operating system's line state, as the
+   [device protocol rules](../agents/device_protocol_consistency.md) require.
+6. **Golden vectors.** The controller harness assumes the ESP32-C6 mapping of
+   ADC channel = GPIO and scans GPIO 0 to 30, so no `p4devkit1` controller
+   trace was recorded; the other vectors are unchanged.
+7. **`dependencies.lock`.** The one lock file records the ESP32-C6 solve.
+   `espressif/es8311` is P4-only (a rule in
+   `components/prg32_audio/idf_component.yml`), so only `manifest_hash`
+   changes; a P4 or QEMU build rewrites the lock and it must be restored
+   before committing (as in the [QEMU C6 note](../../evidence/qemu-c6-2026-12-03/checks.txt)).
+8. **Earlier P4 firmware.** The board held an older `prg32_p4` prototype
+   (version `0.1.0-p4`). The whole 16 MB flash was read back before the
+   first flash (SHA-256 in the evidence), and the slot and save region
+   `0x210000`..`0x3B0000` was erased.
+9. **Pin source.** The [unified platform rules](../agents/unified_platform.md#hardware-claims)
+   ask for pins from the manufacturer schematic. These came from the user's
+   wiring and were checked by the firmware (codec on I2C, ADC, GPIO, UART);
+   a check against the Waveshare schematic and a person confirming the
+   panel image and the speaker are still open.
+
+10. **Setup menus (2026-12-03, after increment 1).** **SETUP > WIFI SETUP**
+    did nothing on the P4 (and on QEMU): builds without Wi-Fi compiled the
+    screen as an empty function. It now shows that Wi-Fi is not available,
+    with BACK. Every setup menu now lists BACK as a choice. The key hints that
+    setup screens draw at y=204..228 are not shown on any target since Phase A
+    increment 5 (drawing stays in the 320x200 game area), so the BACK rows are
+    also the only visible way back for a new player; moving the hints is open
+    ([evidence](../../evidence/setup-back-2026-12-03/checks.txt)).
+
+**Next increments:** confirm display and sound by eye and ear; ESP-Hosted
+Wi-Fi and Ethernet with the existing services; PSRAM; a P4 controller
+golden trace; stack alignment, relocation bounds, and multicore checks under
+load; an `esp32p4` architecture string coordinated with CartridgeStore
+([Store rules](../agents/cartridge_store_consistency.md)); P4 CI.
+
 ## Phase F Progress
 
 **Increment 1 (2026-12-03)**, evidence in
@@ -351,6 +447,7 @@ repositories (Phase G).
 2. Settle the common ISA and the target-neutral package question before any
    new cartridge is built for P4.
 3. Bring up P4 only on verified hardware, recording the board revision and the
-   pin and resource matrix in [hardware](../hardware/README.md).
+   pin and resource matrix in [hardware](../hardware/README.md) (increment 1:
+   [`p4devkit1`](../hardware/profiles/p4devkit1.md)).
 4. Update the documents each phase touches, and the
    [documentation matrix](../../evidence/docs-matrix.md), in the same change.
