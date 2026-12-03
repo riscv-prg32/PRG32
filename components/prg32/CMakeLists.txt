@@ -31,7 +31,8 @@ if(IDF_TARGET STREQUAL "esp32p4")
     # maintenance of prg32_port.c. The network runs through the ESP32-C6
     # companion chip (ESP-Hosted, see idf_component.yml): esp_wifi resolves
     # to esp_wifi_remote, and the Store, scores, and multiplayer use it.
-    list(APPEND PRG32_PRIV_REQUIRES esp_mm esp_websocket_client lwip mdns)
+    # esp_eth: the DEV-KIT's wired Ethernet (prg32_ethernet.c).
+    list(APPEND PRG32_PRIV_REQUIRES esp_mm esp_eth esp_websocket_client lwip mdns)
 endif()
 
 if(CONFIG_PRG32_DISPLAY_QEMU_RGB)
@@ -50,6 +51,7 @@ idf_component_register(
         "prg32_controller.c"
         "prg32_debug_overlay.c"
         "prg32_diag.c"
+        "prg32_ethernet.c"
         "prg32_http_games.c"
         "prg32_http_scores.c"
         "prg32_framebuffer.c"

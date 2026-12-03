@@ -209,7 +209,11 @@ eight available slots (`cart0` through `cart7`).
 3. Scroll the catalog and choose a compatible game.
 4. Select a cartridge slot.
 5. Download the cartridge.
-6. Run it from the Main Menu.
+6. The `INSTALLED` screen names the slot and offers three keys:
+   - **START/SELECT**: back to the main menu (PRG32 SETUP), where
+     `RUN CARTRIDGE` lists the new game;
+   - **A**: run the game now;
+   - **B**: back to the game's page in the Store.
 
 ### Host Tool Installation
 You can discover stores, list games, and download cartridges using the Python host tools:

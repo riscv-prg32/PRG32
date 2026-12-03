@@ -1,0 +1,48 @@
+I (218) boot: Loaded app from partition at offset 0x10000
+I (218) boot: Disabling RNG early entropy source...
+I (229) hex_psram: vendor id    : 0x0d (AP)
+I (229) hex_psram: Latency      : 0x01 (Fixed)
+I (230) hex_psram: DriveStr.    : 0x00 (25 Ohm)
+I (230) hex_psram: dev id       : 0x03 (generation 4)
+I (235) hex_psram: density      : 0x07 (256 Mbit)
+I (239) hex_psram: good-die     : 0x06 (Pass)
+I (243) hex_psram: SRF          : 0x02 (Slow Refresh)
+I (248) hex_psram: BurstType    : 0x00 ( Wrap)
+I (252) hex_psram: BurstLen     : 0x03 (2048 Byte)
+I (257) hex_psram: BitMode      : 0x01 (X16 Mode)
+I (261) hex_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (266) hex_psram: DriveStrength: 0x00 (1/1)
+I (270) esp_psram: Found 32MB PSRAM device
+I (274) esp_psram: Speed: 20MHz
+I (277) hex_psram: psram CS IO is dedicated
+I (281) cpu_start: Multicore app
+I (4079) esp_psram: SPI SRAM memory test OK
+I (4088) cpu_start: Pro cpu start user code
+I (4088) cpu_start: cpu freq: 360000000 Hz
+I (4088) app_init: Application information:
+I (4088) app_init: Project name:     hw_probe
+I (4092) app_init: App version:      1
+I (4101) app_init: ELF file SHA256:  36f19c781...
+I (4105) app_init: ESP-IDF:          v5.4
+I (4109) efuse_init: Min chip rev:     v0.1
+I (4113) efuse_init: Max chip rev:     v1.99 
+I (4117) efuse_init: Chip rev:         v1.3
+I (4121) heap_init: Initializing. RAM available for dynamic allocation:
+I (4127) heap_init: At 4FF13500 len 00027AC0 (158 KiB): RAM
+I (4133) heap_init: At 4FF3AFC0 len 00004BF0 (18 KiB): RAM
+I (4138) heap_init: At 4FF40000 len 00060000 (384 KiB): RAM
+I (4143) heap_init: At 50108080 len 00007F80 (31 KiB): RTCRAM
+I (4149) heap_init: At 30100088 len 00001F78 (7 KiB): TCM
+I (4154) esp_psram: Adding pool of 32768K of PSRAM memory to heap allocator
+I (4161) spi_flash: detected chip: generic
+I (4164) spi_flash: flash io: dio
+I (4168) main_task: Started on CPU0
+I (4178) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (4178) main_task: Calling app_main()
+I (4178) hwprobe: psram initialized=1 size=33554432 bytes, heap SPIRAM free=33551748
+I (4188) hwprobe: MDIO addr 1: PHY ID1=0x0243 ID2=0x0c54
+I (4238) hwprobe: eth driver install (IP101, addr 1, reset 51): ESP_OK
+I (8238) hwprobe: eth start: ESP_OK
+I (12238) hwprobe: BMSR=0x7849 link=down
+I (12238) hwprobe: probe done
+I (12238) main_task: Returned from app_main()

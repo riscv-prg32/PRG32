@@ -697,6 +697,9 @@ static void draw_store_list(int selected, int page, const char *note) {
   prg32_gfx_present();
 }
 
+/* One game's page: choose a slot and download. Returns 1 to leave the store
+ * for the PRG32 SETUP main menu (with the game loaded when the player chose
+ * RUN NOW), 0 to go back to the catalog list. */
 static int run_detail(const char *base_url, int index) {
   uint8_t slot = 0;
   const store_game_t *g = &games[index];
@@ -740,19 +743,34 @@ static int run_detail(const char *base_url, int index) {
       wait_and_show("DOWNLOADING...", 10);
       if (stream_download(base_url, g, slot, status, sizeof(status)) == 0) {
         wait_and_show("INSTALLED", 2000);
+        /* Wait for the DOWNLOAD press to end, so it cannot count as a choice
+         * on this screen. */
+        prg32_input_wait_released(MENU_ACCEPT | MENU_CANCEL);
         while (1) {
           if (prg32_setup_interrupted()) {
             return 0;
           }
+          /* The key hints sit right under the message: rows below y=200 are
+           * outside the drawn game area on some targets. */
+          char where[32];
+          snprintf(where, sizeof(where), "in slot cart%u", (unsigned)slot);
           prg32_gfx_clear(PRG32_COLOR_BLACK);
           prg32_gfx_text8(8, 8, "INSTALLED", PRG32_COLOR_GREEN, 0);
-          prg32_gfx_text8(8, 216, "SELECT RUN NOW  B BACK", PRG32_COLOR_CYAN,
-                          0);
+          prg32_gfx_text8(8, 24, where, PRG32_COLOR_WHITE, 0);
+          prg32_gfx_text8(8, 48, "START/SELECT  MAIN MENU", PRG32_COLOR_CYAN, 0);
+          prg32_gfx_text8(8, 64, "A             RUN NOW", PRG32_COLOR_CYAN, 0);
+          prg32_gfx_text8(8, 80, "B             BACK", PRG32_COLOR_CYAN, 0);
           prg32_gfx_present();
           uint32_t run_input = prg32_input_read_menu();
           if (run_input & PRG32_BTN_SELECT) {
-            prg32_cart_select_slot(slot);
+            /* START and SELECT are the same key: leave the store for the
+             * PRG32 SETUP main menu, where RUN CARTRIDGE lists the new game. */
             prg32_input_wait_released(PRG32_BTN_SELECT);
+            return 1;
+          }
+          if (run_input & PRG32_BTN_A) {
+            prg32_input_wait_released(PRG32_BTN_A);
+            prg32_cart_select_slot(slot);
             return 1;
           }
           if (run_input & MENU_CANCEL) {

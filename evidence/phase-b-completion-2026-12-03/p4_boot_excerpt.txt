@@ -1,0 +1,12 @@
+I (1205) prg32_es8311: ES8311 ready: 16000 Hz, MCLK 4096000 Hz, volume 70%
+I (2505) prg32_port: target=esp32p4 cores=2 display=ili9341 game=320x200 exec=0x4ff40000+131072 slots=8 audio=mono voices=8 rate=16000
+prg32_init => prg32_ethernet_start()
+I (2575) prg32_eth: Ethernet started (PHY address 1); waiting for a cable
+I (2585) prg32_lcd: heap before cartridge load: free=213700 largest=163840 minimum=213632
+I (4325) transport: Identified slave [esp32c6]
+W (4345) transport: Version mismatch: Host [2.13.0] > Co-proc [0.0.0] ==> Upgrade co-proc to avoid RPC timeouts
+I (8105) prg32_wifi: Wi-Fi scan found 6 networks
+W (10715) prg32_wifi: Wi-Fi disconnected reason=201 (NO AP FOUND), reconnecting
+W (14125) prg32_wifi: Wi-Fi disconnected reason=201 (NO AP FOUND), reconnecting
+W (17535) prg32_wifi: Wi-Fi disconnected reason=201 (NO AP FOUND), reconnecting
+W (21255) prg32_wifi: Wi-Fi disconnected reason=201 (NO AP FOUND), reconnecting

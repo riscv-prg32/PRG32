@@ -132,6 +132,13 @@ The P4 runs the mixer at 16 kHz (`CONFIG_PRG32_AUDIO_SAMPLE_RATE=16000` in
 into both slots. The pins of both paths are in the
 [`p4devkit1` profile](profiles/p4devkit1.md).
 
+With the ES8311, on chips that have an audio PLL (the ESP32-P4), I2S takes its
+clock from the APLL instead of the crystal. The codec builds its DAC timing
+from MCLK, and 4.096 MHz from the 40 MHz crystal needs a fractional divider
+whose uneven periods were heard as noise and distortion; with the APLL the
+sound was confirmed clean by ear on 2026-12-03
+([evidence](../../evidence/phase-b-completion-2026-12-03/checks.txt)).
+
 ### QEMU Emulator Emulation
 
 In QEMU emulator builds (`profiles/sdkconfig.defaults.qemu`):

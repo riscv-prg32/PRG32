@@ -9,7 +9,7 @@ This document outlines the high-level layout of the PRG32 repository.
 
 ```text
 .
-|-- .github/workflows/ci.yml        ESP32-C6 and QEMU firmware builds, host checks, and store-ready cartridge CI/CD artifacts
+|-- .github/workflows/ci.yml        ESP32-C6, QEMU, and ESP32-P4 (bring-up, build only) firmware builds, host checks, and store-ready cartridge CI/CD artifacts
 |-- .github/workflows/release.yml   On a v* tag: builds the ESP32-C6 firmware for every pin profile and publishes a GitHub release (prg32-firmware.json, flash parts, SHA256SUMS, the flasher)
 |-- cartridges/                     In-tree portable cartridges and store-ready bundles
 |   |-- audiotest/                  Source-only audio pan diagnostic cartridge
@@ -43,6 +43,7 @@ This document outlines the high-level layout of the PRG32 repository.
 |   |   |-- prg32_storage.c / .h    Storage primitives: cartridge slot read, erase, write, and map (the `cartN` partitions) and the save region (partition `saves`), used by `prg32_cart.c` and `prg32_save.c`; the header includes `prg32_settings.h`
 |   |   |-- prg32_joystick_analog.c Analog stick: ADC one-shot sampling, -127..127 axes, and the joystick calibration kept in NVS
 |   |   |-- prg32_system.c          Boot sequence and setup menus (including joystick calibration and the ABOUT PRG32 firmware colophon), and `prg32_setup_interrupted()`, which brings every setup screen back to the top-level menu when an upload starts or a cartridge is loaded
+|   |   |-- prg32_ethernet.c/.h     Wired Ethernet (internal EMAC, IP101 RMII PHY, DHCP) when `CONFIG_PRG32_ETHERNET_EMAC` is set (p4devkit1); tells multiplayer when the console gets an address; stubs otherwise
 |   |   |-- prg32_usb_protocol.c    Automatic framed USB/UART upload, run, performance, Wi-Fi, key-command, and save-transfer protocol with upload timeout, failed-slot erase, HELLO heap reporting, and whole-frame writes that console logs cannot split; USB Serial/JTAG on the board, UART0 on both QEMU machines
 |   |   |-- prg32_wifi.c            Wi-Fi modes, setup screens, the last four connected networks, forgetting a stored network, and telling multiplayer when the console gets an address; on the ESP32-P4 the same calls reach the DEV-KIT's ESP32-C6 through `esp_wifi_remote`
 |   |   |-- prg32_random.c          Uniform bounded random-number API

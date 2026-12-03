@@ -734,5 +734,42 @@ config PRG32_WIFI_STA_LEGACY_PROTOCOLS
 
 endmenu
 
+menu "Ethernet"
+
+config PRG32_ETHERNET_EMAC
+    bool "Wired Ethernet (internal EMAC, IP101 RMII PHY)"
+    depends on SOC_EMAC_SUPPORTED && !PRG32_DISPLAY_QEMU_RGB
+    default n
+    select ETH_USE_ESP32_EMAC
+    help
+        Start the chip's Ethernet MAC with an IP101 PHY and DHCP at boot. The
+        HTTP API and multiplayer then also work over a cable. The RMII data
+        and clock pins are ESP-IDF's defaults for the target; the pin profile
+        sets the management pins, the PHY reset, and the PHY address. On in
+        the p4devkit1 profile (docs/usage/network.md#ethernet).
+
+config PRG32_ETHERNET_MDC_GPIO
+    int "Ethernet MDC GPIO"
+    depends on PRG32_ETHERNET_EMAC
+    default -1
+
+config PRG32_ETHERNET_MDIO_GPIO
+    int "Ethernet MDIO GPIO"
+    depends on PRG32_ETHERNET_EMAC
+    default -1
+
+config PRG32_ETHERNET_PHY_RST_GPIO
+    int "Ethernet PHY reset GPIO (-1: none)"
+    depends on PRG32_ETHERNET_EMAC
+    default -1
+
+config PRG32_ETHERNET_PHY_ADDR
+    int "Ethernet PHY address (-1: find it)"
+    depends on PRG32_ETHERNET_EMAC
+    range -1 31
+    default -1
+
+endmenu
+
 endmenu
 endmenu

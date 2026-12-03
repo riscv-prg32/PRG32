@@ -157,15 +157,53 @@ header itself is not listed here because its full pin map was not verified.
 | GPIO22 | Joystick Y (ADC1 CH6) |
 | GPIO23 | Joystick click (A) |
 | GPIO26 | LCD backlight |
+| GPIO28, 29, 30 | Ethernet RMII RXDV, RXD0, RXD1 |
+| GPIO31 | Ethernet MDC |
 | GPIO27 | MAX98357A WS (option) |
 | GPIO32 | MAX98357A DIN (option); I3C connector |
 | GPIO33 | Button A; I3C connector |
+| GPIO34, 35 | Ethernet RMII TXD0, TXD1 |
 | GPIO37 | UART0 TX (console, device protocol, esptool) |
 | GPIO38 | UART0 RX |
 | GPIO46 | Button B |
 | GPIO47 | Button C |
 | GPIO48 | Button D |
+| GPIO49, 50 | Ethernet RMII TXEN, REF_CLK (input) |
+| GPIO51 | Ethernet PHY reset |
+| GPIO52 | Ethernet MDIO |
 | GPIO53 | ES8311 speaker amplifier enable |
+
+### Board Resource Matrix
+
+The DEV-KIT's own allocation of ESP32-P4 GPIOs, from Waveshare's GPIO table
+for the ESP32-P4-Module-DEV-KIT (docs.waveshare.com, read on 2026-12-03), and
+what PRG32 does with each. The schematic PDF was not read.
+
+| Resource | GPIOs (Waveshare table) | PRG32 use |
+|---|---|---|
+| ES8311 codec I2C (shared with the DSI/CSI connectors) | SDA 7, SCL 8 | Codec control |
+| ES8311 I2S | DOUT 9, LRCK 10, DIN 11, BCLK 12, MCLK 13 | Output on 9, 10, 12, 13; DIN (microphone) unused |
+| Speaker amplifier enable (PA_CTRL) | 53 | Switched on with the codec |
+| ESP32-C6 companion, SDIO | D0-D3 14-17, CLK 18, CMD 19 | ESP-Hosted Wi-Fi ([ESP32-P4](../../usage/esp32p4.md#wi-fi-through-the-esp32-c6)) |
+| ESP32-C6 enable (C6_EN) | 54 | Reset by ESP-Hosted at boot |
+| ESP32-C6 extra line (C6_GPIO2) | 6 | Also the profile's LCD CS (below) |
+| Ethernet RMII (IP101 PHY) | RXDV 28, RXD0 29, RXD1 30, TXD0 34, TXD1 35, TXEN 49, REF_CLK 50 | [Ethernet](../../usage/network.md#ethernet), ESP-IDF defaults |
+| Ethernet management and reset | MDC 31, MDIO 52, PHY_RST 51 | Profile options; PHY at address 1 |
+| BOOT key | 35 (shared with Ethernet TXD1) | Not read by PRG32 |
+| UART0 (CH343 bridge) | TX 37, RX 38 | Console, device protocol, esptool |
+| microSD (SDIO 3.0) | D0-D3 39-42, CLK 43, CMD 44, power 45 | Not used yet |
+| Full-speed USB (USB1P1) | N 24, P 25 | Not used yet |
+| USB-A OTG high-speed port | Dedicated pins; host or device role chosen on the board | Not used yet (Phase E) |
+| MIPI-DSI (2 lanes) and MIPI-CSI | Dedicated pins | No DSI panel attached; not used |
+| Free on the table | 0-5, 20-23, 26, 27, 32, 33, 36, 46-48 | Display, joystick, buttons, MAX98357A option |
+
+**GPIO6.** The table marks GPIO6 as the C6's GPIO2 line; this profile uses it
+as the ILI9341 chip select. The display works (picture confirmed on
+2026-12-03) and ESP-Hosted uses only the SDIO lines and C6_EN, so no conflict
+showed up, but a C6 firmware that drives its GPIO2 would disturb the display.
+
+**PSRAM.** The module's 32 MB in-package PSRAM (AP Memory, generation 4)
+passed ESP-IDF's memory test in a separate probe; PRG32 does not enable it.
 
 ## Power Distribution
 
@@ -229,6 +267,9 @@ In menuconfig (ESP32-P4 target only): `Component config` -> `PRG32 Framework`
 - 2026-12-03: created in Phase B increment 1 from the wiring the user
   supplied; boot, native cartridge execution, hot replacement, and saves
   checked on the board.
+- 2026-12-03: board resource matrix from Waveshare's GPIO table; every
+  profile pin matches it; Ethernet options added; picture confirmed by eye;
+  sound clean once I2S runs from the audio PLL.
 
 ## Related Documentation
 

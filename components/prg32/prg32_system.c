@@ -59,6 +59,7 @@ prg32_system_get_boot_checkpoints(prg32_boot_checkpoint_t **out_checkpoints) {
 #endif
 
 #include "prg32_settings.h"
+#include "prg32_ethernet.h"
 
 #ifndef PRG32_BOOT_SETUP_MODE
 #define PRG32_BOOT_SETUP_MODE 1
@@ -1366,6 +1367,8 @@ void prg32_init(void) {
   prg32_save_init();
   printf("prg32_init => prg32_usb_protocol_start()\n");
   prg32_usb_protocol_start();
+  printf("prg32_init => prg32_ethernet_start()\n");
+  prg32_ethernet_start();
   PRG32_MEM_CHECKPOINT("prg32_cart");
   printf("prg32_init => prg32_band_load_config()\n");
   prg32_band_load_config();

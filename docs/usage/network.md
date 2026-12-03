@@ -85,6 +85,32 @@ QEMU builds have no Wi-Fi (`CONFIG_PRG32_DISPLAY_QEMU_RGB`), but games can still
 
 Multiplayer does: the firmware starts QEMU's emulated OpenCores Ethernet the first time a cartridge joins a room, and gets an address from QEMU's user-mode network. The console reaches any address the computer can reach, without configuration on the computer. A QEMU build follows the same order as the board, below, so with nothing saved or compiled in it uses the public server. From inside QEMU, `10.0.2.2` means the computer running QEMU: to play against a server running there, choose **SERVER URL** in the setup menu and type `10.0.2.2` (the port step offers 8081).
 
+## Ethernet
+
+Boards with an Ethernet MAC and an IP101 RMII PHY can start wired Ethernet at
+boot (`CONFIG_PRG32_ETHERNET_EMAC`, menu **PRG32 > Ethernet**). Only the
+[`p4devkit1`](../hardware/profiles/p4devkit1.md) profile turns it on; the
+ESP32-C6 has no Ethernet MAC, and QEMU keeps its own emulated Ethernet
+(above).
+
+| Option | p4devkit1 | Meaning |
+|---|---|---|
+| `CONFIG_PRG32_ETHERNET_MDC_GPIO` | 31 | PHY management clock |
+| `CONFIG_PRG32_ETHERNET_MDIO_GPIO` | 52 | PHY management data |
+| `CONFIG_PRG32_ETHERNET_PHY_RST_GPIO` | 51 | PHY reset (-1: none) |
+| `CONFIG_PRG32_ETHERNET_PHY_ADDR` | 1 | PHY address on the MDIO bus |
+
+The RMII data and clock pins are ESP-IDF's defaults for the chip. The address
+comes from DHCP. When it arrives the console logs `Ethernet connected ip=...`
+and tells multiplayer that the network is up, as Wi-Fi does. Boot does not
+wait for a cable: the link comes up whenever one is plugged in. The firmware
+code is in `components/prg32/prg32_ethernet.c`.
+
+> [!NOTE]
+> On the ESP32-P4 bring-up board the PHY answers and the driver starts, but no
+> cable was connected, so the link, DHCP, and the services over Ethernet have
+> not been tried ([evidence](../../evidence/phase-b-completion-2026-12-03/checks.txt)).
+
 ## Multiplayer Server Address
 
 No [multiplayer server](../software/multiplayer_protocol.md) address is built into the

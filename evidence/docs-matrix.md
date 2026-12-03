@@ -213,6 +213,18 @@ file reviewed; unchanged files say why.
 | `docs/usage/esp32p4.md` | The same `poing` file runs on a C6 `pcb1` board too | ARCH-01, COMP-02 | Board runs | Status table |
 | `docs/repository_structure.md` | `test_single_source.py` | DOC-01 | Review | Required after every change |
 
+## 2026-12-03: Phase B completion checks, Ethernet, Store INSTALLED keys
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/usage/network.md` | New section "Ethernet": options, p4devkit1 pins, DHCP, multiplayer hand-off, untested link | NET-01 | P4 boot log, PHY probe ([checks](phase-b-completion-2026-12-03/checks.txt)) | New firmware option |
+| `docs/usage/configuration.md` | "Ethernet" pointer to the network page | DOC-01 | Review | New menuconfig menu |
+| `docs/hardware/audio.md` | ES8311 on chips with an audio PLL: I2S clock from the APLL, and why | AUD-03 | Heard clean on the P4 | Noise with the crystal clock |
+| `docs/usage/esp32p4.md` | Display confirmed; sound clean with the APLL; Ethernet and PSRAM rows; heap with Ethernet | P4-01, AUD-03, NET-01 | Board, user's eye and ear | Status table |
+| `docs/hardware/profiles/p4devkit1.md` | Board resource matrix from Waveshare's GPIO table; GPIO6 shared with C6_GPIO2; PSRAM; Ethernet pins in the summary | P4-01 | Table read in the browser; every profile pin matches | Phase B asks for a pin and resource matrix |
+| `docs/cartridge_store/cartridge_store.md` | INSTALLED screen: START/SELECT main menu, A run now, B back | DOC-01 | `test_setup_back.py` | User request: START/SELECT leaves the screen |
+| `docs/repository_structure.md` | `prg32_ethernet.c/.h`; CI builds the P4 | DOC-01 | Review | Required after every change |
+
 ## Reviewed and unchanged
 
 | File | Rationale |
@@ -225,5 +237,5 @@ file reviewed; unchanged files say why.
 | `docs/usage/*` (getting started, QEMU, tooling, troubleshooting, releases) | No command changed |
 | `docs/learn/*`, `examples/*` | No API change for students yet |
 | `docs/cartridge_store/*`, `docs/software/multiplayer_protocol.md`, `docs/software/api.md` | No protocol change |
-| `.github/workflows/*.yml` | No new build target yet; P4 CI arrives with Phase B |
+| `.github/workflows/*.yml` | Phase B completion (2026-12-03) added the `esp-idf-p4-build` job |
 | `CHANGELOG` | The repository has no changelog file; release notes come from GitHub releases ([firmware releases](../docs/usage/firmware_releases.md)) |

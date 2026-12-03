@@ -2,6 +2,7 @@
 #include "driver/gpio.h"
 #include "driver/i2s_std.h"
 #include "esp_err.h"
+#include "soc/soc_caps.h"
 #include <stdio.h>
 
 static i2s_chan_handle_t g_i2s_tx;
@@ -93,6 +94,13 @@ int prg32_audio_i2s_start(const prg32_audio_config_t *config) {
         },
     };
 
+#if CONFIG_PRG32_AUDIO_ES8311 && SOC_I2S_SUPPORTS_APLL
+    /* The ES8311 builds its DAC timing from MCLK (256 x the sample rate). From
+     * the default crystal clock that needs a fractional divider (40 MHz /
+     * 4.096 MHz on the ESP32-P4), whose uneven periods were heard as noise
+     * and distortion. The audio PLL produces the exact frequency. */
+    std_cfg.clk_cfg.clk_src = I2S_CLK_SRC_APLL;
+#endif
     err = i2s_channel_init_std_mode(g_i2s_tx, &std_cfg);
     if (err == ESP_OK) {
         err = i2s_channel_enable(g_i2s_tx);

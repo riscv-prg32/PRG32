@@ -23,6 +23,7 @@ file is committed by hand with the change it supports.
 | [`same-source-c6-p4-2026-12-03/`](same-source-c6-p4-2026-12-03/) | One firmware source on both boards: commands and exit codes, the compiled source lists of the `pcb1` and `p4devkit1` builds, boot excerpts, the C6 running `poing` (screenshot), the P4 performance summary |
 | [`traceability.md`](traceability.md) | Requirement status (PASS/FAIL/BLOCKED/NOT RUN) and the inventory of existing functionality to preserve |
 | [`docs-matrix.md`](docs-matrix.md) | Every documentation file reviewed, what changed, and why unchanged files stayed |
+| [`phase-b-completion-2026-12-03/`](phase-b-completion-2026-12-03/) | Phase B task-list checks: the PSRAM and Ethernet PHY probe app and its boot excerpt (no MAC), the P4 boot with Ethernet (network names removed), loader checks, display and sound by a person, the Store INSTALLED keys, P4 CI job, C6 and QEMU regressions, slots written, what stays open |
 
 Rules:
 

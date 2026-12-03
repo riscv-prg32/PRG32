@@ -68,6 +68,12 @@ You can also view available pin profiles from the CLI using:
 python3 -m prg32 esp32c6 pins
 ```
 
+### Ethernet
+
+The **PRG32 > Ethernet** menu starts wired Ethernet on boards that have it
+(the ESP32-P4 `p4devkit1` profile). The options and pins are described in
+[Network Setup](network.md#ethernet).
+
 ## Runtime Configuration (NVS)
 
 While `menuconfig` and `profiles/sdkconfig.defaults` provide the baseline compile-time configuration, the PRG32 framework also allows certain system settings (such as master volume, audio output modes, or the [multiplayer server](network.md#multiplayer-server-address), key `mp_url`) to be configured dynamically by the user via the on-device Setup Menu.

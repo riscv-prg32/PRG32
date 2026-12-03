@@ -1,0 +1,105 @@
+# Phase B completion checks, wired Ethernet, Store INSTALLED keys
+# Date: 2026-12-03. Base commit 715d4ea on development-c6 plus the working tree.
+# Requests: "be sure that the phase B has been completed"; then "once a cartridge is downloaded from the
+# store ... let the user come back to the menu just pushing the start/select button"; "repeat the BachDemo".
+#
+# Result: the Phase B exit criterion (native P4 execution; original target regressions pass) is met.
+# The Phase B task list is NOT finished: see "Open" at the end.
+#
+# --- Board and resources (ESP32-P4 DEV-KIT, /dev/cu.usbmodemXXXX) -----------------------------------------------
+# Pin source: Waveshare's GPIO allocation table for the ESP32-P4-Module-DEV-KIT, read on docs.waveshare.com in a
+# browser (image ESP32-P4-Module-DEV-KIT-GPIO-Table). The schematic PDF is a download only and was not read.
+# Every p4devkit1 pin matches the table. GPIO6 (LCD CS) is also the table's C6_GPIO2 line; no conflict seen.
+hw_probe/ (separate ESP-IDF app, app-only flash at 0x10000)           0   hw_probe_boot_excerpt.txt:
+                                                                            PSRAM AP Memory gen 4, 256 Mbit = 32 MB, 20 MHz,
+                                                                            memory test OK (about 3.8 s);
+                                                                            MDIO address 1: PHY ID 0x0243/0x0c54 (IP101);
+                                                                            driver install and esp_eth_start ESP_OK (REF_CLK in);
+                                                                            BMSR 0x7849, link down (no cable)
+# The probe was replaced by PRG32 firmware afterwards; slots and saves were not touched by it.
+#
+# --- Ethernet in the firmware (prg32_ethernet.c, CONFIG_PRG32_ETHERNET_EMAC, p4devkit1 only) -----------------------
+python3 -m prg32 esp32p4 build -s -k                                    0   no warnings
+python3 -m prg32 esp32p4 flash --port PORT                              0   slots kept
+console after reset (p4_boot_excerpt.txt)                               -   "Ethernet started (PHY address 1); waiting for a
+                                                                            cable"; boot does not wait for autonegotiation;
+                                                                            heap before cartridge load 213,700 B (247 KB before);
+                                                                            no MAC address in the log (glue log set to WARN)
+# NOT RUN: link, DHCP, and services over Ethernet: no cable available.
+#
+# --- Loader checks (source and ESP-IDF reading) --------------------------------------------------------------------
+# Stack alignment: cartridges run in the main task (app_main, CONFIG_ESP_MAIN_TASK_AFFINITY_CPU0, 3584 B stack, same
+#   as the C6). FreeRTOS RISC-V portBYTE_ALIGNMENT is 16 and tasks.c aligns the stack top; entries are C calls.
+# Relocation bounds: no relocation exists (position-independent cartridges). validate_header checks magic, ABI,
+#   sizes (code <= mem <= window), entry offsets inside the code and 2-byte aligned, CRC, AUDIO bounds;
+#   call_entry re-checks the entry pointer against the window under the lock.
+# Multicore: the device protocol task (no affinity) replaces cartridges; every init/update/draw call holds the
+#   recursive cartridge lock that load and unload take, so a replacement waits for the running call. The P4
+#   exec sync (esp_cache_msync M2C on internal RAM) resolves to CACHE_LL_ID_ALL, level 1: both cores' L1
+#   instruction caches are invalidated.
+# Quiesce: load and unload abort the perf suite and leave multiplayer under the lock; audio assets come from the
+#   AUDIO block (flash map or upload buffer), the ABI's audio calls copy their arguments, display DMA is
+#   polling from firmware buffers, input is polled by the main task: none reads the execution window.
+#
+# --- Display and sound (bachdemo, by a person) ---------------------------------------------------------------------
+python3 -m prg32 esp32p4 upload bach-stereo-showcase-esp32c6.prg32 \   0   running; the user: picture correct;
+    --port PORT --slot cart2 --command run                                  sound WRONG (symptom not yet described)
+python3 -m prg32 esp32p4 run --port PORT --slot cart2                   0   replayed at the user's request
+# The user then described it as "distorted or noisy". Audio pins match the table (DOUT 9, LRCK 10, BCLK 12, MCLK 13,
+# PA 53); I2S 16-bit Philips stereo, codec 16 kHz, DAC volume 70 % (register 0xB2, about -6.5 dB, no clipping).
+# Cause: I2S_CLK_SRC_DEFAULT is the 40 MHz crystal on the ESP32-P4, so MCLK 4.096 MHz came from a fractional
+# divider (9.77). Fix in audio_i2s.c: with CONFIG_PRG32_AUDIO_ES8311 and SOC_I2S_SUPPORTS_APLL, clk_src = APLL.
+python3 -m prg32 esp32p4 build -s -k                                    0   no warnings
+python3 -m prg32 esp32p4 flash --port PORT                              0   slots kept; "ES8311 ready: 16000 Hz, MCLK 4096000 Hz"
+python3 -m prg32 esp32p4 run --port PORT --slot cart2                   0   the user: sound clean now
+#
+# --- Wi-Fi through the C6 -----------------------------------------------------------------------------------------
+python3 -m prg32 esp32c6 wifi-scan --port PORT                          0   7 lines (networks not recorded)
+# The user ran wifi-set (password at a hidden prompt). After it the board still joins its earlier stored network
+# (NO AP FOUND): prg32_wifi_connect_network saves only after CONNECTED and restores the previous network on failure,
+# so the join failed; its message was not captured. NOT RUN: Store, scores, multiplayer, SoftAP page over the C6.
+# The C6 keeps its factory ESP-Hosted firmware (reports 0.0.0); updating it was postponed by the user.
+#
+# --- Store INSTALLED screen -----------------------------------------------------------------------------------------
+# Before: SELECT/START ran the new game, B returned to the game page, hints at y=216 (not shown on screen).
+# Now: START/SELECT returns to the PRG32 SETUP main menu, A runs the game, B returns to the game page; the slot
+# and the key hints are drawn at y=24..80.
+cd tests && python3 -m unittest test_setup_back test_setup_takeover    0   7 tests
+# NOT RUN on a device: the Store needs a joined network (P4 join failed above; QEMU has no Store). The P4 now runs
+# firmware with this change.
+#
+# --- CI -----------------------------------------------------------------------------------------------------------
+# .github/workflows/ci.yml: new job esp-idf-p4-build (espressif/idf:v5.4.1, prg32 esp32p4 build -p p4devkit1).
+# YAML parses; the job has not run on GitHub yet.
+#
+# --- Regressions ---------------------------------------------------------------------------------------------------
+python3 -m prg32 esp32c6 build -p pcb1                                  0   full build (Kconfig changed); no warnings
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   after the Store change; no warnings;
+                                                                            prg32_cart_exec 0x408023a0
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test               1   275 unit tests OK (1 skipped); QEMU smoke:
+                                                                            no HELLO within 60 s (QEMU log empty after
+                                                                            "Adding SPI flash device")
+script -q ... python3 prg32/qemu/smoke_test.py                          0   same firmware, no rebuild: HELLO, upload-run
+                                                                            (pong in cart0), frames advance
+# After the audio clock fix (audio_i2s.c is shared; the new lines compile only with the ES8311 and an APLL):
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   no warnings
+python3 -m prg32 qemu build -s -k                                       0   one warning, already there: audio_i2s_fail_err
+                                                                            unused on QEMU (file recompiled by this change)
+script -q ... python3 prg32/qemu/smoke_test.py                          0   HELLO, upload-run, frames advance
+# git checkout -- dependencies.lock after each build.
+#
+# --- Phase 4 checks of AGENTS.md -------------------------------------------------------------------------------------
+git diff --check                                                        0
+python3 -m compileall prg32 tests tools                                 0
+python3 -m prg32 doctor                                                 0
+python3 -m prg32 abi check                                              0
+cartridges/devicedemo, bachdemo, poing, poingwall scripts               0
+blackjack rules (cc, run), sha256sum --check                            0
+#
+# --- Cartridge slots written ---------------------------------------------------------------------------------------
+# ESP32-P4: cart2 now holds bach-stereo-showcase (was a second copy of poing). Other slots and saves unchanged.
+# ESP32-C6: none (not flashed). QEMU: cart0 (pong) in the build's scratch flash image.
+#
+# --- Open (Phase B task list) ----------------------------------------------------------------------------------------
+# Wi-Fi join and the services over it; Ethernet link (cable); DSI panel; USB role routing and
+# microSD; C6 coprocessor firmware matching the host; schematic PDF; P4 controller golden trace; CI run on GitHub.
