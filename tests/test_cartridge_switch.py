@@ -71,10 +71,10 @@ class BandResetTest(unittest.TestCase):
         ):
             self.assertIn(expected, body)
 
-    def test_both_display_backends_restore_the_palette(self) -> None:
-        for name in ("prg32_display_ili9341.c", "prg32_display_qemu_rgb.c"):
-            source = (ROOT / "components" / "prg32" / name).read_text(encoding="utf-8")
-            self.assertIn("palette_init();", function_body(source, "prg32_palette_reset"))
+    def test_the_framebuffer_restores_the_palette(self) -> None:
+        # One framebuffer serves every display (prg32_framebuffer.c).
+        source = (ROOT / "components" / "prg32" / "prg32_framebuffer.c").read_text(encoding="utf-8")
+        self.assertIn("palette_init();", function_body(source, "prg32_palette_reset"))
 
     def test_cart_loader_does_not_take_the_graphics_lock(self) -> None:
         # The main loop takes the graphics lock and then the cartridge lock.

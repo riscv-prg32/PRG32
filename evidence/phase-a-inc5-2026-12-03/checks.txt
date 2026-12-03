@@ -1,0 +1,74 @@
+# Phase A increment 5: one framebuffer and storage fixes (2026-12-03). Base commit 389bbb3 on development-c6;
+# ESP-IDF v5.4; macOS 26.6.2 arm64.
+# Request: "Choose only one frame buffer" and fix roadmap findings 7 to 9 (default slot kept after erase, failed
+# streamed upload counted as stored, stale slot info of the running cartridge, persist into a missing slot still
+# loading, stream_begin(0) reporting "too large").
+#
+# Choice: the ESP32-C6 behaviour for every target (8-bit indexed 320x200 framebuffer, system colours in palette
+# entries 0..15, palette edits recolour drawn pixels, bands rendered at present, fullscreen ignored). Reasons in
+# docs/software/platform_port.md#one-framebuffer: it is what the boards ship, it fits the ESP32-C6 RAM, and the
+# ILI9341 vectors stay unchanged.
+#
+# Command                                                              exit  result
+python3 tests/golden/golden.py (after the framebuffer move)             1   the 6 QEMU display vectors and cart_storage.txt differ
+                                                                            (both intended); the other 24 match
+python3 tests/golden/golden.py --update                                 0   31 vectors; every ILI9341 display vector unchanged;
+                                                                            the 6 QEMU display outputs and the QEMU palette text are
+                                                                            now byte-identical to the ILI9341 ones
+                                                                            cart_storage.txt differences, each reviewed: stored=0
+                                                                            after rewriting the running slot; the magic written last
+                                                                            on streamed uploads; failed streams erased (stored count
+                                                                            6 -> 4); default key erased with its slot; install into
+                                                                            the missing cart7 refused before loading; new texts
+                                                                            ("too small"); new section: an upload stopped halfway
+                                                                            reads as an empty slot
+python3 tests/golden/golden.py                                          0   31 vectors, 0 mismatches
+python3 -m prg32 esp32c6 build -p breadboard1 -s -k                     0   incremental (no Kconfig, profiles or sdkconfig change),
+                                                                            no warnings
+riscv32-esp-elf-nm build-esp32c6/PRG32.elf | grep prg32_cart_exec       0   408023a0 (unchanged legacy address)
+esp_idf_size, before (389bbb3 build) and after:
+  text 1235875 data 406845 bss 1154897 -> text 1235891 data 406941 bss 1154897; PRG32.bin 1630192 -> 1630304
+  D/IRAM 319246 -> 319254; flash 1417118 -> 1417230 (size_esp32c6_breadboard1.txt,
+  symbols_esp32c6_breadboard1.diff: the stream state added, g_fullscreen gone, functions moved between files)
+python3 -m prg32.qemu.smoke_test                                        0   ESP32-C3 machine, full build: qemu_smoke_esp32c3.txt;
+                                                                            D/IRAM free 106774 -> 42766 (the 64,000-byte indexed
+                                                                            framebuffer now in .bss); heap free 74,364 at boot
+                                                                            (largest block 55,296), 74,280 while pong runs;
+                                                                            screendump qemu_esp32c3_pong.png
+PRG32_QEMU=<qemu> python3 -m prg32.qemu.smoke_test --chip esp32c6       0   ESP32-C6 machine, full build: qemu_smoke_esp32c6.txt;
+                                                                            heap free 216,416; screendump qemu_esp32c6_pong.png
+                                                                            (both smoke uploads take the new held-magic commit path)
+git checkout -- dependencies.lock                                       0   restored after the builds
+git diff --check                                                        0
+python3 -m compileall -q prg32 tests tools                              0
+python3 -m prg32 doctor                                                 0
+python3 -m prg32 test --unit-only                                       1   233 tests, 1 failure: the Construction Kit parity test,
+                                                                            the same pre-existing failure as ../qemu-c6-2026-12-03
+python3 -m prg32 abi check                                              0
+cartridges/devicedemo/tests/check_source.sh                             0
+cartridges/bachdemo/scripts/test.sh                                     0
+cartridges/poing/tests/run.sh                                           0
+cartridges/poingwall/tests/run.sh                                       0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules             0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                   0
+#
+# python3 -m prg32 test was not run as a whole: its unit step stops on the parity failure before the smoke step,
+# so the smoke tests ran on their own (above).
+#
+# Behaviour change for cartridges on QEMU (COMP-01): RGB565 colours off the palette are quantized, palette
+# entries 8..15 are system colours instead of black, palette edits recolour drawn pixels, and fullscreen
+# requests are ignored, as on the boards. Firmware screens laid out in 320x240 (splash, setup, system, Wi-Fi)
+# are clipped to the 320x200 viewport on QEMU too.
+#
+# Firmware SHA-256 (machine-dependent):
+# 8fb4ca38bb3a82a7f2e1406db3e53c2e25389dc5aa8503b93252f5e9f5924221  build-qemu/PRG32.bin
+# 2cdc2c6d3af323fd65c2eeb4d0e829193f792e4a453cd61f5afe5416a095d174  build-qemu-esp32c6/PRG32.bin
+# 300a7d343112ba8b316f9144681950d022cb6a16ec46d861deb98c74889c035a  build-esp32c6/PRG32.bin
+#
+# Cartridge slots: none on a board (no board flashed). QEMU flash images only: cart0 of
+# build-qemu/qemu_flash.bin and build-qemu-esp32c6/qemu_flash.bin (pong, written by the smoke tests).
+#
+# NOT RUN: ESP32-C6 hardware (display output, present timing, uploads and slot erase on real flash);
+# breadboard2 and pcb1 builds; an aborted upload through the device protocol on QEMU (covered by the host
+# trace only); PRG32-QT; PRG32-iOS.
+# BLOCKED: ESP32-P4 (no P4 build, docs/roadmap/README.md).

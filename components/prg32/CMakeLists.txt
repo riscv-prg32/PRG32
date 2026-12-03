@@ -44,6 +44,7 @@ idf_component_register(
         "prg32_diag.c"
         "prg32_http_games.c"
         "prg32_http_scores.c"
+        "prg32_framebuffer.c"
         "prg32_gfx_common.c"
         "prg32_gfx_sync.c"
         ${PRG32_DISPLAY_SRC}

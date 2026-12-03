@@ -16,9 +16,9 @@ with `tests/golden/vectors.json`.
 |---|---|---|
 | `harness_audio.c` | `audio_mixer.c`, `audio_synth.c`, `audio_assets.c`, `audio_tracker.c` | PCM, mono and stereo: default instrument notes with release, PCM samples with pitch and pan, and track 0 of the Bach demo and Blackjack `AUD0` blocks for 10 s |
 | `harness_gfx.c` | `prg32_sprite.c`, `prg32_tile.c` | 320x200 RGB565 frames: tile grid, dual playfield with scroll, parallax, and camera, every sprite path with clipping |
-| `harness_display.c` | each display backend (`prg32_display_qemu_rgb.c`, `prg32_display_ili9341.c`) with `prg32_gfx_common.c`, `prg32_sprite.c`, `prg32_tile.c` | Whole 320x240 panel read back after `prg32_gfx_present()` for five scenes per backend: RGB565 primitives and text with clipping, indexed drawing with palette edits, status bands, a fullscreen request, sprites and tiles through the backend's own paths; plus the default palette as text in `tests/golden/expected/` |
+| `harness_display.c` | `prg32_framebuffer.c` with each panel driver (`prg32_display_qemu_rgb.c`, `prg32_display_ili9341.c`), `prg32_gfx_common.c`, `prg32_sprite.c`, `prg32_tile.c` | Whole 320x240 panel read back after `prg32_gfx_present()` for five scenes per backend: RGB565 primitives and text with clipping, indexed drawing with palette edits, status bands, a fullscreen request, sprites and tiles through the backend's own paths; plus the default palette as text in `tests/golden/expected/`. Since the common framebuffer (2026-12-03) both builds give byte-identical frames and palettes |
 | `harness_controller.c` | `prg32_controller.c`, `prg32_input.c`, `prg32_input_common.c`, `prg32_joystick_analog.c`, `prg32_joystick_digital.c`, `prg32_diag.c`, and the real `main/prg32_config.h`, once per pin profile (QEMU, `breadboard1`, `breadboard2`, `pcb1`) | Text trace: the GPIO-to-button map, sources combined, the restart hotkey, the remote key hold rule (including the clock wrap), the axis and player calls; for the analog stick also sweeps, dead zone, hysteresis, a failed conversion, the rest position measured at boot or held, and saved, invalid, and partial calibrations |
-| `harness_cart.c` | `prg32_cart.c`, `prg32_storage.c` | Text trace of the cartridge runtime over RAM-backed flash (eight 128 KiB slots, 4 KiB sectors, NOR rules: erase to `0xff`, writes only clear bits) and in-memory NVS: every result and error text of store, stream, select, default slot, install, erase, slot info, and unload; every flash, NVS, audio, and runtime hook call they make; validation of 17 damaged images; injected faults (a missing `cart7`, failing erase, write, and map, a full NVS); a damaged metadata trailer; and a digest of each slot at the end. Kept in `tests/golden/expected/` |
+| `harness_cart.c` | `prg32_cart.c`, `prg32_storage.c` | Text trace of the cartridge runtime over RAM-backed flash (eight 128 KiB slots, 4 KiB sectors, NOR rules: erase to `0xff`, writes only clear bits) and in-memory NVS: every result and error text of store, stream, select, default slot, install, erase, slot info, and unload; every flash, NVS, audio, and runtime hook call they make; validation of 17 damaged images; injected faults (a missing `cart7`, failing erase, write, and map, a full NVS); an upload that stops halfway; a damaged metadata trailer; and a digest of each slot at the end. Kept in `tests/golden/expected/` |
 | `harness_input.c` | `prg32_qemu_input.c` | Button mask every 10 ms for a key trace (WASD, HJKL/ZXCV, Q/E, Enter, Space, ANSI and SS3 arrows, lone ESC, unmapped bytes) starting just below the 32-bit clock wrap; kept as text in `tests/golden/expected/` |
 | `tools/prg32audio_pack.py` | — | The `AUD0` blocks packed from `cartridges/bachdemo/assets/audio.json` and `cartridges/blackjack/audio.json` |
 
@@ -26,9 +26,11 @@ The reference configuration is the QEMU one (`profiles/sdkconfig.defaults.qemu`,
 copied in `tests/golden/stubs/sdkconfig.h`): 22050 Hz, 8 voices, master
 volume 96, and the QEMU audio cadence of one 441-frame buffer per 20 ms step.
 That cadence contains no wall clock, so the PCM is the same on every host.
-`harness_gfx.c` replaces the backend primitives with a reference surface that
-follows the QEMU clipping rules; `harness_display.c` builds the real backends,
-whose differences are listed in [platform primitives](platform_port.md#display-backends).
+`harness_gfx.c` replaces the backend primitives with a reference RGB565
+surface; it keeps the sprite and tile RGB565 row paths covered, although no
+firmware build takes them since every target draws into the indexed
+framebuffer. `harness_display.c` builds the real framebuffer with each panel
+driver, so the two must agree ([one framebuffer](platform_port.md#one-framebuffer)).
 `harness_controller.c` uses no fixed configuration: `golden.py` builds each
 profile's `sdkconfig.h` input settings as the firmware build does, from the
 Kconfig defaults and the profile's defaults files

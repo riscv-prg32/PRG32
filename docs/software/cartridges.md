@@ -68,7 +68,7 @@ cartridge copies its code/data straight from flash into executable RAM, with
 no heap copy of the package; see
 [Maximizing free heap](../hardware/memory.md#maximizing-free-heap).
 
-After reset, one stored cartridge starts automatically. When multiple slots contain games, PRG32 enters setup unless a default cartridge has been saved. Use `DEFAULT CARTRIDGE` in setup to choose the slot that should boot automatically, or `RUN CARTRIDGE` to inspect slots.
+After reset, one stored cartridge starts automatically. When multiple slots contain games, PRG32 enters setup unless a default cartridge has been saved. Use `DEFAULT CARTRIDGE` in setup to choose the slot that should boot automatically, or `RUN CARTRIDGE` to inspect slots. Erasing the default slot also clears the saved default.
 
 ## Building and Uploading
 

@@ -1,13 +1,13 @@
 /* Golden display vectors: drives one real display backend on a host.
  *
- * Built twice by tests/golden/golden.py, once with
- * components/prg32/prg32_display_qemu_rgb.c and once with
- * prg32_display_ili9341.c (plus prg32_sprite.c and prg32_tile.c each time).
- * Every scene uses only the public graphics API, presents the frame, and
- * reads the whole 320x240 panel back with prg32_gfx_snapshot_row_rgb565(),
- * so the vectors record what each target actually shows, status bands
- * included. The two backends differ today (see docs/roadmap/README.md); the
- * vectors freeze each one as it is.
+ * Built twice by tests/golden/golden.py, once with the QEMU panel driver
+ * (components/prg32/prg32_display_qemu_rgb.c) and once with the ILI9341 one
+ * (prg32_display_ili9341.c), each with the common framebuffer
+ * (prg32_framebuffer.c), prg32_sprite.c, and prg32_tile.c. Every scene uses
+ * only the public graphics API, presents the frame, and reads the whole
+ * 320x240 panel back with prg32_gfx_snapshot_row_rgb565(), so the vectors
+ * record what each target shows, status bands included. Since the common
+ * framebuffer, both builds must produce the same bytes.
  *
  * Usage: harness_display <out_dir> <backend name>
  * Writes <out_dir>/display_<backend>_<scene>.rgb565 (320x240, little-endian)
@@ -131,8 +131,7 @@ static void scene_bands(void) {
     snapshot("bands");
 }
 
-/* Fullscreen request: the QEMU backend draws on all 240 rows, the ILI9341
- * backend keeps the 320x200 viewport. */
+/* Fullscreen request: ignored, drawing stays in the 320x200 game area. */
 static void scene_fullscreen(void) {
     reset_state();
     prg32_gfx_set_fullscreen(1);

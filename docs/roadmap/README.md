@@ -21,12 +21,12 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 > the [traceability matrix](../../evidence/traceability.md). Do not document a
 > planned feature as available anywhere else.
 
-## Status (2026-12-02)
+## Status (2026-12-03)
 
 | Phase | Scope | Status |
 |---|---|---|
 | Baseline freeze | Inventory, builds, tests, hashes | Done: [`baseline.json`](../../evidence/baseline.json) |
-| A | Regression harness, HAL extraction | In progress: [increments 1 to 4](#phase-a-progress) done |
+| A | Regression harness, HAL extraction | In progress: [increments 1 to 5](#phase-a-progress) done |
 | B | ESP32-P4 bring-up | Blocked: board revision and hardware not verified |
 | C | Graphics backends, scaling, PPA/DMA | Not started (P4 parts blocked) |
 | D | Portable audio engine, codec, MOD | Not started (codec blocked) |
@@ -101,7 +101,7 @@ Recorded at commit `3ff460a` on `development-c6`; raw data in
   backends are built on the host and read back as whole 320x240 panels for
   five scenes, plus their default palettes. 26 vectors in all.
 - The font, the dirty-rectangle tracker, and the colour cube moved from both
-  backends into `prg32_gfx_common.c`/`.h` ([display backends](../software/platform_port.md#display-backends)).
+  backends into `prg32_gfx_common.c`/`.h` ([display backends](../software/platform_port.md#one-framebuffer)).
   All 26 vectors were unchanged; QEMU smoke passes; the C6 `breadboard1`
   build keeps `0x408023a0`, and RAM and `.rodata` did not change.
 
@@ -139,6 +139,7 @@ Recorded at commit `3ff460a` on `development-c6`; raw data in
    gap and the next increment: one common logical framebuffer with the
    backends reduced to present and panel control. The golden harness covers
    sprites and tiles but not those primitives yet.
+   **Resolved in increment 5:** `prg32_framebuffer.c`.
 2. The ESP32-C6 audio task steps the tracker by elapsed wall-clock
    milliseconds and drops the sub-millisecond remainder of every step, while
    QEMU steps exactly 20 ms per 441-frame buffer. Music tempo can therefore
@@ -151,7 +152,9 @@ Recorded at commit `3ff460a` on `development-c6`; raw data in
    fullscreen. One common logical framebuffer (ARCH-01, GFX-01) means picking
    one behaviour for all targets, which changes what existing cartridges show
    on the other (COMP-01). **Decision needed** before that step; the
-   measured differences are in [display backends](../software/platform_port.md#display-backends).
+   measured differences are in [display backends](../software/platform_port.md#one-framebuffer).
+   **Resolved in increment 5:** the ESP32-C6 behaviour was chosen for every
+   target.
 4. (Increment 3) `prg32_input_wait_released()` prints two console lines
    every 25 ms while it waits for a release (leftover `printf` tracing in
    `prg32_input.c`).
@@ -187,9 +190,36 @@ Recorded at commit `3ff460a` on `development-c6`; raw data in
    reporting the failure. `stream_begin` with size 0 reports "cartridge is
    larger than ... partition".
 
-**Next increments:** the common logical framebuffer, once the behaviour above
-is chosen; moving the remaining NVS users onto the settings store when they
-are next changed; and the Phase F save ABI on top of the storage HAL.
+Findings 7 to 9 are fixed in increment 5.
+
+**Increment 5 (2026-12-03)**, evidence in
+[`evidence/phase-a-inc5-2026-12-03/`](../../evidence/phase-a-inc5-2026-12-03/checks.txt):
+
+- [One framebuffer](../software/platform_port.md#one-framebuffer) (findings 1
+  and 3): `prg32_framebuffer.c` holds the 320x200 indexed framebuffer, the
+  palette, the bands, and every graphics ABI call for all targets; the
+  ILI9341 and QEMU files are panel drivers with two functions. The ESP32-C6
+  behaviour was kept, so the ILI9341 vectors are unchanged and the 6 QEMU
+  display vectors were re-recorded: QEMU now gives the same bytes as the
+  ILI9341. On QEMU, cartridges see palette quantization, system colours in
+  entries 8..15, and fullscreen ignored, as on the boards (COMP-01). The QEMU
+  ESP32-C3 machine has 64,000 bytes less heap (74,364 free at boot).
+- Storage fixes (findings 7 to 9), each in the re-recorded
+  `cart_storage.txt`: erasing a slot erases its saved default; a streamed
+  upload writes the image magic only after the final check passes and erases
+  the slot when it fails, so a partial or failed upload reads as empty;
+  rewriting or erasing the running cartridge's slot marks it as no longer
+  stored; `install` with `persist` checks the slot before loading anything;
+  `stream_begin` reports "too small" for an image shorter than a header.
+
+**Found while doing it:** firmware screens laid out in 320x240 (splash,
+setup, system, Wi-Fi) are clipped to the 320x200 viewport on every target
+now, as they already were on the boards. Taking them back to the full panel
+needs a framebuffer mode for firmware screens, not a cartridge change.
+
+**Next increments:** moving the remaining NVS users onto the settings store
+when they are next changed; the Phase F save ABI on top of the storage HAL;
+and the Phase D logical audio clock (finding 2).
 
 ## Working Order
 

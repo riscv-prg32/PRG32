@@ -671,6 +671,18 @@ static void scenario_stream(void) {
     CALL(prg32_cart_stream_write(3, 0, g_image, size));
     CALL(prg32_cart_stream_end(3, size));
 
+    heading("an upload that stops halfway reads as an empty slot");
+    size = make_image(&k_meta);
+    CALL(prg32_cart_stream_begin(5, size));
+    CALL(prg32_cart_stream_write(5, 0, g_image, 600));
+    summary();
+    {
+        prg32_cart_info_t info;
+        prg32_cart_get_slot_info(5, &info);
+        check_lock();
+        print_info("slot_info", &info);
+    }
+
     heading("stream an image whose payload CRC is wrong");
     size = make_image(&k_small);
     bad_crc(&size);

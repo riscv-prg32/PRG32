@@ -80,6 +80,17 @@ static prg32_storage_map_t g_image_map;
 static bool g_image_mapped;
 static uint8_t g_image_map_slot;
 
+/* A streamed upload holds back the first bytes of its image (the "PRG2"
+ * magic) in RAM and writes them only after prg32_cart_stream_end() has
+ * checked the whole image. Until then the slot reads as empty, so an upload
+ * that stops halfway or fails its check never counts as a stored cartridge,
+ * whichever path (USB, HTTP, Store) sent it. */
+#define PRG32_CART_STREAM_HELD 4u
+static bool g_stream_active;
+static uint8_t g_stream_slot;
+static uint8_t g_stream_head[PRG32_CART_STREAM_HELD];
+static uint8_t g_stream_head_seen;   /* one bit per held byte received */
+
 static void set_error(const char *msg) {
     if (!msg) {
         msg = "unknown cartridge error";
@@ -560,10 +571,69 @@ int prg32_cart_load_stored(void) {
     return rc;
 }
 
+/* Called with the cartridge lock held before a slot's flash changes: the
+ * running cartridge no longer matches what the slot holds, and a streamed
+ * upload into that slot stops. */
+static void forget_slot_locked(uint8_t slot) {
+    if (g_current_slot == slot) {
+        g_stored = false;
+    }
+    if (g_stream_active && g_stream_slot == slot) {
+        g_stream_active = false;
+    }
+}
+
+/* A streamed upload failed its final check: erase its first erase unit, which
+ * holds the header, so the slot reads as empty. The error text is kept. */
+static void discard_streamed_slot(uint8_t slot) {
+    size_t unit = prg32_storage_slot_erase_unit(slot);
+    if (unit == 0 || lock_cart() != 0) {
+        return;
+    }
+    if (prg32_storage_slot_erase(slot, 0, unit) != 0) {
+        ESP_LOGW(TAG, "cart stream: could not erase the header of %s", slot_name(slot));
+    }
+    unlock_cart();
+}
+
+/* The default slot saved in settings, or -1. Unlike prg32_cart_default_slot()
+ * it does not check that the slot holds a cartridge. */
+static int saved_default_slot(void) {
+    if (prg32_settings_init() != 0) {
+        return -1;
+    }
+    prg32_settings_t settings;
+    if (prg32_settings_open("prg32cart", false, &settings) != 0) {
+        return -1;
+    }
+    uint8_t slot = 0xff;
+    int err = prg32_settings_get_u8(settings, "default", &slot);
+    prg32_settings_close(settings);
+    if (err != 0 || slot >= PRG32_CART_SLOT_COUNT) {
+        return -1;
+    }
+    return slot;
+}
+
 int prg32_cart_install(const void *image, size_t image_size, int persist) {
     if (!image || image_size == 0) {
         set_error("missing cartridge image");
         return -1;
+    }
+    /* Check the slot before loading: a cartridge that cannot be kept must not
+     * replace the running one. */
+    size_t slot_size = 0;
+    if (persist) {
+        slot_size = prg32_storage_slot_size(g_current_slot);
+        if (slot_size == 0) {
+            set_errorf("%s partition not found", slot_name(g_current_slot));
+            return -1;
+        }
+        if (image_size > slot_size) {
+            set_errorf("cartridge is larger than %s partition",
+                       slot_name(g_current_slot));
+            return -1;
+        }
     }
     if (lock_cart_for_takeover() != 0) {
         set_error("failed to lock cartridge runtime");
@@ -582,16 +652,6 @@ int prg32_cart_install(const void *image, size_t image_size, int persist) {
 
     if (persist) {
         g_stored = false;
-        size_t slot_size = prg32_storage_slot_size(g_current_slot);
-        if (slot_size == 0) {
-            set_errorf("%s partition not found", slot_name(g_current_slot));
-            return -1;
-        }
-        if (image_size > slot_size) {
-            set_errorf("cartridge is larger than %s partition",
-                       slot_name(g_current_slot));
-            return -1;
-        }
         int err = prg32_storage_slot_erase(g_current_slot, 0, slot_size);
         if (err == 0) {
             err = prg32_storage_slot_write(g_current_slot, 0, image, image_size);
@@ -661,6 +721,7 @@ int prg32_cart_store_slot(uint8_t slot, const void *image, size_t image_size) {
         return -1;
     }
     release_image_map_for_slot(slot);
+    forget_slot_locked(slot);
     ESP_LOGI(TAG,
              "cart store: erase %s size=%lu",
              slot_name(slot),
@@ -706,16 +767,16 @@ int prg32_cart_erase_slot(uint8_t slot) {
         return -1;
     }
     release_image_map_for_slot(slot);
+    forget_slot_locked(slot);
     int err = prg32_storage_slot_erase(slot, 0, slot_size);
-    if (err == 0 && g_current_slot == slot) {
-        g_stored = false;
-    }
     unlock_cart();
     if (err != 0) {
         set_errorf("failed to erase cartridge slot: %s", prg32_storage_err_name(err));
         return -1;
     }
-    if (prg32_cart_default_slot() == (int)slot) {
+    /* The saved default, not prg32_cart_default_slot(): that one already
+     * answers -1 for the slot just erased, which left the key behind. */
+    if (saved_default_slot() == (int)slot) {
         prg32_cart_set_default_slot(-1);
     }
     set_error("ok");
@@ -737,8 +798,17 @@ int prg32_cart_stream_begin(uint8_t slot, size_t image_size) {
         set_errorf("%s partition not found", slot_name(slot));
         return -1;
     }
-    if (image_size == 0 || image_size > PRG32_CART_MAX_SIZE ||
-        image_size > slot_size) {
+    if (image_size < PRG32_CART_HEADER_MIN_SIZE) {
+        set_error("cartridge image is too small");
+        return -1;
+    }
+    if (image_size > PRG32_CART_MAX_SIZE) {
+        set_errorf("cartridge image is too large image=%lu max=%lu",
+                   (unsigned long)image_size,
+                   (unsigned long)PRG32_CART_MAX_SIZE);
+        return -1;
+    }
+    if (image_size > slot_size) {
         set_errorf("cartridge is larger than %s partition", slot_name(slot));
         return -1;
     }
@@ -757,7 +827,13 @@ int prg32_cart_stream_begin(uint8_t slot, size_t image_size) {
         return -1;
     }
     release_image_map_for_slot(slot);
+    forget_slot_locked(slot);
     int err = prg32_storage_slot_erase(slot, 0, erase_size);
+    if (err == 0) {
+        g_stream_active = true;
+        g_stream_slot = slot;
+        g_stream_head_seen = 0;
+    }
     unlock_cart();
     if (err != 0) {
         set_errorf("failed to erase cartridge slot: %s", prg32_storage_err_name(err));
@@ -781,7 +857,18 @@ int prg32_cart_stream_write(uint8_t slot, size_t offset, const void *data, size_
         set_error("failed to lock cartridge storage");
         return -1;
     }
-    int err = prg32_storage_slot_write(slot, offset, data, len);
+    const uint8_t *bytes = (const uint8_t *)data;
+    if (g_stream_active && g_stream_slot == slot) {
+        /* Keep the held bytes in RAM; prg32_cart_stream_end() writes them. */
+        while (len > 0 && offset < PRG32_CART_STREAM_HELD) {
+            g_stream_head[offset] = *bytes;
+            g_stream_head_seen |= (uint8_t)(1u << offset);
+            offset++;
+            bytes++;
+            len--;
+        }
+    }
+    int err = len > 0 ? prg32_storage_slot_write(slot, offset, bytes, len) : 0;
     unlock_cart();
     if (err != 0) {
         set_errorf("failed to write cartridge chunk: %s", prg32_storage_err_name(err));
@@ -792,12 +879,40 @@ int prg32_cart_stream_write(uint8_t slot, size_t offset, const void *data, size_
 }
 
 int prg32_cart_stream_end(uint8_t slot, size_t image_size) {
+    if (slot >= PRG32_CART_SLOT_COUNT) {
+        set_error("invalid cartridge slot");
+        return -1;
+    }
+    bool streamed = false;
+    if (lock_cart() != 0) {
+        set_error("failed to lock cartridge storage");
+        return -1;
+    }
+    if (g_stream_active && g_stream_slot == slot) {
+        /* Commit: write the held bytes, which makes the slot readable. */
+        g_stream_active = false;
+        streamed = true;
+        uint8_t all = (uint8_t)((1u << PRG32_CART_STREAM_HELD) - 1u);
+        if (g_stream_head_seen != all ||
+            prg32_storage_slot_write(slot, 0, g_stream_head,
+                                     PRG32_CART_STREAM_HELD) != 0) {
+            unlock_cart();
+            set_error("failed to verify streamed cartridge");
+            discard_streamed_slot(slot);
+            return -1;
+        }
+    }
+    unlock_cart();
+
     prg32_cart_header_t stored_header;
     size_t stored_size = 0;
     uint32_t audio_size = 0;
     if (read_stored_header(slot, &stored_header, &stored_size, &audio_size) != 0 ||
         stored_size != image_size) {
         set_error("failed to verify streamed cartridge");
+        if (streamed) {
+            discard_streamed_slot(slot);
+        }
         return -1;
     }
     /* A streamed image was never whole in RAM, so run the full header, size,
@@ -808,6 +923,9 @@ int prg32_cart_stream_end(uint8_t slot, size_t image_size) {
     prg32_storage_map_t map;
     if (prg32_storage_slot_map(slot, 0, load_size, &image, &map) != 0) {
         set_error("failed to map streamed cartridge");
+        if (streamed) {
+            discard_streamed_slot(slot);
+        }
         return -1;
     }
     const uint8_t *payload = NULL;
@@ -817,6 +935,9 @@ int prg32_cart_stream_end(uint8_t slot, size_t image_size) {
                              &payload, &audio_block, &mapped_audio_size);
     prg32_storage_unmap(map);
     if (rc != 0) {
+        if (streamed) {
+            discard_streamed_slot(slot);
+        }
         return -1;
     }
     set_error("ok");
@@ -859,23 +980,12 @@ int prg32_cart_select_slot(uint8_t slot) {
 }
 
 int prg32_cart_default_slot(void) {
-    if (prg32_settings_init() != 0) {
+    int slot = saved_default_slot();
+    if (slot < 0) {
         return -1;
     }
-
-    prg32_settings_t settings;
-    if (prg32_settings_open("prg32cart", false, &settings) != 0) {
-        return -1;
-    }
-    uint8_t slot = 0xff;
-    int err = prg32_settings_get_u8(settings, "default", &slot);
-    prg32_settings_close(settings);
-    if (err != 0 || slot >= PRG32_CART_SLOT_COUNT) {
-        return -1;
-    }
-
     prg32_cart_header_t header;
-    if (read_stored_header(slot, &header, NULL, NULL) != 0) {
+    if (read_stored_header((uint8_t)slot, &header, NULL, NULL) != 0) {
         return -1;
     }
     return slot;

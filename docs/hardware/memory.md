@@ -34,8 +34,11 @@ ESP32-C6 prototype and in QEMU.
    loads or when that slot is erased or rewritten.
 2. **Streamed uploads.** USB uploads, Store downloads, and `POST /api/games`
    write the image to flash in chunks of at most 4,096 bytes instead of
-   buffering the whole package. `prg32_cart_stream_end()` then checks the
-   header, sizes, and payload CRC on the flash mapping.
+   buffering the whole package. The first four bytes of the image (the `PRG2`
+   magic) stay in RAM until `prg32_cart_stream_end()` has checked the header,
+   sizes, and payload CRC on the flash mapping; only then are they written. An
+   upload that stops halfway or fails the check therefore leaves an empty slot
+   (a failed check also erases the header sector), whichever path sent it.
 3. **Less code in IRAM (ESP32-C6).** Code placed in IRAM uses the same SRAM
    as the heap. `profiles/sdkconfig.defaults.esp32c6` runs these from flash:
    the Wi-Fi driver's throughput paths (`ESP_WIFI_IRAM_OPT`,
@@ -57,10 +60,13 @@ ESP32-C6 prototype and in QEMU.
    instead of 4,096 and replies are written in pieces. The receive ring stays
    at 4,096 bytes because the USB Serial/JTAG driver drops bytes that do not
    fit while a 4,124-byte upload frame arrives.
-6. **QEMU frame in panel memory.** The QEMU RGB backend draws directly into
-   the virtual panel's own framebuffer, which is outside the emulated SRAM,
-   instead of a 153,600-byte RGB565 copy in `.bss`. The window still updates
-   only when `prg32_gfx_present()` sends the dirty rows to the panel.
+6. **One indexed framebuffer on QEMU too.** Since 2026-12-03 QEMU uses the
+   same 64,000-byte indexed framebuffer as the boards
+   ([one framebuffer](../software/platform_port.md#one-framebuffer)). It lives in
+   `.bss`; the dirty rows are expanded into the virtual panel's own memory,
+   outside the emulated SRAM, only when `prg32_gfx_present()` runs. On the
+   ESP32-C3 machine this left 74,364 bytes of heap free at boot (largest block
+   55,296), on the ESP32-C6 machine 216,416.
 
 The `httpd` (8,192 bytes), mDNS, lwIP, and esp_timer stacks are unchanged
 because the HTTP and Wi-Fi paths could not be exercised under load when these

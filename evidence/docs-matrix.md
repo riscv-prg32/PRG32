@@ -85,6 +85,25 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `prg32_storage.c`/`.h`, `prg32_cart.c` over it, the storage harness | DOC-01 | Review | Required after every change |
 | `docs/software/cartridges.md`, `docs/software/usb_protocol.md`, `docs/cartridge_store/*` | Unchanged | — | Review | Slots, uploads, and the default slot behave the same; the storage trace shows it |
 
+
+## 2026-12-03: Phase A increment 5 (one framebuffer, storage fixes)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/platform_port.md` | "Display Backends" replaced by "One Framebuffer": files, panel driver interface, chosen behaviour, why, costs | ARCH-01, GFX-01, COMP-01 | `golden.py`, QEMU smoke on both machines, C6 build | Documents the new layer and the choice |
+| `docs/roadmap/README.md` | Status to increment 5; findings 1, 3, 7 to 9 resolved; increment 5 entry; next increments | QA-01 | Relative-link check | Progress record |
+| `docs/software/golden_vectors.md` | Display harness builds the framebuffer with each driver; harness_gfx note; aborted upload in the cart trace | QA-01 | `golden.py` | Fixture description |
+| `docs/hardware/ili9341.md` | Common framebuffer link; QEMU byte order; firmware screens clipped to 320x200 | GFX-01 | Review | Behaviour changed on QEMU |
+| `docs/hardware/memory.md` | Held-magic upload commit; QEMU now holds the indexed framebuffer in `.bss`, measured heap | SAVE-01, GFX-01 | QEMU smoke heap readings | Memory budget changed on QEMU |
+| `docs/software/framework_manual.md` | Indexed framebuffer on all targets; fullscreen ignored; splash clipped; default slot cleared on erase; persist checks | GFX-01, COMP-01 | Review | API behaviour notes |
+| `docs/software/abi.md` | Fullscreen and splash rows | COMP-02 | `prg32 abi check` (no signature change) | Behaviour, not ABI, changed |
+| `docs/software/cartridges.md` | Erasing the default slot clears the default | SAVE-01 | `cart_storage.txt` | Finding 7 fix |
+| `docs/performance_test.md` | Presentation expands the same framebuffer on every target | GFX-01 | Review | QEMU `present_us` now includes palette expansion |
+| `docs/repository_structure.md` | `prg32_framebuffer.c/.h`; panel driver descriptions; upload commit; golden harness | DOC-01 | Review | Required after every change |
+| `evidence/*` | New increment folder, traceability, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `docs/usage/qemu.md` | Unchanged: it describes the virtual panel and commands, which did not change | — | Review | — |
+| `docs/software/web_usb_deployment.md` | Unchanged: the upload protocol and messages it lists did not change | — | Review | — |
+| `README.md` | Unchanged (not requested) | — | — | AGENTS.md |
 ## Reviewed and unchanged
 
 | File | Rationale |

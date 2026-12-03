@@ -138,7 +138,8 @@ lower horizontal bands are filled with the same color passed to
 
 ### Indexed Framebuffer
 
-On ESP32-C6 hardware, the 320x200 game surface is a 64,000-byte, 8-bit indexed
+On every target (ESP32-C6 hardware and QEMU, see
+[one framebuffer](platform_port.md#one-framebuffer)), the 320x200 game surface is a 64,000-byte, 8-bit indexed
 framebuffer backed by a deterministic 256-entry RGB565 palette. The ILI9341
 remains in native 16-bit RGB565 mode: dirty indexed rows are expanded into the
 existing small RGB565 SPI strip only during presentation. Compared with the
@@ -155,8 +156,9 @@ procedural scene with 8-bit indices and can publish a 300-frame gameplay result
 through the same public performance API by pressing SELECT.
 
 The QEMU renderer exposes the same 320x240 physical screen and centers the
-320x200 PRG32 game viewport inside it. Student assembly code does not change;
-only the selected display backend changes.
+320x200 PRG32 game viewport inside it, drawn from the same indexed
+framebuffer. Student assembly code does not change; only the panel driver
+does.
 
 For classroom debugging, optional helper `prg32_debug_overlay_draw` can print
 `x`, `y`, input mask, frame, and tick info on the top scanline.
@@ -199,15 +201,18 @@ Graphic games can reuse the 320x200 game splash helpers:
 - `prg32_splash_draw_game(title, subtitle, bg, fg, accent)`: draw a game title
   screen without delaying, useful inside a title-state loop.
 
-Framework-owned full-screen splash helpers remain available:
+Framework-owned splash helpers remain available. They are laid out for the
+320x240 panel, but drawing is clipped to the 320x200 viewport on every target
+([one framebuffer](platform_port.md#one-framebuffer)):
 
 - `prg32_splash_show(title, subtitle, duration_ms, bg, fg, accent)`: draw,
-  present, and wait on the full 320x240 display.
+  present, and wait.
 - `prg32_splash_draw(title, subtitle, bg, fg, accent)`: draw a splash/title
-  screen without delaying on the full 320x240 display.
+  screen without delaying.
 - `prg32_splash_show_default()`: show the firmware-style PRG32 splash.
-- `prg32_gfx_set_fullscreen(enabled)`: switch between full-screen framework
-  drawing and the centered game viewport.
+- `prg32_gfx_set_fullscreen(enabled)`: kept for compatibility; a request is
+  ignored with a warning and drawing stays in the centered 320x200 viewport on
+  every target ([one framebuffer](platform_port.md#one-framebuffer)).
 - `prg32_gfx_set_band_color(color)`: set a custom color for the game viewport
   bands.
 - `prg32_gfx_use_background_bands()`: return to automatic background-colored
@@ -356,6 +361,8 @@ Important functions:
 
 - `prg32_cart_load_addr()`: runtime address used by the host linker.
 - `prg32_cart_install(image, size, persist)`: validate, load, and optionally store.
+  With `persist`, a slot that has no partition or is too small is refused
+  before anything is loaded.
 - `prg32_cart_store_slot(slot, image, size)`: validate and store an image without running it.
 - `prg32_cart_install_slot(slot, image, size, persist)`: install to one of
   `cart0` through `cart7`.
@@ -365,6 +372,7 @@ Important functions:
   be its last action; an empty slot returns a negative value and it keeps running.
 - `prg32_cart_default_slot()`: read the saved default boot cartridge.
 - `prg32_cart_set_default_slot(slot)`: save a default slot, or pass `-1` to clear it.
+  Erasing that slot (`prg32_cart_erase_slot()`) clears it too.
 - `prg32_cart_select_default()`: load the saved default slot, with the same rule
   when a cartridge calls it.
 - `prg32_cart_stored_count()`: count valid stored cartridges.

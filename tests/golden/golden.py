@@ -252,6 +252,7 @@ def run_harnesses(work: Path) -> dict[str, Path]:
             HERE / "harness_display.c",
             PRG32 / source,
             *[stubs / host for host in host_sources],
+            PRG32 / "prg32_framebuffer.c",
             PRG32 / "prg32_gfx_common.c",
             PRG32 / "prg32_sprite.c",
             PRG32 / "prg32_tile.c",

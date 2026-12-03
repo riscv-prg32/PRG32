@@ -1,5 +1,7 @@
+/* ILI9341 panel driver (ESP32-C6 boards): shows the common framebuffer
+ * (prg32_framebuffer.c) over SPI, in strips of a few rows. */
 #include "prg32.h"
-#include "prg32_gfx_common.h"
+#include "prg32_framebuffer.h"
 #include "prg32_led_internal.h"
 #include "prg32_config.h"
 #include <string.h>
@@ -51,33 +53,11 @@ static spi_device_handle_t g_lcd;
 static int g_lcd_soft_spi_ready;
 #endif
 static int g_lcd_ready;
-static int g_fullscreen;
-static int g_band_color_set;
-static int g_band_area_valid;
-static uint16_t g_band_color;
-static uint16_t g_last_band_color;
-/* Keep only the 320x200 game viewport in RAM. The physical status bands are
- * rendered into g_flush_buf while presenting, saving 25,600 bytes. */
-static uint8_t g_game_fb[PRG32_GAME_W * PRG32_GAME_H];
-/* Wire-order RGB565: palette expansion during strip preparation needs no
- * per-pixel byte swap. */
-static uint16_t g_palette[256];
 #if PRG32_LCD_BOOT_TEST_MS > 0
 static uint16_t g_line_buf[PRG32_LCD_W];
 #endif
+/* One strip of panel rows in wire order, filled by the framebuffer. */
 static uint16_t g_flush_buf[PRG32_LCD_W * PRG32_LCD_FLUSH_ROWS];
-static char g_band_text_cache[2][80];
-static uint16_t g_band_fg_cache[2];
-static uint16_t g_band_bg_cache[2];
-static int g_band_cache_valid[2];
-static prg32_gfx_dirty_t g_dirty;
-
-void prg32_band_note_frame(uint32_t now_ms);
-int prg32_band_visible(uint8_t band);
-uint16_t prg32_band_fg(uint8_t band);
-uint16_t prg32_band_bg(uint8_t band, uint16_t fallback);
-const char *prg32_band_render_text(uint8_t band, uint32_t now_ms);
-void prg32_gfx_lock_init(void);
 
 static esp_err_t lcd_prepare_output_pin(int pin, const char *name) {
     if (pin < 0) {
@@ -126,163 +106,12 @@ static esp_err_t lcd_prepare_input_pin(int pin, const char *name) {
     return err;
 }
 
-
-static void dirty_reset(void) { prg32_gfx_dirty_reset(&g_dirty); }
-
-static void dirty_add_raw(int x, int y, int w, int h) {
-    prg32_gfx_dirty_add_raw(&g_dirty, x, y, w, h);
-}
-
-static int logical_h(void) { return PRG32_GAME_H; }
-
-static int logical_y_to_raw(int y) { return y + PRG32_VIEWPORT_Y; }
-
-static void dirty_add(int x, int y, int w, int h) {
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
-    if (x + w > PRG32_GAME_W) w = PRG32_GAME_W - x;
-    if (y + h > logical_h()) h = logical_h() - y;
-    if (w <= 0 || h <= 0) return;
-    dirty_add_raw(x, logical_y_to_raw(y), w, h);
-}
-
+#if PRG32_LCD_BOOT_TEST_MS > 0
+/* The boot test pattern writes the panel directly, in wire (big-endian) order. */
 static uint16_t rgb565_wire(uint16_t color) {
     return (uint16_t)((color << 8) | (color >> 8));
 }
-
-static uint16_t fb_color(uint16_t color) {
-    return rgb565_wire(color);
-}
-
-static uint16_t palette_default_color(uint8_t index) {
-    static const uint16_t system[16] = {
-        0x0000, 0xffff, 0xf800, 0x07e0, 0x001f, 0xffe0, 0x07ff, 0xf81f,
-        0x8410, 0xc618, 0x8000, 0x0400, 0x0010, 0x8400, 0x0410, 0x8010,
-    };
-    if (index < 16) return system[index];
-    return prg32_gfx_cube_color(index);
-}
-
-static void palette_init(void) {
-    for (unsigned i = 0; i < 256; ++i) g_palette[i] = fb_color(palette_default_color(i));
-}
-
-uint8_t prg32_gfx_index_for_rgb565_unlocked(uint16_t color) {
-    static const uint16_t named[8] = {0x0000,0xffff,0xf800,0x07e0,0x001f,0xffe0,0x07ff,0xf81f};
-    for (uint8_t i = 0; i < 8; ++i) if (color == named[i]) return i;
-    return prg32_gfx_cube_index(color);
-}
-
-int prg32_gfx_palette_matches_unlocked(uint8_t index, uint16_t color) {
-    return g_palette[index] == fb_color(color);
-}
-
-
-static void fill_raw_rect(int x, int y, int w, int h, uint16_t color) {
-    if (x < 0) {
-        w += x;
-        x = 0;
-    }
-    if (y < 0) {
-        h += y;
-        y = 0;
-    }
-    if (x + w > PRG32_LCD_W) {
-        w = PRG32_LCD_W - x;
-    }
-    if (y + h > PRG32_LCD_H) {
-        h = PRG32_LCD_H - y;
-    }
-    if (w <= 0 || h <= 0) {
-        return;
-    }
-    for (int py = y; py < y + h; ++py) {
-        if (py < PRG32_VIEWPORT_Y ||
-            py >= PRG32_VIEWPORT_Y + PRG32_GAME_H) {
-            continue;
-        }
-        for (int px = x; px < x + w; ++px) {
-            g_game_fb[(py - PRG32_VIEWPORT_Y) * PRG32_GAME_W + px] =
-                prg32_gfx_index_for_rgb565_unlocked(color);
-        }
-    }
-    dirty_add_raw(x, y, w, h);
-}
-
-static void draw_band_overlays(void) {
-    uint32_t now = prg32_ticks_ms();
-    for (uint8_t band = PRG32_BAND_TOP; band <= PRG32_BAND_BOTTOM; ++band) {
-        int y = band == PRG32_BAND_TOP ? 0 : PRG32_VIEWPORT_Y + PRG32_GAME_H;
-        if (!prg32_band_visible(band)) {
-            if (g_band_cache_valid[band]) {
-                dirty_add_raw(0, y, PRG32_LCD_W, PRG32_VIEWPORT_Y);
-                g_band_cache_valid[band] = 0;
-                g_band_text_cache[band][0] = '\0';
-            }
-            continue;
-        }
-        uint16_t bg = prg32_band_bg(band, g_last_band_color);
-        uint16_t fg = prg32_band_fg(band);
-        const char *text = prg32_band_render_text(band, now);
-        if (g_band_cache_valid[band] &&
-            g_band_fg_cache[band] == fg &&
-            g_band_bg_cache[band] == bg &&
-            strcmp(g_band_text_cache[band], text) == 0) {
-            continue;
-        }
-        dirty_add_raw(0, y, PRG32_LCD_W, PRG32_VIEWPORT_Y);
-        snprintf(g_band_text_cache[band],
-                 sizeof(g_band_text_cache[band]),
-                 "%s",
-                 text);
-        g_band_fg_cache[band] = fg;
-        g_band_bg_cache[band] = bg;
-        g_band_cache_valid[band] = 1;
-    }
-}
-
-/* Game pixels are expanded from indices only while a dirty transfer strip is
- * prepared. Band pixels remain synthesized directly in RGB565 wire order. */
-static void render_raw_row(int raw_y, int x0, int width, uint16_t *out) {
-    if (raw_y >= PRG32_VIEWPORT_Y &&
-        raw_y < PRG32_VIEWPORT_Y + PRG32_GAME_H) {
-        const uint8_t *src = &g_game_fb[
-            (raw_y - PRG32_VIEWPORT_Y) * PRG32_GAME_W + x0];
-        for (int x = 0; x < width; ++x) out[x] = g_palette[src[x]];
-        return;
-    }
-
-    uint8_t band = raw_y < PRG32_VIEWPORT_Y ? PRG32_BAND_TOP : PRG32_BAND_BOTTOM;
-    uint16_t bg = g_band_cache_valid[band]
-        ? g_band_bg_cache[band] : g_last_band_color;
-    uint16_t fg = g_band_cache_valid[band]
-        ? g_band_fg_cache[band] : PRG32_COLOR_WHITE;
-    uint16_t wire_bg = fb_color(bg);
-    for (int x = 0; x < width; ++x) {
-        out[x] = wire_bg;
-    }
-    if (!g_band_cache_valid[band]) {
-        return;
-    }
-
-    int band_y = band == PRG32_BAND_TOP ? 0 : PRG32_VIEWPORT_Y + PRG32_GAME_H;
-    int glyph_row = raw_y - (band_y + 6);
-    if (glyph_row < 0 || glyph_row >= 8) {
-        return;
-    }
-    const char *text = g_band_text_cache[band];
-    for (int character = 0; text[character]; ++character) {
-        int glyph_x = 4 + character * 8;
-        const uint8_t *glyph = prg32_gfx_font8_glyph((unsigned char)text[character]);
-        uint8_t bits = glyph[glyph_row];
-        for (int col = 0; col < 8; ++col) {
-            int x = glyph_x + col;
-            if (x >= x0 && x < x0 + width) {
-                out[x - x0] = fb_color((bits & (1u << (7 - col))) ? fg : bg);
-            }
-        }
-    }
-}
+#endif
 
 static void lcd_select(void) {
 #if PRG32_PIN_LCD_CS >= 0
@@ -667,12 +496,8 @@ static void lcd_boot_test_pattern(void) {
 #endif
 }
 
-void prg32_display_init(void) {
-    prg32_gfx_lock_init();
-    palette_init();
-    ESP_LOGI(TAG, "indexed framebuffer=%u palette=%u flush=%u bytes",
-             (unsigned)sizeof(g_game_fb), (unsigned)sizeof(g_palette),
-             (unsigned)sizeof(g_flush_buf));
+int prg32_panel_init(void) {
+    ESP_LOGI(TAG, "flush buffer=%u bytes", (unsigned)sizeof(g_flush_buf));
 #if !PRG32_LCD_SOFT_SPI
     spi_bus_config_t bus = {
         .mosi_io_num = PRG32_PIN_LCD_MOSI,
@@ -711,33 +536,33 @@ void prg32_display_init(void) {
 #endif
     esp_err_t err = lcd_prepare_output_pin(PRG32_PIN_LCD_DC, "DC");
     if (err != ESP_OK) {
-        return;
+        return 0;
     }
     err = lcd_prepare_output_pin(PRG32_PIN_LCD_CS, "CS");
     if (err != ESP_OK) {
-        return;
+        return 0;
     }
     lcd_deselect();
     err = lcd_prepare_output_pin(PRG32_PIN_LCD_RST, "RST");
     if (err != ESP_OK) {
-        return;
+        return 0;
     }
     err = lcd_prepare_output_pin(PRG32_PIN_LCD_BL, "BL");
     if (err != ESP_OK) {
-        return;
+        return 0;
     }
 #if !PRG32_LCD_SOFT_SPI
     err = lcd_prepare_output_pin(PRG32_PIN_LCD_MOSI, "MOSI");
     if (err != ESP_OK) {
-        return;
+        return 0;
     }
     err = lcd_prepare_output_pin(PRG32_PIN_LCD_SCLK, "SCLK");
     if (err != ESP_OK) {
-        return;
+        return 0;
     }
     err = lcd_prepare_input_pin(PRG32_PIN_LCD_MISO, "MISO");
     if (err != ESP_OK) {
-        return;
+        return 0;
     }
 #endif
     lcd_backlight(0);
@@ -745,20 +570,20 @@ void prg32_display_init(void) {
     err = lcd_soft_spi_init();
     if (err != ESP_OK) {
         lcd_backlight(1);
-        return;
+        return 0;
     }
 #else
     err = spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_CH_AUTO);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "LCD SPI bus init failed: %s", esp_err_to_name(err));
         lcd_backlight(1);
-        return;
+        return 0;
     }
     err = spi_bus_add_device(SPI2_HOST, &dev, &g_lcd);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "LCD SPI device add failed: %s", esp_err_to_name(err));
         lcd_backlight(1);
-        return;
+        return 0;
     }
 #endif
     lcd_reset();
@@ -772,7 +597,7 @@ void prg32_display_init(void) {
              (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
              (unsigned)esp_get_minimum_free_heap_size());
     lcd_boot_test_pattern();
-    dirty_reset();
+    return 1;
 }
 
 void prg32_display_log_memory(const char *checkpoint) {
@@ -783,235 +608,10 @@ void prg32_display_log_memory(const char *checkpoint) {
              (unsigned)esp_get_minimum_free_heap_size());
 }
 
-/* prg32_ticks_ms() is defined once, in prg32_port.c. */
-
-void prg32_gfx_set_fullscreen(int enabled) {
-    prg32_gfx_lock();
-    if (enabled) {
-        ESP_LOGW(TAG, "fullscreen requested; low-memory renderer uses 320x200 viewport");
-    }
-    g_fullscreen = 0;
-    prg32_gfx_unlock();
-}
-
-int prg32_gfx_fullscreen_enabled(void) {
-    prg32_gfx_lock();
-    int enabled = g_fullscreen;
-    prg32_gfx_unlock();
-    return enabled;
-}
-
-void prg32_gfx_set_band_color(uint16_t color) {
-    prg32_gfx_lock();
-    g_band_color = color;
-    g_last_band_color = color;
-    g_band_color_set = 1;
-    g_band_cache_valid[PRG32_BAND_TOP] = 0;
-    g_band_cache_valid[PRG32_BAND_BOTTOM] = 0;
-    dirty_add_raw(0, 0, PRG32_LCD_W, PRG32_VIEWPORT_Y);
-    dirty_add_raw(0,
-                  PRG32_VIEWPORT_Y + PRG32_GAME_H,
-                  PRG32_LCD_W,
-                  PRG32_VIEWPORT_Y);
-    prg32_gfx_unlock();
-}
-
-void prg32_gfx_use_background_bands(void) {
-    prg32_gfx_lock();
-    g_band_color_set = 0;
-    g_band_cache_valid[PRG32_BAND_TOP] = 0;
-    g_band_cache_valid[PRG32_BAND_BOTTOM] = 0;
-    prg32_gfx_unlock();
-}
-
-void prg32_gfx_clear(uint16_t color) {
-    prg32_gfx_lock();
-    uint16_t band = g_band_color_set ? g_band_color : color;
-    if (!g_band_area_valid || band != g_last_band_color) {
-        dirty_add_raw(0, 0, PRG32_LCD_W, PRG32_VIEWPORT_Y);
-        dirty_add_raw(0,
-                      PRG32_VIEWPORT_Y + PRG32_GAME_H,
-                      PRG32_LCD_W,
-                      PRG32_VIEWPORT_Y);
-        g_last_band_color = band;
-        g_band_area_valid = 1;
-        g_band_cache_valid[PRG32_BAND_TOP] = 0;
-        g_band_cache_valid[PRG32_BAND_BOTTOM] = 0;
-    }
-    fill_raw_rect(0, PRG32_VIEWPORT_Y, PRG32_GAME_W, PRG32_GAME_H, color);
-    prg32_gfx_unlock();
-}
-
-void prg32_gfx_pixel(int x, int y, uint16_t color) {
-    prg32_gfx_lock();
-    if ((unsigned)x >= PRG32_GAME_W || (unsigned)y >= (unsigned)logical_h()) {
-        prg32_gfx_unlock();
-        return;
-    }
-    int raw_y = logical_y_to_raw(y);
-    g_game_fb[(raw_y - PRG32_VIEWPORT_Y) * PRG32_GAME_W + x] =
-        prg32_gfx_index_for_rgb565_unlocked(color);
-    dirty_add(x, y, 1, 1);
-    prg32_gfx_unlock();
-}
-
-void prg32_gfx_pixel_unlocked(int x, int y, uint16_t color) {
-    int raw_y = logical_y_to_raw(y);
-    g_game_fb[(raw_y - PRG32_VIEWPORT_Y) * PRG32_GAME_W + x] =
-        prg32_gfx_index_for_rgb565_unlocked(color);
-}
-
-uint16_t *prg32_gfx_row_unlocked(int y) {
-    (void)y;
-    return NULL;
-}
-
-uint8_t *prg32_gfx_indexed_row_unlocked(int y) {
-    return &g_game_fb[(size_t)y * PRG32_GAME_W];
-}
-
-void prg32_gfx_dirty_unlocked(int x, int y, int w, int h) {
-    dirty_add(x, y, w, h);
-}
-
-void prg32_gfx_rect(int x, int y, int w, int h, uint16_t color) {
-    prg32_gfx_lock();
-    if (w <= 0 || h <= 0) {
-        prg32_gfx_unlock();
-        return;
-    }
-    int x0 = x;
-    int y0 = y;
-    int x1 = x + w;
-    int y1 = y + h;
-    if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
-    if (x1 > PRG32_GAME_W) x1 = PRG32_GAME_W;
-    if (y1 > logical_h()) y1 = logical_h();
-    if (x0 >= x1 || y0 >= y1) {
-        prg32_gfx_unlock();
-        return;
-    }
-    for (int py = y0; py < y1; ++py) {
-        int raw_y = logical_y_to_raw(py);
-        for (int px = x0; px < x1; ++px) {
-            g_game_fb[(raw_y - PRG32_VIEWPORT_Y) * PRG32_GAME_W + px] =
-                prg32_gfx_index_for_rgb565_unlocked(color);
-        }
-    }
-    dirty_add(x0, y0, x1 - x0, y1 - y0);
-    prg32_gfx_unlock();
-}
-
-void prg32_gfx_text8(int x, int y, const char *s, uint16_t fg, uint16_t bg) {
-    prg32_gfx_lock();
-    if (!s) {
-        prg32_gfx_unlock();
-        return;
-    }
-    while (*s) {
-        const uint8_t *glyph = prg32_gfx_font8_glyph((unsigned char)*s++);
-        for (int row = 0; row < 8; ++row) {
-            uint8_t bits = glyph[row];
-            int py = y + row;
-            if ((unsigned)py >= (unsigned)logical_h()) {
-                continue;
-            }
-            int raw_y = logical_y_to_raw(py);
-            for (int col = 0; col < 8; ++col) {
-                int px = x + col;
-                if ((unsigned)px >= PRG32_GAME_W) {
-                    continue;
-                }
-                g_game_fb[(raw_y - PRG32_VIEWPORT_Y) * PRG32_GAME_W + px] =
-                    prg32_gfx_index_for_rgb565_unlocked(
-                        (bits & (1u << (7 - col))) ? fg : bg);
-            }
-        }
-        dirty_add(x, y, 8, 8);
-        x += 8;
-    }
-    prg32_gfx_unlock();
-}
-
-void prg32_palette_set(uint8_t index, uint16_t rgb565) {
-    prg32_gfx_lock();
-    g_palette[index] = fb_color(rgb565);
-    dirty_add(0, 0, PRG32_GAME_W, PRG32_GAME_H);
-    prg32_gfx_unlock();
-}
-
-void prg32_palette_reset(void) {
-    prg32_gfx_lock();
-    palette_init();
-    dirty_add(0, 0, PRG32_GAME_W, PRG32_GAME_H);
-    prg32_gfx_unlock();
-}
-
-uint16_t prg32_palette_get(uint8_t index) {
-    prg32_gfx_lock();
-    uint16_t color = rgb565_wire(g_palette[index]);
-    prg32_gfx_unlock();
-    return color;
-}
-
-void prg32_gfx_pixel_indexed(int x, int y, uint8_t index) {
-    prg32_gfx_lock();
-    if ((unsigned)x < PRG32_GAME_W && (unsigned)y < PRG32_GAME_H) {
-        g_game_fb[(size_t)y * PRG32_GAME_W + x] = index;
-        dirty_add(x, y, 1, 1);
-    }
-    prg32_gfx_unlock();
-}
-
-void prg32_gfx_rect_indexed(int x, int y, int w, int h, uint8_t index) {
-    if (w <= 0 || h <= 0) return;
-    int x0 = x < 0 ? 0 : x, y0 = y < 0 ? 0 : y;
-    int x1 = x + w > PRG32_GAME_W ? PRG32_GAME_W : x + w;
-    int y1 = y + h > PRG32_GAME_H ? PRG32_GAME_H : y + h;
-    if (x0 >= x1 || y0 >= y1) return;
-    prg32_gfx_lock();
-    for (int py = y0; py < y1; ++py)
-        memset(&g_game_fb[(size_t)py * PRG32_GAME_W + x0], index, (size_t)(x1 - x0));
-    dirty_add(x0, y0, x1 - x0, y1 - y0);
-    prg32_gfx_unlock();
-}
-
-void prg32_gfx_clear_indexed(uint8_t index) {
-    prg32_gfx_lock();
-    memset(g_game_fb, index, sizeof(g_game_fb));
-    dirty_add(0, 0, PRG32_GAME_W, PRG32_GAME_H);
-    prg32_gfx_unlock();
-}
-
-int prg32_gfx_snapshot_row_rgb565(int y, uint16_t *out, size_t pixels) {
-    prg32_gfx_lock();
-    if (!out || pixels < PRG32_LCD_W || (unsigned)y >= PRG32_LCD_H) {
-        prg32_gfx_unlock();
-        return -1;
-    }
-    render_raw_row(y, 0, PRG32_LCD_W, out);
-    for (int x = 0; x < PRG32_LCD_W; ++x) out[x] = rgb565_wire(out[x]);
-    prg32_gfx_unlock();
-    return PRG32_LCD_W;
-}
-
-void prg32_gfx_present(void) {
-    prg32_gfx_lock();
+void prg32_panel_flush(int x0, int y0, int x1, int y1) {
     if (!g_lcd_ready) {
-        prg32_gfx_unlock();
         return;
     }
-    draw_band_overlays();
-    if (g_dirty.x1 < g_dirty.x0) {
-        prg32_band_note_frame(prg32_ticks_ms());
-        prg32_gfx_unlock();
-        return;
-    }
-    int x0 = g_dirty.x0;
-    int y0 = g_dirty.y0;
-    int x1 = g_dirty.x1;
-    int y1 = g_dirty.y1;
     int width = x1 - x0 + 1;
     lcd_addr_raw(x0, y0, x1, y1);
     for (int y = y0; y <= y1;) {
@@ -1020,10 +620,7 @@ void prg32_gfx_present(void) {
             rows = PRG32_LCD_FLUSH_ROWS;
         }
         for (int row = 0; row < rows; ++row) {
-            render_raw_row(y + row,
-                           x0,
-                           width,
-                           &g_flush_buf[row * width]);
+            prg32_framebuffer_render_row(y + row, x0, width, &g_flush_buf[row * width]);
         }
         lcd_data(g_flush_buf, width * rows * (int)sizeof(g_flush_buf[0]));
 #if PRG32_LCD_SOFT_SPI
@@ -1031,8 +628,5 @@ void prg32_gfx_present(void) {
 #endif
         y += rows;
     }
-    dirty_reset();
     prg32_shared_rgb_led_off(PRG32_PIN_SHARED_RGB_LED);
-    prg32_band_note_frame(prg32_ticks_ms());
-    prg32_gfx_unlock();
 }

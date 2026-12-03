@@ -284,13 +284,13 @@ Splash helpers are exported for cartridges and examples:
 |---|---|
 | `prg32_splash_draw_game` | draw a 320x200 game title screen without delaying |
 | `prg32_splash_show_game` | draw a 320x200 game title screen, present, and wait |
-| `prg32_splash_draw` | draw a full 320x240 framework splash/title screen without delaying |
-| `prg32_splash_show` | draw a full 320x240 framework splash, present, and wait |
+| `prg32_splash_draw` | draw a framework splash/title screen (clipped to the 320x200 viewport) without delaying |
+| `prg32_splash_show` | draw a framework splash (clipped to the 320x200 viewport), present, and wait |
 | `prg32_splash_show_default` | show the built-in PRG32 startup splash |
 | `prg32_gfx_lock` | enter the recursive graphics critical section |
 | `prg32_gfx_unlock` | leave the recursive graphics critical section |
-| `prg32_gfx_set_fullscreen` | use 320x240 coordinates for framework/title screens |
-| `prg32_gfx_fullscreen_enabled` | return whether full-screen drawing is active |
+| `prg32_gfx_set_fullscreen` | kept for compatibility: ignored, drawing stays in the 320x200 viewport ([one framebuffer](platform_port.md#one-framebuffer)) |
+| `prg32_gfx_fullscreen_enabled` | always `0` |
 | `prg32_gfx_set_band_color` | set a custom top/bottom band color for games |
 | `prg32_gfx_use_background_bands` | make game bands follow `prg32_gfx_clear` again |
 | `prg32_gfx_snapshot_row_rgb565` | copy a physical framebuffer row as RGB565 |

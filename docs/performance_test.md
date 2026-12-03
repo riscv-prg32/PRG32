@@ -2,8 +2,10 @@
 
 ## 1. Purpose and scope
 
-ESP32-C6 presentation now expands the 8-bit indexed game framebuffer into an
-RGB565 transfer strip. Therefore `present_us` includes palette lookup and strip
+Presentation expands the 8-bit indexed game framebuffer into RGB565 rows: an
+SPI transfer strip on ESP32-C6, the virtual panel's memory on QEMU (the same
+framebuffer on every target, see
+[one framebuffer](software/platform_port.md#one-framebuffer)). Therefore `present_us` includes palette lookup and strip
 preparation as well as SPI transfer. The static framebuffer saving is exactly
 63,488 bytes relative to the former RGB565 viewport; real-device timing and
 heap values must be collected with the procedure below and must not be inferred

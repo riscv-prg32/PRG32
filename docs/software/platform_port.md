@@ -20,39 +20,47 @@ The boot console shows the descriptor, for example on QEMU:
 I (1124) prg32_port: target=esp32c3 cores=1 display=qemu-rgb game=320x200 exec=0x40381a80+131072 slots=8 audio=mono voices=8 rate=22050
 ```
 
-## Display Backends
+## One Framebuffer
 
-Each target has one display backend: `prg32_display_ili9341.c` (ESP32-C6
-panels) or `prg32_display_qemu_rgb.c` (QEMU, on the ESP32-C3 or the patched
-[ESP32-C6 machine](../usage/qemu.md#esp32-c6-machine)). Code that was identical in both
-now lives once in `prg32_gfx_common.h` and `prg32_gfx_common.c`:
+Every target draws into one logical framebuffer, `prg32_framebuffer.c` and
+`.h`. The display drivers only bring their panel up and send the rows the
+framebuffer asks for:
 
-| Shared item | Use |
+| File | Role |
 |---|---|
-| `prg32_gfx_font8` | The 8x8 font (ASCII 32..126) in flash, and `prg32_gfx_font8_glyph()`, which draws anything else as `?` |
-| `prg32_gfx_dirty_t` | The dirty rectangle in panel coordinates, clipped to 320x240 |
-| `prg32_gfx_cube_color()`, `prg32_gfx_cube_index()` | Palette entries 16..255 (6x6x6 cube and grey ramp) and the RGB565-to-cube mapping |
+| `prg32_framebuffer.c` / `.h` | The 320x200 game area as 64,000 bytes of palette indices, the 256-entry palette, every graphics call of the [ABI](abi.md) (clear, pixel, rect, text, indexed calls, palette, bands, fullscreen, row snapshot), the dirty rectangle, and `prg32_gfx_present()` |
+| `prg32_display_ili9341.c` | ESP32-C6 boards: `prg32_panel_init()` brings up the SPI bus and the ILI9341; `prg32_panel_flush()` sends the dirty rectangle in 8-row RGB565 strips ([ILI9341](../hardware/ili9341.md)) |
+| `prg32_display_qemu_rgb.c` | QEMU, on the ESP32-C3 or the patched [ESP32-C6 machine](../usage/qemu.md#esp32-c6-machine): expands the dirty rows into the virtual panel's own memory and asks the panel to show them |
+| `prg32_gfx_common.c` / `.h` | The 8x8 font, the dirty-rectangle tracker, and the palette colour cube |
 
-The helpers are `static inline` because the backends call them per pixel.
-The rest of each backend still differs, and the
-[golden display vectors](golden_vectors.md) record both as they are:
+A driver implements two functions (`prg32_framebuffer.h`): `prg32_panel_init()`
+returns 1 when the panel can show frames, and `prg32_panel_flush(x0, y0, x1, y1)`
+sends a panel rectangle, reading each row with
+`prg32_framebuffer_render_row()` in the panel's native byte order
+(`prg32_gfx_native_color()`, byte-swapped for the ILI9341). A new display (the
+ESP32-P4 panel in the [unified platform plan](../roadmap/unified_platform_plan.md))
+adds a driver with these two functions.
 
-| Behaviour | ESP32-C6 (ILI9341) | QEMU |
-|---|---|---|
-| Game framebuffer | 320x200, 8-bit indexed; RGB565 calls are quantized ([ILI9341](../hardware/ili9341.md)) | 320x240 RGB565; RGB565 calls are stored exactly |
-| RGB565 to palette index | The 8 named colours first, then the cube | The cube only |
-| Palette entries 8..15 | System colours (`0x8410`, `0xc618`, ...) | `0x0000` |
-| Palette edits after drawing | Recolour pixels already drawn | Recolour only indexed pixels redrawn later |
-| Status bands | Drawn when the frame is sent | Drawn into the framebuffer |
-| `prg32_gfx_set_fullscreen(1)` | Ignored with a warning; stays 320x200 | Draws on all 240 rows |
+The behaviour is the one the ESP32-C6 boards always had, now on every target:
 
-Measured on the golden scenes, the two backends differ in 61,895 of 76,800
-pixels for RGB565 primitives over an off-cube background, all 64,000 game
-pixels for an off-cube clear, and in 6,609 to 8,232 game pixels for the
-indexed, fullscreen, and sprite/tile scenes. Making one common logical
-framebuffer means choosing one of these behaviours for every target, which
-changes what existing cartridges show on the other. That choice is open
-([roadmap](../roadmap/README.md#phase-a-progress)).
+| Behaviour | All targets |
+|---|---|
+| Game framebuffer | 320x200, 8-bit indexed; RGB565 calls store the nearest palette entry: the 8 named colours exactly, other colours the 6x6x6 cube below them ([ILI9341](../hardware/ili9341.md#indexed-framebuffer)) |
+| Palette entries 0..15 | System colours (`0x0000`, `0xffff`, ..., `0x8410`, `0xc618`, ...); 16..231 the cube, 232..255 a grey ramp |
+| Palette edits after drawing | Recolour the pixels already drawn with that entry on the next present |
+| Status bands | Drawn row by row when a frame is presented, never stored |
+| `prg32_gfx_set_fullscreen(1)` | Ignored with a warning; drawing stays in the 320x200 area, and `prg32_gfx_fullscreen_enabled()` returns 0 |
+
+Why this behaviour: an RGB565 framebuffer would need 128,000 bytes instead of
+64,000, which the ESP32-C6 cannot spare next to its 128 KiB cartridge window,
+and the boards are what students run. The cost is on QEMU, which until
+2026-12-03 stored RGB565 exactly, honoured fullscreen, and kept entries 8..15
+black: cartridges that relied on that now look there as they always did on a
+board. Firmware screens laid out in 320x240 coordinates (splash, setup) are
+clipped to the 320x200 area on every target. QEMU now keeps the 64,000-byte
+framebuffer in its SRAM, where before it drew into panel memory outside it.
+The [golden display vectors](golden_vectors.md) of both drivers are now
+byte-identical, and those of the ILI9341 did not change.
 
 ## Input Rules
 

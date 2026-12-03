@@ -1,16 +1,11 @@
 #ifndef PRG32_GFX_COMMON_H
 #define PRG32_GFX_COMMON_H
 
-/* Graphics code shared by every display backend (prg32_display_*.c).
+/* Graphics helpers of the common framebuffer (prg32_framebuffer.c): the 8x8
+ * font, the dirty-rectangle tracker in panel coordinates, and the 6x6x6
+ * colour cube and grey ramp of the default palette.
  *
- * Only code that was byte-for-byte identical in both backends lives here: the
- * 8x8 font, the dirty-rectangle tracker in panel coordinates, and the 6x6x6
- * colour cube and grey ramp of the default palette. What still differs
- * between backends (framebuffer format, palette entries 8-15, named-colour
- * lookup, fullscreen) is listed in docs/software/platform_port.md and frozen
- * by the golden display vectors (tests/golden/).
- *
- * The helpers are static inline: the backends call them per pixel. */
+ * The helpers are static inline: they run per pixel. */
 
 #include <stdint.h>
 #include "prg32.h"
@@ -61,7 +56,7 @@ static inline void prg32_gfx_dirty_add_raw(prg32_gfx_dirty_t *d,
 /* ---- Default palette: entries 16..255 ------------------------------------ */
 
 /* Entries 16..231 are a 6x6x6 RGB cube, 232..255 a 24-step grey ramp.
- * (Entries 0..15 are backend-specific today.) */
+ * Entries 0..15 are the system colours (prg32_framebuffer.c). */
 static inline uint16_t prg32_gfx_cube_color(uint8_t index) {
     if (index < 232) {
         unsigned value = index - 16u;
