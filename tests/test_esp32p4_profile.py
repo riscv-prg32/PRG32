@@ -75,7 +75,7 @@ class P4ProfileFileTests(unittest.TestCase):
 
     def test_supplied_wiring(self):
         expected = {
-            "LCD_SCLK": 4, "LCD_MOSI": 5, "LCD_CS": 6, "LCD_DC": 3, "LCD_RST": 2, "LCD_BL": 26,
+            "LCD_SCLK": 4, "LCD_MOSI": 5, "LCD_CS": 6, "LCD_DC": 3, "LCD_RST": 2, "LCD_BL": 1,
             "JOYSTICK_X": 21, "JOYSTICK_Y": 22, "JOYSTICK_CLICK": 23,
             "BTN_A": 33, "BTN_B": 46, "BTN_C": 47, "BTN_D": 48,
         }
@@ -88,9 +88,13 @@ class P4ProfileFileTests(unittest.TestCase):
         for name, gpio in header.items():
             self.assertIn(f"CONFIG_PRG32_AUDIO_I2S_{name}_GPIO={gpio}\n", self.text)
 
-    def test_spi_clock_fits_the_crystal_source(self):
+    def test_spi_clock_matches_the_c6_profiles(self):
+        # 27 MHz needs the PLL clock source that prg32_port.h picks for the P4
+        # (the 40 MHz crystal stops at 20 MHz, and the panel flickered).
         clock = int(re.search(r"^CONFIG_PRG32_LCD_SPI_CLOCK_HZ=(\d+)", self.text, re.M).group(1))
-        self.assertLessEqual(clock, 20_000_000)
+        self.assertEqual(clock, 27_000_000)
+        port = (ROOT / "components/prg32/prg32_port.h").read_text()
+        self.assertIn("#define PRG32_PORT_LCD_SPI_CLK_SRC SPI_CLK_SRC_SPLL", port)
 
 
 class P4CliTests(unittest.TestCase):

@@ -45,6 +45,21 @@
 #define PRG32_PORT_EXEC_SECTION __attribute__((section(".iram1.data")))
 #endif
 
+/* ---- Display SPI ----
+ *
+ * Clock source of the ILI9341's SPI device (a spi_clock_source_t, used where
+ * driver/spi_master.h is included). The ESP32-C6 and ESP32-C3 default is an
+ * 80 MHz PLL clock. The ESP32-P4 default is the 40 MHz crystal, which caps
+ * the SPI clock at 20 MHz; a full 320x200 frame then takes about 51 ms, more
+ * than a 33 ms frame, and the panel visibly flickered next to an ESP32-C6.
+ * The P4 takes the 480 MHz system PLL instead, so it can run the 27 MHz of
+ * the ESP32-C6 profiles. */
+#if defined(CONFIG_IDF_TARGET_ESP32P4) && CONFIG_IDF_TARGET_ESP32P4
+#define PRG32_PORT_LCD_SPI_CLK_SRC SPI_CLK_SRC_SPLL
+#else
+#define PRG32_PORT_LCD_SPI_CLK_SRC SPI_CLK_SRC_DEFAULT
+#endif
+
 /* 1 when every byte of [code, code + size) can be fetched as instructions on
  * this target, 0 otherwise. Checked once at boot for the window and shown in
  * the capability line. */

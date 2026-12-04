@@ -225,6 +225,16 @@ file reviewed; unchanged files say why.
 | `docs/cartridge_store/cartridge_store.md` | INSTALLED screen: START/SELECT main menu, A run now, B back | DOC-01 | `test_setup_back.py` | User request: START/SELECT leaves the screen |
 | `docs/repository_structure.md` | `prg32_ethernet.c/.h`; CI builds the P4 | DOC-01 | Review | Required after every change |
 
+## 2026-12-04: ESP32-P4 display clock and backlight
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/profiles/p4devkit1.md` | 27 MHz from the system PLL; backlight on GPIO1 through a switch from 3V3, and why; GPIO summary and config block | P4-01 | Board timing, the user's eye ([checks](p4-display-flicker-2026-12-04/checks.txt)) | Flicker next to the C6 |
+| `docs/hardware/profiles/README.md`, `docs/usage/profiles.md` | 27 MHz, BL 1 | DOC-01 | `test_esp32p4_profile.py` | Profile summary rows |
+| `docs/usage/esp32p4.md` | Display row and display clock | P4-01 | Board | Status table |
+| `docs/hardware/ili9341.md` | P4 clock source sentence | DOC-01 | Review | The 20 MHz limit no longer applies |
+| `docs/roadmap/README.md` | Finding 13, completion table, next increments | P4-01 | Review | Phase B record |
+
 ## Reviewed and unchanged
 
 | File | Rationale |

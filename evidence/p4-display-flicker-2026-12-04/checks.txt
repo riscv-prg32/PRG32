@@ -1,0 +1,53 @@
+# ESP32-P4 display flicker (p4devkit1), compared side by side with an ESP32-C6 pcb1 board
+# Date: 2026-12-03/04. Base commit 78832d6 on development-c6 plus the working tree.
+# Request: "The display on P4 is flickering if compared with the one of the C6".
+#
+# Result: the cause is the backlight LED powered straight from a P4 GPIO. With the LED pin on GPIO26 or on
+# GPIO1 (strongest drive, GPIO_DRIVE_CAP_3 in both cases) the panel flickered, a static screen included; with
+# the LED pin on 3V3 it was steady (the user, by eye). The profile keeps GPIO1 for a switch fed from 3V3;
+# that switched wiring has NOT been tried yet. Separately, the display SPI clock moved to the system PLL.
+#
+# --- SPI clock ---------------------------------------------------------------------------------------------------
+# ESP32-P4: I2S/SPI default source is the 40 MHz crystal (SPI_CLK_SRC_DEFAULT = SOC_MOD_CLK_XTAL), so 20 MHz max.
+# prg32_port.h: PRG32_PORT_LCD_SPI_CLK_SRC = SPI_CLK_SRC_SPLL (480 MHz) on the P4, SPI_CLK_SRC_DEFAULT elsewhere.
+python3 -m prg32 esp32p4 build (profile 27000000)                       0   no warnings
+console after flash                                                     -   "LCD SPI clock: 26666 kHz" (80/3 MHz, as the C6)
+# Temporary instrumentation (frame timing in main.c, panel flush timing, present caller), removed afterwards.
+# BachDemo, 150-frame averages on the P4:
+#   20 MHz (before): one full 200-row transfer per frame, about 51 ms (computed: 128,000 bytes at 20 MHz)
+#   27 MHz (26.7):   flush 42.6 ms, update+draw 48.1 ms, frame period max 61 ms
+#   40 MHz (test):   flush 29.7 ms, update+draw 35.4 ms
+# The cartridge calls prg32_gfx_present() at the end of its draw (150 of 150 frames), so the main loop's present
+# finds nothing dirty (4 us). FairWind-napoli97 (copied read-only from the C6, see below): flush 29.5 ms at 40 MHz.
+# The user: "better, still flickers" at 27 MHz and at 40 MHz.
+#
+# --- Same game on both boards ---------------------------------------------------------------------------------------
+esptool.py --chip esp32c6 -p <C6 UART> read_flash 0x210000 0x100000    0   read only; all 8 C6 slots portable (import_model 1)
+# The FairWind-napoli97 image was cut at the end of its PRG32META trailer (99,201 bytes) and uploaded to the P4:
+python3 -m prg32 esp32p4 upload fairwind.prg32 --slot cart3 --command run   0   running
+curl -X POST http://<C6>/api/games/select?slot=cart0                    0   running on the C6 (slot unchanged)
+# The user: the P4 flickers more, although it sent frames faster than the C6.
+#
+# --- Elimination (temporary builds, removed) ------------------------------------------------------------------------
+# Static setup menu on the P4: flickers (the user) -> not the drawing.
+# Wi-Fi station not started (radio idle): still flickers.
+# GPIO6 (LCD CS, also the companion C6's GPIO2), input with pull-up then pull-down: 50/50 high, 0/50 high ->
+#   nothing else drives it.
+# LED pin on 3V3: steady (the user). LED pin on GPIO1 (profile changed, full build): flickers again (the user).
+#
+# --- Regressions and checks ------------------------------------------------------------------------------------------
+python3 -m prg32 esp32p4 build                                          0   no warnings (BL=1, 27 MHz)
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   no warnings
+python3 -m prg32 qemu build -s -k; script -q ... prg32/qemu/smoke_test.py   0   HELLO, upload-run, frames advance
+# git checkout -- dependencies.lock after each build.
+# First unit-test run: golden display harness failed to compile (host SPI stub lacked clock_source); the stub
+# tests/golden/stubs/driver/spi_master.h now has spi_clock_source_t and spi_device_get_actual_freq.
+git diff --check; python3 -m compileall prg32 tests tools; python3 -m prg32 doctor     0
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test --unit-only  0   275 tests OK (1 skipped)
+python3 tests/golden/golden.py                                          0   35 vectors, 0 mismatches
+python3 -m prg32 abi check; devicedemo, bachdemo, poing, poingwall; blackjack rules and SHA256SUMS   0
+#
+# --- Cartridge slots written ---------------------------------------------------------------------------------------
+# ESP32-P4: cart3 now holds FairWind-napoli97 (before: test content). Other slots and saves unchanged.
+# ESP32-C6: none written (one read-only flash read, which reset the board; then cart0 selected over HTTP).
+# The 1 MB read of the C6 slots stays in the session scratchpad only (not in the repository).

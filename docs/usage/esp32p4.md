@@ -26,7 +26,7 @@ Checked on the bring-up board on 2026-12-03
 | Repeated hot replacement | Works: 25 uploads and runs in a row, no reset |
 | Malformed cartridges | Refused (bad CRC, truncated, bad magic, empty), and the device keeps answering |
 | Cartridge saves | Work: saved slots survive a hard reset |
-| ILI9341 display | Works at 20 MHz: a person confirmed the picture of `bachdemo` on 2026-12-03 |
+| ILI9341 display | Works at 27 MHz from the system PLL: picture confirmed by a person on 2026-12-03; the flicker seen next to an ESP32-C6 came from powering the backlight from a GPIO: it takes 3V3 through a switch on GPIO1 ([profile](../hardware/profiles/p4devkit1.md#display-ili9341-spi-tft)) |
 | ES8311 audio | Works: 16 kHz, MCLK 4.096 MHz from the audio PLL; a person confirmed clean `bachdemo` sound on 2026-12-03, after the crystal-derived clock had given noise and distortion ([audio](../hardware/audio.md#esp32-p4-es8311-codec-bring-up)) |
 | Joystick and buttons | Initialize and read at boot; not yet exercised by hand |
 | Legacy absolute-import cartridges | Do not run: they are bound to the ESP32-C6 window address `0x408023a0` |
@@ -94,7 +94,7 @@ state.
 - **Execution window**: in `.bss` at `0x4ff40000`, 128-byte aligned, kept
   coherent by data-cache write-back and instruction-cache invalidate
   ([platform primitives](../software/platform_port.md)).
-- **Display clock**: 20 MHz SPI, the maximum from the crystal clock source.
+- **Display clock**: 27 MHz SPI, as on the ESP32-C6, from the system PLL (the crystal source stops at 20 MHz).
 - **Audio**: ES8311 codec at 16 kHz by default, clocked from the audio PLL; the MAX98357A on the header is
   a menuconfig option ([profile](../hardware/profiles/p4devkit1.md)).
 - **Wi-Fi through a companion chip**: the radio is the DEV-KIT's ESP32-C6,

@@ -14,11 +14,15 @@ CONFIG_PRG32_PIN_LCD_MISO=-1
 CONFIG_PRG32_PIN_LCD_CS=6
 CONFIG_PRG32_PIN_LCD_DC=3
 CONFIG_PRG32_PIN_LCD_RST=2
-CONFIG_PRG32_PIN_LCD_BL=26
-# The P4's default SPI clock source is the 40 MHz crystal, and the SPI master
-# accepts at most half of it (ESP-IDF v5.4 spi_bus_add_device: 27 MHz fails
-# with "invalid sclk speed"). Faster needs the PLL source (Phase C).
-CONFIG_PRG32_LCD_SPI_CLOCK_HZ=20000000
+# Backlight switch on GPIO1. Powering the LED pin from a P4 GPIO (GPIO26 or
+# GPIO1) made the panel flicker, while the LED on 3V3 was steady (2026-12-04),
+# so the LED takes 3V3 through a switch that GPIO1 controls
+# (docs/hardware/profiles/p4devkit1.md#display-ili9341-spi-tft).
+CONFIG_PRG32_PIN_LCD_BL=1
+# The same clock as the ESP32-C6 profiles. The firmware takes the P4's SPI
+# clock from the system PLL (prg32_port.h): from the default 40 MHz crystal
+# the limit was 20 MHz, and the panel flickered.
+CONFIG_PRG32_LCD_SPI_CLOCK_HZ=27000000
 
 # Joystick (analog, ADC1: GPIO21 = channel 5, GPIO22 = channel 6). Its click
 # reads as A, like the dedicated A button.

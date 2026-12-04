@@ -40,7 +40,7 @@ confirm.
 
 - **Architecture Target**: ESP32-P4 (chip revision v1.3, 16 MB flash, 40 MHz crystal, 360 MHz CPU, two cores, as read from the board)
 - **Board**: Waveshare ESP32-P4-Module DEV-KIT; USB-UART bridge WCH CH343 (USB `1a86:55d3`) on UART0
-- **Display**: ILI9341 2.8" SPI TFT (320x240), SPI at 20 MHz, MISO not wired
+- **Display**: ILI9341 2.8" SPI TFT (320x240), SPI at 27 MHz (26.7 MHz actual) from the system PLL, MISO not wired
 - **Input Type**: Analog 2-axis joystick on ADC1 (GPIO21 = channel 5, GPIO22 = channel 6); its push switch (GPIO23) reads as A
 - **Action Buttons**: A, B, C, D, normally open to GND with internal pull-ups; no START/SELECT button
 - **Bumper Buttons**: None (`CONFIG_PRG32_ENABLE_LR_BUTTONS=n`)
@@ -58,16 +58,33 @@ confirm.
 | GND | GND | Ground |
 | GPIO5 | MOSI / SDI | SPI Master Out Slave In |
 | Not wired (-1) | MISO / SDO | Not used: the firmware reads `ff` for the panel ID |
-| GPIO4 | SCLK / SCK | SPI Serial Clock, 20 MHz |
+| GPIO4 | SCLK / SCK | SPI Serial Clock, 27 MHz |
 | GPIO6 | CS | Display Chip Select (active-low) |
 | GPIO3 | DC | Data / Command Select |
 | GPIO2 | RST / RESET | Hardware Reset (active-low) |
-| GPIO26 | BL / LED | Backlight control (active-high) |
+| GPIO1 | BL / LED, through a switch from 3V3 | Backlight control; see below |
 
-The SPI clock is 20 MHz, not the 27 MHz of the ESP32-C6 profiles: the P4's
-default SPI clock source is the 40 MHz crystal and the SPI master accepts at
-most half of it (ESP-IDF v5.4 rejects 27 MHz with `invalid sclk speed`).
-A faster clock from the PLL source is Phase C work.
+The SPI clock is the 27 MHz of the ESP32-C6 profiles. The P4's default SPI
+clock source, the 40 MHz crystal, allows at most 20 MHz, so the firmware takes
+the 480 MHz system PLL instead (`PRG32_PORT_LCD_SPI_CLK_SRC` in
+`components/prg32/prg32_port.h`); the boot log shows `LCD SPI clock: 26666 kHz`.
+
+**Backlight: switch it from 3V3, do not power it from a GPIO.** With the
+panel's LED pin wired straight to a P4 GPIO the picture flickered next to an
+ESP32-C6, even on a static screen: on GPIO26 and again on GPIO1, both at the
+strongest drive. With the LED pin on 3V3 the panel was steady. A faster SPI
+clock, Wi-Fi off, and checking that nothing else drives GPIO6 changed
+nothing ([evidence](../../../evidence/p4-display-flicker-2026-12-04/checks.txt)).
+The ESP32-C6 profiles power the LED from a GPIO without this problem; why the
+P4's outputs cannot was not traced.
+
+So the LED current comes from 3V3 through a switch that GPIO1 controls. On
+common ILI9341 modules the LED pin is the high side of the backlight, so the
+switch sits between 3V3 and the LED pin (for example a P-channel MOSFET or a
+PNP transistor). If the switch turns the backlight on when GPIO1 is low, set
+`CONFIG_PRG32_LCD_BACKLIGHT_ACTIVE_LEVEL=0`. Without the switch, wire the LED
+pin to 3V3 and set `CONFIG_PRG32_PIN_LCD_BL=-1` (always on). The switched
+wiring has not been tried on the bring-up board yet.
 
 ### Controls: Analog Joystick & Buttons
 
@@ -141,6 +158,7 @@ header itself is not listed here because its full pin map was not verified.
 
 | ESP32-P4 GPIO | Function |
 |---|---|
+| GPIO1 | LCD backlight |
 | GPIO2 | LCD RST |
 | GPIO3 | LCD DC |
 | GPIO4 | LCD SCLK |
@@ -156,7 +174,6 @@ header itself is not listed here because its full pin map was not verified.
 | GPIO21 | Joystick X (ADC1 CH5) |
 | GPIO22 | Joystick Y (ADC1 CH6) |
 | GPIO23 | Joystick click (A) |
-| GPIO26 | LCD backlight |
 | GPIO28, 29, 30 | Ethernet RMII RXDV, RXD0, RXD1 |
 | GPIO31 | Ethernet MDC |
 | GPIO27 | MAX98357A WS (option) |
@@ -195,7 +212,7 @@ what PRG32 does with each. The schematic PDF was not read.
 | Full-speed USB (USB1P1) | N 24, P 25 | Not used yet |
 | USB-A OTG high-speed port | Dedicated pins; host or device role chosen on the board | Not used yet (Phase E) |
 | MIPI-DSI (2 lanes) and MIPI-CSI | Dedicated pins | No DSI panel attached; not used |
-| Free on the table | 0-5, 20-23, 26, 27, 32, 33, 36, 46-48 | Display, joystick, buttons, MAX98357A option |
+| Free on the table | 0-5, 20-23, 26, 27, 32, 33, 36, 46-48 | Display (backlight on 1), joystick, buttons, MAX98357A option; 26 is no longer used (backlight flicker) |
 
 **GPIO6.** The table marks GPIO6 as the C6's GPIO2 line; this profile uses it
 as the ILI9341 chip select. The display works (picture confirmed on
@@ -226,7 +243,7 @@ display pin, and that nothing is plugged into the I3C connector.
 CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1=y
 CONFIG_PRG32_PINS_CONFIGURED=y
 CONFIG_PRG32_PIN_PROFILE_NAME="p4devkit1"
-CONFIG_PRG32_LCD_SPI_CLOCK_HZ=20000000
+CONFIG_PRG32_LCD_SPI_CLOCK_HZ=27000000
 CONFIG_PRG32_JOYSTICK_ANALOG=y
 CONFIG_PRG32_JOYSTICK_DIRECTION_THRESHOLD=40
 CONFIG_PRG32_START_BUTTON_REQUIRED=n
@@ -270,6 +287,9 @@ In menuconfig (ESP32-P4 target only): `Component config` -> `PRG32 Framework`
 - 2026-12-03: board resource matrix from Waveshare's GPIO table; every
   profile pin matches it; Ethernet options added; picture confirmed by eye;
   sound clean once I2S runs from the audio PLL.
+- 2026-12-04: display SPI at 27 MHz from the system PLL; the backlight flickered
+  when powered from GPIO26 or GPIO1 and was steady on 3V3: it moves to GPIO1
+  through a switch from 3V3.
 
 ## Related Documentation
 

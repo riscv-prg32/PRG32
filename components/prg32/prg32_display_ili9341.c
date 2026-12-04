@@ -511,6 +511,7 @@ int prg32_panel_init(void) {
         .max_transfer_sz = PRG32_LCD_W * PRG32_LCD_FLUSH_ROWS * 2
     };
     spi_device_interface_config_t dev = {
+        .clock_source = PRG32_PORT_LCD_SPI_CLK_SRC,
         .clock_speed_hz = PRG32_LCD_SPI_CLOCK_HZ,
         .mode = 0,
         .spics_io_num = -1,
@@ -587,6 +588,10 @@ int prg32_panel_init(void) {
         ESP_LOGE(TAG, "LCD SPI device add failed: %s", esp_err_to_name(err));
         lcd_backlight(1);
         return 0;
+    }
+    int actual_khz = 0;
+    if (spi_device_get_actual_freq(g_lcd, &actual_khz) == ESP_OK) {
+        ESP_LOGI(TAG, "LCD SPI clock: %d kHz", actual_khz);
     }
 #endif
     lcd_reset();

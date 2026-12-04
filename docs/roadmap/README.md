@@ -402,7 +402,7 @@ regressions pass. The task list is not finished:
 | Manufacturer data, revision, flash | Done (increment 1); pins checked against Waveshare's GPIO table, not the schematic PDF |
 | PSRAM | 32 MB, memory test passes in a probe; not enabled (optional) |
 | Pin and resource matrix | Done in [`p4devkit1`](../hardware/profiles/p4devkit1.md#board-resource-matrix); GPIO6 is both the LCD CS and the C6's GPIO2 line |
-| Display | Picture confirmed by eye |
+| Display | Picture confirmed by eye; 27 MHz from the system PLL; flicker traced to the GPIO-powered backlight (finding 13) |
 | Codec | Sound clean by ear after moving I2S to the audio PLL (finding 12) |
 | DSI panel, USB role routing, microSD | No panel attached; USB and SD not used yet: NOT RUN |
 | Stack alignment | FreeRTOS gives 16-byte aligned task stacks; cartridge entries are ordinary C calls from the main task |
@@ -420,7 +420,15 @@ regressions pass. The task list is not finished:
     with an audio PLL now take the I2S clock from it, and the sound was clean
     by ear ([evidence](../../evidence/phase-b-completion-2026-12-03/checks.txt)).
 
-**Next increments:** join a
+13. **Display flicker (2026-12-04).** Next to an ESP32-C6 the P4 panel
+    flickered, a static screen included. The SPI clock now comes from the
+    system PLL, so the P4 runs the C6's 27 MHz (the crystal source stops at
+    20 MHz, finding 1); that shortened frames but did not cure it. The cause
+    was the backlight LED powered from a GPIO (GPIO26, then GPIO1): on 3V3 it
+    was steady. The profile uses GPIO1 through a switch from 3V3, not yet
+    tried ([evidence](../../evidence/p4-display-flicker-2026-12-04/checks.txt)).
+
+**Next increments:** try the switched backlight on GPIO1; join a
 network and run the Store, scores, and multiplayer over the C6; a C6
 coprocessor firmware matching the host version; an Ethernet link with a cable;
 a P4 controller golden trace; an `esp32p4` architecture string coordinated with CartridgeStore
