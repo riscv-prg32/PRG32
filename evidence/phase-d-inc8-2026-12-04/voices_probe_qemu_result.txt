@@ -1,0 +1,6 @@
+# QEMU ESP32-C3 machine (8 voices), run_probe.py of evidence/phase-d-inc7-2026-12-04
+firmware abi: None capabilities: ['upload', 'run', 'performance', 'keys', 'saves']
+upload reply: {'running': True, 'name': 'voices-probe', 'slot': 'cart0'}
+saves: [{'app': 'name:voices-probe', 'slot': 0, 'size': 56, 'schema': 1, 'sequence': 1, 'timestamp': 0}]
+export bytes: 168
+magic 38584f56 voices 8 reserve(2,1) -1 reserve(sfx,voices+1) -1 music_full 8 reserve(sfx,2) 0 play_sample x3 [0, 1, 0] music 6 sfx 2 stolen 3 reserved 1 stress_voices 8

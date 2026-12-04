@@ -38,6 +38,10 @@ typedef struct {
      * and refused because the queue was full. */
     uint32_t scheduled_late;
     uint32_t scheduled_refused;
+    /* Voices (increment 8): the voices of this firmware, and starts refused to
+     * keep the other bus's reserve. */
+    uint32_t voices;
+    uint32_t reserve_refused;
 } prg32_audio_stats_t;
 
 void prg32_audio_get_stats(prg32_audio_stats_t *stats);

@@ -1,0 +1,5 @@
+voice_count 32
+play_sample x33 -> 0..31, then 0; stolen 1
+track NOTE_ON 9 -> channel 1 active 1 bus 0; channel 9 active 0; channel 10 after NOTE_OFF/SET_VOLUME/SET_PAN 10: active 1 volume 150 pan -20
+first demo block, track 0, 4 s on 32 voices against 8: 0 samples differ
+random (32 voices, 20000 steps): 1294 starts below the reserve all gained a voice; 1245 play_sample calls with no reserve chose the legacy voice; no start cut into a reserve; 18 refused

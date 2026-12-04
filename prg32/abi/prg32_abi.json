@@ -1,8 +1,8 @@
 {
   "name": "prg32-cart-abi",
   "major": 1,
-  "minor": 11,
-  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea"],
+  "minor": 12,
+  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7"],
   "functions": [
     {
       "name": "prg32_ticks_ms",
@@ -1116,6 +1116,27 @@
       "args": ["uint32_t", "uint16_t", "uint8_t", "uint16_t", "int8_t"],
       "feature": "audio_schedule",
       "notes": "Queue prg32_audio_play_sample_pan for engine millisecond at_ms (sample, volume, pitch, pan); return 0, or -1 when the queue is full."
+    },
+    {
+      "name": "prg32_audio_voice_count",
+      "return": "uint8_t",
+      "args": [],
+      "feature": "audio_voices",
+      "notes": "Return the number of voices of this firmware (8 on the ESP32-C6 and QEMU, 32 on the ESP32-P4)."
+    },
+    {
+      "name": "prg32_audio_reserve_voices",
+      "return": "int",
+      "args": ["uint8_t", "uint8_t"],
+      "feature": "audio_voices",
+      "notes": "Guarantee count voices to a bus (0 music, 1 SFX); return 0, or -1 for a bad bus or when both reserves would exceed the voices."
+    },
+    {
+      "name": "prg32_audio_bus_voices",
+      "return": "uint8_t",
+      "args": ["uint8_t"],
+      "feature": "audio_voices",
+      "notes": "Return the number of voices playing on a bus (0 for a bad bus)."
     }
   ]
 }

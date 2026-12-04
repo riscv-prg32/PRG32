@@ -1,0 +1,15 @@
+voice_count 8
+reserve: bus 2 -1; music 6 then sfx 3 -1 (unchanged), sfx 2 0
+8 music voices: music 8, sfx 0, free 0; stolen 0 overridden 0 dropped 0 reserved 0
+sfx reserve 2, play_sample x3 -> 0 1 0
+after: music 6, sfx 2, free 0; stolen 3 overridden 0 dropped 0 reserved 0
+music note_on 0, note 1, tracker note-off 1: music 6, sfx 2, free 0; stolen 3 overridden 0 dropped 0 reserved 3
+cartridge note_off 1: voice 1 active 0
+sfx reserve 2, music on channels 0-6: music 6, sfx 0, free 2; stolen 0 overridden 0 dropped 0 reserved 1
+a music play_sample with the 2 free voices owed -> 0 (its own voice)
+track NOTE_OFF 1 over a reserved SFX voice: active 1, reserved 1
+music reserve 6, 6 music voices, play_sample x3 -> 6 7 6 (legacy: 6 7 0)
+after: music 6, sfx 2, free 0; stolen 1 overridden 0 dropped 0 reserved 0
+music reserve 8, 8 music voices, play_sample: music 8, sfx 0, free 0; stolen 0 overridden 0 dropped 0 reserved 1
+after clear_assets: reserves 0 0, reserved 0
+random (8 voices, 20000 steps): 1134 starts below the reserve all gained a voice; 1173 play_sample calls with no reserve chose the legacy voice; no start cut into a reserve; 294 refused

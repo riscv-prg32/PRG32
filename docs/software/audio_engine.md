@@ -12,7 +12,8 @@ with an [output stage](#output-stage) that resamples and counts underruns
 (increment 4),
 [16-bit samples and interpolation](#16-bit-samples-and-interpolation)
 (increment 5), [buses and lost voices](#buses-and-lost-voices)
-(increment 6), and [scheduled commands](#scheduled-commands) (increment 7).
+(increment 6), [scheduled commands](#scheduled-commands) (increment 7), and
+[voices and reserves](#voices-and-reserves) (increment 8).
 
 For how to use the API, read [audio polyphony](audio_polyphony.md),
 [notes and instruments](audio_note_internals.md), and the
@@ -336,7 +337,7 @@ ignores pan.
 | Behaviour | Rule |
 |---|---|
 | Channel given (`note_on`, `note`) | That voice is reset and restarted; a channel at or past the voice count is ignored without a result |
-| No channel (`play_sample`) | First inactive voice; when all are busy, **voice 0** is taken (returns 0); -1 only when the sample is missing |
+| No channel (`play_sample`) | First inactive voice; when all are busy, **voice 0** is taken (returns 0); -1 only when the sample is missing. With a [reserve](#voices-and-reserves) set, the rules of that section |
 | Volume 0 in `note_on` | The instrument's `default_volume` |
 | Pan 0 (centre) in `note_on_pan` | The instrument's `default_pan` |
 | Starting a voice | Writes its volume and pan into the channel volume and pan |
@@ -346,6 +347,7 @@ ignores pan.
 | Unregistered instrument | The note is ignored |
 | Bus of a voice | Tracker `NOTE_ON` and `PLAY_SAMPLE`: music. `play_sample`: SFX. `note_on`, `note`: the channel's bus, SFX unless `prg32_audio_set_channel_bus` changed it |
 | Lost voices | Counted, never refused: see [buses and lost voices](#buses-and-lost-voices) |
+| Voice count | 8 on the ESP32-C6 and QEMU, 32 on the ESP32-P4 (`CONFIG_PRG32_AUDIO_MAX_VOICES`, `prg32_audio_voice_count()`) |
 | `note_at`, `note_off_at`, `play_sample_at` | Queued with an engine millisecond, then as the call above at the first frame of it: see [scheduled commands](#scheduled-commands) |
 
 ## Buses and Lost Voices
@@ -464,6 +466,78 @@ counters reset by a load; and a call across the clock's wrap
 one millisecond late, no stop at the boundary, reverse order, `stop_all`
 keeping the queue, a late call not counted, and a plain unsigned time compare.
 
+## Voices and Reserves
+
+Added in Phase D increment 8 (2026-12-04), ABI 1.12 with the feature bit
+`PRG32_FEATURE_AUDIO_VOICES` (`1 << 13`). The plan proposes 8 voices on the
+ESP32-C6 and 32 on the ESP32-P4, and asks for no silent loss of the voices a
+cartridge relies on. Increment 6 counts every loss; this increment lets a
+cartridge prevent the ones between music and effects.
+
+**Voice count.** `CONFIG_PRG32_AUDIO_MAX_VOICES` (1 to 32) is 8 on the
+ESP32-C6 and QEMU and 32 on the ESP32-P4 (`profiles/sdkconfig.defaults.esp32p4`).
+A cartridge reads it with `prg32_audio_voice_count()`; channels are 0 to that
+number minus one. A track keeps to its first 8 channels on every target:
+
+| Tracker command | Channel |
+|---|---|
+| `NOTE_ON` | `arg0 mod 8` (`PRG32_AUDIO_TRACKER_CHANNELS`; the voice count if it is below 8) |
+| `NOTE_OFF`, `SET_VOLUME`, `SET_PAN` | `arg0`; nothing for 8 or more |
+
+That is what every track did when no firmware had more than 8 voices, so a
+track sounds the same on 32 voices, and voices 8 to 31 belong to the
+cartridge.
+
+| Call | Effect |
+|---|---|
+| `prg32_audio_voice_count()` | The voices of this firmware |
+| `prg32_audio_reserve_voices(bus, count)` | Guarantee `count` voices to a bus; 0 on success, -1 for a bus of 2 or more or when the two reserves would add up to more than the voices (nothing changes) |
+| `prg32_audio_bus_voices(bus)` | Voices playing on a bus (voices in their release count); 0 for an unknown bus |
+
+**Reserves.** Both reserves are 0 by default and at every cartridge load. A
+bus *owes* the other bus `reserve - playing` voices while the other bus plays
+fewer voices than its reserve. A start on bus `B`, where `X` is the other bus:
+
+| Start | Rule |
+|---|---|
+| Any start | May use a free voice only while the free voices are more than `X` is owed; may cut a voice of `B`, or a voice of `X` only while `X` plays more voices than its reserve |
+| `play_sample` (no channel) | The first free voice it may use; otherwise the lowest-numbered voice it may cut, counted as stolen. While `B` plays fewer voices than its own reserve, it cuts only `X`'s voices |
+| A named channel (`note_on`, `note`, a tracker `NOTE_ON`) | That channel if the rule allows it, otherwise nothing |
+| Tracker `NOTE_OFF` | Does not release a cartridge voice that `X`'s reserve keeps |
+
+A start these rules refuse plays nothing, `play_sample` returns -1, and the
+refusal counts as `PRG32_AUDIO_LOSS_RESERVED` (5), shown as `reserve_refused`
+in `/api/runtime` ([HTTP API](api.md)). A refused `prg32_audio_note` puts no
+timer on the voice it would have replaced.
+
+With both reserves 0 the rules are exactly the legacy ones: a free voice when
+there is one, voice 0 when all are busy, any named channel. Because the
+reserves never add up to more than the voices, a bus playing fewer voices than
+its reserve always gets a voice from `play_sample`: a free one, or one of the
+other bus's voices above that bus's reserve. A named channel cannot promise
+that, since the channel is fixed: a note on a channel the other bus's reserve
+keeps is refused.
+
+```c
+/* Music on a track; two effects always play, even over a full orchestra. */
+prg32_audio_reserve_voices(PRG32_AUDIO_BUS_SFX, 2);
+prg32_audio_play_track(0);
+...
+prg32_audio_play_sample(SFX_JUMP, 200, 1024);   /* never refused, never cut by the music */
+```
+
+The golden harness runs every scenario twice, built for 8 and for 32 voices,
+and the 32-voice build must render every output byte for byte as the 8-voice
+build does when it runs with 8. It checks the calls, a reserve set while the
+music fills every voice, the music refused on reserved voices (`note_on`,
+`note`, a track's `NOTE_OFF`), free voices kept for the bus they are owed to,
+a music reserve keeping `play_sample` off the music, every voice reserved, the
+reset at a load, and 20,000 random starts and stops with changing reserves at
+8 and 32 voices (`audio_reserve.txt`). With 32 voices it checks `play_sample`
+33 times, the tracker's channels, 32 voices sounding at once, and the first
+demo track equal on 32 and 8 voices (`audio_voices32.txt`,
+`audio_voices32_*.pcm`, `audio_reserve_*.pcm`). Nine mutations stop it.
+
 ## Tracker
 
 - A tick is `60000 / (bpm x 4)` ms, a 16th note, in whole milliseconds (125
@@ -471,8 +545,10 @@ keeping the queue, a late call not counted, and a plain unsigned time compare.
   `SET_TEMPO` event takes `arg0` (at most 255), and 0 means 120.
 - Only waiting consumes time; delta-0 events run in the same tick. One step
   runs at most 256 events, so a delta-0 `JUMP` to itself cannot hang the task.
-- `NOTE_ON` plays on channel `arg0 mod CONFIG_PRG32_AUDIO_MAX_VOICES`, with
-  that channel number as the instrument and the channel volume as volume.
+- `NOTE_ON` plays on channel `arg0 mod 8` (the voice count if it is below 8;
+  [voices and reserves](#voices-and-reserves)), with that channel number as
+  the instrument and the channel volume as volume. `NOTE_OFF`, `SET_VOLUME`,
+  and `SET_PAN` act on channel `arg0` below 8 only.
   `JUMP` goes to event `arg0 | arg1 << 8`; a target past the end stops the
   track, as do `END` and the last event. Unknown commands are skipped.
 
@@ -498,7 +574,8 @@ change will be a visible, documented decision.
 1. **Silent voice stealing.** `play_sample` with every voice busy takes voice
    0, whatever it plays. The plan requires no silent loss of baseline voices.
    **Counted since increment 6** (`PRG32_AUDIO_LOSS_STOLEN`); the voice
-   taken is still voice 0.
+   taken is still voice 0 unless a cartridge sets a
+   [reserve](#voices-and-reserves) (increment 8).
 2. **Silent drops.** A note on a channel at or past the voice count, or on an
    unregistered instrument, does nothing and reports nothing. **Counted
    since increment 6** (`PRG32_AUDIO_LOSS_DROPPED`); the call still returns
@@ -521,15 +598,20 @@ change will be a visible, documented decision.
 8. **Undefined shift.** The PCM conversion was written `(s - 128) << 8`,
    undefined in C for negative values (UBSan reports it). Rewritten as a
    multiply in increment 1; the PCM is unchanged.
+9. **The tracker sets the mix of a cartridge voice.** `SET_VOLUME` and
+   `SET_PAN` change the channel volume and pan used by whatever voice plays on
+   that channel, a cartridge effect too; reserves (increment 8) keep the
+   voice but not its mix. Finding 4 is the same coupling the other way.
 
 ## Not Done Yet
 
-The rest of Phase D: the common engine (resource handles, a voice allocation
-that keeps a guaranteed number of voices per bus, scheduled calls beyond
-notes, note-offs and samples; the engine's own events are sample-accurate
-since increment 4, 16-bit samples and interpolation exist since increment 5,
-buses with counted voice losses since increment 6, and time-stamped cartridge
-calls with a counted queue since increment 7),
+The rest of Phase D: the common engine (resource handles, scheduled calls
+beyond notes, note-offs and samples, a mix of a channel's own; the engine's
+own events are sample-accurate since increment 4, 16-bit samples and
+interpolation exist since increment 5, buses with counted voice losses since
+increment 6, time-stamped cartridge calls with a counted queue since
+increment 7, and 32 voices on the ESP32-P4 with per-bus reserves since
+increment 8),
 external I2S stereo on the boards, MOD playback (licence to be
 chosen), and the host engines (PRG32-QT, PRG32-iOS). The SDK's
 [WAV import](../tools/audio.md#wav-import) is done (increment 3).

@@ -1,0 +1,9 @@
+free voices owed to the other bus are handed out: 8 voices: exit 4 a voice or reserve call returned the wrong result | 32 voices: exit 4 a voice or reserve call returned the wrong result
+a start may cut into the other bus's reserve: 8 voices: exit 4 the music cut or timed a reserved SFX voice | 32 voices: exit 4 the music cut or timed a reserved SFX voice
+a bus below its reserve steals its own voice: 8 voices: exit 4 a voice or reserve call returned the wrong result | 32 voices: exit 4 a voice or reserve call returned the wrong result
+tracker NOTE_ON modulo the voice count: 8 voices: exit 0  | 32 voices: exit 4 the tracker used a channel past 8
+tracker NOTE_OFF on any channel: 8 voices: exit 0  | 32 voices: exit 4 the tracker used a channel past 8
+tracker NOTE_OFF releases a reserved SFX voice: 8 voices: exit 4 a track's NOTE_OFF stopped a reserved SFX voice | 32 voices: exit 4 a track's NOTE_OFF stopped a reserved SFX voice
+a refused timed note still sets a timer: 8 voices: exit 4 the music cut or timed a reserved SFX voice | 32 voices: exit 4 the music cut or timed a reserved SFX voice
+reserves may add up past the voices: 8 voices: exit 4 a voice or reserve call returned the wrong result | 32 voices: exit 4 a voice or reserve call returned the wrong result
+a cartridge load keeps the reserves: 8 voices: exit 4 a cartridge load keeps the previous cartridge's reserves | 32 voices: exit 4 a cartridge load keeps the previous cartridge's reserves

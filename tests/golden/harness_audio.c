@@ -38,11 +38,18 @@ void prg32_audio_wait_ms(uint32_t ms) { (void)ms; }
 
 static FILE *g_log; /* audio_engine.txt */
 
+/* The voices every scenario runs with: 8, the ESP32-C6 and QEMU count, so
+ * that a build with room for more (golden.py also builds this harness with
+ * CONFIG_PRG32_AUDIO_MAX_VOICES=32, the ESP32-P4 count) must render every
+ * output byte for byte the same. Only the 32-voice scenario changes it. */
+#define HARNESS_LEGACY_VOICES 8u
+static uint8_t g_harness_voices = HARNESS_LEGACY_VOICES;
+
 static void engine_start_rate(prg32_audio_mode_t mode, uint32_t sample_rate) {
     prg32_audio_config_t config = {
         .sample_rate = sample_rate,
         .mode = mode,
-        .max_voices = CONFIG_PRG32_AUDIO_MAX_VOICES,
+        .max_voices = g_harness_voices,
         .gpio_bclk = -1,
         .gpio_lrclk = -1,
         .gpio_data = -1,
@@ -1587,7 +1594,7 @@ static void scenario_schedule_checks(const char *dir) {
     uint32_t free_voices = prg32_audio_free_voices();
     schedule_expect(text, "after stop_all and 200 ms", 0, 1);
     fprintf(text, "free voices after stop_all: %u\n", (unsigned)free_voices);
-    if (free_voices != CONFIG_PRG32_AUDIO_MAX_VOICES || g_prg32_audio.scheduled_count != 0) {
+    if (free_voices != g_prg32_audio.max_voices || g_prg32_audio.scheduled_count != 0) {
         fail("stop_all leaves scheduled calls behind");
     }
 
@@ -1615,6 +1622,379 @@ static void scenario_schedule_checks(const char *dir) {
     fclose(text);
 }
 
+/* ---- Voices and reserves (Phase D increment 8) ---------------------------- */
+
+/* Sample 62, the default looped wave: a voice playing it never ends by
+ * itself, so only the calls below change which voices play. */
+#define RESERVE_SAMPLE 62u
+
+static void reserve_line(FILE *text, const char *what) {
+    fprintf(text, "%s: music %u, sfx %u, free %u; stolen %u overridden %u dropped %u reserved %u\n",
+            what, prg32_audio_bus_voices(PRG32_AUDIO_BUS_MUSIC),
+            prg32_audio_bus_voices(PRG32_AUDIO_BUS_SFX), prg32_audio_free_voices(),
+            prg32_audio_loss_count(PRG32_AUDIO_LOSS_STOLEN),
+            prg32_audio_loss_count(PRG32_AUDIO_LOSS_OVERRIDDEN),
+            prg32_audio_loss_count(PRG32_AUDIO_LOSS_DROPPED),
+            prg32_audio_loss_count(PRG32_AUDIO_LOSS_RESERVED));
+}
+
+static void expect_int(int got, int want, const char *what) {
+    if (got != want) {
+        fprintf(stderr, "%s: got %d, expected %d\n", what, got, want);
+        fail("a voice or reserve call returned the wrong result");
+    }
+}
+
+/* Fill every channel with a looped note on the music bus, as a cartridge
+ * playing its music on channels moved to the music bus does. */
+static void fill_music(uint8_t channels) {
+    for (uint8_t c = 0; c < channels; ++c) {
+        prg32_audio_set_channel_bus(c, PRG32_AUDIO_BUS_MUSIC);
+        prg32_audio_note_on(c, PRG32_DEFAULT_INSTRUMENT_ID, (uint8_t)(48 + c), 120);
+    }
+}
+
+static uint32_t g_lcg = 12345u;
+static uint32_t lcg(uint32_t range) {
+    g_lcg = g_lcg * 1103515245u + 12345u;
+    return (g_lcg >> 16) % range;
+}
+
+/* The legacy allocation rule, written separately: the first inactive voice,
+ * else voice 0. */
+static int legacy_free_voice(void) {
+    for (uint8_t i = 0; i < g_prg32_audio.max_voices; ++i) {
+        if (!g_prg32_audio.voices[i].active) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+/* True when the free voices cover every voice a bus is still owed. */
+static int owed_covered(void) {
+    uint32_t owed = 0;
+    for (uint8_t b = 0; b < PRG32_AUDIO_BUS_COUNT; ++b) {
+        uint8_t playing = prg32_audio_bus_voices(b);
+        if (g_prg32_audio.reserve[b] > playing) {
+            owed += g_prg32_audio.reserve[b] - playing;
+        }
+    }
+    return prg32_audio_free_voices() >= owed;
+}
+
+/* Random starts and stops on both buses, with the reserves changed from time
+ * to time. After every step: a bus that started a voice while below its
+ * reserve gained one; no start cut the other bus below its reserve or gave
+ * away a free voice a reserve was owed; with both reserves 0, play_sample
+ * chose the legacy voice. Returns the steps checked. */
+static uint32_t reserve_random(FILE *text, uint32_t steps) {
+    uint32_t below_starts = 0, legacy_checks = 0, refused = 0;
+    for (uint32_t step = 0; step < steps; ++step) {
+        if (lcg(40) == 0) {
+            uint8_t bus = (uint8_t)lcg(2);
+            uint8_t count = (uint8_t)lcg((uint32_t)g_prg32_audio.max_voices + 2u);
+            int ok = prg32_audio_reserve_voices(bus, count);
+            int fits = (uint32_t)count + g_prg32_audio.reserve[1u - bus] <= g_prg32_audio.max_voices;
+            expect_int(ok, fits ? 0 : -1, "random reserve");
+            continue;
+        }
+        if (lcg(400) == 0) {
+            prg32_audio_reserve_voices(PRG32_AUDIO_BUS_MUSIC, 0);
+            prg32_audio_reserve_voices(PRG32_AUDIO_BUS_SFX, 0);
+        }
+        uint8_t bus = (uint8_t)lcg(2);
+        uint8_t other = (uint8_t)(1u - bus);
+        uint8_t before_bus = prg32_audio_bus_voices(bus);
+        uint8_t before_other = prg32_audio_bus_voices(other);
+        uint8_t reserve_bus = g_prg32_audio.reserve[bus];
+        uint8_t reserve_other = g_prg32_audio.reserve[other];
+        uint32_t op = lcg(10);
+        int got = 0;
+        int covered_before = owed_covered();
+        if (op < 5) {
+            int legacy = legacy_free_voice();
+            got = prg32_audio_play_sample_bus(RESERVE_SAMPLE, 100, 1024, 0, bus);
+            if (reserve_bus == 0 && reserve_other == 0) {
+                legacy_checks++;
+                expect_int(got, legacy, "play_sample with no reserve (legacy voice)");
+            }
+            if (before_bus < reserve_bus) {
+                below_starts++;
+                if (got < 0 || prg32_audio_bus_voices(bus) != before_bus + 1u) {
+                    fail("a bus below its reserve did not gain a voice");
+                }
+            }
+        } else if (op < 8) {
+            uint8_t channel = (uint8_t)lcg(g_prg32_audio.max_voices);
+            prg32_audio_note_on_bus(channel, PRG32_DEFAULT_INSTRUMENT_ID, 60, 100, bus);
+        } else {
+            prg32_audio_stop_channel((int)lcg(g_prg32_audio.max_voices));
+            continue;
+        }
+        if (got < 0) {
+            refused++;
+        }
+        if (covered_before && !owed_covered()) {
+            fail("a start gave away a free voice a reserve was owed");
+        }
+        uint8_t after_other = prg32_audio_bus_voices(other);
+        uint8_t floor_other = before_other < reserve_other ? before_other : reserve_other;
+        if (after_other < floor_other) {
+            fail("a start cut the other bus below its reserve");
+        }
+    }
+    fprintf(text, "random (%u voices, %u steps): %u starts below the reserve all gained a voice; "
+            "%u play_sample calls with no reserve chose the legacy voice; no start cut into a reserve; "
+            "%u refused\n", g_prg32_audio.max_voices, steps, below_starts, legacy_checks, refused);
+    return steps;
+}
+
+/* Music on a track, effects from the cartridge with two voices reserved. */
+static void scenario_reserve_pcm(const char *dir, prg32_audio_mode_t mode, const char *mode_name) {
+    static const prg32_audio_event_t music[] = {
+        {0, PRG32_AUDIO_CMD_SET_TEMPO, 200, 0},
+        {0, PRG32_AUDIO_CMD_NOTE_ON, 0, 48},
+        {0, PRG32_AUDIO_CMD_NOTE_ON, 1, 55},
+        {0, PRG32_AUDIO_CMD_NOTE_ON, 2, 60},
+        {0, PRG32_AUDIO_CMD_NOTE_ON, 3, 64},
+        {0, PRG32_AUDIO_CMD_NOTE_ON, 4, 67},
+        {0, PRG32_AUDIO_CMD_NOTE_ON, 5, 72},
+        {0, PRG32_AUDIO_CMD_NOTE_ON, 6, 76},
+        {0, PRG32_AUDIO_CMD_NOTE_ON, 7, 79},
+        {2, PRG32_AUDIO_CMD_NOTE_OFF, 1, 0},
+        {2, PRG32_AUDIO_CMD_JUMP, 1, 0},
+    };
+    FILE *out = open_out(dir, "reserve", mode_name);
+    engine_start(mode);
+    for (uint8_t i = 1; i < 8; ++i) {
+        prg32_audio_register_instrument(i, &g_prg32_audio.instruments[PRG32_DEFAULT_INSTRUMENT_ID].desc);
+    }
+    prg32_audio_register_sample(0, g_pcm16_data, 64, 60,
+                                PRG32_AUDIO_SAMPLE_PCM16 | PRG32_AUDIO_SAMPLE_LOOP, 0, 64);
+    prg32_audio_register_track(0, music, sizeof(music) / sizeof(music[0]));
+    prg32_audio_reserve_voices(PRG32_AUDIO_BUS_SFX, 2);
+    prg32_audio_play_track(0);
+    render(out, mode, 5);
+    prg32_audio_play_sample_pan(0, 200, 2048, -40);
+    render(out, mode, 5);
+    prg32_audio_play_sample_pan(0, 200, 3072, 40);
+    render(out, mode, 10);
+    prg32_audio_stop_track();
+    prg32_audio_stop_all();
+    fclose(out);
+}
+
+static void scenario_reserve_checks(const char *dir) {
+    FILE *text = open_text(dir, "audio_reserve.txt");
+    scenario_reserve_pcm(dir, PRG32_AUDIO_MODE_MONO, "mono");
+    scenario_reserve_pcm(dir, PRG32_AUDIO_MODE_STEREO, "stereo");
+
+    /* The calls. */
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    fprintf(text, "voice_count %u\n", prg32_audio_voice_count());
+    expect_int(prg32_audio_voice_count(), 8, "voice_count");
+    expect_int(prg32_audio_reserve_voices(2, 1), -1, "reserve on bus 2");
+    expect_int(prg32_audio_reserve_voices(PRG32_AUDIO_BUS_MUSIC, 6), 0, "reserve music 6");
+    expect_int(prg32_audio_reserve_voices(PRG32_AUDIO_BUS_SFX, 3), -1, "reserve sfx 3 over 6");
+    expect_int(g_prg32_audio.reserve[PRG32_AUDIO_BUS_SFX], 0, "sfx reserve after a refusal");
+    expect_int(prg32_audio_reserve_voices(PRG32_AUDIO_BUS_SFX, 2), 0, "reserve sfx 2");
+    expect_int(prg32_audio_bus_voices(2), 0, "bus_voices(2)");
+    fprintf(text, "reserve: bus 2 -1; music 6 then sfx 3 -1 (unchanged), sfx 2 0\n");
+
+    /* A reserve set while every voice plays music: the SFX bus takes its two
+     * voices from the music, then replaces its own. */
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    fill_music(8);
+    reserve_line(text, "8 music voices");
+    prg32_audio_reserve_voices(PRG32_AUDIO_BUS_SFX, 2);
+    int a = prg32_audio_play_sample(RESERVE_SAMPLE, 100, 1024);
+    int b = prg32_audio_play_sample(RESERVE_SAMPLE, 100, 1024);
+    int c = prg32_audio_play_sample(RESERVE_SAMPLE, 100, 1024);
+    fprintf(text, "sfx reserve 2, play_sample x3 -> %d %d %d\n", a, b, c);
+    reserve_line(text, "after");
+    expect_int(a, 0, "first sfx");
+    expect_int(b, 1, "second sfx (from the music)");
+    expect_int(c, 0, "third sfx (its own voice)");
+
+    /* The music cannot take the reserved voices back. */
+    prg32_audio_note_on(0, PRG32_DEFAULT_INSTRUMENT_ID, 60, 120);
+    prg32_audio_note(1, PRG32_DEFAULT_INSTRUMENT_ID, 62, 120, 50);
+    prg32_audio_note_off_bus(1, PRG32_AUDIO_BUS_MUSIC);
+    reserve_line(text, "music note_on 0, note 1, tracker note-off 1");
+    if (g_prg32_audio.voices[0].bus != PRG32_AUDIO_BUS_SFX ||
+        g_prg32_audio.voices[1].bus != PRG32_AUDIO_BUS_SFX ||
+        !g_prg32_audio.voices[1].active || g_prg32_audio.voices[1].duration_left_ms != -1 ||
+        prg32_audio_loss_count(PRG32_AUDIO_LOSS_RESERVED) != 3) {
+        fail("the music cut or timed a reserved SFX voice");
+    }
+    prg32_audio_note_off(1);
+    fprintf(text, "cartridge note_off 1: voice 1 active %d\n", g_prg32_audio.voices[1].active);
+
+    /* Free voices owed to the SFX bus are not given to the music. */
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    prg32_audio_reserve_voices(PRG32_AUDIO_BUS_SFX, 2);
+    fill_music(7);
+    reserve_line(text, "sfx reserve 2, music on channels 0-6");
+    expect_int(prg32_audio_bus_voices(PRG32_AUDIO_BUS_MUSIC), 6, "music voices with 2 owed");
+    int music_free = prg32_audio_play_sample_bus(RESERVE_SAMPLE, 100, 1024, 0, PRG32_AUDIO_BUS_MUSIC);
+    fprintf(text, "a music play_sample with the 2 free voices owed -> %d (its own voice)\n", music_free);
+    expect_int(music_free, 0, "music play_sample does not take an owed voice");
+    expect_int(prg32_audio_play_sample(RESERVE_SAMPLE, 100, 1024), 6, "sfx takes an owed voice");
+    expect_int(prg32_audio_play_sample(RESERVE_SAMPLE, 100, 1024), 7, "sfx takes the other");
+
+    /* A track's NOTE_OFF does not stop a reserved SFX voice on its channel. */
+    static const prg32_audio_event_t off_track[] = {
+        {0, PRG32_AUDIO_CMD_NOTE_OFF, 1, 0},
+        {4, PRG32_AUDIO_CMD_END, 0, 0},
+    };
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    prg32_audio_reserve_voices(PRG32_AUDIO_BUS_SFX, 2);
+    prg32_audio_play_sample(RESERVE_SAMPLE, 100, 1024);
+    prg32_audio_play_sample(RESERVE_SAMPLE, 100, 1024);
+    prg32_audio_register_track(0, off_track, 2);
+    prg32_audio_play_track(0);
+    render_frames(NULL, 441, 441);
+    fprintf(text, "track NOTE_OFF 1 over a reserved SFX voice: active %d, reserved %u\n",
+            g_prg32_audio.voices[1].active, prg32_audio_loss_count(PRG32_AUDIO_LOSS_RESERVED));
+    if (!g_prg32_audio.voices[1].active ||
+        prg32_audio_loss_count(PRG32_AUDIO_LOSS_RESERVED) != 1) {
+        fail("a track's NOTE_OFF stopped a reserved SFX voice");
+    }
+
+    /* A music reserve keeps play_sample off the music: it steals its own. */
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    prg32_audio_reserve_voices(PRG32_AUDIO_BUS_MUSIC, 6);
+    fill_music(6);
+    a = prg32_audio_play_sample(RESERVE_SAMPLE, 100, 1024);
+    b = prg32_audio_play_sample(RESERVE_SAMPLE, 100, 1024);
+    c = prg32_audio_play_sample(RESERVE_SAMPLE, 100, 1024);
+    fprintf(text, "music reserve 6, 6 music voices, play_sample x3 -> %d %d %d (legacy: 6 7 0)\n", a, b, c);
+    reserve_line(text, "after");
+    expect_int(c, 6, "a full engine steals the SFX bus's own voice");
+    expect_int(prg32_audio_bus_voices(PRG32_AUDIO_BUS_MUSIC), 6, "music voices kept");
+
+    /* Every voice reserved to the music: play_sample is refused. */
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    prg32_audio_reserve_voices(PRG32_AUDIO_BUS_MUSIC, 8);
+    fill_music(8);
+    expect_int(prg32_audio_play_sample(RESERVE_SAMPLE, 100, 1024), -1, "play_sample with every voice reserved");
+    reserve_line(text, "music reserve 8, 8 music voices, play_sample");
+    expect_int((int)prg32_audio_loss_count(PRG32_AUDIO_LOSS_RESERVED), 1, "refusal counted");
+
+    /* A cartridge load returns the reserves to 0. */
+    prg32_audio_clear_assets();
+    fprintf(text, "after clear_assets: reserves %u %u, reserved %u\n",
+            g_prg32_audio.reserve[0], g_prg32_audio.reserve[1],
+            prg32_audio_loss_count(PRG32_AUDIO_LOSS_RESERVED));
+    if (g_prg32_audio.reserve[0] || g_prg32_audio.reserve[1] ||
+        prg32_audio_loss_count(PRG32_AUDIO_LOSS_RESERVED)) {
+        fail("a cartridge load keeps the previous cartridge's reserves");
+    }
+
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    reserve_random(text, 20000);
+    fclose(text);
+}
+
+#if CONFIG_PRG32_AUDIO_MAX_VOICES >= 32
+/* The ESP32-P4's 32 voices (only in the 32-voice build). */
+static void scenario_voices32(const char *dir, const uint8_t *block, size_t block_size) {
+    FILE *text = open_text(dir, "audio_voices32.txt");
+    g_harness_voices = 32;
+
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    fprintf(text, "voice_count %u\n", prg32_audio_voice_count());
+    expect_int(prg32_audio_voice_count(), 32, "voice_count");
+    int last = -2;
+    for (int i = 0; i < 32; ++i) {
+        last = prg32_audio_play_sample(RESERVE_SAMPLE, 100, 1024);
+        expect_int(last, i, "play_sample on 32 voices");
+    }
+    int full = prg32_audio_play_sample(RESERVE_SAMPLE, 100, 1024);
+    fprintf(text, "play_sample x33 -> 0..%d, then %d; stolen %u\n", last, full,
+            prg32_audio_loss_count(PRG32_AUDIO_LOSS_STOLEN));
+    expect_int(full, 0, "33rd play_sample");
+
+    /* The tracker keeps to channels 0-7: NOTE_ON 9 plays on channel 1, and
+     * NOTE_OFF, SET_VOLUME, SET_PAN on channel 9 do nothing. */
+    static const prg32_audio_event_t track[] = {
+        {0, PRG32_AUDIO_CMD_NOTE_ON, 9, 60},
+        {0, PRG32_AUDIO_CMD_NOTE_OFF, 10, 0},
+        {0, PRG32_AUDIO_CMD_SET_VOLUME, 10, 7},
+        {0, PRG32_AUDIO_CMD_SET_PAN, 10, 30},
+        {4, PRG32_AUDIO_CMD_END, 0, 0},
+    };
+    engine_start(PRG32_AUDIO_MODE_STEREO);
+    prg32_audio_register_instrument(1, &g_prg32_audio.instruments[PRG32_DEFAULT_INSTRUMENT_ID].desc);
+    prg32_audio_set_channel_pan(10, -20);
+    prg32_audio_note_on(10, PRG32_DEFAULT_INSTRUMENT_ID, 60, 150);
+    prg32_audio_register_track(0, track, sizeof(track) / sizeof(track[0]));
+    prg32_audio_play_track(0);
+    render_frames(NULL, 441, 441);
+    fprintf(text, "track NOTE_ON 9 -> channel 1 active %d bus %u; channel 9 active %d; "
+            "channel 10 after NOTE_OFF/SET_VOLUME/SET_PAN 10: active %d volume %u pan %d\n",
+            g_prg32_audio.voices[1].active, g_prg32_audio.voices[1].bus,
+            g_prg32_audio.voices[9].active, g_prg32_audio.voices[10].active,
+            g_prg32_audio.channel_volume[10], g_prg32_audio.channel_pan[10]);
+    if (!g_prg32_audio.voices[1].active || g_prg32_audio.voices[9].active ||
+        !g_prg32_audio.voices[10].active || g_prg32_audio.channel_volume[10] != 150 ||
+        g_prg32_audio.channel_pan[10] != -20) {
+        fail("the tracker used a channel past 8");
+    }
+
+    /* 32 voices at once: four detuned chords of 8, mono and stereo. */
+    static const char *const names[] = {"mono", "stereo"};
+    for (int m = 0; m < 2; ++m) {
+        prg32_audio_mode_t mode = m ? PRG32_AUDIO_MODE_STEREO : PRG32_AUDIO_MODE_MONO;
+        FILE *out = open_out(dir, "voices32", names[m]);
+        engine_start(mode);
+        for (uint8_t v = 0; v < 32; ++v) {
+            prg32_audio_set_channel_pan(v, (int8_t)((int)v * 4 - 64));
+            prg32_audio_note_on(v, PRG32_DEFAULT_INSTRUMENT_ID, (uint8_t)(36 + (v % 8) * 5 + v / 8), 40);
+        }
+        render(out, mode, 10);
+        fclose(out);
+    }
+
+    /* An AUD0 track plays the same on 32 voices as on 8. */
+    int16_t *eight = calloc(441u * 200u, sizeof(int16_t));
+    int16_t *more = calloc(441u * 200u, sizeof(int16_t));
+    if (!eight || !more) {
+        fail("out of memory");
+    }
+    for (int pass = 0; pass < 2; ++pass) {
+        g_harness_voices = pass ? 32 : HARNESS_LEGACY_VOICES;
+        engine_start(PRG32_AUDIO_MODE_MONO);
+        if (prg32_audio_load_block(block, block_size) != 0) {
+            fail("the demo block did not load");
+        }
+        prg32_audio_play_track(0);
+        int16_t *dest = pass ? more : eight;
+        for (int i = 0; i < 200; ++i) {
+            prg32_audio_render(&dest[i * 441], 441);
+        }
+        prg32_audio_stop_track();
+    }
+    size_t differ = 0;
+    for (size_t i = 0; i < 441u * 200u; ++i) {
+        differ += eight[i] != more[i];
+    }
+    fprintf(text, "first demo block, track 0, 4 s on 32 voices against 8: %zu samples differ\n", differ);
+    free(eight);
+    free(more);
+    if (differ != 0) {
+        fail("an AUD0 track sounds different on 32 voices");
+    }
+
+    g_harness_voices = 32;
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    reserve_random(text, 20000);
+    g_harness_voices = HARNESS_LEGACY_VOICES;
+    fclose(text);
+}
+#endif
+
 int main(int argc, char **argv) {
     if (argc < 2 || (argc % 2) != 0) {
         fprintf(stderr, "usage: %s <out_dir> [<name> <block>]...\n", argv[0]);
@@ -1638,6 +2018,7 @@ int main(int argc, char **argv) {
     scenario_pcm16_checks(dir);
     scenario_buses_checks(dir);
     scenario_schedule_checks(dir);
+    scenario_reserve_checks(dir);
     for (int i = 2; i + 1 < argc; i += 2) {
         size_t size = 0;
         uint8_t *block = read_file(argv[i + 1], &size);
@@ -1646,6 +2027,9 @@ int main(int argc, char **argv) {
         scenario_block_validation(argv[i], block, size);
         if (i == 2) {
             scenario_clock(dir, argv[i], block, size);
+#if CONFIG_PRG32_AUDIO_MAX_VOICES >= 32
+            scenario_voices32(dir, block, size);
+#endif
         }
         free(block);
     }

@@ -388,6 +388,8 @@ void prg32_audio_get_stats(prg32_audio_stats_t *stats) {
   stats->notes_dropped = g_prg32_audio.loss[PRG32_AUDIO_LOSS_DROPPED];
   stats->scheduled_late = g_prg32_audio.loss[PRG32_AUDIO_LOSS_LATE];
   stats->scheduled_refused = g_prg32_audio.loss[PRG32_AUDIO_LOSS_QUEUE_FULL];
+  stats->voices = g_prg32_audio.max_voices;
+  stats->reserve_refused = g_prg32_audio.loss[PRG32_AUDIO_LOSS_RESERVED];
 #if !PRG32_QEMU_AUDIO_REDIRECT
   prg32_audio_i2s_counters(&stats->output_buffers, &stats->underruns);
 #endif

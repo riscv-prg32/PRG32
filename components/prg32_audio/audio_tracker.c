@@ -23,7 +23,7 @@ static uint32_t tick_ms(void) {
 static void execute_event(const prg32_audio_event_t *event) {
   switch (event->command) {
   case PRG32_AUDIO_CMD_NOTE_ON: {
-    uint8_t channel = event->arg0 % CONFIG_PRG32_AUDIO_MAX_VOICES;
+    uint8_t channel = event->arg0 % PRG32_AUDIO_TRACKER_CHANNELS;
     // printf("TRACKER NOTE ON: channel=%u, instrument=%u, note=%u\n", channel,
     // event->arg0, event->arg1);
     prg32_audio_note_on_bus(channel, channel, event->arg1,
@@ -32,13 +32,19 @@ static void execute_event(const prg32_audio_event_t *event) {
     break;
   }
   case PRG32_AUDIO_CMD_NOTE_OFF:
-    prg32_audio_note_off(event->arg0);
+    if (event->arg0 < PRG32_AUDIO_TRACKER_CHANNELS) {
+      prg32_audio_note_off_bus(event->arg0, PRG32_AUDIO_BUS_MUSIC);
+    }
     break;
   case PRG32_AUDIO_CMD_SET_VOLUME:
-    prg32_audio_set_channel_volume(event->arg0, event->arg1);
+    if (event->arg0 < PRG32_AUDIO_TRACKER_CHANNELS) {
+      prg32_audio_set_channel_volume(event->arg0, event->arg1);
+    }
     break;
   case PRG32_AUDIO_CMD_SET_PAN:
-    prg32_audio_set_channel_pan(event->arg0, (int8_t)event->arg1);
+    if (event->arg0 < PRG32_AUDIO_TRACKER_CHANNELS) {
+      prg32_audio_set_channel_pan(event->arg0, (int8_t)event->arg1);
+    }
     break;
   case PRG32_AUDIO_CMD_SET_TEMPO:
     prg32_audio_set_tempo(event->arg0 ? event->arg0 : 120);

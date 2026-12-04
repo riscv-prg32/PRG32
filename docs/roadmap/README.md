@@ -29,7 +29,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | A | Regression harness, HAL extraction | Done for ESP32-C6 and QEMU: [increments 1 to 6](#phase-a-progress); [exit record](#phase-a-exit) |
 | B | ESP32-P4 bring-up | Exit criterion met, task list open: [progress](#phase-b-progress) (board, build, native execution, Wi-Fi join with HTTP API and Store, ES8311 sound, Ethernet PHY, [completion checks](#phase-b-completion-checks)); backlight switch, Wi-Fi scores and multiplayer, Ethernet link, DSI, C6 firmware open |
 | C | Graphics backends, scaling, PPA/DMA | Started: [increment 1](#phase-c-progress), the software reference for scaling, letterbox, and rotation, used by the QEMU panel; DSI, PPA, P4 display parts open |
-| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; increment 4: sample-accurate tracker and timed-note events, the same PCM at every buffer size; increment 5: 16-bit samples and interpolation (feature `audio_pcm16`); increment 6: music and SFX buses and counted voice losses (ABI 1.10, feature `audio_buses`), increments 1 to 6 checked on the C6 `pcb1` and the P4; increment 7: time-stamped cartridge calls at the first frame of their millisecond (ABI 1.11, feature `audio_schedule`); guaranteed voices, MOD, and board listening open |
+| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; increment 4: sample-accurate tracker and timed-note events, the same PCM at every buffer size; increment 5: 16-bit samples and interpolation (feature `audio_pcm16`); increment 6: music and SFX buses and counted voice losses (ABI 1.10, feature `audio_buses`), increments 1 to 6 checked on the C6 `pcb1` and the P4; increment 7: time-stamped cartridge calls at the first frame of their millisecond (ABI 1.11, feature `audio_schedule`); increment 8: 32 voices on the P4 and per-bus voice reserves (ABI 1.12, feature `audio_voices`); MOD and board listening open |
 | E | USB and BLE HID input | Started: USB HID game controllers on the P4; one joypad checked button by button on the board, others host-tested ([USB game controllers](../hardware/usb_gamepad.md)); keyboards, mice, hubs, BLE open |
 | F | Save/load ABI and `.prg32sav` | In progress: [increments 1 and 2](#phase-f-progress) done (ESP32-C6 and QEMU) |
 | G | SDK, Construction Kit, Qt, iOS, Store integration | Not started |
@@ -685,6 +685,33 @@ gain, the counters, and the four ABI entries).
 scheduling of other calls (volume, pan, tempo); MOD; listening on a board; a
 demo cartridge that uses the queue; the Qt and iOS engines (they must add the
 clock, the queue, the two counters, and the four ABI entries).
+
+**Increment 8 (2026-12-04)**, evidence in
+[`evidence/phase-d-inc8-2026-12-04/`](../../evidence/phase-d-inc8-2026-12-04/checks.txt):
+
+- [Voices and reserves](../software/audio_engine.md#voices-and-reserves): the
+  ESP32-P4 build mixes 32 voices, the ESP32-C6 and QEMU 8, as the plan
+  proposes; `CONFIG_PRG32_AUDIO_MAX_VOICES` now goes up to 32. Tracks keep to
+  channels 0 to 7 on every target, so they sound the same and voices 8 to 31
+  are the cartridge's.
+- A cartridge can reserve voices for a bus. A bus playing fewer voices than
+  its reserve always gets a voice from `play_sample`, and the other bus
+  neither takes the free voices it is owed nor cuts its voices. Starts that
+  would break a reserve are refused and counted. With no reserve, every
+  start is the legacy one.
+- ABI 1.12 (hash `0x544d8242`, feature `PRG32_FEATURE_AUDIO_VOICES`,
+  `1 << 13`): `prg32_audio_voice_count`, `prg32_audio_reserve_voices`,
+  `prg32_audio_bus_voices`. ABI 1.11 cartridges stay loadable.
+- Golden: 86 vectors. The audio harness is also built for 32 voices; with 8
+  it renders every output byte for byte the same. 20,000 random steps at 8
+  and 32 voices never break a reserve and, with no reserve, always choose the
+  legacy voice. Nine mutations stop the harness.
+
+**Not done in increment 8:** reserves for named channels (a note on a channel
+the other bus keeps is refused, not moved); the tracker's `SET_VOLUME` and
+`SET_PAN` still set the mix of a cartridge voice on their channel (finding 9);
+MOD; listening on a board; the Qt and iOS engines (they must add the voice
+count, the reserves, and the three ABI entries).
 
 ## Phase F Progress
 

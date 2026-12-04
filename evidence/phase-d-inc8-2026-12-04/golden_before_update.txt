@@ -1,0 +1,8 @@
+audio_reserve.txt: new output without a recorded vector
+audio_reserve_mono.pcm: new output without a recorded vector
+audio_reserve_stereo.pcm: new output without a recorded vector
+audio_voices32.txt: new output without a recorded vector
+audio_voices32_mono.pcm: new output without a recorded vector
+audio_voices32_stereo.pcm: new output without a recorded vector
+cart_storage.txt: expected {'sha256': '6ca204823e37e13dc0a53f4a37be5b6a78b03fa1178b007de06c5f2a68993d2e', 'bytes': 24292}, got {'sha256': '9d0133855ac771f4315bac415ac51408f4db5f33ef9a4d8b1cdaf2e6603eec78', 'bytes': 24292}
+86 vectors, 7 mismatches

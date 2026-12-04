@@ -1,0 +1,127 @@
+# Phase D increment 8: 32 voices on the ESP32-P4 and per-bus voice reserves (ABI 1.12)
+# Date: 2026-12-04. Base commit f7ce25d (development); changes uncommitted at the run.
+# Request: "Proceed with Phase D increment 8"; scope chosen by the user: "Voices and reservations".
+# Host: macOS (Darwin 25.6.0), ESP-IDF v5.4 from $HOME/esp-idf, patched source-built
+# Espressif QEMU (PRG32_QEMU, see docs/usage/qemu.md#2-qemu-release).
+#
+# Change: CONFIG_PRG32_AUDIO_MAX_VOICES may be 1 to 32 (was 1 to 8); the ESP32-P4 profile sets 32,
+# the ESP32-C6 and QEMU keep 8. The tracker keeps to channels 0-7 on every target
+# (PRG32_AUDIO_TRACKER_CHANNELS: NOTE_ON arg0 mod 8, NOTE_OFF/SET_VOLUME/SET_PAN ignore 8 and more),
+# which is what every track did with 8 voices. A cartridge can reserve voices per bus: a start may
+# use a free voice only while the free voices are more than the other bus is owed, and cut a voice
+# of the other bus only while that bus plays more voices than its reserve; play_sample below its
+# own reserve cuts only the other bus. Refused starts count as loss kind 5 (RESERVED). With both
+# reserves 0 every start is the legacy one. Reserves reset at engine reset and every cartridge load.
+# ABI 1.12: indices 159-161 prg32_audio_voice_count, _reserve_voices, _bus_voices; feature
+# audio_voices (1 << 13); hash 0x544d8242; 1.11 (0xa54883e7) listed as compatible. /api/runtime
+# gains voices and reserve_refused.
+# Spec: docs/software/audio_engine.md#voices-and-reserves
+#
+# command                                                              exit  result
+python3 tests/golden/golden.py (engine change, before the new scenarios) 1   80 vectors, 1 mismatch (golden_before_scenario.txt):
+                                                                              cart_storage.txt only (the ABI hash in its cartridge
+                                                                              headers, as in increments 6 and 7); every audio
+                                                                              vector unchanged
+python3 tests/golden/golden.py (with the scenarios and the 32-voice      1   86 vectors, 7 mismatches (golden_before_update.txt):
+  build)                                                                      6 new outputs; cart_storage.txt. The 32-voice build's
+                                                                              outputs equal the 8-voice build's byte for byte
+                                                                              (golden.py stops otherwise)
+python3 tests/golden/golden.py --update; golden.py                       0   86 vectors, 0 mismatches; 6 added, cart_storage.txt
+                                                                              changed, nothing else
+harness_audio, 8 and 32 voices                                           0   audio_reserve.txt (sha256 0de1f18a...) and
+                                                                              audio_voices32.txt (sha256 1af7266c...), copies here:
+                                                                              calls and refusals; SFX reserve 2 set over 8 music
+                                                                              voices: play_sample x3 -> 0 1 0; music note_on, note,
+                                                                              a track's NOTE_OFF refused on reserved voices (no
+                                                                              timer set); free voices kept for the bus they are
+                                                                              owed to; music reserve 6: play_sample -> 6 7 6 (legacy
+                                                                              6 7 0); every voice reserved: -1; reset at a load;
+                                                                              20,000 random steps at 8 voices (1134 starts below a
+                                                                              reserve all gained a voice, 1173 play_sample calls
+                                                                              without reserves chose the legacy voice) and at 32
+                                                                              (1294, 1245); no start cut into a reserve or gave
+                                                                              away an owed free voice. 32 voices: play_sample x33
+                                                                              -> 0..31, 0; track NOTE_ON 9 -> channel 1, channel
+                                                                              10 untouched by NOTE_OFF/SET_VOLUME/SET_PAN 10; 32
+                                                                              voices at once; the first demo track for 4 s on 32
+                                                                              voices against 8: 0 samples differ
+harness_audio, ASan + UBSan (-fno-sanitize-recover=all), 8 and 32        0   no report; 32 and 35 outputs byte-identical to the
+                                                                              plain builds
+mutations (mutations.txt; each rebuilt for 8 and 32 voices, run, and         every one exits 4 in at least one build (golden.py
+  the source restored)                                                       runs both):
+  free voices owed to the other bus handed out                           4   8 and 32
+  a start may cut into the other bus's reserve                           4   8 and 32
+  a bus below its reserve steals its own voice                           4   8 and 32
+  tracker NOTE_ON modulo the voice count                                 4   32 (identical at 8 by design)
+  tracker NOTE_OFF on any channel                                        4   32 (identical at 8 by design)
+  tracker NOTE_OFF releases a reserved SFX voice                         4   8 and 32
+  a refused timed note still sets a timer                                4   8 and 32
+  reserves may add up past the voices                                    4   8 and 32
+  a cartridge load keeps the reserves                                    4   8 and 32
+#   Two of these first survived (no check of a music start against owed free voices, no NOTE_OFF
+#   through a real track); both checks were added before recording.
+python3 -m prg32 abi gen && python3 -m prg32 abi check                   0   ABI 1.12, 162 entries, hash 0x544d8242
+tests/test_prg32_abi_gen.py                                              0   8 tests; the first 159 entries with minor 11 hash to
+                                                                              0xa54883e7 (pure append)
+tests/test_prg32_audio_voices.py                                         0   10 tests (new)
+tests/test_prg32_audio_schedule.py, test_prg32_audio_buses.py            0   minor >= 11; loss kinds 5 and 6
+tests/test_prg32.py                                                      0   58 tests; compatible-hash list gains 0xa54883e7
+python3 -m prg32 test (PRG32_QEMU set, under script for a TTY)           0   347 tests OK (1 skipped), SMOKE TEST PASSED; QEMU
+                                                                              build warnings: 3, all pre-existing (audio_i2s.c,
+                                                                              prg32_led.c)
+python3 -m prg32 esp32c6 build -p pcb1 (full: Kconfig changed)           0   0 warnings; 8 voices; PRG32.bin 0x193110 (+1200 bytes
+                                                                              from 0x192c60); prg32_cart_exec 0x408023a0
+                                                                              (unchanged); g_prg32_audio 4560 bytes
+python3 -m prg32 esp32p4 build (full; bring-up, not supported)           0   0 warnings; 32 voices; PRG32.bin 0x1861c0 (+1440
+                                                                              bytes); g_prg32_audio 6456 bytes (+1896 against 8)
+git checkout -- dependencies.lock                                        0   restored after the builds and flashes
+#
+# End to end through the firmware's ABI table: voices_probe.c with voices_probe.json (instrument 1, a
+# filtered pulse synth), built with
+#   python3 tools/prg32audio_pack.py voices_probe.json --out voices_probe.aud
+#   python3 -m prg32 cartridge build voices_probe.c --portable --required-feature audio_voices
+#       --audio-block voices_probe.aud ...   (sha256 c5bc783a...)
+QEMU ESP32-C3 machine, run_probe.py (scratch flash copy, slot cart0)     0   voices 8; reserve(2,1) -1, reserve past the voices
+                                                                              -1; music on every voice 8; SFX reserve 2: 0;
+                                                                              play_sample x3 -> 0 1 0; music 6, sfx 2; stolen 3,
+                                                                              reserved 1; 8 stress voices
+ESP32-C6 pcb1: idf.py ... -p <C6 port> flash, then board_probe.py        0   ABI hash 0x544d8242, voices 8; upload+run over HTTP
+  (HTTP)                                                                      to cart7; reserve_refused 1, stolen 3, dropped 0;
+                                                                              8 synth voices for 20.04 s: 22045 engine frames per
+                                                                              host second, 3452 output buffers (22054 Hz),
+                                                                              underruns +0 (24 since boot, the open boot item)
+ESP32-P4 (bring-up): prg32 esp32p4 flash --port, then board_probe.py     0   ABI hash 0x544d8242, voices 32; upload+run over the
+  --protocol                                                                  protocol to cart4; save: the same results as QEMU
+                                                                              with 32 voices (music 32, then 30 and sfx 2;
+                                                                              stolen 3, reserved 1; 32 stress voices); 32 synth
+                                                                              voices for 20.03 s: 22049 engine frames per host
+                                                                              second, 2504 output buffers (16000 Hz), underruns
+                                                                              +0 (0 since boot); save deleted
+#   (voices_probe_boards_result.txt, voices_probe_qemu_result.txt.)
+#
+# Slots and saves: the C6's cart7 and the P4's cart4, and each board's saves partition, were written
+# by the probe and written back from the backups of the increment 1-6 board run with esptool, then
+# read back. C6 0x2f0000-0x3b0000 (cart7, scores, saves) equals the backup. P4: cart4, cart5-cart7
+# and saves equal the backup; the scores partition (0x310000, NVS) does not: empty in the backup, it
+# now holds one entry, namespace prg32score, a score for "mon-apocalypse" under the name PLAYER. The
+# probe writes no score, and what wrote it in this session is not known; it was left as it is, not
+# erased. No other slot was written or erased.
+#
+# NOT RUN: listening on a board; PRG32-QT and PRG32-iOS (companion repositories: they must add the
+# voice count, the reserves, the tracker channel limit, and ABI entries 159-161).
+# Rollback: revert the increment's commit; ABI 1.12 cartridges then fail the hash check on 1.11
+# firmware, as any newer-minor cartridge does.
+
+# Fast checks (ESP-IDF environment), after the documentation
+git diff --check                                                         0
+python3 -m compileall -q prg32 tests tools                               0
+python3 -m prg32 doctor                                                  0
+python3 -m prg32 test --unit-only                                        0   347 tests OK (1 skipped)
+python3 -m prg32 abi check                                               0
+python3 tests/golden/golden.py                                           0   86 vectors, 0 mismatches
+cartridges/devicedemo/tests/check_source.sh                              0
+cartridges/bachdemo/scripts/test.sh                                      0
+cartridges/poing/tests/run.sh                                            0
+cartridges/poingwall/tests/run.sh                                        0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules              0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                    0

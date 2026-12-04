@@ -1,0 +1,6 @@
+{
+  "instruments": [
+    {"sample_id": 62, "default_volume": 150, "default_pan": 0, "sustain": 255},
+    {"sample_id": 34458, "default_volume": 20, "default_pan": 0, "attack": 1, "decay": 1, "sustain": 255, "release": 10}
+  ]
+}

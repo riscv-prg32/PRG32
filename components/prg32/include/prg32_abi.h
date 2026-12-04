@@ -27,6 +27,9 @@
 /* Scheduled audio calls (Phase D increment 7, ABI 1.11): prg32_audio_clock_ms,
  * prg32_audio_note_at, prg32_audio_note_off_at, prg32_audio_play_sample_at. */
 #define PRG32_FEATURE_AUDIO_SCHEDULE (1u << 12)
+/* Voices and reserves (Phase D increment 8, ABI 1.12): prg32_audio_voice_count,
+ * prg32_audio_reserve_voices, prg32_audio_bus_voices. */
+#define PRG32_FEATURE_AUDIO_VOICES (1u << 13)
 
 typedef struct prg32_abi_table {
     uint32_t magic;

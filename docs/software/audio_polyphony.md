@@ -60,6 +60,14 @@ To use the advanced API, you must have instruments registered. The engine provid
 *   `uint8_t prg32_audio_free_voices(void);` and `uint32_t prg32_audio_loss_count(uint8_t kind);`
     *   **Description:** How many voices are free, and how many sounds were stolen, cut by the other bus, or dropped since your cartridge was loaded ([buses and lost voices](audio_engine.md#buses-and-lost-voices)).
 
+### Voices and Reserves
+*   `uint8_t prg32_audio_voice_count(void);`
+    *   **Description:** The voices of this firmware: 8 on the ESP32-C6 and QEMU, 32 on the ESP32-P4.
+*   `int prg32_audio_reserve_voices(uint8_t bus, uint8_t count);`
+    *   **Description:** Guarantees `count` voices to a bus: while it plays fewer, the other bus can neither take its free voices nor cut its voices, and a start the rule refuses is counted. Returns -1 when the two reserves would exceed the voices ([voices and reserves](audio_engine.md#voices-and-reserves)).
+*   `uint8_t prg32_audio_bus_voices(uint8_t bus);`
+    *   **Description:** How many voices play on a bus.
+
 ### Scheduled Calls
 *   `uint32_t prg32_audio_clock_ms(void);`
     *   **Description:** Engine time in milliseconds. Read it once, then add to it.
@@ -69,8 +77,8 @@ To use the advanced API, you must have instruments registered. The engine provid
 Every cartridge starts with a fresh mixer. Loading a cartridge's audio block,
 or clearing the audio assets, stops every voice and the tracker, sets every
 channel volume to 255 and centres every pan; it also puts every bus back at 255,
-every channel on the SFX bus, the loss counters at 0, and empties the queue of
-scheduled calls. Starting a voice stores its volume
+every channel on the SFX bus, the loss counters and voice reserves at 0, and
+empties the queue of scheduled calls. Starting a voice stores its volume
 as the channel volume, and tracker notes play at the channel volume, so without
 this reset the sounds of the setup menu or of the previous cartridge would
 change how the next cartridge's notes sound.
@@ -94,7 +102,7 @@ change how the next cartridge's notes sound.
 
 ## 3. Polyphony & Channel Management
 
-Polyphony (playing multiple sounds at once) is exclusively handled by the **Advanced Mixer API** by utilizing different **channels** (0 through `MAX_VOICES - 1`).
+Polyphony (playing multiple sounds at once) is exclusively handled by the **Advanced Mixer API** by utilizing different **channels** (0 through `prg32_audio_voice_count() - 1`: 0 to 7 on the ESP32-C6 and QEMU, 0 to 31 on the ESP32-P4). Tracks always play on channels 0 to 7.
 
 ### Manual Polyphony
 To play a chord manually, issue multiple non-blocking `prg32_audio_note_on` (or `prg32_audio_note`) calls targeting different channels:
@@ -122,7 +130,8 @@ Because the automated Tracker Engine and your manual C code share the same physi
 Partition your voices explicitly.
 1. When composing your `.json` tracker music, restrict it to using channels `0` through `5`.
 2. When triggering sound effects from your game code, ensure you only call `prg32_audio_note_on` or `prg32_audio_play_sample` targeting channels `6` and `7`.
-3. While testing, read `prg32_audio_loss_count()` (or `/api/runtime`): a
+3. Reserve the voices your effects must never lose: `prg32_audio_reserve_voices(PRG32_AUDIO_BUS_SFX, 2)` keeps two voices for `prg32_audio_play_sample` that the music can neither take nor cut ([voices and reserves](audio_engine.md#voices-and-reserves)). On the ESP32-P4, channels 8 to 31 are yours alone: no track plays on them.
+4. While testing, read `prg32_audio_loss_count()` (or `/api/runtime`): a
    count that grows shows where your music and effects cut each other. Check
    `prg32_audio_free_voices()` before an effect that may skip.
-4. Avoid the Legacy Buzzer APIs entirely in modern cartridges unless you are building a simple, single-threaded application that doesn't need to run game logic while sound is playing.
+5. Avoid the Legacy Buzzer APIs entirely in modern cartridges unless you are building a simple, single-threaded application that doesn't need to run game logic while sound is playing.

@@ -72,7 +72,8 @@ class ConstantsTest(unittest.TestCase):
             "PRG32_AUDIO_LOSS_DROPPED": 2,
             "PRG32_AUDIO_LOSS_LATE": 3,
             "PRG32_AUDIO_LOSS_QUEUE_FULL": 4,
-            "PRG32_AUDIO_LOSS_KINDS": 5,
+            "PRG32_AUDIO_LOSS_RESERVED": 5,
+            "PRG32_AUDIO_LOSS_KINDS": 6,
         }
         for name, value in expected.items():
             self.assertRegex(header, rf"#define {name}\s+{value}u\b")

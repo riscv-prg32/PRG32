@@ -109,6 +109,8 @@ typedef struct {
     uint8_t bus_volume[PRG32_AUDIO_BUS_COUNT];
     uint8_t channel_bus[CONFIG_PRG32_AUDIO_MAX_VOICES];
     uint32_t loss[PRG32_AUDIO_LOSS_KINDS];
+    /* Voices each bus is guaranteed (increment 8); both 0 by default. */
+    uint8_t reserve[PRG32_AUDIO_BUS_COUNT];
     /* Engine time in whole milliseconds rendered (wraps after 49.7 days), and
      * the scheduled cartridge calls (increment 7). */
     uint32_t clock_ms;
@@ -182,8 +184,23 @@ static inline void prg32_audio_schedule_clear_locked(void) {
     }
     g_prg32_audio.scheduled_count = 0;
 }
+/* The channels the tracker plays on (increment 8). AUD0 tracks were written
+ * for at most 8 voices: NOTE_ON takes arg0 modulo this number and the other
+ * channel commands ignore a channel at or past it, as they did when no build
+ * had more than 8 voices, so a firmware with more voices (the ESP32-P4's 32)
+ * plays every track exactly as before and leaves the voices past 8 to the
+ * cartridge. */
+#if CONFIG_PRG32_AUDIO_MAX_VOICES < 8
+#define PRG32_AUDIO_TRACKER_CHANNELS CONFIG_PRG32_AUDIO_MAX_VOICES
+#else
+#define PRG32_AUDIO_TRACKER_CHANNELS 8
+#endif
+/* Tracker NOTE_OFF (audio_tracker.c): as prg32_audio_note_off, except that a
+ * voice of the SFX bus kept by its reserve is not released. */
+void prg32_audio_note_off_bus(uint8_t channel, uint8_t bus);
 /* The bus and loss settings of power-on: every bus at 255, every channel on
- * the SFX bus, the loss counters at 0. Call with the lock held. */
+ * the SFX bus, the loss counters and the voice reserves at 0. Call with the
+ * lock held. */
 void prg32_audio_reset_buses_locked(void);
 void prg32_audio_voices_step(uint32_t elapsed_ms);
 /* Logical audio clock (Phase D, docs/software/audio_engine.md): engine time is

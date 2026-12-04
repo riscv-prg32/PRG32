@@ -443,3 +443,23 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `audio_schedule.c`; `tests/test_prg32_audio_schedule.py`; the engine clock in `audio_mixer.c` | DOC-01 | Review | Required after every change |
 | `docs/tools/audio.md`, `docs/software/audio_note_internals.md` | Unchanged: the AUDIO block format and note timing did not change | — | Review | Still accurate |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-04: Phase D increment 8 (32 voices on the ESP32-P4, voice reserves)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | New Voices and Reserves section (voice counts, tracker channels, calls, reserve rules, guarantee, checks); voice-rules rows; tracker channel rule; finding 1 updated, finding 9 added; intro and not-done list | AUD-01, DOC-01 | Golden `audio_reserve.txt`, `audio_voices32.txt`, [checks](phase-d-inc8-2026-12-04/checks.txt) | New engine behaviour |
+| `docs/software/abi.md` | ABI minor 12: indices 159 to 161, feature `audio_voices` (bit 13), hash, 1.11 compatible | COMP-02 | `python3 -m prg32 abi check`, `tests/test_prg32_abi_gen.py` | ABI grew |
+| `docs/software/audio_polyphony.md` | Voice and reserve calls; channel range per target; reserving effects in the best practice; the reset | DOC-01 | Review | User guide for the new calls |
+| `docs/software/audio_note_internals.md` | Voice count per target | DOC-01 | `tests/test_prg32_audio_voices.py` | Stated 8 to 16 |
+| `docs/software/audio_track_internals.md` | `NOTE_ON` channel modulo 8; `NOTE_OFF` through the reserve check; channel commands below 8 | AUD-01 | Golden `audio_voices32.txt`, `audio_reserve.txt` | Call path changed |
+| `docs/software/framework_manual.md` | The three new calls; 32 voices on the P4 | DOC-01 | `tests/test_prg32_audio_voices.py` | API reach |
+| `docs/software/api.md` | `/api/runtime` example and the `voices` and `reserve_refused` fields | DOC-01 | `tests/test_prg32_audio_voices.py`; read on both boards | Diagnostics grew |
+| `docs/software/golden_vectors.md` | The 32-voice build of the audio harness; the new vectors and exit conditions | QA-01 | `python3 tests/golden/golden.py` (86 vectors) | Harness grew |
+| `docs/hardware/memory.md` | 32 voices on the ESP32-P4 | DOC-01 | P4 build (`g_prg32_audio` 6456 bytes) | RAM statement |
+| `docs/usage/esp32p4.md` | The P4 build mixes 32 voices (bring-up; nothing called supported) | DOC-01 | P4 board probe | Board behaviour |
+| `docs/roadmap/README.md` | Phase D row and increment 8 progress, not done | DOC-01 | Review | Status |
+| `docs/repository_structure.md` | Reserves in `audio_mixer.c`; tracker channels; `tests/test_prg32_audio_voices.py`; the 32-voice golden build | DOC-01 | Review | Required after every change |
+| `docs/tools/audio.md` | Unchanged: the AUDIO block format did not change | — | Review | Still accurate |
+| `docs/software/python_language.md` | Unchanged: its `note(voice=0..7)` helper is not part of this change | — | Review | Out of scope |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

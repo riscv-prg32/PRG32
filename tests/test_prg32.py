@@ -153,7 +153,7 @@ class PortableHeaderTests(unittest.TestCase):
     def test_runtime_rejects_old_hashes_with_reassigned_audio_slots(self) -> None:
         self.assertEqual(COMPATIBLE_ABI_HASHES,
                          [0x006427C2, 0x6BE6E8D0, 0x260F6136, 0xB3845925, 0x71B93E23,
-                          0x37657DE4, 0x0C8E97EA])
+                          0x37657DE4, 0x0C8E97EA, 0xA54883E7])
         payload = b"\0\0\0\0"
         for old_hash in (0xEC21EFE2, 0x5626CB8A):
             header = env_variables.CART_HEADER_V2.pack(

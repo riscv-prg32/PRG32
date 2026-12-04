@@ -213,12 +213,29 @@ void prg32_audio_set_channel_pan(uint8_t channel, int8_t pan);
  * call refused because the queue was full. */
 #define PRG32_AUDIO_LOSS_LATE       3u
 #define PRG32_AUDIO_LOSS_QUEUE_FULL 4u
-#define PRG32_AUDIO_LOSS_KINDS      5u
+/* Increment 8 (voice reserves): a start refused because it would take a
+ * voice the other bus has reserved. */
+#define PRG32_AUDIO_LOSS_RESERVED   5u
+#define PRG32_AUDIO_LOSS_KINDS      6u
 
 void prg32_audio_set_bus_volume(uint8_t bus, uint8_t volume);
 void prg32_audio_set_channel_bus(uint8_t channel, uint8_t bus);
 uint32_t prg32_audio_loss_count(uint8_t kind);
 uint8_t prg32_audio_free_voices(void);
+
+/* Voices and reserves (Phase D increment 8, feature PRG32_FEATURE_AUDIO_VOICES;
+ * docs/software/audio_engine.md#voices-and-reserves). prg32_audio_voice_count
+ * is the number of voices of this firmware (8 on the ESP32-C6 and QEMU, 32 on
+ * the ESP32-P4); channels are 0 to that number minus one. A bus with a reserve
+ * of n always gets a voice while fewer than n of its voices play: the other bus
+ * neither takes the free voices it is owed nor cuts its voices while it has n or
+ * fewer. With both reserves 0, the default, every start behaves as before.
+ * prg32_audio_reserve_voices returns 0, or -1 for a bus number of 2 or more or
+ * when the two reserves would add up to more than the voices (nothing changes).
+ * prg32_audio_bus_voices is the number of voices playing on a bus. */
+uint8_t prg32_audio_voice_count(void);
+int prg32_audio_reserve_voices(uint8_t bus, uint8_t count);
+uint8_t prg32_audio_bus_voices(uint8_t bus);
 
 /* Scheduled commands (Phase D increment 7, feature PRG32_FEATURE_AUDIO_SCHEDULE;
  * docs/software/audio_engine.md#scheduled-commands). prg32_audio_clock_ms is

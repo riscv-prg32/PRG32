@@ -98,7 +98,8 @@ state.
 - **Display clock**: 27 MHz SPI, as on the ESP32-C6, from the system PLL (the crystal source stops at 20 MHz).
 - **Audio**: ES8311 codec at 16 kHz by default, clocked from the audio PLL, fed by the engine's 22050 Hz
   output resampled to 16 kHz ([output stage](../software/audio_engine.md#output-stage)); the MAX98357A on the header is
-  a menuconfig option ([profile](../hardware/profiles/p4devkit1.md)).
+  a menuconfig option ([profile](../hardware/profiles/p4devkit1.md)). The P4 build mixes 32 voices, the C6 and
+  QEMU 8 ([voices and reserves](../software/audio_engine.md#voices-and-reserves)).
 - **Wi-Fi through a companion chip**: the radio is the DEV-KIT's ESP32-C6,
   reached over SDIO ([below](#wi-fi-through-the-esp32-c6)).
 

@@ -110,7 +110,7 @@ int prg32_audio_register_track(uint16_t track_id,
 }
 
 /* Power-on bus settings (Phase D increment 6): every bus at unity, every
- * channel on the SFX bus, no lost voices. Here, beside the per-cartridge reset
+ * channel on the SFX bus, no lost voices, no voice reserves (increment 8). Here, beside the per-cartridge reset
  * that calls it, so that this file still builds on its own
  * (tests/test_prg32_audio_block.py); prg32_audio_engine_reset calls it too. */
 void prg32_audio_reset_buses_locked(void) {
@@ -122,6 +122,9 @@ void prg32_audio_reset_buses_locked(void) {
     }
     for (uint8_t k = 0; k < PRG32_AUDIO_LOSS_KINDS; ++k) {
         g_prg32_audio.loss[k] = 0;
+    }
+    for (uint8_t b = 0; b < PRG32_AUDIO_BUS_COUNT; ++b) {
+        g_prg32_audio.reserve[b] = 0;
     }
 }
 

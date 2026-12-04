@@ -689,7 +689,7 @@ use the sample playback ABI for portable PCM audio.
 The I2S audio runtime lives in the `prg32_audio` component and targets
 MAX98357A DAC/amplifier boards:
 
-- mono mode: one MAX98357A, default, 22050 Hz, 8 voices
+- mono mode: one MAX98357A, default, 22050 Hz, 8 voices (32 on the ESP32-P4)
 - stereo mode: two MAX98357A boards, optional PRG32 Audio Plus, panned voices
 - PCM and SID-like triangle, saw, pulse, and deterministic noise voices
 - per-synth-voice ADSR and resonant low-pass filtering
@@ -721,6 +721,11 @@ Useful calls:
   queued to act at the first frame of engine millisecond `at_ms`, whatever the
   buffer size ([scheduled commands](audio_engine.md#scheduled-commands),
   ABI 1.11).
+- `prg32_audio_voice_count()`, `prg32_audio_reserve_voices(bus, count)`,
+  `prg32_audio_bus_voices(bus)`: the voices of this firmware (8, or 32 on the
+  ESP32-P4), a number of voices guaranteed to a bus, and the voices playing
+  on a bus ([voices and reserves](audio_engine.md#voices-and-reserves),
+  ABI 1.12).
 
 Pitch `1024` means natural sample speed. Volumes use `0..255`. Pan uses
 `-64..+63`; mono mode accepts pan calls but outputs mono.

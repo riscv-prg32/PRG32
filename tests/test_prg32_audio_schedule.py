@@ -41,7 +41,7 @@ class AbiTest(unittest.TestCase):
             self.assertEqual(features[name], "audio_schedule")
 
     def test_abi_1_11_keeps_1_10_cartridges_loadable(self) -> None:
-        self.assertEqual(ABI_MINOR, 11)
+        self.assertGreaterEqual(ABI_MINOR, 11)
         self.assertIn(0x0C8E97EA, COMPATIBLE_ABI_HASHES)
 
     def test_feature_bit_matches_the_firmware(self) -> None:

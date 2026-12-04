@@ -1,0 +1,12 @@
+# ESP32-P4 (bring-up, not a supported target), device protocol
+firmware ABI hash 0x544d8242; voices 32
+upload+run over the protocol: running=True
+runtime: cart voices-probe loaded True; voices 32; reserve_refused 1 voices_stolen 3 notes_dropped 0
+every voice playing, 20.03 s: 22049 engine frames per host second; output buffers +2504; underruns +0 (total 0)
+save: magic 38584f56 voices 32 reserve(2,1) -1 reserve(sfx,voices+1) -1 music_full 32 reserve(sfx,2) 0 play_sample x3 [0, 1, 0] music 30 sfx 2 stolen 3 reserved 1 stress_voices 32
+save deleted: True
+# ESP32-C6 pcb1, HTTP
+firmware ABI hash 0x544d8242; voices 8
+upload+run over HTTP: upload exit 0, run exit 0
+runtime: cart voices-probe loaded True; voices 8; reserve_refused 1 voices_stolen 3 notes_dropped 0
+every voice playing, 20.04 s: 22045 engine frames per host second; output buffers +3452; underruns +0 (total 24)

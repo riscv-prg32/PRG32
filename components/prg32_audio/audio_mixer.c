@@ -81,6 +81,82 @@ uint8_t prg32_audio_free_voices(void) {
   return free_voices;
 }
 
+/* ---- Voices and reserves (Phase D increment 8) --------------------------- */
+
+uint8_t prg32_audio_voice_count(void) {
+  prg32_audio_lock();
+  uint8_t count = g_prg32_audio.max_voices;
+  prg32_audio_unlock();
+  return count;
+}
+
+/* Voices playing on `bus` (voices in their release count). Lock held. */
+static uint8_t bus_voices_locked(uint8_t bus) {
+  uint8_t count = 0;
+  for (uint8_t i = 0; i < g_prg32_audio.max_voices; ++i) {
+    if (g_prg32_audio.voices[i].active && g_prg32_audio.voices[i].bus == bus) {
+      count++;
+    }
+  }
+  return count;
+}
+
+uint8_t prg32_audio_bus_voices(uint8_t bus) {
+  if (bus >= PRG32_AUDIO_BUS_COUNT) {
+    return 0;
+  }
+  prg32_audio_lock();
+  uint8_t count = bus_voices_locked(bus);
+  prg32_audio_unlock();
+  return count;
+}
+
+/* The reserves never add up to more than the voices, so the free voices can
+ * always cover what both buses are owed. A new reserve cuts nothing: a bus
+ * below it takes the voices it is owed as they come free or, when none is
+ * free, from the other bus's voices above that bus's reserve. */
+int prg32_audio_reserve_voices(uint8_t bus, uint8_t count) {
+  if (bus >= PRG32_AUDIO_BUS_COUNT) {
+    return -1;
+  }
+  int result = -1;
+  prg32_audio_lock();
+  uint8_t other = g_prg32_audio.reserve[1u - bus];
+  if ((uint32_t)count + other <= g_prg32_audio.max_voices) {
+    g_prg32_audio.reserve[bus] = count;
+    result = 0;
+  }
+  prg32_audio_unlock();
+  return result;
+}
+
+/* Free voices a bus is still owed: its reserve minus its playing voices, or
+ * 0. Lock held. */
+static uint8_t owed_locked(uint8_t bus) {
+  uint8_t playing = bus_voices_locked(bus);
+  uint8_t reserve = g_prg32_audio.reserve[bus];
+  return reserve > playing ? (uint8_t)(reserve - playing) : 0u;
+}
+
+/* True when a start on `bus` may cut voice `index`: it plays on the same bus,
+ * or on the other bus while that bus has more voices than its reserve. With
+ * both reserves 0 every playing voice may be cut, as before increment 8. */
+static bool may_cut_locked(uint8_t index, uint8_t bus) {
+  const prg32_audio_voice_t *voice = &g_prg32_audio.voices[index];
+  return voice->bus == bus ||
+         bus_voices_locked(voice->bus) > g_prg32_audio.reserve[voice->bus];
+}
+
+static uint8_t free_voices_locked(void) {
+  uint8_t count = 0;
+  for (uint8_t i = 0; i < g_prg32_audio.max_voices; ++i) {
+    if (!g_prg32_audio.voices[i].active) {
+      count++;
+    }
+  }
+  return count;
+}
+
 /* A bus volume 0..255 as a gain 0..256: v + (v >> 7). 255 gives 256, and
  * (pcm x 256) >> 8 is pcm exactly, so at the default volume the bus changes no
  * sample (the legacy golden vectors are unchanged); 0 is silence. */
@@ -166,27 +242,61 @@ static uint32_t pitch_to_step(uint16_t pitch) {
   return ((uint32_t)pitch << PRG32_AUDIO_FP_SHIFT) / PRG32_AUDIO_PITCH_BASE;
 }
 
-/* First inactive voice; when every voice is busy, voice 0 (finding 1 of the
- * engine reference, kept for existing cartridges), and `*stolen` is set so
- * that the loss is counted. */
-static int alloc_voice(bool *stolen) {
-  for (uint8_t i = 0; i < g_prg32_audio.max_voices; ++i) {
-    if (!g_prg32_audio.voices[i].active) {
-      return i;
-    }
-  }
+/* Result of start_voice when the start would break the other bus's reserve. */
+#define START_REFUSED_RESERVED (-2)
+
+/* A voice for a start on `bus` with no channel given: the first inactive
+ * voice, unless the free voices are all owed to the other bus; otherwise the
+ * lowest-numbered voice it may cut, and `*stolen` is set so that the loss is
+ * counted. A bus below its own reserve cuts only the other bus's voices, so
+ * it gains a voice instead of replacing one of its own; one such voice always
+ * exists, because the reserves add up to no more than the voices. With both
+ * reserves 0 this is the legacy rule: the first inactive voice, or voice 0
+ * when every voice is busy (finding 1 of the engine reference). Returns -1
+ * with no voice at all, START_REFUSED_RESERVED when every voice is kept by
+ * the other bus's reserve. */
+static int alloc_voice(uint8_t bus, bool *stolen) {
   if (g_prg32_audio.max_voices == 0) {
     return -1;
   }
-  *stolen = true;
-  return 0;
+  if (free_voices_locked() > owed_locked(1u - bus)) {
+    for (uint8_t i = 0; i < g_prg32_audio.max_voices; ++i) {
+      if (!g_prg32_audio.voices[i].active) {
+        return i;
+      }
+    }
+  }
+  bool below_reserve = bus_voices_locked(bus) < g_prg32_audio.reserve[bus];
+  for (uint8_t i = 0; i < g_prg32_audio.max_voices; ++i) {
+    const prg32_audio_voice_t *voice = &g_prg32_audio.voices[i];
+    if (voice->active && may_cut_locked(i, bus) &&
+        !(below_reserve && voice->bus == bus)) {
+      *stolen = true;
+      return i;
+    }
+  }
+  return START_REFUSED_RESERVED;
+}
+
+/* Whether a start on `bus` may use channel `chosen` (below the voice count):
+ * an inactive voice while the free voices are more than the other bus is
+ * owed, the bus's own voice, or the other bus's voice while that bus has more
+ * voices than its reserve. Always true with both reserves 0. */
+static bool channel_allowed(uint8_t chosen, uint8_t bus) {
+  const prg32_audio_voice_t *voice = &g_prg32_audio.voices[chosen];
+  if (!voice->active) {
+    return free_voices_locked() > owed_locked(1u - bus);
+  }
+  return may_cut_locked(chosen, bus);
 }
 
 /* Start a voice on `channel`, or on a free one when `channel` is -1. Call
  * with the lock held. Every start that does not happen counts as dropped, and
  * a start that cuts a sounding voice as stolen (no free voice) or overridden
  * (that voice belongs to the other bus); restarting a voice of the same bus
- * on its channel is how a melody plays, not a loss. */
+ * on its channel is how a melody plays, not a loss. A start that would take a
+ * voice the other bus has reserved does not happen and counts as reserved
+ * (increment 8); it returns START_REFUSED_RESERVED. */
 static int start_voice(int channel, uint16_t sample_id, uint8_t volume,
                        uint16_t pitch, int8_t pan,
                        const prg32_instrument_desc_t *instrument,
@@ -208,10 +318,18 @@ static int start_voice(int channel, uint16_t sample_id, uint8_t volume,
   }
 
   bool stolen = false;
-  int chosen = channel >= 0 ? channel : alloc_voice(&stolen);
+  int chosen = channel >= 0 ? channel : alloc_voice(bus, &stolen);
+  if (chosen == START_REFUSED_RESERVED) {
+    g_prg32_audio.loss[PRG32_AUDIO_LOSS_RESERVED]++;
+    return START_REFUSED_RESERVED;
+  }
   if (chosen < 0 || chosen >= g_prg32_audio.max_voices) {
     g_prg32_audio.loss[PRG32_AUDIO_LOSS_DROPPED]++;
     return -1;
+  }
+  if (channel >= 0 && !channel_allowed((uint8_t)chosen, bus)) {
+    g_prg32_audio.loss[PRG32_AUDIO_LOSS_RESERVED]++;
+    return START_REFUSED_RESERVED;
   }
 
   prg32_audio_voice_t *voice = &g_prg32_audio.voices[chosen];
@@ -286,7 +404,7 @@ int prg32_audio_play_sample_bus(uint16_t sample_id, uint8_t volume,
   prg32_audio_lock();
   int channel = start_voice(-1, sample_id, volume, pitch, pan, NULL, 60, bus);
   prg32_audio_unlock();
-  return channel;
+  return channel < 0 ? -1 : channel;
 }
 
 void prg32_audio_stop_channel(int channel) {
@@ -324,12 +442,13 @@ static uint8_t cartridge_bus(uint8_t channel) {
                                                  : PRG32_AUDIO_BUS_SFX;
 }
 
-static void note_on_pan_bus(uint8_t channel, uint8_t instrument, uint8_t note,
-                            uint8_t volume, int8_t pan, uint8_t bus);
+static int note_on_pan_bus(uint8_t channel, uint8_t instrument, uint8_t note,
+                           uint8_t volume, int8_t pan, uint8_t bus);
 
 void prg32_audio_note_on_pan(uint8_t channel, uint8_t instrument, uint8_t note,
                              uint8_t volume, int8_t pan) {
-  note_on_pan_bus(channel, instrument, note, volume, pan, cartridge_bus(channel));
+  (void)note_on_pan_bus(channel, instrument, note, volume, pan,
+                        cartridge_bus(channel));
 }
 
 void prg32_audio_note_on_bus(uint8_t channel, uint8_t instrument, uint8_t note,
@@ -338,11 +457,13 @@ void prg32_audio_note_on_bus(uint8_t channel, uint8_t instrument, uint8_t note,
   if (channel < CONFIG_PRG32_AUDIO_MAX_VOICES) {
     pan = g_prg32_audio.channel_pan[channel];
   }
-  note_on_pan_bus(channel, instrument, note, volume, pan, bus);
+  (void)note_on_pan_bus(channel, instrument, note, volume, pan, bus);
 }
 
-static void note_on_pan_bus(uint8_t channel, uint8_t instrument, uint8_t note,
-                            uint8_t volume, int8_t pan, uint8_t bus) {
+/* Returns the channel, -1 when the note did not start, or
+ * START_REFUSED_RESERVED. */
+static int note_on_pan_bus(uint8_t channel, uint8_t instrument, uint8_t note,
+                           uint8_t volume, int8_t pan, uint8_t bus) {
   if (instrument >= PRG32_AUDIO_MAX_INSTRUMENTS ||
       !g_prg32_audio.instruments[instrument].present) {
     prg32_audio_lock();
@@ -350,7 +471,7 @@ static void note_on_pan_bus(uint8_t channel, uint8_t instrument, uint8_t note,
       g_prg32_audio.loss[PRG32_AUDIO_LOSS_DROPPED]++;
     }
     prg32_audio_unlock();
-    return;
+    return -1;
   }
   prg32_audio_instrument_slot_t *inst = &g_prg32_audio.instruments[instrument];
   uint8_t final_volume = volume ? volume : inst->desc.default_volume;
@@ -365,8 +486,36 @@ static void note_on_pan_bus(uint8_t channel, uint8_t instrument, uint8_t note,
     base_note = g_prg32_audio.samples[sample_id].desc.base_note;
   }
   prg32_audio_lock();
-  start_voice(channel, sample_id, final_volume, note_pitch(note, base_note),
-              final_pan, &inst->desc, note, bus);
+  int started = start_voice(channel, sample_id, final_volume,
+                            note_pitch(note, base_note), final_pan, &inst->desc,
+                            note, bus);
+  prg32_audio_unlock();
+  return started;
+}
+
+/* Release (synth) or stop (PCM) the voice on `channel`. Lock held. */
+static void note_off_locked(uint8_t channel) {
+  prg32_audio_voice_t *voice = &g_prg32_audio.voices[channel];
+  if (voice->synth) {
+    prg32_audio_synth_release(voice, g_prg32_audio.config.sample_rate);
+  } else {
+    voice->active = false;
+  }
+}
+
+/* A tracker NOTE_OFF on a channel where the cartridge's SFX voice now plays
+ * releases it only while that may be cut (may_cut_locked): a reserved SFX voice
+ * is not stopped by the music. With both reserves 0 it is the legacy note-off. */
+void prg32_audio_note_off_bus(uint8_t channel, uint8_t bus) {
+  if (channel >= CONFIG_PRG32_AUDIO_MAX_VOICES) return;
+  prg32_audio_lock();
+  if (channel >= g_prg32_audio.max_voices ||
+      !g_prg32_audio.voices[channel].active ||
+      may_cut_locked(channel, bus)) {
+    note_off_locked(channel);
+  } else {
+    g_prg32_audio.loss[PRG32_AUDIO_LOSS_RESERVED]++;
+  }
   prg32_audio_unlock();
 }
 
@@ -384,7 +533,15 @@ void prg32_audio_note_off(uint8_t channel) {
 
 void prg32_audio_note(uint8_t channel, uint8_t instrument, uint8_t note,
                       uint8_t volume, uint32_t duration_ms) {
-  prg32_audio_note_on(channel, instrument, note, volume);
+  int8_t pan = channel < CONFIG_PRG32_AUDIO_MAX_VOICES
+                   ? g_prg32_audio.channel_pan[channel]
+                   : PRG32_AUDIO_PAN_CENTER;
+  /* A note refused for the other bus's reserve leaves that bus's voice on
+   * the channel alone: no timer is put on it. */
+  if (note_on_pan_bus(channel, instrument, note, volume, pan,
+                      cartridge_bus(channel)) == START_REFUSED_RESERVED) {
+    return;
+  }
   prg32_audio_lock();
   if (channel < g_prg32_audio.max_voices) {
     g_prg32_audio.voices[channel].duration_left_ms = (int32_t)duration_ms;

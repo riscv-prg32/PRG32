@@ -121,9 +121,9 @@ Inside this `while` loop, the tracker handles timing and event execution:
 The `execute_event` function acts as a large `switch` statement for the different tracker commands:
 
 - **`PRG32_AUDIO_CMD_NOTE_ON`**:
-  It calls `prg32_audio_note_on_bus(...)`, which is `prg32_audio_note_on` with the voice placed on the music bus ([buses](audio_engine.md#buses-and-lost-voices)). It uses the event's `arg0` as the channel number. It passes the **channel number as both the channel AND the instrument ID**. It uses `arg1` as the MIDI note. `PRG32_AUDIO_CMD_PLAY_SAMPLE` likewise plays its sample on the music bus.
+  It calls `prg32_audio_note_on_bus(...)`, which is `prg32_audio_note_on` with the voice placed on the music bus ([buses](audio_engine.md#buses-and-lost-voices)). It uses the event's `arg0` modulo 8 as the channel number (`PRG32_AUDIO_TRACKER_CHANNELS`: tracks keep to channels 0 to 7 on every target, so the ESP32-P4's voices 8 to 31 stay the cartridge's; [voices and reserves](audio_engine.md#voices-and-reserves)). It passes the **channel number as both the channel AND the instrument ID**. It uses `arg1` as the MIDI note. `PRG32_AUDIO_CMD_PLAY_SAMPLE` likewise plays its sample on the music bus.
 - **`PRG32_AUDIO_CMD_NOTE_OFF`**:
-  It calls `prg32_audio_note_off(event->arg0)`.
+  It calls `prg32_audio_note_off_bus(event->arg0, PRG32_AUDIO_BUS_MUSIC)` for a channel below 8: a note-off, except on a cartridge voice that the SFX bus's reserve keeps. `SET_VOLUME` and `SET_PAN` below likewise ignore a channel of 8 or more.
 - **`PRG32_AUDIO_CMD_SET_VOLUME`**:
   It updates the internal `g_prg32_audio.channel_volume` array for the given channel.
 - **`PRG32_AUDIO_CMD_SET_PAN`**:

@@ -4,7 +4,7 @@ This document explains the core mechanics of sound generation in the PRG32 syste
 
 ## 1. Channels (Voices)
 
-A **channel** (or **voice**) represents a physical slot that can synthesize or play a single sound at a given time. The PRG32 engine supports up to `CONFIG_PRG32_AUDIO_MAX_VOICES` simultaneous voices (typically 8 to 16).
+A **channel** (or **voice**) represents a physical slot that can synthesize or play a single sound at a given time. The PRG32 engine supports `CONFIG_PRG32_AUDIO_MAX_VOICES` simultaneous voices: 8 on the ESP32-C6 and QEMU, 32 on the ESP32-P4 ([voices and reserves](audio_engine.md#voices-and-reserves)).
 
 Each channel tracks its own independent state in memory:
 - Whether it is currently `active`.

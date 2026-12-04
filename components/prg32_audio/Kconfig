@@ -112,9 +112,12 @@ config PRG32_AUDIO_MAX_VOICES
     int "Maximum mixer voices"
     depends on PRG32_AUDIO_ENABLED
     default 8
-    range 1 8
+    range 1 32
     help
-        Number of simultaneous sample/synth voices. Mono defaults to 8.
+        Number of simultaneous sample/synth voices: 8 on the ESP32-C6 and
+        QEMU, 32 on the ESP32-P4 (profiles/sdkconfig.defaults.esp32p4). AUD0
+        tracks play on the first 8 channels whatever the count; the voices
+        past 8 are for the cartridge (docs/software/audio_engine.md#voices-and-reserves).
 
 
 

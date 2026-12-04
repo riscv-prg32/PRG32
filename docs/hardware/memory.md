@@ -14,7 +14,8 @@ The Store browser uses an 8,192-byte sliding JSON input window instead of
 retaining a complete catalog body. Its result entries and HTTP client still
 consume heap; use the boot and runtime checkpoints below to measure their
 actual impact on a board. The default audio configuration has eight voices at
-22,050 Hz.
+22,050 Hz; the ESP32-P4 build has 32
+([voices and reserves](../software/audio_engine.md#voices-and-reserves)).
 
 ## Maximizing Free Heap
 

@@ -237,14 +237,20 @@ def run_harnesses(work: Path) -> dict[str, Path]:
     outputs = work / "out"
     outputs.mkdir()
 
-    audio = build(cc, work / "harness_audio", [
+    audio_sources = [
         HERE / "harness_audio.c",
         AUDIO / "audio_mixer.c",
         AUDIO / "audio_schedule.c",
         AUDIO / "audio_synth.c",
         AUDIO / "audio_assets.c",
         AUDIO / "audio_tracker.c",
-    ], [stubs, AUDIO, AUDIO / "include"])
+    ]
+    audio = build(cc, work / "harness_audio", audio_sources, [stubs, AUDIO, AUDIO / "include"])
+    # The same engine with room for 32 voices, as on the ESP32-P4 (Phase D
+    # increment 8). It runs every scenario with 8 voices, so each output must
+    # equal the 8-voice build's byte for byte, and adds audio_voices32*.
+    audio32 = build(cc, work / "harness_audio_32", audio_sources,
+                    [stubs, AUDIO, AUDIO / "include"], ("CONFIG_PRG32_AUDIO_MAX_VOICES=32",))
     gfx = build(cc, work / "harness_gfx", [
         HERE / "harness_gfx.c",
         PRG32 / "prg32_sprite.c",
@@ -329,6 +335,21 @@ def run_harnesses(work: Path) -> dict[str, Path]:
         if result.returncode != 0:
             raise HarnessError(f"{Path(command[0]).name} exited {result.returncode}:\n"
                                f"{result.stdout}{result.stderr}")
+
+    outputs32 = work / "out32"
+    outputs32.mkdir()
+    result = subprocess.run([str(audio32), str(outputs32), *block_args],
+                            capture_output=True, text=True)
+    if result.returncode != 0:
+        raise HarnessError(f"harness_audio_32 exited {result.returncode}:\n"
+                           f"{result.stdout}{result.stderr}")
+    for path in sorted(outputs32.iterdir()):
+        same = outputs / path.name
+        if same.exists():
+            if same.read_bytes() != path.read_bytes():
+                raise HarnessError(f"{path.name} differs between the 8- and 32-voice builds")
+        else:
+            shutil.copyfile(path, same)
 
     files = {path.name: path for path in sorted(outputs.iterdir())}
     for name, path in blocks:

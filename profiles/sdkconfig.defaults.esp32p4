@@ -27,5 +27,8 @@ CONFIG_ESP_HOSTED_SDIO_HOST_INTERFACE=y
 # loads (evidence/p4-wifi-hosted-2026-12-03/).
 CONFIG_ESP_HOSTED_SDIO_TX_Q_SIZE=5
 CONFIG_ESP_HOSTED_SDIO_RX_Q_SIZE=5
+# 32 voices (Phase D increment 8, docs/software/audio_engine.md#voices-and-reserves):
+# AUD0 tracks keep their first 8 channels; the rest are the cartridge's.
+CONFIG_PRG32_AUDIO_MAX_VOICES=32
 # The ES8311 path: 16 kHz, 16-bit Philips I2S, MCLK = 256 x fs.
 CONFIG_PRG32_AUDIO_SAMPLE_RATE=16000
