@@ -42,6 +42,9 @@ typedef struct {
      * keep the other bus's reserve. */
     uint32_t voices;
     uint32_t reserve_refused;
+    /* MOD playback (increment 9): (order << 8) | row of the playing module,
+     * -1 when none plays. */
+    int32_t mod_position;
 } prg32_audio_stats_t;
 
 void prg32_audio_get_stats(prg32_audio_stats_t *stats);

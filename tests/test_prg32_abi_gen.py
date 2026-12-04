@@ -158,11 +158,27 @@ class AbiGeneratorTests(unittest.TestCase):
             names[159:162],
             ["prg32_audio_voice_count", "prg32_audio_reserve_voices", "prg32_audio_bus_voices"],
         )
-        self.assertEqual((abi["major"], abi["minor"]), (1, 12))
+        self.assertEqual(abi["major"], 1)
+        self.assertGreaterEqual(abi["minor"], 12)
         self.assertTrue(all(fn["feature"] == "audio_voices" for fn in abi["functions"][159:162]))
         prefix = dict(abi, minor=11, functions=abi["functions"][:159])
         self.assertEqual(abi_hash(prefix), 0xA54883E7)
         self.assertIn("0xa54883e7", abi["compatible_hashes"])
+
+    def test_audio_mod_functions_are_appended_as_abi_1_13(self) -> None:
+        """Phase D increment 9. The first 162 entries with minor 12 are ABI
+        1.12 exactly, so its cartridges (0x544d8242) stay loadable."""
+        abi = load_abi(ABI_JSON)
+        names = [fn["name"] for fn in abi["functions"]]
+        self.assertEqual(
+            names[162:165],
+            ["prg32_audio_mod_play", "prg32_audio_mod_stop", "prg32_audio_mod_position"],
+        )
+        self.assertEqual((abi["major"], abi["minor"]), (1, 13))
+        self.assertTrue(all(fn["feature"] == "audio_mod" for fn in abi["functions"][162:165]))
+        prefix = dict(abi, minor=12, functions=abi["functions"][:162])
+        self.assertEqual(abi_hash(prefix), 0x544D8242)
+        self.assertIn("0x544d8242", abi["compatible_hashes"])
 
 
 if __name__ == "__main__":

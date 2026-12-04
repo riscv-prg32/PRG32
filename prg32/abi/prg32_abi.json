@@ -1,8 +1,8 @@
 {
   "name": "prg32-cart-abi",
   "major": 1,
-  "minor": 12,
-  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7"],
+  "minor": 13,
+  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7", "0x544d8242"],
   "functions": [
     {
       "name": "prg32_ticks_ms",
@@ -1137,6 +1137,27 @@
       "args": ["uint8_t"],
       "feature": "audio_voices",
       "notes": "Return the number of voices playing on a bus (0 for a bad bus)."
+    },
+    {
+      "name": "prg32_audio_mod_play",
+      "return": "int",
+      "args": ["const uint8_t *", "uint32_t", "uint8_t"],
+      "feature": "audio_mod",
+      "notes": "Play a 4-channel ProTracker module of size bytes from cartridge memory on voices 0-3 and the music bus (flags bit 0: loop); return 0, or a negative PRG32_AUDIO_MOD_ERR_* value and nothing plays."
+    },
+    {
+      "name": "prg32_audio_mod_stop",
+      "return": "void",
+      "args": [],
+      "feature": "audio_mod",
+      "notes": "Stop the playing module and its voices."
+    },
+    {
+      "name": "prg32_audio_mod_position",
+      "return": "uint32_t",
+      "args": [],
+      "feature": "audio_mod",
+      "notes": "Return (order << 8) | row of the playing module, or 0xffffffff when none plays."
     }
   ]
 }

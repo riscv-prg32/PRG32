@@ -1,0 +1,11 @@
+firmware ABI hash 0x22f1daae; voices 32; mod_position -1
+upload+run over the protocol: running=True slot=cart4
+host times: order 1 -> order 2 3573 ms (engine 3535), order 2 -> replay 3401 ms (engine 3429 + one cartridge frame); polled every 50 ms
+runtime: cart mod-probe loaded True; voices_stolen 0 voices_overridden 0 notes_dropped 0 reserve_refused 0
+song looping, 20.54 s: 22585 engine frames per host second; output buffers +2630; underruns +0 (total 0)
+save: magic 39444f4d voices 32 cut_1000 -2 cut_2000 -3 position_idle ffffffff play_reserved 0 music_reserved 4 refused_reserved 0 play 0 music 4 position_start 0 played_ms 10611 stolen 0 overridden 0 dropped 0 replay 0
+played_ms - 10599 = 12 ms (one cartridge frame at most)
+save deleted: True
+trial 1: requests 50 and 45 ms; engine frames per host second between 21996 and 22101 (midpoints 22048); buffers +2507; underruns +0; mod_position 297
+trial 2: requests 20 and 26 ms; engine frames per host second between 22022 and 22073 (midpoints 22048); buffers +2503; underruns +0; mod_position 284
+trial 3: requests 27 and 53 ms; engine frames per host second between 22016 and 22104 (midpoints 22060); buffers +2507; underruns +0; mod_position 287

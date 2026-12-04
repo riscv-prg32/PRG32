@@ -134,7 +134,7 @@ void prg32_audio_reset_buses_locked(void) {
  * channel volume, and tracker notes use the channel volume. Bus volumes,
  * channel buses, and loss counters start again too, so the counters a
  * cartridge reads are its own. Calls a cartridge scheduled are forgotten
- * (increment 7). */
+ * (increment 7), and a playing MOD stops (increment 9). */
 static void reset_playback_locked(void) {
     for (uint8_t i = 0; i < CONFIG_PRG32_AUDIO_MAX_VOICES; ++i) {
         g_prg32_audio.voices[i].active = false;
@@ -142,6 +142,7 @@ static void reset_playback_locked(void) {
         g_prg32_audio.channel_pan[i] = PRG32_AUDIO_PAN_CENTER;
     }
     g_prg32_audio.tracker.active = false;
+    prg32_audio_mod_stop_locked();
     prg32_audio_reset_buses_locked();
     prg32_audio_schedule_clear_locked();
 }

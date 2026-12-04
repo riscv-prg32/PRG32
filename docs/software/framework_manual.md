@@ -726,6 +726,10 @@ Useful calls:
   ESP32-P4), a number of voices guaranteed to a bus, and the voices playing
   on a bus ([voices and reserves](audio_engine.md#voices-and-reserves),
   ABI 1.12).
+- `prg32_audio_mod_play(mod, size, flags)`, `prg32_audio_mod_stop()`,
+  `prg32_audio_mod_position()`: play a 4-channel ProTracker module from the
+  cartridge's memory on voices 0 to 3 and the music bus, stop it, and read
+  its order and row ([MOD playback](audio_engine.md#mod-playback), ABI 1.13).
 
 Pitch `1024` means natural sample speed. Volumes use `0..255`. Pan uses
 `-64..+63`; mono mode accepts pan calls but outputs mono.

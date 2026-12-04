@@ -1,0 +1,5 @@
+after 65000 frames: active 1, index 65000
+after 66000 frames: active 1, index 464
+after 70000 frames: active 1, index 4464
+after 71000 frames: active 1, index 5464
+after 140000 frames: active 1, index 8928

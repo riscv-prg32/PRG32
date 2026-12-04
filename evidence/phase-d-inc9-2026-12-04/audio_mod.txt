@@ -1,0 +1,77 @@
+1xx up: 428/64 424/64 420/64 416/64 412/64 408/64 408/64 408/64
+2xx down: 428/64 444/64 460/64 476/64 492/64 508/64 508/64 508/64
+1xx floor: 120/64 113/64 113/64 113/64
+2xx ceiling: 850/64 855/64 856/64 856/64
+3xx tone porta: 428/64 428/64 428/64 428/64 428/64 428/64 428/64 420/64 412/64 404/64 396/64 388/64 388/64 381/64 381/64
+3xx tone porta up: 428/64 428/64 428/64 428/64 428/64 428/64 428/64 438/64 448/64 453/64 453/64
+0xy arpeggio: 428/64 360/64 285/64 428/64 360/64 285/64 428/64
+4xy vibrato: 428/64 428/64 434/64 439/64 442/64 443/64 428/64 442/64 439/64
+5xy porta and slide: 428/48 428/48 428/48 428/48 428/48 428/48 428/48 424/48 420/48 416/48 412/48 408/48 408/48 404/46 400/44 396/42 392/40 388/38
+6xy vibrato and slide: 428/48 428/48 434/48 439/48 442/48 443/48 428/48 442/50 439/52
+Axy down: 428/48 428/44 428/40 428/36 428/32 428/28 428/28
+Axy up: 428/48 428/51 428/54 428/57 428/60 428/63 428/63 428/64 428/64
+Cxx volume: 428/64 428/64 428/64 428/64 428/64 428/64 428/16
+7xy tremolo: 428/48 428/48 428/64 428/64 428/64 428/48 428/48 428/26 428/17
+E1x E2x: 425/64 425/64 425/64 425/64 425/64 425/64 430/64
+EAx EBx: 428/52 428/52 428/52 428/52 428/52 428/52 428/44
+ECx cut: 428/64 428/64 428/0 428/0 428/0 428/0 428/0
+EDx delay: 0/64 0/64 0/64 428/64 428/64 428/64
+EDx voice: 000111
+E9x restarts: 1010100
+9xx offsets: 512 512 silent
+finetune -8: 453/64
+finetune +7: 407/64
+sample alone: volume 191, position 9
+F03 speed: 0.0 0.0 0.1 0.1 0.1 0.2
+F00 ignored: 0.0 0.0 0.0 0.0 0.0 0.1
+F96 tempo: row 60 after 1000 ms
+row 1 sounds from frame 441
+D12 break: 0.0 0.0 0.0 0.0 0.0 1.12
+D70 break: 0.0 0.0 0.0 0.0 0.0 1.0
+B02 jump: 0.0 0.0 0.0 0.0 0.0 2.0
+B02 then D05: 0.0 0.0 0.0 0.0 0.0 2.5
+D05 then B02: 0.0 0.0 0.0 0.0 0.0 2.5
+B05 past the end: 0.0 0.0 0.0 0.0 0.0 stop
+B05 with loop: 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+song end: row 63, then stopped
+E6x loop: 0.1 0.0 0.1 0.0 0.1 0.2 0.3
+EEx delay: 0.0 0.0 0.0 0.0 0.0 0.1 0.1
+tag M.K.: 0
+tag M!K!: 0
+tag 4CHN: 0
+tag FLT4: 0
+tag 6CHN: -2
+tag 8CHN: -2
+tag m.k.: -2
+song length 0: -2
+song length 129: -2
+song length 128: 0
+order 128 past the song: -2
+order 1, pattern missing: -3
+1083 bytes: -2
+one pattern byte short: -3
+just the pattern: 0
+sample 1: length 48 loop on 16..48 volume 64 finetune -1
+sample 2: length 64 loop off 0..0 volume 64 finetune 0
+sample 3: length 64 loop on 40..64 volume 64 finetune 0
+sample 4: length 64 loop off 0..0 volume 64 finetune 0
+sample 5: length 64 loop off 0..0 volume 64 finetune 0
+restart 0
+65536-byte sample: -4
+NULL module and 3 voices: refused
+pans -32 32 32 -32
+SFX on channel 0: overridden 1, voice step kept yes, MOD period 448
+stop: voices 1000, position ffffffff
+a track, stop_all and a cartridge load stop the MOD
+SFX reserve 6: MOD voices 2, reserved 2
+demo mono: 5340 bytes, energy 16520872169, last sound at frame 233707, ended
+demo ends at engine ms 10599 (frame 233708)
+demo mono, 128-frame buffers: 0 samples differ from 441-frame buffers
+demo mono, 97-frame buffers: 0 samples differ from 441-frame buffers
+demo mono, 1-frame buffers: 0 samples differ from 441-frame buffers
+demo stereo: 5340 bytes, energy 20728671356, last sound at frame 233707, ended
+demo stereo, 128-frame buffers: 0 samples differ from 441-frame buffers
+demo stereo, 97-frame buffers: 0 samples differ from 441-frame buffers
+demo stereo, 1-frame buffers: 0 samples differ from 441-frame buffers
+truncations 0..5340: played 2209, format 1084, truncated 2048
+3000 damaged modules: played 2156, format 473, truncated 311, sample 60

@@ -463,3 +463,22 @@ file reviewed; unchanged files say why.
 | `docs/tools/audio.md` | Unchanged: the AUDIO block format did not change | — | Review | Still accurate |
 | `docs/software/python_language.md` | Unchanged: its `note(voice=0..7)` helper is not part of this change | — | Review | Out of scope |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-04: Phase D increment 9 (MOD playback, ABI 1.13)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | New MOD Playback section (calls, accepted modules, voices, pitch and volume, time, rows and effects, example, checks); render step order; finding 10; intro and not-done list | AUD-01, AUD-02, DOC-01 | Golden `audio_mod.txt`, `audio_mod_*.pcm`; [checks](phase-d-inc9-2026-12-04/checks.txt) | New engine behaviour |
+| `docs/software/abi.md` | ABI minor 13: indices 162 to 164, feature `audio_mod` (bit 14), hash, 1.12 compatible | COMP-02 | `python3 -m prg32 abi check`, `tests/test_prg32_abi_gen.py` | ABI grew |
+| `docs/software/audio_polyphony.md` | MOD calls; reset stops a module; channels 0 to 3 under a reserve | DOC-01 | Review | User guide for the new calls |
+| `docs/software/audio_track_internals.md` | Render step: the MOD steps after the tracker, before timed notes | AUD-01 | `tests/test_prg32_audio_mod.py` | Step order grew |
+| `docs/software/framework_manual.md` | The three new calls | DOC-01 | `tests/test_prg32_audio_mod.py` | API reach |
+| `docs/software/api.md` | `/api/runtime` example and the `mod_position` field | DOC-01 | `tests/test_prg32_audio_mod.py`; read on both boards | Diagnostics grew |
+| `docs/software/golden_vectors.md` | `audio_mod.c` in the audio harness; the MOD vectors and exit conditions | QA-01 | `python3 tests/golden/golden.py` (90 vectors) | Harness grew |
+| `docs/tools/audio.md` | New MOD Modules section: embedding a module, the 65535-byte sample limit | DOC-01 | Review | SDK workflow |
+| `docs/hardware/memory.md` | MOD state in `g_prg32_audio` (5664 / 7656 bytes) | DOC-01 | C6 `pcb1` and P4 builds | RAM statement |
+| `docs/roadmap/README.md` | Phase D row and increment 9 progress, not done | DOC-01 | Review | Status |
+| `docs/repository_structure.md` | `audio_mod.c`; `tests/test_prg32_audio_mod.py`; MOD harness note | DOC-01 | Review | Required after every change |
+| `docs/roadmap/unified_platform_plan.md` | Unchanged: the plan text is the requirement; its status lives in the roadmap | — | Review | Governing plan |
+| `docs/usage/esp32p4.md` | Unchanged: nothing P4-specific in the player (bring-up, nothing called supported) | — | P4 board probe | Still accurate |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

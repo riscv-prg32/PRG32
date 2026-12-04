@@ -390,6 +390,9 @@ void prg32_audio_get_stats(prg32_audio_stats_t *stats) {
   stats->scheduled_refused = g_prg32_audio.loss[PRG32_AUDIO_LOSS_QUEUE_FULL];
   stats->voices = g_prg32_audio.max_voices;
   stats->reserve_refused = g_prg32_audio.loss[PRG32_AUDIO_LOSS_RESERVED];
+  uint32_t position = prg32_audio_mod_position();
+  stats->mod_position =
+      position == PRG32_AUDIO_MOD_STOPPED ? -1 : (int32_t)position;
 #if !PRG32_QEMU_AUDIO_REDIRECT
   prg32_audio_i2s_counters(&stats->output_buffers, &stats->underruns);
 #endif

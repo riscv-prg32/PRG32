@@ -1,0 +1,18 @@
+93c93
+< store_slot -> -1 "cartridge ABI hash mismatch expected=0x544d8242 got=0x12345678"
+---
+> store_slot -> -1 "cartridge ABI hash mismatch expected=0x22f1daae got=0x12345678"
+563,565c563,565
+< flash cart1 fnv1a=830dd8d12f43efdd last_written=164
+< flash cart2 fnv1a=34ffbc433b364fec last_written=60100
+< flash cart3 fnv1a=8cd0216d47a18375 last_written=2796
+---
+> flash cart1 fnv1a=714520aec8629513 last_written=164
+> flash cart2 fnv1a=aadc563d4b3fa1da last_written=60100
+> flash cart3 fnv1a=0a40af5128564073 last_written=2796
+567,568c567,568
+< flash cart5 fnv1a=cdff30e6b2e42384 last_written=1164
+< flash cart6 fnv1a=830dd8d12f43efdd last_written=164
+---
+> flash cart5 fnv1a=5f4639d98e13381a last_written=1164
+> flash cart6 fnv1a=714520aec8629513 last_written=164

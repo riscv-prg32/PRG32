@@ -12,8 +12,9 @@ with an [output stage](#output-stage) that resamples and counts underruns
 (increment 4),
 [16-bit samples and interpolation](#16-bit-samples-and-interpolation)
 (increment 5), [buses and lost voices](#buses-and-lost-voices)
-(increment 6), [scheduled commands](#scheduled-commands) (increment 7), and
-[voices and reserves](#voices-and-reserves) (increment 8).
+(increment 6), [scheduled commands](#scheduled-commands) (increment 7),
+[voices and reserves](#voices-and-reserves) (increment 8), and
+[MOD playback](#mod-playback) (increment 9).
 
 For how to use the API, read [audio polyphony](audio_polyphony.md),
 [notes and instruments](audio_note_internals.md), and the
@@ -64,8 +65,8 @@ pieces that end at millisecond boundaries:
    1000)` frames, 1 to 23 at 22050 Hz, or the rest of the buffer if that is
    fewer.
 2. Advance the clock over them.
-3. Step the tracker and the timed notes by the milliseconds that completed,
-   then run the scheduled calls now due.
+3. Step the tracker, a playing [MOD](#mod-playback) and the timed notes by
+   the milliseconds that completed, then run the scheduled calls now due.
 
 An event due at engine millisecond `m` therefore acts from frame
 `ceil(m x sample_rate / 1000)`, the first frame of that millisecond, whatever
@@ -538,6 +539,138 @@ reset at a load, and 20,000 random starts and stops with changing reserves at
 demo track equal on 32 and 8 voices (`audio_voices32.txt`,
 `audio_voices32_*.pcm`, `audio_reserve_*.pcm`). Nine mutations stop it.
 
+## MOD Playback
+
+Added in Phase D increment 9 (2026-12-04), ABI 1.13 with the feature bit
+`PRG32_FEATURE_AUDIO_MOD` (`1 << 14`). The plan asks for MOD playback on the
+common engine. PRG32's player (`components/prg32_audio/audio_mod.c`) is
+written for the project from the published 4-channel ProTracker format; it
+contains no third-party player code. It reads the module in place from the
+cartridge's memory and allocates nothing.
+
+| Call | Effect |
+|---|---|
+| `prg32_audio_mod_play(mod, size, flags)` | Check the module and play it from order 0, row 0; 0, or an error below and nothing plays. `PRG32_AUDIO_MOD_LOOP` (bit 0) restarts at the end of the song |
+| `prg32_audio_mod_stop()` | Stop the module and its voices |
+| `prg32_audio_mod_position()` | `(order << 8) \| row` while a module plays, otherwise `PRG32_AUDIO_MOD_STOPPED` (`0xffffffff`) |
+
+The module must stay in memory while it plays: a cartridge passes an array of
+its own. One song plays at a time: `mod_play` stops a playing AUD0 track and a
+playing module, and `prg32_audio_play_track`, `prg32_audio_stop_all` and every
+cartridge load stop the module.
+
+**Accepted modules.** 31 samples, 4 channels, 64 rows a pattern, as follows.
+
+| Check | Result |
+|---|---|
+| `mod` NULL, the engine not started, fewer than 4 voices | `PRG32_AUDIO_MOD_ERR_ARGS` (-1) |
+| Under 1084 bytes, or the tag at byte 1080 is not `M.K.`, `M!K!`, `4CHN` or `FLT4` | `PRG32_AUDIO_MOD_ERR_FORMAT` (-2) |
+| Song length (byte 950) outside 1..128, or any of the 128 order entries above 127 | `PRG32_AUDIO_MOD_ERR_FORMAT` |
+| Fewer bytes than the patterns: 1084 + 1024 x (highest order entry + 1), counting entries past the song length | `PRG32_AUDIO_MOD_ERR_TRUNCATED` (-3) |
+| A sample header longer than 65535 bytes | `PRG32_AUDIO_MOD_ERR_SAMPLE` (-4), [finding 10](#findings-in-the-legacy-engine) |
+
+Samples follow the patterns in header order. A sample the file cuts short
+plays the bytes present. A loop exists when its length is over one word and it
+starts inside the sample; it ends at most at the end of the sample, and the
+sample then ends with the loop, since nothing after it can be heard. Volumes
+above 64 are taken as 64, finetune is a signed nibble (8..15 are -8..-1), and
+a restart position at or past the song length is taken as 0. Sample bytes are
+signed 8-bit: byte `s` is `s x 256` on the engine's 16-bit scale, where AUD0
+8-bit samples are `(s - 128) x 256`.
+
+**Voices.** Channel `c` (0..3) plays on voice `c`, on the music bus, under the
+[reserve rules](#voices-and-reserves) of a named channel: a start the SFX
+reserve refuses counts as `RESERVED` and that channel stays silent until its
+next note. Channels 0 and 3 are panned -32, 1 and 2 +32 (left, right, right,
+left, half the Amiga's separation), and a MOD voice's channel volume is 255.
+A cartridge start on voice 0 to 3 takes that voice from the module (counted as
+overridden when it is on the SFX bus): the module goes on and changes that voice no more until its next
+note there.
+
+**Pitch and volume.** A period `p` plays at the Amiga PAL rate
+3546895 / `p` samples a second, so the voice steps
+`floor(3546895 x 65536 / (p x 22050))` (16.16) a frame; a period below 28 is
+taken as 28. The module's volume 0..64 is the voice volume
+`(v x 255 + 32) / 64`. A note with a finetuned sample plays the period of the
+nearest finetune-0 note times `2^(-finetune / 96)`, an eighth of a semitone a
+step, computed in Q16 as `(p x m + 32768) >> 16` with `m` in
+`{69433, 68933, 68438, 67945, 67456, 66971, 66489, 66011, 65536, 65065, 64596,
+64132, 63670, 63212, 62757, 62306}` for finetune -8..7. ProTracker keeps a
+table per finetune instead; a finetuned period here can differ from it by one
+unit.
+
+**Time.** A tick lasts `2500 / bpm` ms, 20 ms at the default 125 BPM; a row
+lasts `speed` ticks, 6 by default. The engine counts `elapsed ms x bpm` at
+every millisecond boundary of the [render step](#logical-audio-clock) and
+runs a tick each time the count reaches 2500, after the tracker and before
+the note timers. So the average tick length is exact, every tick starts on the
+first frame of a millisecond, and any sequence of buffer sizes renders the
+same PCM. `mod_play` runs row 0, tick 0 at once. A tick does a fixed amount of
+work and every row lasts at least one tick, so no module can stall the audio
+task.
+
+**Rows.** A cell's sample number (1..31) selects that sample and sets the
+channel to its volume; with no period it restarts nothing. A period starts the
+sample at that note, resets the vibrato and tremolo positions, and starts at
+the 9xx offset if the cell has one. The effects:
+
+| Effect | Tick 0 | Ticks after |
+|---|---|---|
+| `0xy` arpeggio | the note | the note, +x, +y semitones by tick mod 3 |
+| `1xx` / `2xx` portamento up / down | | period -xx / +xx, within 113..856 |
+| `3xx` tone portamento (00 keeps the speed) | the cell's note becomes the target, not a new note | xx toward the target, stopping on it |
+| `4xy` vibrato (0 keeps x or y) | the period | period +/- `sine[pos / 4] x y / 128`, + in the first half of the cycle; `pos += 4x` (of 256) |
+| `5xy` / `6xy` | as 3 00 / 4 00 | as 3 00 / 4 00, then as Axy |
+| `7xy` tremolo | the volume | volume +/- `sine[pos / 4] x y / 64`, clamped to 0..64 |
+| `9xx` sample offset (00 repeats the last) | start at 256 x xx bytes; at or past the end nothing plays | |
+| `Axy` volume slide | | +x, or -y when x is 0, within 0..64 |
+| `Bxx` position jump | after this row, order xx, row 0 (or the row of a `Dxx` in the same row) | |
+| `Cxx` set volume | xx, above 64 taken as 64 | |
+| `Dxy` pattern break | after this row, the next order (or a `Bxx`'s order), row x x 10 + y; above 63 row 0 | |
+| `E1x` / `E2x` fine portamento | period -x / +x, within 113..856 | |
+| `E6x` pattern loop | 0: mark this row; x: back to the mark x times | |
+| `E9x` retrigger | | the sample restarts on ticks that are multiples of x |
+| `EAx` / `EBx` fine volume | +x / -x | |
+| `ECx` note cut | volume 0 when x is 0 | volume 0 on tick x |
+| `EDx` note delay | | the cell's note starts on tick x |
+| `EEx` pattern delay | the row lasts x more rows; the repeats run the effects of ticks after 0 only | |
+| `Fxx` speed or tempo | below 32 the speed, otherwise the BPM; F00 is ignored (ProTracker stops there) | |
+
+`sine` is ProTracker's half-period table of 32 values
+`0, 24, 49, 74, 97, 120, 141, 161, 180, 197, 212, 224, 235, 244, 250, 253,
+255, 253, 250, ...` (symmetric). `E0x`, `E3x`, `E4x`, `E5x`, `E7x`, `E8x` and
+`EFx` are read and ignored. A jump to an order at or past the song length, or
+the end of the last row of the last order, ends the song: it stops, or
+restarts at the restart position with the loop flag.
+
+```c
+extern const uint8_t song_mod[];        /* a 4-channel module in the cartridge */
+extern const uint32_t song_mod_size;
+
+prg32_audio_reserve_voices(PRG32_AUDIO_BUS_SFX, 2); /* effects keep 2 voices */
+if (prg32_audio_mod_play(song_mod, song_mod_size, PRG32_AUDIO_MOD_LOOP) != 0) {
+    prg32_audio_play_track(0);          /* fall back to the AUD0 track */
+}
+```
+
+With an SFX reserve the module may lose a channel: of 8 voices, a reserve of 6
+leaves it voices 0 and 1, and channels 2 and 3 count as `RESERVED` at each
+note. A reserve of 4 or less leaves it all four.
+
+The golden harness builds its test modules byte by byte, with procedural
+samples and an original tune, so the vectors need no third-party file
+(`audio_mod.txt`, `audio_mod_*.pcm`). It checks every effect above tick by
+tick against periods and volumes worked out by hand from these rules, with
+the step and volume each voice receives; the finetune, the tempo over 1000
+ms, a row on the first frame of its millisecond, jumps, breaks, loops, delays
+and the end of the song; every header rule; the voices, pan, reserve and the
+calls that stop the module; the demo song alike at buffers of 441, 128, 97 and
+1 frames; every truncation of the demo song and 3000 modules with random bytes
+changed, each in a heap block of its exact size (refused, or played with its
+position inside the song). The 32-voice build renders the same. 24 mutations
+of the player stop it
+([`mutate.py`](../../evidence/phase-d-inc9-2026-12-04/mutate.py)).
+
 ## Tracker
 
 - A tick is `60000 / (bpm x 4)` ms, a 16th note, in whole milliseconds (125
@@ -602,6 +735,13 @@ change will be a visible, documented decision.
    `SET_PAN` change the channel volume and pan used by whatever voice plays on
    that channel, a cartridge effect too; reserves (increment 8) keep the
    voice but not its mix. Finding 4 is the same coupling the other way.
+10. **Samples over 65535 frames never end.** Voice positions are 16.16
+    fixed point in 32 bits, so the sample index wraps to 0 after frame 65535:
+    an AUD0 one-shot of 70,000 frames is still playing, from its start again,
+    after 140,000 frames (`evidence/phase-d-inc9-2026-12-04/finding10.c`).
+    Found in increment 9; the MOD
+    player refuses such samples (`PRG32_AUDIO_MOD_ERR_SAMPLE`), AUD0 blocks
+    still load them.
 
 ## Not Done Yet
 
@@ -610,9 +750,11 @@ beyond notes, note-offs and samples, a mix of a channel's own; the engine's
 own events are sample-accurate since increment 4, 16-bit samples and
 interpolation exist since increment 5, buses with counted voice losses since
 increment 6, time-stamped cartridge calls with a counted queue since
-increment 7, and 32 voices on the ESP32-P4 with per-bus reserves since
-increment 8),
-external I2S stereo on the boards, MOD playback (licence to be
-chosen), and the host engines (PRG32-QT, PRG32-iOS). The SDK's
+increment 7, 32 voices on the ESP32-P4 with per-bus reserves since
+increment 8, and 4-channel MOD playback since increment 9),
+external I2S stereo on the boards, MOD effects `E0x`, `E3x`-`E5x`, `E7x`,
+`E8x` and `EFx` and modules of more than 4 channels, samples over 65535
+frames (finding 10), a demo cartridge playing a module, and the host engines
+(PRG32-QT, PRG32-iOS). The SDK's
 [WAV import](../tools/audio.md#wav-import) is done (increment 3).
 Status: [roadmap](../roadmap/README.md#phase-d-progress).

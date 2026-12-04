@@ -1,0 +1,4 @@
+upload+run over the protocol: running=True slot=cart0
+save: magic 39444f4d voices 8 cut_1000 -2 cut_2000 -3 position_idle ffffffff play_reserved 0 music_reserved 2 refused_reserved 2 play 0 music 4 position_start 0 played_ms 10620 stolen 0 overridden 0 dropped 0 replay 0
+played_ms - 10599 = 21 ms (one cartridge frame at most)
+save deleted: True

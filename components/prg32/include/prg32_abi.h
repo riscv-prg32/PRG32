@@ -30,6 +30,9 @@
 /* Voices and reserves (Phase D increment 8, ABI 1.12): prg32_audio_voice_count,
  * prg32_audio_reserve_voices, prg32_audio_bus_voices. */
 #define PRG32_FEATURE_AUDIO_VOICES (1u << 13)
+/* MOD playback (Phase D increment 9, ABI 1.13): prg32_audio_mod_play,
+ * prg32_audio_mod_stop, prg32_audio_mod_position. */
+#define PRG32_FEATURE_AUDIO_MOD (1u << 14)
 
 typedef struct prg32_abi_table {
     uint32_t magic;

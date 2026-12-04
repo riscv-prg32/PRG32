@@ -1,0 +1,137 @@
+# Phase D increment 9: MOD playback with PRG32's own 4-channel ProTracker player (ABI 1.13)
+# Date: 2026-12-04. Base commit aec4578 (development); changes uncommitted at the run.
+# Request: "Proceed with Phase D increment 9"; scope chosen by the user: "MOD player, our own"
+# (a bounded 4-channel ProTracker parser and player written from the published format under the
+# project's licence, no third-party code, on the common engine and the music bus).
+# Host: macOS (Darwin 25.6.0), ESP-IDF v5.4 from $HOME/esp-idf, patched source-built
+# Espressif QEMU (PRG32_QEMU, see docs/usage/qemu.md#2-qemu-release).
+#
+# Change: components/prg32_audio/audio_mod.c parses a module in place (tags M.K., M!K!, 4CHN, FLT4;
+# song length 1..128, orders <= 127, pattern data present, samples <= 65535 bytes, cut-short samples
+# clamped, loops clamped) and plays it on voices 0-3 and the music bus under the increment 8 reserve
+# rules, pan L R R L (-32/+32). A tick is 2500/bpm ms, counted in ms x bpm at every millisecond
+# boundary of the render step (after the tracker, before the note timers). Effects 0-F, E1, E2, E6,
+# E9, EA-EE; E0, E3-E5, E7, E8, EF ignored; F00 ignored. Signed 8-bit samples (slot flag signed8),
+# voices point at the module's sample slots (voice->mod_sample). mod_play stops a track; play_track,
+# stop_all and every cartridge load stop the module. ABI 1.13: indices 162-164 prg32_audio_mod_play,
+# _mod_stop, _mod_position; feature audio_mod (1 << 14); hash 0x22f1daae; 1.12 (0x544d8242) listed
+# as compatible. /api/runtime gains audio.mod_position (-1 when no module plays).
+# Spec: docs/software/audio_engine.md#mod-playback
+#
+# command                                                              exit  result
+python3 tests/golden/golden.py (engine and ABI change, before the new    1   86 vectors, 1 mismatch (golden_before_update.txt):
+  scenarios)                                                                  cart_storage.txt only (the ABI hash in its cartridge
+                                                                              headers, as in increments 6-8); every audio vector
+                                                                              unchanged
+python3 tests/golden/golden.py --update; golden.py                       0   90 vectors, 0 mismatches; 4 added (audio_mod.txt
+                                                                              9a6b05c1..., audio_mod_mono.pcm 8b1c38f8...,
+                                                                              audio_mod_stereo.pcm 34a65627..., audio_mod_demo.mod
+                                                                              63b7062b..., = demo.mod here); cart_storage.txt
+                                                                              changed, nothing else. The 32-voice build's outputs
+                                                                              equal the 8-voice build's (golden.py stops otherwise)
+harness_audio (audio_mod.txt, copy here)                                 0   modules built byte by byte, procedural samples, an
+                                                                              original tune. Every effect traced tick by tick
+                                                                              against periods and volumes worked out by hand from
+                                                                              the spec (1xx, 2xx and their limits, 3xx both ways
+                                                                              with memory, 0xy, 4xy, 5xy, 6xy, Axy, Cxx, 7xy, E1x,
+                                                                              E2x, EAx, EBx, ECx, EDx, E9x, 9xx, finetune -8 and +7,
+                                                                              a sample number alone), plus each voice's step and
+                                                                              volume; F03, F00, F96 (60 rows in 1000 ms), a row on
+                                                                              frame 441; Dxx, Bxx, B+D both orders, the end with and
+                                                                              without loop, E6x, EEx; every header rule; voices,
+                                                                              pan, an SFX reserve of 6 (2 voices, 2 refused), a
+                                                                              cartridge note taking voice 0, the calls that stop a
+                                                                              module; the demo song at 441-, 128-, 97-, 1-frame
+                                                                              buffers (0 samples differ, mono and stereo), ending at
+                                                                              engine ms 10599; truncations 0..5340 (2209 played,
+                                                                              1084 format, 2048 truncated); 3000 damaged modules
+                                                                              (2156 played, 473 format, 311 truncated, 60 sample)
+harness_audio, ASan + UBSan (-fno-sanitize-recover=all), 8 and 32        0   no report; the four MOD outputs equal the vectors
+  voices                                                                      (each damaged module in a heap block of its size)
+python3 mutate.py (mutations.txt; copies of the sources, never the       0   24 mutations, 24 caught, 0 survived
+  repository's)
+#   Two survived a first run: a tone portamento overshooting upwards (the trace only slid down; an
+#   upward trace was added) and an equivalent mutation of the voice ownership check (replaced by one
+#   that removes the whole check). A 5xy mutation was added with the 5xy and 6xy traces.
+finding10.c (finding10_result.txt)                                       0   an AUD0 one-shot of 70,000 frames is still playing
+                                                                              after 140,000 frames, at index 8928: positions wrap
+                                                                              at 65536 (finding 10 of the engine reference)
+python3 -m prg32 abi gen && python3 -m prg32 abi check                   0   ABI 1.13, 165 entries, hash 0x22f1daae
+tests/test_prg32_abi_gen.py                                              0   the first 162 entries with minor 12 hash to
+                                                                              0x544d8242 (pure append)
+tests/test_prg32_audio_mod.py                                            0   11 tests (new)
+tests/test_prg32.py                                                      0   compatible-hash list gains 0x544d8242
+python3 -m prg32 test (PRG32_QEMU set, under script for a TTY)           1   358 tests, 1 failure: ConstructionKitParityTests
+                                                                              against ../PRG32-Construction-Kit (2026-11-07); it
+                                                                              fails the same on the committed tree aec4578 (stash
+                                                                              test): the sibling repository is behind, not this
+                                                                              change
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test                0   358 tests OK (1 skipped), SMOKE TEST PASSED; QEMU
+                                                                              build warnings: 3, all pre-existing (audio_i2s.c,
+                                                                              prg32_led.c)
+python3 -m prg32 qemu build -s -k (after the /api/runtime field)         0   1 warning, pre-existing (audio_i2s.c)
+python3 -m prg32 esp32c6 build -p pcb1 -s -k (no Kconfig/profile         0   0 warnings; 8 voices; PRG32.bin 0x1949e0 (+6352 bytes
+  change; build-esp32c6 last built with pcb1)                                 from 0x193110); prg32_cart_exec 0x408023a0
+                                                                              (unchanged); g_prg32_audio 5664 bytes (+1104)
+python3 -m prg32 esp32p4 build -s -k (bring-up, not supported)           0   0 warnings; 32 voices; PRG32.bin 0x187a30 (+6256
+                                                                              bytes); g_prg32_audio 7656 bytes (+1200)
+git checkout -- dependencies.lock                                        0   restored after each build and flash
+#
+# End to end through the firmware's ABI table: mod_probe.c with the demo module as a C header
+# (python3 mod_song_header.py demo.mod mod_probe_song.h), built with
+#   python3 -m prg32 cartridge build mod_probe.c --out mod_probe.prg32 --name mod-probe
+#       --entry-prefix mod_probe --portable --required-feature audio_mod   (sha256 fbbd5f11...)
+# Expected from the tick rules: order 1 at engine ms 3635, order 2 at 7170, the end at 10599 (the
+# harness measures 10599).
+QEMU ESP32-C3 machine, prg32 qemu run --instance 1 (its own flash copy), 0   voices 8; cut to 1000 bytes -2, to 2000 bytes -3;
+  board_probe.py --protocol socket://127.0.0.1:5565 --slot cart0             idle position ffffffff; under an SFX reserve of 6:
+  (mod_probe_qemu_result.txt)                                                 play 0, music voices 2, refused 2; play 0, music 4,
+                                                                              position 0; played 10620 engine ms (10599 + 21, one
+                                                                              cartridge frame); no voice lost; save deleted
+ESP32-C6 pcb1: idf.py ... -p <C6 UART port> flash, then board_probe.py   0   ABI hash 0x22f1daae, voices 8; upload+run over HTTP
+  --http --slot cart7 (mod_probe_c6_result.txt)                               to cart7; reserve_refused 2, no voice lost; host
+                                                                              times over Wi-Fi polling: order 1 -> 2 3683 ms
+                                                                              (engine 3535), order 2 -> replay 3341 ms (engine 3429
+                                                                              + a frame), together 7024 ms against 6964 + a frame;
+                                                                              song looping 20.05 s: 22055 engine frames per host
+                                                                              second, 3454 output buffers, underruns +0 (24 since
+                                                                              boot, the open boot item)
+ESP32-P4 (bring-up): prg32 esp32p4 flash --port, then board_probe.py     0   ABI hash 0x22f1daae, voices 32; upload+run over the
+  --protocol --http --slot cart4 (mod_probe_p4_result.txt)                    protocol to cart4; save as QEMU except, with 32
+                                                                              voices, music 4 and 0 refused under the reserve of 6
+                                                                              (the reserve rules); played 10611 engine ms (+12);
+                                                                              host times 3573 ms (3535) and 3401 ms (3429 + a
+                                                                              frame); underruns +0 (0 since boot); save deleted
+#   The probe's first P4 rate read, 22585 engine frames per host second, came with a slow HTTP reply
+#   that moved the window's midpoint (the output buffers rose by the same ratio). Three re-reads with
+#   each request timed, while the song looped: 22048, 22048, 22060 (bounds 21996-22104), 2503-2507
+#   buffers in 20 s, underruns +0. board_probe.py now prints those bounds.
+#
+# Slots and saves: before the runs, fresh backups with esptool of the C6's 0x2f0000-0x3b0000 (cart7,
+# scores, saves) and the P4's 0x290000-0x3b0000 (cart4-cart7, scores, saves). The probe wrote cart7
+# (C6) and cart4 (P4) and a save on each; QEMU wrote cart0 of instance 1's own flash copy only.
+# Afterwards cart7 / cart4 and each saves partition were written back from those backups and the
+# whole regions read back: both equal their backups byte for byte. The P4's scores partition still
+# holds the entry found in increment 8 (namespace prg32score), present in this run's backup too; it
+# was neither written nor erased. No other slot was written or erased. Both boards run the new
+# firmware.
+#
+# NOT RUN: listening on a board (the demo loops on the boards after the probe; demo.mod can also be
+# played in any MOD player); a demo cartridge in cartridges/; PRG32-QT and PRG32-iOS (companion
+# repositories: they must add the player and ABI entries 162-164).
+# Rollback: revert the increment's commit; ABI 1.13 cartridges then fail the hash check on 1.12
+# firmware, as any newer-minor cartridge does.
+
+# Fast checks (ESP-IDF environment, PRG32_CONSTRUCTION_KIT=/nonexistent), after the documentation
+git diff --check                                                         0
+python3 -m compileall -q prg32 tests tools                               0
+python3 -m prg32 doctor                                                  0
+python3 -m prg32 test --unit-only                                        0   359 tests OK (1 skipped)
+python3 -m prg32 abi check                                               0
+python3 tests/golden/golden.py                                           0   90 vectors, 0 mismatches
+cartridges/devicedemo/tests/check_source.sh                              0
+cartridges/bachdemo/scripts/test.sh                                      0
+cartridges/poing/tests/run.sh                                            0
+cartridges/poingwall/tests/run.sh                                        0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules              0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                    0

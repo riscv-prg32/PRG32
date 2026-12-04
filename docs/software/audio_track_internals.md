@@ -34,8 +34,10 @@ repeats these steps until the buffer is full:
 2. Advances the [logical audio clock](audio_engine.md#logical-audio-clock)
    over those frames and turns them into elapsed milliseconds (`elapsed_ms`),
    keeping the sub-millisecond rest.
-3. Calls `prg32_audio_tracker_step(elapsed_ms)` to advance the tracker (and
-   `prg32_audio_voices_step(elapsed_ms)` for timed notes), then
+3. Calls `prg32_audio_tracker_step(elapsed_ms)` to advance the tracker,
+   `prg32_audio_mod_step(elapsed_ms)` for a playing
+   [MOD](audio_engine.md#mod-playback), and
+   `prg32_audio_voices_step(elapsed_ms)` for timed notes, then
    `prg32_audio_schedule_run()` for the cartridge's
    [scheduled calls](audio_engine.md#scheduled-commands) now due.
 

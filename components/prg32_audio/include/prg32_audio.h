@@ -253,6 +253,25 @@ int prg32_audio_note_off_at(uint32_t at_ms, uint8_t channel);
 int prg32_audio_play_sample_at(uint32_t at_ms, uint16_t sample_id, uint8_t volume,
                                uint16_t pitch, int8_t pan);
 
+/* MOD playback (Phase D increment 9, feature PRG32_FEATURE_AUDIO_MOD;
+ * docs/software/audio_engine.md#mod-playback). A 4-channel ProTracker module
+ * ("M.K.", "M!K!", "4CHN" or "FLT4") plays from the cartridge's own memory,
+ * which must stay valid while it plays, on voices 0 to 3 and the music bus.
+ * It replaces a playing AUD0 track, and prg32_audio_play_track stops it.
+ * prg32_audio_mod_play returns 0, or a PRG32_AUDIO_MOD_ERR_* value and plays
+ * nothing. prg32_audio_mod_position is (order << 8) | row while it plays,
+ * PRG32_AUDIO_MOD_STOPPED otherwise. */
+#define PRG32_AUDIO_MOD_LOOP           (1u << 0)
+#define PRG32_AUDIO_MOD_ERR_ARGS       (-1)
+#define PRG32_AUDIO_MOD_ERR_FORMAT     (-2)
+#define PRG32_AUDIO_MOD_ERR_TRUNCATED  (-3)
+#define PRG32_AUDIO_MOD_ERR_SAMPLE     (-4)
+#define PRG32_AUDIO_MOD_STOPPED        0xffffffffu
+
+int prg32_audio_mod_play(const uint8_t *mod, uint32_t size, uint8_t flags);
+void prg32_audio_mod_stop(void);
+uint32_t prg32_audio_mod_position(void);
+
 void prg32_audio_mix_mono(int16_t *buffer, size_t frames);
 void prg32_audio_mix_stereo(int16_t *buffer, size_t frames);
 uint8_t prg32_audio_pan_left_gain(int8_t pan);

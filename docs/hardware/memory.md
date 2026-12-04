@@ -16,6 +16,10 @@ consume heap; use the boot and runtime checkpoints below to measure their
 actual impact on a board. The default audio configuration has eight voices at
 22,050 Hz; the ESP32-P4 build has 32
 ([voices and reserves](../software/audio_engine.md#voices-and-reserves)).
+The [MOD player](../software/audio_engine.md#mod-playback)'s state is part of
+the engine's static state, not the heap: `g_prg32_audio` is 5,664 bytes on the
+ESP32-C6 and 7,656 on the ESP32-P4 (about 1.1 KB of it the player's), and a
+module stays in the cartridge's own memory.
 
 ## Maximizing Free Heap
 

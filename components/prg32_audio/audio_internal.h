@@ -12,6 +12,9 @@ typedef struct {
     const uint8_t *data;
     prg32_sample_desc_t desc;
     bool present;
+    /* Signed 8-bit data, as in a MOD file (increment 9): byte s is s x 256
+     * instead of (s - 128) x 256. Never set by an AUD0 block. */
+    bool signed8;
 } prg32_audio_sample_slot_t;
 
 typedef struct {
@@ -59,8 +62,63 @@ typedef struct {
     int32_t duration_left_ms;
     /* PRG32_AUDIO_BUS_MUSIC or PRG32_AUDIO_BUS_SFX (increment 6). */
     uint8_t bus;
+    /* A voice the MOD player started (increment 9) plays this sample of the
+     * MOD instead of samples[sample_id]; NULL for every other voice. */
+    const prg32_audio_sample_slot_t *mod_sample;
     prg32_audio_synth_voice_t synth_state;
 } prg32_audio_voice_t;
+
+/* The MOD player (audio_mod.c, increment 9): a 4-channel ProTracker module
+ * read in place from the cartridge's memory. Fixed size, no allocation. */
+#define PRG32_AUDIO_MOD_CHANNELS 4u
+#define PRG32_AUDIO_MOD_SAMPLES 31u
+
+typedef struct {
+    uint8_t sample;          /* 1..31, 0 = none yet */
+    uint8_t volume;          /* 0..64 */
+    uint16_t period;         /* 113..856 (Amiga period, finetune applied) */
+    uint16_t target;         /* tone portamento target */
+    uint8_t porta_speed;     /* 3xx memory */
+    uint8_t effect;          /* this row's effect and parameter */
+    uint8_t param;
+    uint8_t vib_speed, vib_depth, vib_pos;
+    uint8_t trem_speed, trem_depth, trem_pos;
+    uint8_t offset;          /* 9xx memory, in 256-byte units */
+    uint8_t loop_row, loop_count;   /* E6x */
+    uint16_t delayed_period; /* EDx: the note waiting for its tick */
+    uint8_t delayed_sample;
+    int8_t pan;
+    /* What the channel sends to its voice after this tick's effects. */
+    uint16_t out_period;
+    uint8_t out_volume;
+} prg32_audio_mod_channel_t;
+
+typedef struct {
+    bool active;
+    bool loop;               /* restart at the end of the song */
+    const uint8_t *data;
+    uint32_t size;
+    uint8_t song_length;     /* 1..128 */
+    uint8_t restart;
+    uint8_t pattern_count;
+    const uint8_t *orders;   /* 128 entries */
+    const uint8_t *patterns; /* pattern_count x 64 rows x 4 channels x 4 bytes */
+    prg32_audio_sample_slot_t samples[PRG32_AUDIO_MOD_SAMPLES];
+    uint8_t sample_volume[PRG32_AUDIO_MOD_SAMPLES];
+    int8_t finetune[PRG32_AUDIO_MOD_SAMPLES];
+    uint8_t speed;           /* ticks per row */
+    uint8_t bpm;             /* a tick is 2500 / bpm ms */
+    uint32_t tick_units;     /* elapsed ms x bpm not yet a whole tick (< 2500) */
+    uint8_t tick;            /* tick within the row */
+    uint8_t order;
+    uint8_t row;
+    uint8_t pattern_delay;   /* EEx rows still to repeat */
+    bool repeat_row;         /* the current row is an EEx repeat */
+    bool jump;               /* Bxx or Dxx this row */
+    uint8_t jump_order;
+    uint8_t jump_row;
+    prg32_audio_mod_channel_t ch[PRG32_AUDIO_MOD_CHANNELS];
+} prg32_audio_mod_state_t;
 
 /* One scheduled cartridge call (audio_schedule.c, increment 7). */
 typedef enum {
@@ -121,6 +179,7 @@ typedef struct {
     prg32_audio_instrument_slot_t instruments[PRG32_AUDIO_MAX_INSTRUMENTS];
     prg32_audio_track_slot_t tracks[PRG32_AUDIO_MAX_TRACKS];
     prg32_audio_tracker_state_t tracker;
+    prg32_audio_mod_state_t mod;
     /* Logical audio clock: frames x 1000 not yet counted as a whole
      * millisecond (always < config.sample_rate). See prg32_audio_render(). */
     uint32_t clock_remainder;
@@ -198,6 +257,31 @@ static inline void prg32_audio_schedule_clear_locked(void) {
 /* Tracker NOTE_OFF (audio_tracker.c): as prg32_audio_note_off, except that a
  * voice of the SFX bus kept by its reserve is not released. */
 void prg32_audio_note_off_bus(uint8_t channel, uint8_t bus);
+/* MOD player (audio_mod.c): advance by the milliseconds just rendered, a
+ * tick every 2500 / bpm ms on average. The render step calls it after the
+ * tracker. */
+void prg32_audio_mod_step(uint32_t elapsed_ms);
+/* Stop the MOD, silence the voices it started, and forget it. Call with the
+ * lock held. Only a MOD start sets mod_sample (every other start clears the
+ * voice), so a voice another start has taken is left alone. Inline so that
+ * audio_assets.c and audio_tracker.c still build on their own. */
+static inline void prg32_audio_mod_stop_locked(void) {
+    for (uint8_t i = 0; i < CONFIG_PRG32_AUDIO_MAX_VOICES; ++i) {
+        if (g_prg32_audio.voices[i].mod_sample) {
+            g_prg32_audio.voices[i].active = false;
+            g_prg32_audio.voices[i].mod_sample = NULL;
+        }
+    }
+    g_prg32_audio.mod.active = false;
+    g_prg32_audio.mod.data = NULL;
+}
+/* Start voice `channel` (below the voice count) on a MOD sample, on the music
+ * bus, under the reserve rules of increment 8. Lock held. Returns the channel,
+ * -1 when the channel is past the voices, -2 when a reserve refuses it. */
+int prg32_audio_mod_voice_start_locked(uint8_t channel,
+                                       const prg32_audio_sample_slot_t *sample,
+                                       uint32_t offset, uint32_t step_fp,
+                                       uint8_t volume, int8_t pan);
 /* The bus and loss settings of power-on: every bus at 255, every channel on
  * the SFX bus, the loss counters and the voice reserves at 0. Call with the
  * lock held. */

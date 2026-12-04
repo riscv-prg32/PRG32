@@ -1,0 +1,26 @@
+unmutated: passes
+arpeggio steps by tick mod 2: caught: exit 4 audio harness check failed: a MOD effect gave the wrong period or volume
+vibrato depth / 64 instead of / 128: caught: exit 4 audio harness check failed: a MOD effect gave the wrong period or volume
+tone portamento overshoots its target: caught: exit 4 audio harness check failed: a MOD effect gave the wrong period or volume
+volume 0..64 scaled without rounding: caught: exit 4 audio harness check failed: a MOD channel sent the wrong step or volume to its voice
+Paula clock off by 1 Hz: caught: audio_mod.txt, audio_mod_mono.pcm, audio_mod_stereo.pcm differ
+Bxx drops the row of a Dxx before it: caught: exit 4 audio harness check failed: a MOD row, jump, loop or delay went to the wrong position
+5xy without its volume slide: caught: exit 4 audio harness check failed: a MOD effect gave the wrong period or volume
+Dxx row read as hexadecimal: caught: exit 4 audio harness check failed: a MOD row, jump, loop or delay went to the wrong position
+E6x loops once more: caught: exit 4 audio harness check failed: a MOD row, jump, loop or delay went to the wrong position
+EEx repeats re-read the row: caught: exit 4 audio harness check failed: a MOD row, jump, loop or delay went to the wrong position
+a one-word loop counts as a loop: caught: exit 4 audio harness check failed: a MOD sample offset was wrong
+missing pattern data accepted: caught: exit 4 audio harness check failed: a voice or reserve call returned the wrong result
+a tick of 2400 units: caught: exit 4 audio harness check failed: a MOD tempo gave the wrong tick length
+finetune read unsigned: caught: exit 4 audio harness check failed: a MOD effect gave the wrong period or volume
+E9x retriggers once, at tick x: caught: exit 4 audio harness check failed: a MOD retrigger restarted on the wrong ticks
+a sample number alone keeps the old volume: caught: exit 4 audio harness check failed: a MOD effect gave the wrong period or volume
+Axy slides down before up: caught: exit 4 audio harness check failed: a MOD effect gave the wrong period or volume
+F00 stops being ignored: caught: exit 4 audio harness check failed: a MOD row, jump, loop or delay went to the wrong position
+a stolen voice is still updated: caught: exit 4 audio harness check failed: a cartridge voice was changed by the MOD
+FLT4 refused: caught: exit 4 audio harness check failed: a voice or reserve call returned the wrong result
+MOD not counted as timed work: caught: exit 4 audio harness check failed: the MOD depends on the buffer size
+MOD samples read unsigned: caught: audio_mod.txt, audio_mod_mono.pcm, audio_mod_stereo.pcm differ
+stop_all leaves the MOD playing: caught: exit 4 audio harness check failed: a voice or reserve call returned the wrong result
+a MOD start ignores the reserves: caught: exit 4 audio harness check failed: the MOD broke an SFX reserve
+24 mutations, 24 caught, 0 survived

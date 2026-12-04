@@ -74,11 +74,17 @@ To use the advanced API, you must have instruments registered. The engine provid
 *   `int prg32_audio_note_at(uint32_t at_ms, uint8_t channel, uint8_t instrument, uint8_t note, uint8_t volume, uint32_t duration_ms);`, `int prg32_audio_note_off_at(uint32_t at_ms, uint8_t channel);`, `int prg32_audio_play_sample_at(uint32_t at_ms, uint16_t sample_id, uint8_t volume, uint16_t pitch, int8_t pan);`
     *   **Description:** The same calls, made by the engine at engine millisecond `at_ms`, so rhythms keep their timing on every board. They return 0 when queued and -1 when the 32-call queue is full. A time already past plays at the next millisecond and is counted late ([scheduled commands](audio_engine.md#scheduled-commands)).
 
+### MOD Playback
+*   `int prg32_audio_mod_play(const uint8_t *mod, uint32_t size, uint8_t flags);`
+    *   **Description:** Plays a 4-channel ProTracker module kept in your cartridge on channels 0 to 3 and the music bus; `PRG32_AUDIO_MOD_LOOP` repeats the song. Returns 0, or a negative `PRG32_AUDIO_MOD_ERR_*` value and plays nothing. It replaces a playing track, and `prg32_audio_play_track` replaces it ([MOD playback](audio_engine.md#mod-playback)).
+*   `void prg32_audio_mod_stop(void);` and `uint32_t prg32_audio_mod_position(void);`
+    *   **Description:** Stop the module; read `(order << 8) | row`, or `PRG32_AUDIO_MOD_STOPPED`.
+
 Every cartridge starts with a fresh mixer. Loading a cartridge's audio block,
 or clearing the audio assets, stops every voice and the tracker, sets every
 channel volume to 255 and centres every pan; it also puts every bus back at 255,
-every channel on the SFX bus, the loss counters and voice reserves at 0, and
-empties the queue of scheduled calls. Starting a voice stores its volume
+every channel on the SFX bus, the loss counters and voice reserves at 0,
+empties the queue of scheduled calls, and stops a playing module. Starting a voice stores its volume
 as the channel volume, and tracker notes play at the channel volume, so without
 this reset the sounds of the setup menu or of the previous cartridge would
 change how the next cartridge's notes sound.
@@ -130,7 +136,7 @@ Because the automated Tracker Engine and your manual C code share the same physi
 Partition your voices explicitly.
 1. When composing your `.json` tracker music, restrict it to using channels `0` through `5`.
 2. When triggering sound effects from your game code, ensure you only call `prg32_audio_note_on` or `prg32_audio_play_sample` targeting channels `6` and `7`.
-3. Reserve the voices your effects must never lose: `prg32_audio_reserve_voices(PRG32_AUDIO_BUS_SFX, 2)` keeps two voices for `prg32_audio_play_sample` that the music can neither take nor cut ([voices and reserves](audio_engine.md#voices-and-reserves)). On the ESP32-P4, channels 8 to 31 are yours alone: no track plays on them.
+3. Reserve the voices your effects must never lose: `prg32_audio_reserve_voices(PRG32_AUDIO_BUS_SFX, 2)` keeps two voices for `prg32_audio_play_sample` that the music can neither take nor cut ([voices and reserves](audio_engine.md#voices-and-reserves)). On the ESP32-P4, channels 8 to 31 are yours alone: no track plays on them. A MOD plays on channels 0 to 3; with 8 voices an SFX reserve of up to 4 leaves it all four.
 4. While testing, read `prg32_audio_loss_count()` (or `/api/runtime`): a
    count that grows shows where your music and effects cut each other. Check
    `prg32_audio_free_voices()` before an effect that may skip.

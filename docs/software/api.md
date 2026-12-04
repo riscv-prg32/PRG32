@@ -196,7 +196,8 @@ Typical response fields:
     "scheduled_late": 0,
     "scheduled_refused": 0,
     "voices": 8,
-    "reserve_refused": 0
+    "reserve_refused": 0,
+    "mod_position": -1
   }
 }
 ```
@@ -208,6 +209,8 @@ The `audio` fields from `voices_stolen` to `scheduled_refused` count the running
 by a full queue (increment 7). `voices` is the firmware's voice count (8, or
 32 on the ESP32-P4), and `reserve_refused` counts the starts refused to keep
 the other bus's [reserve](audio_engine.md#voices-and-reserves) (increment 8).
+`mod_position` is `order x 256 + row` of the playing
+[MOD](audio_engine.md#mod-playback), or -1 when none plays (increment 9).
 
 Expected behavior:
 

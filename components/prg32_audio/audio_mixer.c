@@ -424,7 +424,51 @@ void prg32_audio_stop_all(void) {
     g_prg32_audio.voices[i].active = false;
   }
   prg32_audio_schedule_clear_locked();
+  prg32_audio_mod_stop_locked();
   prg32_audio_unlock();
+}
+
+/* A MOD channel's start (audio_mod.c, increment 9): voice `channel` plays
+ * `sample` from byte `offset` at `step_fp`, on the music bus. As a cartridge
+ * note on a given channel: the reserve rules apply, a cut SFX voice counts as
+ * overridden, and restarting the MOD's own voice is not a loss. */
+int prg32_audio_mod_voice_start_locked(uint8_t channel,
+                                       const prg32_audio_sample_slot_t *sample,
+                                       uint32_t offset, uint32_t step_fp,
+                                       uint8_t volume, int8_t pan) {
+  const uint8_t bus = PRG32_AUDIO_BUS_MUSIC;
+  if (channel >= g_prg32_audio.max_voices) {
+    g_prg32_audio.loss[PRG32_AUDIO_LOSS_DROPPED]++;
+    return -1;
+  }
+  if (!channel_allowed(channel, bus)) {
+    g_prg32_audio.loss[PRG32_AUDIO_LOSS_RESERVED]++;
+    return START_REFUSED_RESERVED;
+  }
+  prg32_audio_voice_t *voice = &g_prg32_audio.voices[channel];
+  if (voice->active && voice->bus != bus) {
+    g_prg32_audio.loss[PRG32_AUDIO_LOSS_OVERRIDDEN]++;
+  }
+  memset(voice, 0, sizeof(*voice));
+  /* A 9xx offset at or past the end plays nothing, as on the Amiga's
+   * ProTracker when the offset passes a one-shot sample. */
+  if (offset >= sample->desc.length) {
+    return channel;
+  }
+  voice->active = true;
+  voice->bus = bus;
+  voice->mod_sample = sample;
+  voice->volume = volume;
+  voice->pan = pan;
+  voice->duration_left_ms = -1;
+  voice->position_fp = offset << PRG32_AUDIO_FP_SHIFT;
+  voice->step_fp = step_fp;
+  voice->loop = (sample->desc.flags & PRG32_AUDIO_SAMPLE_LOOP) != 0u;
+  voice->loop_start = sample->desc.loop_start;
+  voice->loop_end = sample->desc.loop_end;
+  g_prg32_audio.channel_volume[channel] = 255;
+  g_prg32_audio.channel_pan[channel] = pan;
+  return channel;
 }
 
 void prg32_audio_note_on(uint8_t channel, uint8_t instrument, uint8_t note,
@@ -592,6 +636,9 @@ static int32_t sample_value(const prg32_audio_sample_slot_t *sample, uint32_t in
     uint16_t raw = (uint16_t)(bytes[0] | ((uint16_t)bytes[1] << 8));
     return (int32_t)(int16_t)raw;
   }
+  if (sample->signed8) {
+    return (int32_t)(int8_t)sample->data[index] * 256;
+  }
   return ((int32_t)sample->data[index] - 128) * 256;
 }
 
@@ -628,7 +675,10 @@ static int32_t mix_voice_sample(prg32_audio_voice_t *voice, uint8_t channel) {
     pcm = (pcm * bus_gain(voice->bus)) >> 8;
     return (pcm * g_prg32_audio.master_volume) >> 9;
   }
-  prg32_audio_sample_slot_t *sample = &g_prg32_audio.samples[voice->sample_id];
+  /* A MOD voice reads the module's sample slot (increment 9). */
+  const prg32_audio_sample_slot_t *sample =
+      voice->mod_sample ? voice->mod_sample
+                        : &g_prg32_audio.samples[voice->sample_id];
   uint32_t index = voice->position_fp >> PRG32_AUDIO_FP_SHIFT;
   if (index >= sample->desc.length) {
     if (!voice->loop || voice->loop_end <= voice->loop_start ||
@@ -728,13 +778,14 @@ uint32_t prg32_audio_clock_advance(size_t frames) {
 }
 
 /* True while something in the engine waits for a millisecond to pass: a
- * playing track, a timed note (prg32_audio_note), or a scheduled call
+ * playing track or MOD, a timed note (prg32_audio_note), or a scheduled call
  * (increment 7). Read under the lock, since a cartridge call can start any of
  * them between two segments of a buffer. */
 static bool timed_work_pending(void) {
   bool pending = false;
   prg32_audio_lock();
-  if (g_prg32_audio.tracker.active || g_prg32_audio.scheduled_count != 0) {
+  if (g_prg32_audio.tracker.active || g_prg32_audio.mod.active ||
+      g_prg32_audio.scheduled_count != 0) {
     pending = true;
   }
   for (uint8_t ch = 0; !pending && ch < g_prg32_audio.max_voices; ++ch) {
@@ -787,9 +838,11 @@ void prg32_audio_render(int16_t *buffer, size_t frames) {
       prg32_audio_lock();
       g_prg32_audio.clock_ms += elapsed_ms;
       prg32_audio_unlock();
-      /* Same order at every boundary: tracker events, note timers, then the
-       * cartridge's scheduled calls due by the millisecond just reached. */
+      /* Same order at every boundary: tracker events, MOD ticks, note
+       * timers, then the cartridge's scheduled calls due by the millisecond
+       * just reached. */
       prg32_audio_tracker_step(elapsed_ms);
+      prg32_audio_mod_step(elapsed_ms);
       prg32_audio_voices_step(elapsed_ms);
       prg32_audio_schedule_run();
     }

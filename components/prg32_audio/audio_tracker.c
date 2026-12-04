@@ -69,6 +69,8 @@ void prg32_audio_play_track(uint16_t track_id) {
   }
   printf("PLAY_TRACK SUCCESS: Starting track %u\n", track_id);
   prg32_audio_lock();
+  /* One song at a time: a track replaces a playing MOD (increment 9). */
+  prg32_audio_mod_stop_locked();
   g_prg32_audio.tracker.active = true;
   g_prg32_audio.tracker.track_id = track_id;
   g_prg32_audio.tracker.event_index = 0;

@@ -218,6 +218,19 @@ To play a simple tone or note from a cartridge you can use the ABI macro:
 prg32_audio_note(0, PRG32_DEFAULT_INSTRUMENT_ID, 60, 255, 135);
 ```
 
+## MOD Modules
+
+Since Phase D increment 9 (ABI 1.13) a cartridge can play a 4-channel
+ProTracker module (`.mod`, tag `M.K.`, `M!K!`, `4CHN` or `FLT4`) instead of,
+or next to, its AUD0 tracks. The module is not part of the AUDIO block: embed
+the file in the cartridge as a `static const uint8_t` array (for example the
+output of `xxd -i assets/song.mod`), which stays in memory while it plays,
+and call `prg32_audio_mod_play(song, sizeof(song), PRG32_AUDIO_MOD_LOOP)`.
+Samples longer than 65535 bytes are refused. Use only modules you may
+redistribute with the cartridge. The rules the player follows, its effects
+and its errors are in the
+[audio engine reference](../software/audio_engine.md#mod-playback).
+
 ## Advanced Audio Concepts
 
 For a deeper understanding of the async audio APIs, polyphony, and how the internal mixer engine works, see the following dedicated guides:

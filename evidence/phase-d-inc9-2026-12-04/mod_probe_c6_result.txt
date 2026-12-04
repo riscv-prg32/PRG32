@@ -1,0 +1,5 @@
+firmware ABI hash 0x22f1daae; voices 8; mod_position -1
+upload+run over HTTP: upload exit 0, run exit 0
+host times: order 1 -> order 2 3683 ms (engine 3535), order 2 -> replay 3341 ms (engine 3429 + one cartridge frame); polled every 50 ms
+runtime: cart mod-probe loaded True; voices_stolen 0 voices_overridden 0 notes_dropped 0 reserve_refused 2
+song looping, 20.05 s: 22055 engine frames per host second; output buffers +3454; underruns +0 (total 24)
