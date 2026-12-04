@@ -506,7 +506,7 @@ python3 tools/validate_cartridge_media.py SCREENSHOT.png PREVIEW.mp4
 ### Continuous integration and delivery artifacts
 
 GitHub Actions runs the same scripts for pull requests and for pushes to
-`main` and `development-c6`. The cartridge job covers all six in-tree
+`main` and `development`. The cartridge job covers all six in-tree
 cartridges: it runs available host/source checks, validates the four cartridges'
 screenshots and audiovisual previews, builds portable packages for `esp32c6`
 and `qemu`, inspects metadata where present, and

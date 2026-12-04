@@ -244,7 +244,7 @@ a single file, also attached to every release. Release builds are packaged by
 
 The repository workflow builds all six in-tree cartridges with the same unified
 CLI used locally. Every successful pull request or push to `main` or
-`development-c6` exposes separate downloadable cartridge artifacts for
+`development` exposes separate downloadable cartridge artifacts for
 ESP32-C6 and QEMU. Blackjack and DeviceDemo also include Store bundles. See the
 [cartridge CI/CD documentation](../software/cartridges.md#continuous-integration-and-delivery-artifacts)
 for validation and retention details.
