@@ -1,0 +1,59 @@
+# Phase D increment 1 on the boards (2026-12-04): the logical audio clock timed on QEMU, an ESP32-C6 pcb1 board,
+# and an ESP32-P4 (bring-up), and a cartridge loader fix found by those runs. Firmware: commit cc79bdb plus the
+# loader fix (uncommitted at the run); ESP-IDF v5.4; macOS arm64.
+# Request: "Test on QEMU, and connected C6 and P4 / Debug and fix / Commit and push"; pin profile pcb1.
+#
+# Probe: tempo_probe/ (README there). One 120 BPM track of 160 ticks = 20.000 s of tracker time; the host times the
+# firmware's "PLAY_TRACK SUCCESS" and "TRACKER STOPPED: END OF TRACK" console lines.
+# Probe image tempo_probe.prg32, SHA-256 f59e3af363ba3bbdf976ac78f4e6730e46313b75cae2eaebf90a8054aa84768b.
+#
+# Target                       firmware                          measured   tempo     note
+QEMU ESP32-C3, audio player     cc79bdb                            19.976 s   100.1 %   three runs: 19.976, 19.994, 19.987 s
+ESP32-C6 pcb1                   v1.8.1 before cc79bdb (old)        23.200 s    86.21 %  as the host model (1.160) predicted
+ESP32-C6 pcb1                   cc79bdb                            19.999 s   100.00 %  runs 1 and 3; run 2 of the same slot
+                                                                                        panicked (below)
+ESP32-C6 pcb1                   cc79bdb + loader fix               19.995 to   100.0 %  four back-to-back runs of the same
+                                                                   19.999 s             slot, no panic
+ESP32-P4 (bring-up) v1.3        before cc79bdb (old)               20.837 s    95.99 %  16 kHz, 8 ms buffers: ms dropped
+ESP32-P4 (bring-up) v1.3        cc79bdb + loader fix               19.988 to   100.1 %  upload run, then three reruns
+                                                                   19.994 s             (19.994, 19.988, 19.990 s)
+#
+# Loader fix. On the C6, running the slot that was already loaded a second time stopped the board with a Guru
+# Meditation cache error in prg32_audio_tracker_step (audio_tracker.c:142) <- prg32_audio_render <- audio_task.
+# Cause: prg32_cart_load_stored() mapped the slot before releasing the old view of it. ESP-IDF's spi_flash_mmap
+# returns an existing view of an already mapped block with a handle that owns nothing, so releasing the old handle
+# afterwards unmapped the flash under the new cartridge's AUD0 block. The fault is in the loader, not in the clock
+# change; whether older firmware also hit it was not tested. Fix: take the runtime lock, release the old view of the slot, then map.
+# tests/golden/harness_cart.c now models ESP-IDF map ownership and fails (exit 4) if a loaded AUDIO block is unmapped;
+# new scenario "run the loaded slot again (its flash is mapped already)". With the old loader the trace prints
+# "!! the loaded AUDIO block is no longer mapped"; with the fix it does not. Only cart_storage.txt changed (the new
+# scenario, then map numbers and generations shifted by it).
+#
+# Command                                                              exit  result
+python3 tests/golden/golden.py (after re-recording cart_storage.txt)    0   71 vectors, 0 mismatches
+python3 -m prg32 esp32p4 build -s -k                                    0   0 warnings
+idf.py --ccache -B build-esp32c6 ... -p <C6 port> flash                 0   pcb1 app, twice (cc79bdb, then with the fix)
+python3 -m prg32 esp32p4 flash --port <P4 port>                         0
+PRG32_CONSTRUCTION_KIT=/nonexistent script -q <log> python3 -m prg32 test   0   280 unit tests OK (1 skipped, as before),
+  </dev/null                                                                full QEMU build, smoke test passed. Build
+                                                                            warnings: the same 3 in unchanged files
+git diff --check, compileall, doctor, abi check, devicedemo, bachdemo,  0   all pass
+  poing, poingwall, blackjack rules and SHA256SUMS
+git checkout -- dependencies.lock                                       0   restored after the builds
+#
+# Slots. ESP32-C6: whole 8 MB flash read back first; cart7 (a FairWind copy) written with the probe, then restored
+# from the read-back and compared equal; cart0 (FairWind) run three times to check a larger AUD0 block, which may
+# have changed the default slot in NVS. ESP32-P4: first 4 MB read back first; cart7 written with the probe, then
+# restored and compared equal. No other slot was written or erased. Uploads to the C6 went over its HTTP endpoint;
+# its address is not recorded.
+#
+# QEMU smoke flake (pre-existing, not fixed). Before the passing run above, the smoke test failed 3 of 3 times with
+# the fix and passed 2 of 2 with the old loader; a smoke-like loop failed 3 of 6 on base 3ed7ff3 (before Phase D),
+# 2 of 6 with the old loader and 3 of 5 with the fix. GDB on a stopped instance: interrupts enabled (mstatus
+# 0x88), threshold register 0x600C2194 = 1, critical nesting 0, the yield interrupt raised, every ready task
+# (main, prg32_usb) waiting in esp_crosscore_int_send and the running task spinning in vPortYield
+# (port.c:645) for an interrupt the emulator does not deliver. The same stall is recorded in
+# docs/software/multiplayer_protocol.md ("Still open: the emulator freeze"). Not seen on either board.
+#
+# Rollback: revert the commit; the loader maps before it releases again (the board panic returns on a second run
+# of the same audio cartridge), and the harness_cart scenario and model go with it.

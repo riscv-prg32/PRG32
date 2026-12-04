@@ -45,7 +45,12 @@ because a legacy image stores the host address of the window there. Both
 `harness_cart.c` and `harness_controller.c` script NVS themselves;
 `stubs/nvs_host_unused.c` gives every other NVS call of `prg32_settings.c` a
 weak definition that stops the run, so a call the trace does not record
-cannot pass unnoticed. The loader's `prg32_port_exec_prepare()` (Phase A
+cannot pass unnoticed. Its flash map stub behaves as ESP-IDF's
+`spi_flash_mmap`: mapping a block that is already mapped returns the existing
+view with a handle that owns nothing, and unmapping the owner removes the view
+for every handle. The harness stops (exit 4) when an unmap removes the loaded
+`AUD0` block; the scenario that runs the loaded slot again checks it (a board
+panic, fixed on 2026-12-04). The loader's `prg32_port_exec_prepare()` (Phase A
 increment 6) is stubbed without a trace line, because the vectors were
 recorded before it existed and it does nothing on ESP32-C6 and QEMU.
 

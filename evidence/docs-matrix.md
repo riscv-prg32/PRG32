@@ -319,3 +319,16 @@ file reviewed; unchanged files say why.
 | `docs/software/abi.md`, `docs/software/api.md` | Unchanged: no ABI entry or public header change | COMP-01 | `python3 -m prg32 abi check` | Cartridge contract unchanged |
 | `docs/learn/labs/lab_04_sound.md` | Unchanged: uses notes and tracks whose API did not change; on a board the music now plays at its written tempo | — | Review | No step or checkpoint changes |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-04: Phase D increment 1 on the boards (tempo timed, cartridge loader fix)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | Tempo timed on QEMU, a `pcb1` C6, and the P4 (bring-up), with the old figures; "not yet timed" removed | AUD-01 | [board checks](phase-d-inc1-2026-12-04/board_checks.txt) | Measured on the targets |
+| `docs/roadmap/README.md` | Phase D row and progress: board timings, the loader fix, the QEMU smoke stall as pre-existing | DOC-01, AUD-01, COMP-01 | [board checks](phase-d-inc1-2026-12-04/board_checks.txt) | Status |
+| `docs/software/golden_vectors.md` | `harness_cart.c` models ESP-IDF map ownership and stops when the loaded `AUD0` block is unmapped | QA-01, COMP-01 | `python3 tests/golden/golden.py` (71 vectors) | Harness grew with the fix |
+| `docs/repository_structure.md` | Golden harness note: flash map ownership | DOC-01 | Review | Required after every change |
+| `evidence/phase-d-inc1-2026-12-04/tempo_probe/README.md` | New: how to build and run the tempo probe | AUD-01 | Used for the board runs | Reproducible measurement |
+| `docs/software/cartridges.md`, `docs/software/abi.md` | Unchanged: the loader's order of release and map is internal; no ABI or user-visible change except that the panic is gone | COMP-01 | `python3 -m prg32 abi check` | No contract change |
+| `docs/software/multiplayer_protocol.md` | Unchanged: already records the QEMU emulator freeze the smoke stall matches | — | GDB on a stopped instance | Linked from the roadmap instead of repeated |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

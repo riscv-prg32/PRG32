@@ -29,7 +29,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | A | Regression harness, HAL extraction | Done for ESP32-C6 and QEMU: [increments 1 to 6](#phase-a-progress); [exit record](#phase-a-exit) |
 | B | ESP32-P4 bring-up | Exit criterion met, task list open: [progress](#phase-b-progress) (board, build, native execution, Wi-Fi join with HTTP API and Store, ES8311 sound, Ethernet PHY, [completion checks](#phase-b-completion-checks)); backlight switch, Wi-Fi scores and multiplayer, Ethernet link, DSI, C6 firmware open |
 | C | Graphics backends, scaling, PPA/DMA | Started: [increment 1](#phase-c-progress), the software reference for scaling, letterbox, and rotation, used by the QEMU panel; DSI, PPA, P4 display parts open |
-| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; the common engine, resampling, MOD, and board listening open |
+| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; the common engine, resampling, MOD, and board listening open |
 | E | USB and BLE HID input | Started: USB HID game controllers on the P4; one joypad checked button by button on the board, others host-tested ([USB game controllers](../hardware/usb_gamepad.md)); keyboards, mice, hubs, BLE open |
 | F | Save/load ABI and `.prg32sav` | In progress: [increments 1 and 2](#phase-f-progress) done (ESP32-C6 and QEMU) |
 | G | SDK, Construction Kit, Qt, iOS, Store integration | Not started |
@@ -493,8 +493,25 @@ rotation of an ILI9341 stays MADCTL.
 interpolation, buses, sample-accurate scheduling, handles, queue-full
 behaviour), one logical sample rate with resampling (the P4 still renders at
 16 kHz, finding 7 of the reference), underrun counters, MOD (licence not
-chosen), WAV import, the Qt and iOS engines, and listening to or timing the
-new tempo on a board.
+chosen), WAV import, the Qt and iOS engines, and listening to the boards.
+
+**Increment 1 on the boards (2026-12-04)**, evidence in
+[`board_checks.txt`](../../evidence/phase-d-inc1-2026-12-04/board_checks.txt):
+
+- A 20.000 s probe track timed on QEMU (19.976 to 19.994 s), an ESP32-C6
+  `pcb1` board (19.995 to 19.999 s; 23.200 s before the change), and the
+  ESP32-P4 in bring-up (19.988 to 19.994 s; 20.837 s before).
+- Loader fix: running the loaded slot a second time stopped the C6 with a
+  cache error in the tracker. `prg32_cart_load_stored()` mapped the slot
+  before releasing its old view, and ESP-IDF hands back the existing view
+  with a handle that owns nothing, so the release unmapped the new
+  cartridge's audio. It now releases first. The cartridge harness models map
+  ownership and has a scenario for it (`cart_storage.txt`).
+- The QEMU smoke test still stalls intermittently, as before Phase D (base
+  3ed7ff3 failed 3 of 6 runs of a smoke-like loop): the emulator stops
+  delivering the yield interrupt, the freeze described under
+  [multiplayer](../software/multiplayer_protocol.md). Rerun it before blaming a
+  change.
 
 ## Phase F Progress
 

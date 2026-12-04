@@ -201,7 +201,7 @@ slot_info slot=6 cart6 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stor
   flash find cart7 -> none
 slot_info slot=7 cart7 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=7 exec=yes
 
-== rewrite the slot the loaded cartridge is mapped from
+== run the loaded slot again (its flash is mapped already)
 > prg32_cart_select_slot(1)
   flash mmap cart1 0x00000+2748 -> map5
   perf abort
@@ -210,20 +210,43 @@ slot_info slot=7 cart7 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stor
   audio load_block 600
   flash munmap map4
 prg32_cart_select_slot(1) -> 0 "ok"
-> prg32_cart_store_slot(1, g_image, size)
+> prg32_cart_select_slot(1)
   audio stop_all
   audio clear_assets
   flash munmap map5
+  flash mmap cart1 0x00000+2748 -> map6
+  perf abort
+  multiplayer leave
+  port exec_sync exec+2048
+  audio load_block 600
+prg32_cart_select_slot(1) -> 0 "ok"
+info slot=1 cart1 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 loaded=1 stored=1 audio=1 gen=9 exec=yes
+
+== rewrite the slot the loaded cartridge is mapped from
+> prg32_cart_select_slot(1)
+  audio stop_all
+  audio clear_assets
+  flash munmap map6
+  flash mmap cart1 0x00000+2748 -> map7
+  perf abort
+  multiplayer leave
+  port exec_sync exec+2048
+  audio load_block 600
+prg32_cart_select_slot(1) -> 0 "ok"
+> prg32_cart_store_slot(1, g_image, size)
+  audio stop_all
+  audio clear_assets
+  flash munmap map7
   flash erase cart1 0x00000+0x20000
   flash write cart1 0x00000+164
 prg32_cart_store_slot(1, g_image, size) -> 0 "ok"
-info slot=1 cart1 name="with-audio" code=2048 mem=4096 audio_size=0 flags=0x5 loaded=1 stored=0 audio=0 gen=8 exec=yes
+info slot=1 cart1 name="with-audio" code=2048 mem=4096 audio_size=0 flags=0x5 loaded=1 stored=0 audio=0 gen=10 exec=yes
   flash find cart7 -> none
 stored_count -> 3
   nvs init
   nvs open prg32cart ro -> NOT_FOUND
 default_slot -> -1
-loaded=1 generation=8 live_maps=0
+loaded=1 generation=10 live_maps=0
 
 == stream a large image into slot 2
 > prg32_cart_stream_begin(2, size)
@@ -243,15 +266,15 @@ stream_write -> 0 "ok"
 stream_write -> 0 "ok"
 > prg32_cart_stream_end(2, size)
   flash write cart2 0x00000+4
-  flash mmap cart2 0x00000+60100 -> map6
-  flash munmap map6
+  flash mmap cart2 0x00000+60100 -> map8
+  flash munmap map8
 prg32_cart_stream_end(2, size) -> 0 "ok"
   flash find cart7 -> none
 stored_count -> 4
   nvs init
   nvs open prg32cart ro -> NOT_FOUND
 default_slot -> -1
-loaded=1 generation=8 live_maps=0
+loaded=1 generation=10 live_maps=0
 
 == stream a small image over it: partial erase
 > prg32_cart_stream_begin(2, size)
@@ -262,8 +285,8 @@ prg32_cart_stream_begin(2, size) -> 0 "ok"
 prg32_cart_stream_write(2, 0, g_image, size) -> 0 "ok"
 > prg32_cart_stream_end(2, size)
   flash write cart2 0x00000+4
-  flash mmap cart2 0x00000+1100 -> map7
-  flash munmap map7
+  flash mmap cart2 0x00000+1100 -> map9
+  flash munmap map9
 prg32_cart_stream_end(2, size) -> 0 "ok"
 > prg32_cart_stream_end(2, size + 4)
 prg32_cart_stream_end(2, size + 4) -> -1 "failed to verify streamed cartridge"
@@ -311,8 +334,8 @@ stored_count -> 4
   nvs init
   nvs open prg32cart ro -> NOT_FOUND
 default_slot -> -1
-loaded=1 generation=8 live_maps=0
-slot_info slot=5 cart5 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=8 exec=yes
+loaded=1 generation=10 live_maps=0
+slot_info slot=5 cart5 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=10 exec=yes
 
 == stream an image whose payload CRC is wrong
 > prg32_cart_stream_begin(3, size)
@@ -323,8 +346,8 @@ prg32_cart_stream_begin(3, size) -> 0 "ok"
 prg32_cart_stream_write(3, 0, g_image, size) -> 0 "ok"
 > prg32_cart_stream_end(3, size)
   flash write cart3 0x00000+4
-  flash mmap cart3 0x00000+164 -> map8
-  flash munmap map8
+  flash mmap cart3 0x00000+164 -> map10
+  flash munmap map10
   flash erase cart3 0x00000+0x1000
 prg32_cart_stream_end(3, size) -> -1 "cartridge payload CRC mismatch expected=0x6beb2561 got=0x1626685e"
 > prg32_cart_stream_begin(6, size)
@@ -343,7 +366,7 @@ stored_count -> 4
   nvs init
   nvs open prg32cart ro -> NOT_FOUND
 default_slot -> -1
-loaded=1 generation=8 live_maps=0
+loaded=1 generation=10 live_maps=0
 
 == default slot
 > prg32_cart_set_default_slot(2)
@@ -360,13 +383,13 @@ default_slot -> 2
   nvs init
   nvs open prg32cart ro
   nvs get_u8 default -> 2
-  flash mmap cart2 0x00000+1100 -> map9
+  flash mmap cart2 0x00000+1100 -> map11
   perf abort
   multiplayer leave
   port exec_sync exec+1000
   audio clear_assets
 prg32_cart_select_default() -> 0 "ok"
-info slot=2 cart2 name="with-meta" code=1000 mem=2048 audio_size=0 flags=0x4 loaded=1 stored=1 audio=0 gen=9 exec=yes
+info slot=2 cart2 name="with-meta" code=1000 mem=2048 audio_size=0 flags=0x4 loaded=1 stored=1 audio=0 gen=11 exec=yes
 > prg32_cart_set_default_slot(8)
   nvs init
 prg32_cart_set_default_slot(8) -> -1 "invalid default cartridge slot"
@@ -434,7 +457,7 @@ stored_count -> 3
   nvs open prg32cart ro
   nvs get_u8 default -> 2
 default_slot -> 2
-loaded=1 generation=9 live_maps=1
+loaded=1 generation=11 live_maps=1
 
 == install from RAM
 > prg32_cart_install(g_image, size, 0)
@@ -442,9 +465,9 @@ loaded=1 generation=9 live_maps=1
   multiplayer leave
   port exec_sync exec+64
   audio clear_assets
-  flash munmap map9
+  flash munmap map11
 prg32_cart_install(g_image, size, 0) -> 0 "ok"
-info slot=2 cart2 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 stored=1 audio=0 gen=10 exec=yes
+info slot=2 cart2 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 stored=1 audio=0 gen=12 exec=yes
 > prg32_cart_install_slot(3, g_image, size, 1)
   perf abort
   multiplayer leave
@@ -453,10 +476,10 @@ info slot=2 cart2 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 s
   flash erase cart3 0x00000+0x20000
   flash write cart3 0x00000+2796
 prg32_cart_install_slot(3, g_image, size, 1) -> 0 "ok"
-info slot=3 cart3 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 loaded=1 stored=1 audio=1 gen=11 exec=yes
+info slot=3 cart3 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 loaded=1 stored=1 audio=1 gen=13 exec=yes
 > prg32_cart_install_slot(6, g_image, size, 1)
 prg32_cart_install_slot(6, g_image, size, 1) -> -1 "cartridge payload CRC mismatch expected=0x6beb2561 got=0x1626685e"
-info slot=3 cart3 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 loaded=1 stored=1 audio=1 gen=11 exec=yes
+info slot=3 cart3 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 loaded=1 stored=1 audio=1 gen=13 exec=yes
 > prg32_cart_install_slot(8, g_image, size, 1)
 prg32_cart_install_slot(8, g_image, size, 1) -> -1 "invalid cartridge slot"
 > prg32_cart_install(NULL, size, 1)
@@ -464,7 +487,7 @@ prg32_cart_install(NULL, size, 1) -> -1 "missing cartridge image"
 > prg32_cart_install_slot(7, g_image, size, 1)
   flash find cart7 -> none
 prg32_cart_install_slot(7, g_image, size, 1) -> -1 "cart7 partition not found"
-info slot=3 cart3 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 loaded=1 stored=1 audio=1 gen=11 exec=yes
+info slot=3 cart3 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 loaded=1 stored=1 audio=1 gen=13 exec=yes
 > prg32_cart_install_slot(6, g_image, size, 1)
   perf abort
   multiplayer leave
@@ -472,7 +495,7 @@ info slot=3 cart3 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 
   audio clear_assets
   flash erase cart6 0x00000+0x20000 -> FAIL
 prg32_cart_install_slot(6, g_image, size, 1) -> -1 "failed to persist cartridge"
-info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 stored=0 audio=0 gen=12 exec=yes
+info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 stored=0 audio=0 gen=14 exec=yes
 > prg32_cart_install_slot(6, g_image, size, 1)
   perf abort
   multiplayer leave
@@ -481,14 +504,14 @@ info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 s
   flash erase cart6 0x00000+0x20000
   flash write cart6 0x00000+164
 prg32_cart_install_slot(6, g_image, size, 1) -> 0 "ok"
-info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 stored=1 audio=0 gen=13 exec=yes
+info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 stored=1 audio=0 gen=15 exec=yes
   flash find cart7 -> none
 stored_count -> 5
   nvs init
   nvs open prg32cart ro
   nvs get_u8 default -> 2
 default_slot -> 2
-loaded=1 generation=13 live_maps=0
+loaded=1 generation=15 live_maps=0
 
 == damaged flash: a slot with a bad metadata trailer reads as empty
 > prg32_cart_store_slot(5, g_image, size)
@@ -501,7 +524,7 @@ stored_count -> 5
   nvs open prg32cart ro
   nvs get_u8 default -> 2
 default_slot -> 2
-loaded=1 generation=13 live_maps=0
+loaded=1 generation=15 live_maps=0
 > prg32_cart_select_slot(5)
   perf abort
   multiplayer leave
@@ -517,7 +540,7 @@ prg32_cart_set_default_slot(5) -> -1 "default cartridge slot is empty"
   multiplayer leave
   audio stop_all
 prg32_cart_unload() -> 0 "default cartridge slot is empty"
-info slot=5 cart5 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=15 exec=yes
+info slot=5 cart5 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=17 exec=yes
 > prg32_cart_call_init()
 prg32_cart_call_init() -> -1 "default cartridge slot is empty"
   flash find cart7 -> none
@@ -526,16 +549,16 @@ stored_count -> 5
   nvs open prg32cart ro
   nvs get_u8 default -> 2
 default_slot -> 2
-loaded=0 generation=15 live_maps=0
-slot_info slot=0 cart0 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=15 exec=yes
-slot_info slot=1 cart1 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=0 stored=1 audio=0 gen=15 exec=yes
-slot_info slot=2 cart2 name="with-meta" code=1000 mem=2048 audio_size=0 flags=0x4 loaded=0 stored=1 audio=0 gen=15 exec=yes
-slot_info slot=3 cart3 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 loaded=0 stored=1 audio=1 gen=15 exec=yes
-slot_info slot=4 cart4 name="legacy" code=128 mem=128 audio_size=0 flags=0x0 loaded=0 stored=1 audio=0 gen=15 exec=yes
-slot_info slot=5 cart5 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=15 exec=yes
-slot_info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=0 stored=1 audio=0 gen=15 exec=yes
+loaded=0 generation=17 live_maps=0
+slot_info slot=0 cart0 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=17 exec=yes
+slot_info slot=1 cart1 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=0 stored=1 audio=0 gen=17 exec=yes
+slot_info slot=2 cart2 name="with-meta" code=1000 mem=2048 audio_size=0 flags=0x4 loaded=0 stored=1 audio=0 gen=17 exec=yes
+slot_info slot=3 cart3 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 loaded=0 stored=1 audio=1 gen=17 exec=yes
+slot_info slot=4 cart4 name="legacy" code=128 mem=128 audio_size=0 flags=0x0 loaded=0 stored=1 audio=0 gen=17 exec=yes
+slot_info slot=5 cart5 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=17 exec=yes
+slot_info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=0 stored=1 audio=0 gen=17 exec=yes
   flash find cart7 -> none
-slot_info slot=7 cart7 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=15 exec=yes
+slot_info slot=7 cart7 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=17 exec=yes
 flash cart0 fnv1a=472cf8acb0eecbb9 last_written=0
 flash cart1 fnv1a=09e0debf7cc0bed7 last_written=164
 flash cart2 fnv1a=98f4e89d0f5db892 last_written=60100
@@ -622,7 +645,7 @@ prg32_cart_install -> 0 "ok"
   flash write cart2 0x00000+231
 prg32_cart_store_slot -> 0 "ok"
 > prg32_cart_select_slot(2)
-  flash mmap cart2 0x00000+164 -> map10
+  flash mmap cart2 0x00000+164 -> map12
   perf abort
   multiplayer leave
   port exec_sync exec+64

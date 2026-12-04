@@ -727,6 +727,19 @@ int prg32_cart_load_stored(void) {
         set_error("invalid stored cartridge length");
         return -1;
     }
+    if (lock_cart_for_takeover() != 0) {
+        set_error("failed to lock cartridge runtime");
+        return -1;
+    }
+    /* Running the slot that is already loaded maps the same flash again.
+     * ESP-IDF then returns the existing view with a handle that does not own
+     * it (spi_flash_mmap on an already mapped block), so unmapping the old
+     * handle below would remove the flash under the new cartridge's audio
+     * assets: the tracker's next read was a cache error (found on a pcb1
+     * board, 2026-12-04, every second run of the same slot). Release the old
+     * view of this slot first; its cartridge is being replaced. */
+    release_image_map_for_slot(g_current_slot);
+
     /* Map the image instead of copying it to the heap: the code/data payload
      * is copied once, from flash straight into prg32_cart_exec, so loading a
      * cartridge as large as the execution window needs no extra heap. */
@@ -734,15 +747,11 @@ int prg32_cart_load_stored(void) {
     prg32_storage_map_t map;
     int err = prg32_storage_slot_map(g_current_slot, 0, load_size, &image, &map);
     if (err != 0) {
+        unlock_cart();
         set_errorf("failed to map stored cartridge: %s", prg32_storage_err_name(err));
         return -1;
     }
 
-    if (lock_cart_for_takeover() != 0) {
-        prg32_storage_unmap(map);
-        set_error("failed to lock cartridge runtime");
-        return -1;
-    }
     int rc = load_image_locked(image, load_size);
     if (rc == 0) {
         g_stored = true;

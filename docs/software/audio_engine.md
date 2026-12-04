@@ -67,6 +67,14 @@ loses a millisecond or if an event runs more than 21 ms (one QEMU buffer plus
 rounding) away from the QEMU reference. Measured largest differences: 19.0 ms
 for the ESP32-C6 cadence, 16.0 ms for the ESP32-P4 cadence.
 
+**Timed on the targets (2026-12-04).** A 20.000 s probe track
+([evidence](../../evidence/phase-d-inc1-2026-12-04/board_checks.txt)) took
+19.976 to 19.994 s on QEMU, 19.995 to 19.999 s on an ESP32-C6 `pcb1` board,
+and 19.988 to 19.994 s on the ESP32-P4 (bring-up). With the old stepping the
+same board took 23.200 s (86% tempo, as the host model predicted) and the P4
+20.837 s (96%). The times are host timestamps of console lines; nobody
+listened to the output for this check.
+
 QEMU's [audio frame clock](../usage/qemu.md#qemu-audio-uart-redirection), which
 lets a cartridge's frames decide when buffers are rendered, works on top of
 this step and is unchanged.
@@ -207,5 +215,4 @@ music and SFX buses, sample-accurate scheduling, resource handles and
 queue-full behaviour), one logical sample rate with a resampler, underrun
 counters, external I2S stereo on the boards, MOD playback (licence to be
 chosen), WAV import in the SDK, and the host engines (PRG32-QT, PRG32-iOS).
-The new tempo on the boards was built, not yet heard or timed on a board.
 Status: [roadmap](../roadmap/README.md#phase-d-progress).

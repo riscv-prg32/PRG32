@@ -52,6 +52,47 @@ static int g_fail_mmap;           /* fail the next N maps */
 static int g_live_maps;
 static uint32_t g_next_map = 1;
 
+/* The maps as ESP-IDF keeps them (spi_flash_mmap, IDF 5.4): mapping a range
+ * that an earlier, still live map already covers returns that map's address
+ * with a handle that owns nothing, and unmapping the owner removes the flash
+ * from every view of it. */
+#define MAX_MAPS 64
+typedef struct {
+    uint32_t handle;
+    int slot;
+    size_t offset;
+    size_t size;
+    bool owner;
+    bool live;
+} map_record_t;
+static map_record_t g_maps[MAX_MAPS];
+
+/* The AUDIO block the engine was given, while its assets are loaded. */
+static const uint8_t *g_audio_block;
+static size_t g_audio_block_size;
+static bool g_audio_unmapped; /* set when that block lost its mapping: exit 4 */
+
+static map_record_t *live_owner_covering(int slot, size_t offset, size_t size) {
+    for (int m = 0; m < MAX_MAPS; ++m) {
+        map_record_t *r = &g_maps[m];
+        if (r->live && r->owner && r->slot == slot && offset >= r->offset &&
+            offset + size <= r->offset + r->size) {
+            return r;
+        }
+    }
+    return NULL;
+}
+
+static map_record_t *new_record(void) {
+    for (int m = 0; m < MAX_MAPS; ++m) {
+        if (!g_maps[m].live) {
+            return &g_maps[m];
+        }
+    }
+    fprintf(stderr, "harness_cart: more than %d live maps\n", MAX_MAPS);
+    exit(4);
+}
+
 static int part_index(const esp_partition_t *part) {
     for (int i = 0; i < PRG32_CART_SLOT_COUNT; ++i) {
         if (part == &g_parts[i]) {
@@ -144,13 +185,37 @@ esp_err_t esp_partition_mmap(const esp_partition_t *part, size_t offset, size_t 
     *out_ptr = &g_flash[i][offset];
     *out_handle = g_next_map++;
     g_live_maps++;
-    out("  flash mmap %s 0x%05zx+%zu -> map%u", part->label, offset, size, (unsigned)*out_handle);
+    map_record_t *covering = live_owner_covering(i, offset, size);
+    map_record_t *record = new_record();
+    *record = (map_record_t){*out_handle, i, offset, size, covering == NULL, true};
+    if (covering) {
+        out("  flash mmap %s 0x%05zx+%zu -> map%u (already mapped by map%u: owns nothing)",
+            part->label, offset, size, (unsigned)*out_handle, (unsigned)covering->handle);
+    } else {
+        out("  flash mmap %s 0x%05zx+%zu -> map%u", part->label, offset, size,
+            (unsigned)*out_handle);
+    }
     return ESP_OK;
 }
 
 void esp_partition_munmap(esp_partition_mmap_handle_t handle) {
     g_live_maps--;
     out("  flash munmap map%u", (unsigned)handle);
+    for (int m = 0; m < MAX_MAPS; ++m) {
+        map_record_t *r = &g_maps[m];
+        if (!r->live || r->handle != handle) {
+            continue;
+        }
+        r->live = false;
+        const uint8_t *start = &g_flash[r->slot][r->offset];
+        if (r->owner && g_audio_block && g_audio_block >= start &&
+            g_audio_block < start + r->size &&
+            !live_owner_covering(r->slot, (size_t)(g_audio_block - g_flash[r->slot]),
+                                 g_audio_block_size)) {
+            out("  !! the loaded AUDIO block is no longer mapped");
+            g_audio_unmapped = true;
+        }
+    }
 }
 
 /* ---- In-memory NVS ---- */
@@ -324,10 +389,14 @@ const prg32_abi_table_t prg32_abi_table = {
 };
 
 void prg32_audio_stop_all(void) { out("  audio stop_all"); }
-void prg32_audio_clear_assets(void) { out("  audio clear_assets"); }
+void prg32_audio_clear_assets(void) {
+    out("  audio clear_assets");
+    g_audio_block = NULL;
+}
 int prg32_audio_load_block(const void *block, size_t block_size) {
-    (void)block;
     out("  audio load_block %zu", block_size);
+    g_audio_block = block;
+    g_audio_block_size = block_size;
     return 0;
 }
 int prg32_perf_abort(void) { out("  perf abort"); return 0; }
@@ -632,6 +701,11 @@ static void scenario_select(void) {
     summary();
     slot_infos();
 
+    heading("run the loaded slot again (its flash is mapped already)");
+    CALL(prg32_cart_select_slot(1));
+    CALL(prg32_cart_select_slot(1));
+    current_info();
+
     heading("rewrite the slot the loaded cartridge is mapped from");
     CALL(prg32_cart_select_slot(1));
     size_t size = make_image(&k_small);
@@ -880,5 +954,9 @@ int main(int argc, char **argv) {
     scenario_corrupt_flash();
     scenario_identity();
     fclose(g_out);
+    if (g_audio_unmapped) {
+        fprintf(stderr, "harness_cart: a loaded AUDIO block lost its flash mapping\n");
+        return 4;
+    }
     return 0;
 }
