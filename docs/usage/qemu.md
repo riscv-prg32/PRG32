@@ -51,6 +51,63 @@ Espressif provides QEMU RISC-V packages for: macOS (Intel/Apple Silicon), Window
 ### 1. Install ESP-IDF and QEMU
 Read the Install & Setup section in the main [README](/README.md).
 
+### 2. QEMU Release
+
+ESP-IDF v5.4 installs Espressif QEMU `esp_develop_9.0.0_20240606`. That
+release, like every Espressif release before `esp-develop-9.2.2-20260417`,
+loses interrupts, so PRG32 stops at random on it. Use
+`esp-develop-9.2.2-20260417` or newer and point `PRG32_QEMU` at it.
+
+Why: the ESP32-C3 interrupt matrix of the older releases sends each interrupt
+to the CPU as a single pulse (`hw/riscv/esp32c3_intmatrix.c`). An interrupt
+raised while the CPU cannot take one (interrupts masked, or another one still
+being entered) is only marked pending. The matrix offers it again only when
+the threshold register changes value or a CSR write sets `mstatus.MIE`.
+ESP-IDF leaves an interrupt handler with `mret`, which turns `MIE` back on
+without either, so the pending interrupt is not delivered. When it is the
+FreeRTOS cross-core yield, every other task keeps waiting. The stalled
+emulator showed exactly that: `MIE` set, threshold 1, the yield interrupt
+pending, and the running task spinning in `vPortYield`. Symptoms:
+
+- the smoke test fails with "firmware did not answer HELLO within 60 s" or
+  "did not answer protocol request 7" (3 or 4 of 6 runs on 2026-12-04);
+- a running console freezes in `vPortYield`
+  ([multiplayer test record](../software/multiplayer_protocol.md)).
+
+From `esp-develop-9.2.2-20260417`, the matrix holds a CPU line high for as long
+as its source is asserted, its line is enabled, and its priority reaches the
+threshold, so no interrupt can be lost. The same firmware passed all 13
+smoke runs there
+([evidence](../../evidence/qemu-smoke-2026-12-04/checks.txt)).
+
+Install the release from
+[Espressif's QEMU releases](https://github.com/espressif/qemu/releases): take
+the `qemu-riscv32-softmmu-*` archive for your host, unpack it, and export the
+path of its `qemu-system-riscv32`:
+
+```bash
+mkdir -p $HOME/.espressif/tools/qemu-riscv32/esp_develop_9.2.2_20261109
+tar -xf qemu-riscv32-softmmu-esp_develop_9.2.2_20261109-aarch64-apple-darwin.tar.xz \
+  -C $HOME/.espressif/tools/qemu-riscv32/esp_develop_9.2.2_20261109
+export PRG32_QEMU=$HOME/.espressif/tools/qemu-riscv32/esp_develop_9.2.2_20261109/qemu/bin/qemu-system-riscv32
+```
+
+A QEMU built from `esp-develop` for the [ESP32-C6 machine](#esp32-c6-machine)
+works too: it has the same interrupt matrix.
+
+What the tooling does about it (`prg32/qemu/qemu_release.py` reads
+`qemu-system-riscv32 --version`):
+
+- the smoke test (`prg32 test`, `python3 -m prg32.qemu.smoke_test`) refuses a
+  release older than `esp-develop-9.2.2-20260417` before it builds anything,
+  and says what to install;
+- `prg32 qemu run` and the QEMU runtime check print the same message and go
+  on;
+- a QEMU built from source reports no release date, so it is never refused.
+
+Every QEMU command uses `PRG32_QEMU` when it is set, and the
+`qemu-system-riscv32` on `PATH` otherwise.
+
 ## Running QEMU
 
 There are several ways to run the QEMU emulator, depending on your preferred workflow.

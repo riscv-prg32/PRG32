@@ -2,6 +2,7 @@
 #define PRG32_AUDIO_INTERNAL_H
 
 #include "audio_config.h"
+#include "audio_output_fir.h"
 #include "prg32_audio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -103,6 +104,13 @@ typedef struct {
         int16_t current[2];
         int16_t next[2];
         int16_t block[PRG32_AUDIO_ENGINE_BLOCK_FRAMES * 2];
+        /* Anti-aliasing filter (increment 3): the Q15 taps chosen for the
+         * output rate (audio_output_fir.h), or NULL when the output rate is
+         * not below the engine rate; the last engine frames per channel, a
+         * ring that `history_pos` points into (the newest frame). */
+        const int16_t *fir;
+        uint8_t history_pos;
+        int16_t history[2][PRG32_AUDIO_OUTPUT_FIR_TAPS];
     } resampler;
     SemaphoreHandle_t lock;
     TaskHandle_t task;

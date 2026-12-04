@@ -10,9 +10,10 @@ event: qemu ms, c6 and p4 engine ms, legacy_c6_model ms
 300: 8720.000 8719.092 -
 legacy_c6_model: event 299 at 9914 ms of audio against 8540 ms on the logical clock: the track takes 1160/1000 of its time
 output stage: engine at 22050 Hz in 128-frame blocks, resampled; 128 output frames per buffer
-p4_cadence: mono at 16000 Hz, 10 s: 160000 output frames from 220544 engine frames in 1723 blocks, peak 20705, 0 samples differ from the reference resampler
-out16000: stereo at 16000 Hz, 2 s: 32000 output frames from 44160 engine frames in 345 blocks, peak 15283, 0 samples differ from the reference resampler
-out8000: mono at 8000 Hz, 2 s: 16000 output frames from 44160 engine frames in 345 blocks, peak 17691, 0 samples differ from the reference resampler
-out44100: stereo at 44100 Hz, 2 s: 88192 output frames from 44160 engine frames in 345 blocks, peak 15292, 0 samples differ from the reference resampler
+p4_cadence: mono at 16000 Hz, low-pass filtered, 10 s: 160000 output frames from 220544 engine frames in 1723 blocks, peak 20732, 0 samples differ from the reference resampler
+out16000: stereo at 16000 Hz, low-pass filtered, 2 s: 32000 output frames from 44160 engine frames in 345 blocks, peak 15261, 0 samples differ from the reference resampler
+out8000: mono at 8000 Hz, low-pass filtered, 2 s: 16000 output frames from 44160 engine frames in 345 blocks, peak 17676, 0 samples differ from the reference resampler
+out12000: stereo at 12000 Hz, low-pass filtered, 2 s: 23936 output frames from 44032 engine frames in 344 blocks, peak 15277, 0 samples differ from the reference resampler
+out44100: stereo at 44100 Hz, no filter, 2 s: 88192 output frames from 44160 engine frames in 345 blocks, peak 15292, 0 samples differ from the reference resampler
 22050 Hz output: identical to the engine for 200 buffers
 mode change mono -> stereo at 16000 Hz: resampler restarted, 640 engine frames rendered by the next output buffer

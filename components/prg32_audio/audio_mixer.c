@@ -1,6 +1,22 @@
 #include "audio_internal.h"
 #include <string.h>
 
+/* The anti-aliasing filter for an output rate: none at or above the engine
+ * rate; otherwise the filter of the largest band not above the rate (the
+ * lowest band's below it), cut off at half the band's rate. */
+static const int16_t *output_fir_for(uint32_t output_rate) {
+  if (output_rate >= PRG32_AUDIO_ENGINE_RATE) {
+    return NULL;
+  }
+  uint32_t chosen = 0;
+  for (uint32_t i = 0; i < PRG32_AUDIO_OUTPUT_FIR_BANDS; ++i) {
+    if (prg32_audio_output_fir_band[i] <= output_rate) {
+      chosen = i;
+    }
+  }
+  return prg32_audio_output_fir[chosen];
+}
+
 void prg32_audio_engine_reset(const prg32_audio_config_t *config,
                               uint8_t master_volume) {
   memset(&g_prg32_audio, 0, sizeof(g_prg32_audio));
@@ -10,6 +26,7 @@ void prg32_audio_engine_reset(const prg32_audio_config_t *config,
   g_prg32_audio.output_rate =
       config->sample_rate ? config->sample_rate : PRG32_AUDIO_ENGINE_RATE;
   g_prg32_audio.config.sample_rate = PRG32_AUDIO_ENGINE_RATE;
+  g_prg32_audio.resampler.fir = output_fir_for(g_prg32_audio.output_rate);
   g_prg32_audio.master_volume = master_volume;
   g_prg32_audio.max_voices = config->max_voices;
   g_prg32_audio.tracker.tempo_bpm = 120;
@@ -430,14 +447,51 @@ static void resampler_pull(int16_t frame[2], uint8_t channels) {
   frame[0] = src[0];
   frame[1] = channels == 2u ? src[1] : src[0];
   g_prg32_audio.resampler.block_pos++;
+
+  const int16_t *fir = g_prg32_audio.resampler.fir;
+  if (!fir) {
+    return;
+  }
+  /* Anti-aliasing: y[n] = sum of h[i] x[n - i] over the taps, in 64 bits
+   * (the 16 kHz filter's taps add up to more than 2 x 32768 in magnitude, so
+   * 32 bits could overflow), then (sum + 2^14) >> 15: Q15 rounded half up,
+   * clamped to 16 bits. The ring starts from silence. */
+  uint32_t taps = PRG32_AUDIO_OUTPUT_FIR_TAPS;
+  uint32_t pos = g_prg32_audio.resampler.history_pos + 1u;
+  if (pos >= taps) {
+    pos = 0;
+  }
+  g_prg32_audio.resampler.history_pos = (uint8_t)pos;
+  for (uint8_t c = 0; c < channels; ++c) {
+    int16_t *ring = g_prg32_audio.resampler.history[c];
+    ring[pos] = frame[c];
+    int64_t sum = 0;
+    uint32_t index = pos;
+    for (uint32_t i = 0; i < taps; ++i) {
+      sum += (int64_t)fir[i] * ring[index];
+      index = index == 0 ? taps - 1u : index - 1u;
+    }
+    int64_t rounded = (sum + 16384) >> 15;
+    if (rounded > INT16_MAX) {
+      rounded = INT16_MAX;
+    } else if (rounded < INT16_MIN) {
+      rounded = INT16_MIN;
+    }
+    frame[c] = (int16_t)rounded;
+  }
+  if (channels == 1u) {
+    frame[1] = frame[0];
+  }
 }
 
 /* Linear interpolation with exact rational positions: output frame k lies at
  * engine position k x in / out. `phase` is that position's fraction in
  * 1/out units, so no error accumulates; the weight is phase x 65536 / out
  * (Q16, rounded down), and the result is current + ((next - current) x
- * weight >> 16), the shift rounding toward minus infinity. No anti-aliasing
- * filter: engine content above half the output rate folds back. */
+ * weight >> 16), the shift rounding toward minus infinity. Below the
+ * engine rate, resampler_pull() first low-pass filters the engine frames
+ * (increment 3), so that little engine content above half the output rate is
+ * left to fold back. */
 void prg32_audio_render_output(int16_t *buffer, size_t frames) {
   uint32_t in_rate = g_prg32_audio.config.sample_rate;
   uint32_t out_rate = g_prg32_audio.output_rate;
@@ -457,6 +511,9 @@ void prg32_audio_render_output(int16_t *buffer, size_t frames) {
     g_prg32_audio.resampler.phase = 0;
     g_prg32_audio.resampler.block_pos = 0;
     g_prg32_audio.resampler.block_len = 0;
+    g_prg32_audio.resampler.history_pos = 0;
+    memset(g_prg32_audio.resampler.history, 0,
+           sizeof(g_prg32_audio.resampler.history));
     resampler_pull(g_prg32_audio.resampler.current, channels);
     resampler_pull(g_prg32_audio.resampler.next, channels);
   }

@@ -3,7 +3,7 @@ from pathlib import Path
 import subprocess
 import os
 import sys
-from prg32.utilities.env_variables import QEMU_BUILD_DIR, QEMU_SDKCONFIG, QEMU_SDKCONFIG_DEFAULTS, QEMU_IMAGE, QEMU_EFUSE
+from prg32.utilities.env_variables import QEMU_BUILD_DIR, QEMU_SDKCONFIG, QEMU_SDKCONFIG_DEFAULTS, QEMU_IMAGE, QEMU_EFUSE, qemu_binary
 from prg32.utilities.logging import *
 
 
@@ -57,7 +57,7 @@ def run_qemu():
     step("Starting QEMU")
     print("\nPress Ctrl + ] to exit QEMU monitor.\n")
     cmd = [
-        "qemu-system-riscv32",
+        qemu_binary(),
         "-M",
         "esp32c3",
         "-m",

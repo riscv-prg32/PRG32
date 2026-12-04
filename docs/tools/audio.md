@@ -259,11 +259,49 @@ Recommended sample format:
 | Compression | none |
 | Base note | required for pitched playback |
 
-Convert WAV files:
+Convert WAV files with the [WAV import](#wav-import):
 
 ```bash
 python3 tools/wav2prg32sample.py jump.wav --rate 22050 --normalize --out build/jump.raw
 ```
+
+## WAV Import
+
+`tools/wav2prg32sample.py` is the SDK's WAV import (Phase D increment 3,
+2026-12-04). `tools/prg32audio_pack.py` uses it for a sample given as a WAV,
+and `tools/prg32_audio_convert.py` for C and assembly arrays.
+
+| Step | Rule |
+|---|---|
+| Formats | Integer PCM of 8, 16, 24, or 32 bits; IEEE float of 32 or 64 bits; plain or `WAVE_FORMAT_EXTENSIBLE` headers; any number of channels. Other formats (ADPCM, A-law, 12-bit) are refused with the file name |
+| Chunks | `fmt `, `data`, and `smpl` are read; every other chunk is skipped, odd sizes included |
+| Channels | Mixed down to their mean |
+| Rate | Changed with a band-limited Kaiser-windowed sinc interpolator (16 zero crossings, Kaiser shape 8.6, cut off at 0.45 of the lower rate), so high frequencies that the new rate cannot hold are removed instead of folding back. Measured from 44.1 to 22.05 kHz: flat to 8 kHz, -2.6 dB at 9.5 kHz, -50 dB at 11.5 kHz, and -91 dB or less from 12.5 kHz. The length becomes `round(frames x new / old)` |
+| Trim, normalize | `--trim-silence` drops leading and trailing samples quieter than 256 (16-bit scale); `--normalize` scales the peak to 32767 |
+| 8-bit output | `u = floor(v / 256 + 1/2) + 128`, clamped to 0..255; 8-bit input at the same rate passes unchanged |
+| `smpl` chunk | The MIDI unity note becomes the base note; the first forward loop becomes the sample's loop (its inclusive end made exclusive), scaled to the new rate and moved by the trim. Ping-pong and backward loops are ignored with a warning: PRG32 plays forward loops only |
+
+The default rate is 22050 Hz, the engine rate: a sample at that rate plays at
+its own pitch for its base note. Before increment 3 the tools took the nearest
+source sample when they changed the rate (high frequencies folded back),
+truncated to 8 bits instead of rounding, refused 24-bit, 32-bit, and float
+files, and `prg32_audio_convert.py` kept only the first channel; converting
+the same WAV again can therefore give slightly different bytes. Committed raw
+samples are not converted again.
+
+In `audio.json`, a sample can name the WAV itself:
+
+```json
+{"samples": [
+  {"wav": "kick.wav", "normalize": true, "trim_silence": true},
+  {"wav": "strings.wav", "rate": 22050, "base_note": 57}
+]}
+```
+
+`rate`, `normalize`, and `trim_silence` are passed to the import. The `smpl`
+chunk gives `base_note`, `loop_start`, and `loop_end` (and turns the loop on)
+unless the entry sets them; `"loop": false` turns its loop off. A `"file"`
+entry (raw unsigned 8-bit bytes) works as before, byte for byte.
 
 ## SID-Like Procedural Instruments
 

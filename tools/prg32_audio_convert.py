@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 import sys
-import wave
 
 
 def emit_c_samples(symbol: str, samples: list[int], sample_rate: int) -> str:
@@ -36,31 +35,18 @@ def emit_asm_samples(symbol: str, samples: list[int], sample_rate: int) -> str:
 
 
 def read_wav(path: Path, target_rate: int | None) -> tuple[list[int], int]:
-    with wave.open(str(path), "rb") as wav:
-        channels = wav.getnchannels()
-        width = wav.getsampwidth()
-        rate = wav.getframerate()
-        frames = wav.readframes(wav.getnframes())
+    """Unsigned 8-bit mono samples through the SDK's WAV import
+    (tools/wav2prg32sample.py): every channel mixed down, band-limited rate
+    change, rounded. Without a target rate the WAV's own rate is kept."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import wav2prg32sample
 
-    samples: list[int] = []
-    step = channels * width
-    for i in range(0, len(frames), step):
-        raw = frames[i:i + width]
-        if width == 1:
-            value = raw[0]
-        elif width == 2:
-            value16 = int.from_bytes(raw, "little", signed=True)
-            value = (value16 + 32768) >> 8
-        else:
-            raise SystemExit("only 8-bit and 16-bit WAV files are supported")
-        samples.append(value)
-
-    if target_rate and target_rate != rate:
-        ratio = rate / target_rate
-        count = int(len(samples) / ratio)
-        samples = [samples[min(int(i * ratio), len(samples) - 1)] for i in range(count)]
-        rate = target_rate
-    return samples, rate
+    try:
+        rate = target_rate or wav2prg32sample.read_wav(path).rate
+        sample = wav2prg32sample.convert_wav(path, rate)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"error: {exc}") from exc
+    return list(sample.data), sample.rate
 
 
 def midi_note_to_hz(note: int) -> int:

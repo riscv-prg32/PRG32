@@ -69,7 +69,9 @@ python3 tools/prg32_audio_convert.py theme.mid \
   --out build/theme_notes.c
 ```
 
-WAV conversion uses the Python standard library. Image conversion requires
+WAV conversion uses the SDK's [WAV import](audio.md#wav-import) (Python
+standard library only): every channel mixed down, a band-limited rate change,
+rounding to 8 bits. Image conversion requires
 Pillow. MIDI conversion requires `mido`.
 
 ```bash

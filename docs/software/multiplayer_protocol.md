@@ -363,7 +363,7 @@ on UDP 8082.
 |---|---|
 | Board opens a room with the compiled address dead | Joined the LAN server a few seconds later; the cartridge's lobby showed the room |
 | A game played through the discovered server | Azzurra's Pro Tennis Challenge 2.1.0, `azzurra-tennis:v2`: the board against a QEMU console, 1 vs 1 to the result screen on both; 0 input conflicts |
-| The QEMU firmware with the change | Still reaches its compiled address through QEMU's user network; discovery is not used there. Three two-console Azzurra matches all stalled after 18 to about 100 s with the scheduler stuck (`prg32_eth_poll` waiting in `vPortYield` for its cross-core interrupt) and `prg32_mp_disc` asleep in its 500 ms wait: the QEMU stall seen before this change, in 10 of 14 runs and with Poing Wall |
+| The QEMU firmware with the change | Still reaches its compiled address through QEMU's user network; discovery is not used there. Three two-console Azzurra matches all stalled after 18 to about 100 s with the scheduler stuck (`prg32_eth_poll` waiting in `vPortYield` for its cross-core interrupt) and `prg32_mp_disc` asleep in its 500 ms wait: the QEMU stall seen before this change, in 10 of 14 runs and with Poing Wall. Cause, found later: the QEMU release loses interrupts ([QEMU release](../usage/qemu.md#2-qemu-release)) |
 | `tests/test_multiplayer_wire.py` | Passes, with `prg32_mp_parse_discovery()` against valid, foreign, malformed, non-printable and too-long answers |
 
 Not exercised: a network that drops broadcasts, two servers answering at once, and a

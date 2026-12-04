@@ -204,7 +204,10 @@ Interactions with CartridgeStore (metadata attachment, discovery, publishing) ar
   session for the SDL window (on a headless Linux machine, use `xvfb-run`; see
   [CI](../software/cartridges.md#continuous-integration-and-delivery-artifacts))
   and a free port 5555 (close any running QEMU first). Any failed step stops it with exit code 1; QEMU's own output is in
-  `build-qemu/smoke_qemu.log`. `--unit-only` stops after the unit tests: use it
+  `build-qemu/smoke_qemu.log`. It refuses an Espressif QEMU release older
+  than `esp-develop-9.2.2-20260417` before building, because those releases
+  lose interrupts and make it fail at random; set `PRG32_QEMU` to a newer one
+  ([QEMU release](qemu.md#2-qemu-release)). `--unit-only` stops after the unit tests: use it
   when checking a change that does not need the emulator, since the QEMU build
   is most of the run time. `prg32 test` checks the ESP32-C3 machine;
   `python3 -m prg32.qemu.smoke_test --chip esp32c6` runs the same smoke test on

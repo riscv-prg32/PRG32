@@ -65,16 +65,20 @@ def ensure_qemu_firmware():
 
 def check_qemu_runtime_deps():
     try:
-        out = subprocess.run(["qemu-system-riscv32", "-machine", "help"], capture_output=True, text=True)
+        out = subprocess.run([qemu_binary(), "-machine", "help"], capture_output=True, text=True)
     except FileNotFoundError as e:
-        die(f"qemu-system-riscv32 not found: {e}")
+        die(f"{qemu_binary()} not found: {e}")
     if out.returncode != 0:
         if "libslirp" in out.stderr or "libslirp" in out.stdout:
-            log_error("qemu-system-riscv32 failed due to missing libslirp.")
+            log_error(f"{qemu_binary()} failed due to missing libslirp.")
             print("Run:\nbrew install libslirp")
             sys.exit(1)
-        die(f"qemu-system-riscv32 failed to start: {out.stderr or out.stdout}")
-    log_ok("qemu-system-riscv32 runtime check passed")
+        die(f"{qemu_binary()} failed to start: {out.stderr or out.stdout}")
+    from prg32.qemu import qemu_release
+    issue = qemu_release.problem(qemu_binary())
+    if issue:
+        log_error(issue)
+    log_ok(f"{qemu_binary()} runtime check passed")
 
 
 def find_idf_root() -> Path:

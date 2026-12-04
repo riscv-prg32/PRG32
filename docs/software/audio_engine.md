@@ -5,9 +5,10 @@ so that every target and host engine can produce the same sound from the same
 cartridge. It is the Phase D inventory of the
 [unified platform plan](../roadmap/unified_platform_plan.md) (AUD-01): the
 legacy engine as it is, plus the changes Phase D made so far: the
-[logical audio clock](#logical-audio-clock) (increment 1) and one engine rate
+[logical audio clock](#logical-audio-clock) (increment 1), one engine rate
 with an [output stage](#output-stage) that resamples and counts underruns
-(increment 2).
+(increment 2), and its [anti-aliasing filter](#anti-aliasing-filter)
+(increment 3).
 
 For how to use the API, read [audio polyphony](audio_polyphony.md),
 [notes and instruments](audio_note_internals.md), and the
@@ -109,10 +110,42 @@ y = x[n] + ((x[n+1] - x[n]) x w >> 16)     64-bit product; >> rounds down
 ```
 
 The position is kept as an exact fraction (`phase = r`), so it never drifts.
-`y` lies between two engine samples and needs no clamp. A mode change
-(`prg32_audio_set_mode`) restarts the resampler from a fresh engine block.
-There is no anti-aliasing filter: engine content above half the output rate
-(8 kHz at 16 kHz) folds back into the audible band. A filter is open work.
+`y` lies between two engine samples and needs no clamp. Below the engine rate,
+`x` is the engine stream after the [anti-aliasing filter](#anti-aliasing-filter).
+A mode change (`prg32_audio_set_mode`) restarts the resampler from a fresh
+engine block, with the filter's history cleared.
+
+### Anti-Aliasing Filter
+
+Increment 3 (2026-12-04). Engine content above half the output rate (8 kHz at
+the P4's 16 kHz) would fold back into the audible band when the resampler
+drops frames. Below the engine rate every engine frame therefore passes a
+low-pass filter first:
+
+```text
+y[n] = clamp16((sum over i = 0..46 of h[i] x[n - i] + 2^14) >> 15)
+```
+
+- `h` is one of three Q15 tables in `components/prg32_audio/audio_output_fir.h`,
+  written by `tools/prg32_audio_fir.py`: Kaiser-windowed sinc filters, 47 taps
+  (23 frames of delay, about 1 ms), shape 5.65, for the output bands 8000,
+  11025, and 16000 Hz, each cut off at half its band. An output rate uses the
+  table of the largest band not above it (the 8000 Hz table below 8000 Hz); at
+  or above the engine rate there is no filter, so QEMU and the ESP32-C6 are
+  unchanged.
+- Every table sums to exactly 32768 (unity gain at DC) and is symmetric
+  (linear phase). The design is flat within 0.1 dB up to 1 kHz below the
+  cut-off and at least 55 dB down from 1 kHz above it, which is where content
+  starts to fold back into the band below that point
+  (`tests/test_prg32_wav_import.py` checks both, and that the header matches
+  the generator).
+- The sum is 64-bit: the 16 kHz table's taps add up to 67244 in magnitude,
+  so 32 bits could overflow. The shift rounds half up (toward minus infinity
+  after adding 2^14); `clamp16` saturates the overshoot of a full-scale step.
+- The history starts from silence and is per channel.
+
+The golden harness filters the engine stream with a separate direct
+convolution and checks every output sample at 8, 12, and 16 kHz.
 
 Before increment 2 the ESP32-P4 ran the whole engine at 16 kHz, so envelope
 times, synth pitch steps, and filter response were computed for another rate
@@ -265,7 +298,7 @@ change will be a visible, documented decision.
 
 The rest of Phase D: the common engine (signed 8/16-bit PCM, interpolation,
 music and SFX buses, sample-accurate scheduling, resource handles and
-queue-full behaviour), an anti-aliasing filter in the output stage, external
-I2S stereo on the boards, MOD playback (licence to be
-chosen), WAV import in the SDK, and the host engines (PRG32-QT, PRG32-iOS).
+queue-full behaviour), external I2S stereo on the boards, MOD playback (licence to be
+chosen), and the host engines (PRG32-QT, PRG32-iOS). The SDK's
+[WAV import](../tools/audio.md#wav-import) is done (increment 3).
 Status: [roadmap](../roadmap/README.md#phase-d-progress).

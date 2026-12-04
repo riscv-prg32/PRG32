@@ -1,0 +1,85 @@
+# Phase D increment 3: anti-aliasing filter in the output stage, SDK WAV import (2026-12-04). Base commit 58c15fc
+# on development, changes uncommitted at the time of these runs; ESP-IDF v5.4; macOS arm64.
+# Request: "Proceed with Phase D increment 3"; builds agreed earlier in the session for QEMU and ESP32-C6, pin
+# profile pcb1; the ESP32-P4 (bring-up, not supported) built too, because its output path changed. The boards were
+# not available: no board was flashed; no cartridge slot of any board was written or erased.
+#
+# Scope: tools/prg32_audio_fir.py designs 47-tap Kaiser low-pass filters (beta 5.65) for the 8000, 11025, and
+# 16000 Hz output bands and writes components/prg32_audio/audio_output_fir.h (Q15, each row sums to 32768);
+# resampler_pull() in audio_mixer.c filters every engine frame below the engine rate (64-bit sum, rounded half up,
+# clamped); tools/wav2prg32sample.py rewritten as the SDK WAV import, used by prg32audio_pack.py ({"wav": ...}) and
+# prg32_audio_convert.py; tests/test_prg32_wav_import.py.
+#
+# Command                                                              exit  result
+python3 tools/prg32_audio_fir.py --write-header                         0   8000 Hz: +0.01 dB at 3 kHz, <= -60.3 dB from
+                                                                            5 kHz | 11025 Hz: +0.01 dB at 4.5 kHz, <= -59.8
+                                                                            dB from 6.5 kHz | 16000 Hz: +0.01 dB at 7 kHz,
+                                                                            <= -60.3 dB from 9 kHz (all at 22050 Hz)
+python3 tests/golden/golden.py (before --update)                        1   golden_before_update.txt: 2 mismatches,
+                                                                            audio_bachdemo_p4_cadence_mono.pcm (now
+                                                                            filtered) and audio_clock.txt; every other
+                                                                            vector matches (QEMU and ESP32-C6 unchanged)
+python3 tests/golden/golden.py --update                                 0   71 vectors; compared with the old file: changed
+                                                                            the 2 above, removed and added none
+python3 tests/golden/golden.py                                          0   71 vectors, 0 mismatches
+harness_audio.c and the four engine files with                          0   no report; output stage equal to the reference
+  -fsanitize=address,undefined -fno-sanitize-recover=undefined (host)       (direct-convolution filter, then resampler) at
+                                                                            16 kHz mono and stereo, 8 kHz, 12 kHz; 44.1 kHz
+                                                                            unfiltered; 22050 Hz identical to the engine
+harness with a mutated filter rounding (sum + 16383)                    4   "p4_cadence: 2 samples differ from the reference
+                                                                            resampler": half an LSB of rounding is detected
+python3 -m unittest discover -s tests -p test_prg32_wav_import.py       0   20 tests: 16-bit rounding, 8/16/24/32-bit PCM
+                                                                            and 32/64-bit float in plain and extensible
+                                                                            headers give the same bytes, 8-bit kept exactly,
+                                                                            channel mean, smpl note and loop (rate change,
+                                                                            trim, non-forward loop ignored), length and
+                                                                            tone kept, a 15 kHz tone below -60 dB after
+                                                                            44.1 -> 22.05 kHz, DC exact, 7 damaged files
+                                                                            refused, odd chunks skipped, the CLI, the asset
+                                                                            converter's mix-down, packer wav entries equal to
+                                                                            the converted raw file, entry overrides, the
+                                                                            filter header equal to the generator, filter
+                                                                            passband within 0.1 dB, stopband below -55 dB,
+                                                                            symmetric, unity DC
+WAV import rate change measured, 44.1 -> 22.05 kHz sine tones           -   1 kHz 0.0 dB, 8 kHz 0.0 dB, 9.5 kHz -2.58 dB;
+                                                                            11.5 kHz -50.2 dB, 12.5 kHz -94.0 dB, 15 kHz
+                                                                            -91.3 dB, 20 kHz -92.8 dB
+python3 -m unittest discover -s tests -p test_prg32_audio.py            0   17 tests, including the legacy raw-file block
+                                                                            packed byte for byte as before
+git diff --check                                                        0
+python3 -m compileall -q prg32 tests tools                              0
+PRG32_CONSTRUCTION_KIT=/nonexistent script -q <log> python3 -m prg32 test   1   300 unit tests OK (1 skipped, the Kit parity
+  </dev/null                                                                test); full QEMU ESP32-C3 build, the same 3
+                                                                            warnings in unchanged code; smoke test: "firmware
+                                                                            did not answer HELLO within 60 s", the
+                                                                            pre-existing QEMU stall
+                                                                            (../phase-d-inc1-2026-12-04/board_checks.txt).
+                                                                            QEMU's output rate is the engine rate: the filter
+                                                                            does not run there
+smoke-like loop on this QEMU build (boot, HELLO, upload pong with      -   2 of 6 passed; 3 "did not answer protocol
+  run), 6 runs                                                              request 7", 1 no HELLO within 60 s; no panic in
+                                                                            any console. Earlier loops of 6: base 3ed7ff3
+                                                                            3 failed, increment 2 3 failed. The QEMU path
+                                                                            runs no new code here (output rate = engine
+                                                                            rate); the audio state grew by the filter
+                                                                            history (2 x 47 int16). Six runs cannot tell
+                                                                            4 of 6 from 3 of 6
+python3 -m prg32 doctor                                                 0
+python3 -m prg32 abi check                                              0   no ABI change
+cartridges/devicedemo/tests/check_source.sh                             0
+cartridges/bachdemo/scripts/test.sh                                     0   packs its audio with prg32audio_pack.py
+cartridges/poing/tests/run.sh                                           0
+cartridges/poingwall/tests/run.sh                                       0
+cc ... blackjack test_rules.c blackjack_rules.c && /tmp/prg32-blackjack-rules   0
+sha256sum --check cartridges/blackjack/SHA256SUMS                       0   (shasum -a 256 on macOS)
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   no Kconfig, profile, or sdkconfig change since the
+                                                                            last pcb1 build; 0 warnings; PRG32.bin 0x1922b0
+                                                                            bytes (21% free); prg32_cart_exec 0x408023a0
+python3 -m prg32 esp32p4 build -s -k                                    0   0 warnings; PRG32.bin 0x185280 bytes (24% free)
+git checkout -- dependencies.lock                                       0   rewritten by the builds; restored
+#
+# Not run: flashing either board; listening to the filtered P4 output; reading the underrun counters on a board;
+# the Qt and iOS engines.
+#
+# Rollback: revert the commit. The P4 resamples without a filter again (the increment 2 vector returns); QEMU and
+# the ESP32-C6 are unaffected either way; the WAV tools return to nearest-sample rate changes and truncation.

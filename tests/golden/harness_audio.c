@@ -603,6 +603,45 @@ static int16_t reference_output(const int16_t *x, size_t channels, uint64_t k,
     return (int16_t)(a + q);
 }
 
+/* The reference anti-aliasing filter: a direct convolution over the whole
+ * engine stream, x[n] = 0 before the start,
+ *   y[n] = clamp16(floor((sum over i of h[i] x[n - i] + 16384) / 32768))
+ * with the taps of the largest band in audio_output_fir.h that is not above
+ * the output rate (the lowest band's below it); none at or above the engine
+ * rate. Written apart from the firmware's ring buffer. */
+static const int16_t *reference_fir(uint32_t output_rate) {
+    if (output_rate >= PRG32_AUDIO_ENGINE_RATE) {
+        return NULL;
+    }
+    size_t chosen = 0;
+    for (size_t b = 0; b < PRG32_AUDIO_OUTPUT_FIR_BANDS; ++b) {
+        if (prg32_audio_output_fir_band[b] <= output_rate) {
+            chosen = b;
+        }
+    }
+    return prg32_audio_output_fir[chosen];
+}
+
+static void reference_filter(const int16_t *x, int16_t *y, uint64_t frames,
+                             size_t channels, const int16_t *h) {
+    for (uint64_t n = 0; n < frames; ++n) {
+        for (size_t c = 0; c < channels; ++c) {
+            int64_t sum = 0;
+            for (uint64_t i = 0; i < PRG32_AUDIO_OUTPUT_FIR_TAPS && i <= n; ++i) {
+                sum += (int64_t)h[i] * x[(n - i) * channels + c];
+            }
+            int64_t v = sum + 16384;
+            int64_t q = v >= 0 ? v / 32768 : -((-v + 32767) / 32768);
+            if (q > INT16_MAX) {
+                q = INT16_MAX;
+            } else if (q < INT16_MIN) {
+                q = INT16_MIN;
+            }
+            y[n * channels + c] = (int16_t)q;
+        }
+    }
+}
+
 typedef struct {
     const char *name;
     uint32_t output_rate;
@@ -636,6 +675,16 @@ static void output_run(const char *dir, FILE *text, const output_run_t *run,
     prg32_audio_play_track(0);
     for (uint64_t f = 0; f < engine_frames; f += block_frames) {
         prg32_audio_render(&x[f * channels], block_frames);
+    }
+    const int16_t *h = reference_fir(run->output_rate);
+    if (h) {
+        int16_t *y = malloc((size_t)engine_frames * channels * sizeof(int16_t));
+        if (!y) {
+            fail("out of memory");
+        }
+        reference_filter(x, y, engine_frames, channels, h);
+        free(x);
+        x = y;
     }
 
     /* The same track through the output stage. */
@@ -694,9 +743,10 @@ static void output_run(const char *dir, FILE *text, const output_run_t *run,
         rendered > last_position + 2u + 2u * block_frames) {
         fail("the output stage rendered the wrong number of engine frames");
     }
-    fprintf(text, "%s: %s at %u Hz, %u s: %llu output frames from %llu engine frames "
-            "in %llu blocks, peak %d, 0 samples differ from the reference resampler\n",
+    fprintf(text, "%s: %s at %u Hz, %s, %u s: %llu output frames from %llu engine "
+            "frames in %llu blocks, peak %d, 0 samples differ from the reference resampler\n",
             run->name, channels == 2u ? "stereo" : "mono", run->output_rate,
+            h ? "low-pass filtered" : "no filter",
             run->seconds, (unsigned long long)out_frames, (unsigned long long)rendered,
             (unsigned long long)(rendered / block_frames), (int)peak);
     free(x);
@@ -735,6 +785,8 @@ static void scenario_output(const char *dir, FILE *text, const char *block_name,
         {.name = "out16000", .output_rate = 16000, .mode = PRG32_AUDIO_MODE_STEREO,
          .seconds = 2},
         {.name = "out8000", .output_rate = 8000, .mode = PRG32_AUDIO_MODE_MONO,
+         .seconds = 2},
+        {.name = "out12000", .output_rate = 12000, .mode = PRG32_AUDIO_MODE_STEREO,
          .seconds = 2},
         {.name = "out44100", .output_rate = 44100, .mode = PRG32_AUDIO_MODE_STEREO,
          .seconds = 2},

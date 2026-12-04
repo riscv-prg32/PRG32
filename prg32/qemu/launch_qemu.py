@@ -7,6 +7,7 @@ import argparse
 from pathlib import Path
 from prg32.utilities.env_variables import QEMU_DEFAULT_CHIP, ROOT_DIR, qemu_binary, qemu_target
 from prg32.utilities.logging import *
+from prg32.qemu import qemu_release
 
 # Instance N uses these TCP ports plus 10 * N, so instance 0 is the plain emulator.
 DEVICE_PROTOCOL_PORT = 5555
@@ -77,6 +78,9 @@ def launch_qemu(args: argparse.Namespace):
     audio_port = AUDIO_PORT + port_offset
 
     log_info(f"Launching QEMU ({chip}, {qemu_binary()})")
+    issue = qemu_release.problem(qemu_binary())
+    if issue:
+        log_error(issue)
     log_info(f"Device protocol: socket://127.0.0.1:{device_port}")
     log_info("Press Ctrl + ] to exit")
     # Without a player nothing would connect to the audio port, so QEMU must

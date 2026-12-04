@@ -7,6 +7,7 @@ import argparse
 import json
 from pathlib import Path
 import struct
+import sys
 
 
 AUDIO_MAGIC = b"AUD0"
@@ -50,6 +51,33 @@ def _command(value: str | int) -> int:
         raise SystemExit(f"unknown audio command: {value}") from exc
 
 
+def _import_wav(sample: dict, base_dir: Path) -> tuple[bytes, dict]:
+    """A sample given as {"wav": "file.wav"}: converted by the SDK's WAV import
+    (tools/wav2prg32sample.py) at "rate" (default 22050 Hz, the engine rate),
+    with "normalize" and "trim_silence" as options. The WAV's smpl chunk gives
+    the base note and the loop unless the entry sets them."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import wav2prg32sample
+
+    try:
+        converted = wav2prg32sample.convert_wav(
+            base_dir / sample["wav"],
+            int(sample.get("rate", wav2prg32sample.ENGINE_RATE)),
+            bool(sample.get("normalize", False)),
+            bool(sample.get("trim_silence", False)),
+        )
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"failed to import {sample['wav']}: {exc}") from exc
+    for warning in converted.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    defaults: dict = {}
+    if converted.base_note is not None:
+        defaults["base_note"] = converted.base_note
+    if converted.loop is not None:
+        defaults["loop_start"], defaults["loop_end"] = converted.loop
+    return converted.data, defaults
+
+
 def pack_audio(config: dict, base_dir: Path) -> bytes:
     samples_cfg = config.get("samples", [])
     instruments_cfg = config.get("instruments", [])
@@ -58,19 +86,28 @@ def pack_audio(config: dict, base_dir: Path) -> bytes:
     sample_payload = bytearray()
     sample_descs = bytearray()
     for sample in samples_cfg:
-        raw_path = base_dir / sample["file"]
-        raw = raw_path.read_bytes()
+        if "wav" in sample:
+            raw, defaults = _import_wav(sample, base_dir)
+        else:
+            raw = (base_dir / sample["file"]).read_bytes()
+            defaults = {}
         offset = len(sample_payload)
         sample_payload.extend(raw)
-        flags = 1 if sample.get("loop", False) else int(sample.get("flags", 0))
-        loop_start = int(sample.get("loop_start", 0))
-        loop_end = int(sample.get("loop_end", len(raw) if flags else 0))
+        if "loop" in sample:
+            flags = 1 if sample["loop"] else int(sample.get("flags", 0))
+        else:
+            flags = 1 if "loop_start" in defaults else int(sample.get("flags", 0))
+        # The smpl chunk's loop only applies to a looped sample.
+        loop_start = int(sample.get("loop_start",
+                                    defaults.get("loop_start", 0) if flags else 0))
+        loop_end = int(sample.get("loop_end",
+                                  defaults.get("loop_end", len(raw)) if flags else 0))
         sample_descs.extend(SAMPLE_DESC.pack(
             offset,
             len(raw),
             loop_start,
             loop_end,
-            int(sample.get("base_note", 60)),
+            int(sample.get("base_note", defaults.get("base_note", 60))),
             flags,
             0,
         ))

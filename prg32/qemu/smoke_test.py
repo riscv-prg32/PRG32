@@ -11,7 +11,8 @@ step stops the test with exit code 1.
 
 `--chip esp32c6` runs the same test on the ESP32-C6 machine, which needs the
 patched QEMU named by $PRG32_QEMU (docs/usage/qemu.md). `prg32 test` runs the
-default ESP32-C3 machine.
+default ESP32-C3 machine. The test refuses an Espressif QEMU release older than
+esp-develop-9.2.2-20260417, which drops interrupts (prg32/qemu/qemu_release.py).
 """
 import argparse
 import socket
@@ -30,6 +31,7 @@ from prg32.utilities.env_variables import QEMU_DEFAULT_CHIP, QEMU_TARGETS, qemu_
 from prg32.utilities.environment_check import enable_ccache
 from prg32.usb_protocol import ProtocolClient, open_stream, hello, key_press, upload_cartridge
 from prg32.qemu.launch_qemu import qemu_machine_args
+from prg32.qemu import qemu_release
 
 CARTRIDGE_SLOT = "cart0"
 PROTOCOL_HOST = "127.0.0.1"
@@ -180,6 +182,10 @@ def main(argv=None):
     require_cmd(qemu_binary(), "Install the ESP-IDF QEMU tools: python $IDF_PATH/tools/idf_tools.py install qemu-riscv32"
                 if chip == QEMU_DEFAULT_CHIP else
                 "Set PRG32_QEMU to a QEMU built with tools/qemu/ (docs/usage/qemu.md)")
+    # A QEMU that drops interrupts fails this test at random; say so up front.
+    issue = qemu_release.problem(qemu_binary())
+    if issue:
+        die(issue)
     run_step("doctor", sys.executable, "-m", "prg32", "doctor")
 
     # The same build as `prg32 qemu build`: the full defaults (including the

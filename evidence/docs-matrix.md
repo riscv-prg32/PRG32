@@ -349,3 +349,30 @@ file reviewed; unchanged files say why.
 | `docs/software/abi.md`, `docs/software/audio_polyphony.md` | Unchanged: no ABI entry; `prg32_audio_init()` keeps its signature (its `sample_rate` now selects the output rate) | COMP-01 | `python3 -m prg32 abi check` | Cartridge contract unchanged |
 | `docs/usage/qemu.md` | Unchanged: QEMU output rate equals the engine rate; PCM unchanged | — | Every other audio vector unchanged | No QEMU behaviour changed |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-04: Phase D increment 3 (output anti-aliasing filter, SDK WAV import)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | New Anti-Aliasing Filter section (formula, tables, bands, 64-bit sum, rounding, history); output stage and not-done list updated | AUD-01, DOC-01 | `python3 tests/golden/golden.py`, filter tests ([checks](phase-d-inc3-2026-12-04/checks.txt)) | Specifies the filter before host engines copy it |
+| `docs/tools/audio.md` | New WAV Import section: formats, chunks, mix-down, rate change with measured response, rounding, `smpl`, packer `wav` entries, what changed from the old tools | AUD-02, DOC-01 | `tests/test_prg32_wav_import.py` | New SDK feature |
+| `docs/tools/assets.md` | WAV conversion goes through the WAV import | AUD-02 | Same tests (`prg32_audio_convert.read_wav`) | Behaviour of the C/assembly converter changed |
+| `docs/software/golden_vectors.md` | Output-stage checks now include the reference filter and 12 kHz | QA-01 | `python3 tests/golden/golden.py` (71 vectors) | Harness grew |
+| `docs/hardware/audio.md` | P4: filtered, then resampled to 16 kHz | AUD-01 | P4 build | P4 output path changed |
+| `docs/roadmap/README.md` | Phase D row and increment 3 progress, not done | DOC-01 | Review | Status |
+| `docs/repository_structure.md` | New tools `wav2prg32sample.py` (rewritten) and `prg32_audio_fir.py`, the generated header, the new test file | DOC-01 | Review | Required after every change |
+| `docs/learn/labs/lab_04_sound.md` | Unchanged: its steps call the same tools with the same options | — | Review | Still accurate |
+| `docs/usage/esp32p4.md`, `docs/hardware/profiles/p4devkit1.md` | Unchanged: they link the output stage, which now describes the filter | — | Review | Linked, not repeated |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-04: QEMU smoke test (QEMU release that loses interrupts)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/usage/qemu.md` | New QEMU Release section: the affected releases, why interrupts are lost, symptoms, installing a fixed release, what the tooling checks | QA-01, DOC-01 | `tests/test_qemu_release.py`, 13 smoke runs ([evidence](qemu-smoke-2026-12-04/checks.txt)) | The ESP-IDF v5.4 QEMU fails the smoke test at random |
+| `docs/usage/tooling.md` | `test`: the smoke test refuses an affected release | QA-01 | Refusal run in the evidence | Behaviour changed |
+| `docs/usage/troubleshooting.md` | Entry for the refusal and the random stalls | DOC-01 | Review | Users meet the message |
+| `docs/roadmap/README.md` | Phase D note on the stall: cause found | DOC-01 | Review | Status |
+| `docs/software/multiplayer_protocol.md` | Dated test record points to the cause | DOC-01 | Review | The record's freeze is the same bug |
+| `docs/repository_structure.md` | `prg32/qemu/qemu_release.py`, `tests/test_qemu_release.py` | DOC-01 | Review | Required after every change |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

@@ -1,0 +1,58 @@
+# QEMU smoke test stalls: cause and fix (2026-12-04). Base commit 58c15fc on development plus the uncommitted Phase D
+# increment 3 changes; ESP-IDF v5.4; macOS arm64. Request: "Fix QEMU smoke test". QEMU builds agreed earlier in the
+# session. No board was flashed; no cartridge slot of any board was written or erased.
+#
+# Symptom: `prg32 test` failed at random with "firmware did not answer HELLO within 60 s" or "did not answer protocol
+# request 7": 3 of 6 smoke-like runs at 3ed7ff3, 3 of 6 at increment 2, 4 of 6 at increment 3, no panic in any console.
+#
+# Stalled emulator state (read from the stopped QEMU): mstatus 0x88 (MIE set); interrupt threshold register 0x600C2194 = 1;
+# critical nesting 0; the cross-core yield interrupt pending in the matrix; the running task spinning in vPortYield
+# (port.c:645); main and prg32_usb READY at esp_crosscore_int_send. The guest is ready to take the interrupt; the
+# emulator never delivers it.
+#
+# Cause, from the source of the installed release (espressif/qemu tag esp-develop-9.0.0-20240606,
+# hw/riscv/esp32c3_intmatrix.c and target/riscv/esp_cpu.c): the matrix pulses a CPU line once. An interrupt raised while
+# the CPU cannot take one (MIE clear, or another interrupt being entered) is only marked pending, and is offered again
+# only when the threshold register changes value or a CSR write sets mstatus.MIE (the MIE callback). `mret` restores
+# MIE without either, so the pending interrupt is never delivered.
+# Fixed upstream: from tag esp-develop-9.2.2-20260417 the matrix asserts each line as a level while its source is high,
+# enabled, and at or above the threshold (esp32c3_intmatrix_update_line), and the CPU keeps a bitmap of asserted lines.
+# Checked by fetching hw/riscv/esp32c3_intmatrix.c at each 9.2.2 tag: 20250228 and 20250817 have no update_line;
+# 20260417 and 20261109 do. The latest release ships an aarch64-apple-darwin binary.
+#
+# Fix: prg32/qemu/qemu_release.py reads `qemu-system-riscv32 --version`; the smoke test refuses a release dated before
+# 20260417 before building, `prg32 qemu run` and the QEMU runtime check print the same message; run_qemu.py, the
+# runtime check, and tools/capture_cartridge_previews.py now use PRG32_QEMU like the other QEMU commands.
+# A firmware-side workaround was not attempted: the lost interrupt comes from ESP-IDF's own handler exit (mret).
+#
+# Command                                                              exit  result
+qemu-system-riscv32 --version (ESP-IDF v5.4 install)                    0   "QEMU emulator version 9.0.0
+                                                                            (esp_develop_9.0.0_20240606)"
+smoke-like loop (boot, HELLO, upload pong with run), 10 runs, QEMU     -   10 of 10 passed, HELLO at 5.0 to 5.2 s. Same
+  built from espressif/qemu esp-develop 093b0c3 with                        firmware failed 4 of 6 on the 9.0.0 release.
+  tools/qemu/esp32c6-prg32.patch (reports "9.2.2"; the patch does not       The patch touches only the esp32c6 machine
+  change the esp32c3 machine)
+python3 prg32/qemu/smoke_test.py (9.0.0 on PATH, PRG32_QEMU unset)      1   refused before building: "... an Espressif QEMU
+                                                                            release older than esp-develop-9.2.2-20260417.
+                                                                            It drops interrupts ..."
+PRG32_QEMU=<9.2.2 build> PRG32_CONSTRUCTION_KIT=/nonexistent            0   3 of 3 runs: 308 unit tests OK (1 skipped, the
+  script -q <log> python3 -m prg32 test </dev/null, 3 runs                  Kit parity test); full QEMU ESP32-C3 build, the
+                                                                            same 3 warnings in unchanged code; "SMOKE TEST
+                                                                            PASSED"
+python3 -m unittest discover -s tests -p test_qemu_release.py           0   8 tests: release dates, affected and fixed
+                                                                            releases, source builds not refused, message
+git diff --check                                                        0
+python3 -m compileall -q prg32 tests tools                              0
+python3 -m prg32 abi check                                              0
+cartridges/devicedemo/tests/check_source.sh                             0
+cartridges/bachdemo/scripts/test.sh                                     0
+cartridges/poing/tests/run.sh                                           0
+cartridges/poingwall/tests/run.sh                                       0
+cc ... blackjack test_rules.c blackjack_rules.c && /tmp/prg32-blackjack-rules   0
+sha256sum --check cartridges/blackjack/SHA256SUMS                       0   (shasum -a 256 on macOS)
+git checkout -- dependencies.lock                                       0   rewritten by the QEMU builds; restored
+#
+# Not run: a prebuilt esp-develop-9.2.2-20261109 binary (not downloaded; the source build has the same matrix code);
+# the ESP32-C6 QEMU machine smoke test; the multiplayer two-console freeze on the fixed QEMU; Linux and Windows hosts.
+#
+# Rollback: revert the commit. The smoke test runs on any QEMU again and fails at random on the 9.0.0 release.

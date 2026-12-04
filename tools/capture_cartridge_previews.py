@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import socket
 import subprocess
@@ -196,7 +197,7 @@ def capture(name: str, duration: float, fps: int, warmup: float, ffmpeg: str,
         subprocess.run(["python3", "-m", "prg32", "qemu", "upload", str(cartridge),
                         "--flash", str(flash)], cwd=ROOT, check=True)
         command = [
-            "qemu-system-riscv32", "-M", "esp32c3", "-m", "4M",
+            os.environ.get("PRG32_QEMU") or "qemu-system-riscv32", "-M", "esp32c3", "-m", "4M",
             "-drive", f"file={flash},if=mtd,format=raw",
             "-drive", f"file={efuse},if=none,format=raw,id=efuse",
             "-global", "driver=nvram.esp32c3.efuse,property=drive,value=efuse",
