@@ -124,6 +124,28 @@ def write_portable_stubs(path: Path,
     lines.extend([".option pop", ""])
     path.write_text("\n".join(lines), encoding="utf-8")
 
+# AUD0 sample descriptor: offset, length, loop_start, loop_end, base_note,
+# flags, reserved (components/prg32_audio/include/prg32_audio.h).
+AUDIO_SAMPLE_DESC = struct.Struct("<IIIIHBB")
+AUDIO_SAMPLE_PCM16 = 1 << 1
+
+
+def audio_block_features(block: bytes) -> int:
+    """Feature bits an AUDIO block needs from the firmware: audio_pcm16 when
+    one of its samples is signed 16-bit, which older firmware would read as
+    8-bit samples (docs/tools/audio.md#16-bit-samples)."""
+    sample_count = struct.unpack_from("<H", block, 8)[0]
+    samples_offset = struct.unpack_from("<I", block, 16)[0]
+    for i in range(sample_count):
+        at = samples_offset + i * AUDIO_SAMPLE_DESC.size
+        if at + AUDIO_SAMPLE_DESC.size > len(block):
+            raise SystemExit("AUDIO block sample table runs past the block")
+        flags = AUDIO_SAMPLE_DESC.unpack_from(block, at)[5]
+        if flags & AUDIO_SAMPLE_PCM16:
+            return int(FEATURE_BITS["audio_pcm16"])
+    return 0
+
+
 def feature_mask(names: list[str]) -> int:
     mask = 0
     for name in names:
@@ -267,6 +289,7 @@ def build_cartridge_core(source: str,
                     f"but file has {len(audio_block_data)}"
                 )
             flags |= PRG32_CART_FLAG_AUDIO_BLOCK
+            req_features |= audio_block_features(audio_block_data)
             
         if multiplayer:
             flags |= PRG32_CART_FLAG_MULTIPLAYER

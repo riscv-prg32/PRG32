@@ -11,6 +11,19 @@ static int range_ok(size_t size, uint32_t offset, size_t bytes) {
     return offset <= size && bytes <= size - offset;
 }
 
+/* Bytes of sample data a descriptor needs: two per sample for PCM16. The
+ * check against SIZE_MAX keeps a huge length from wrapping to a small size. */
+static int sample_bytes_ok(size_t size, const prg32_sample_desc_t *desc) {
+    size_t bytes = desc->length;
+    if ((desc->flags & PRG32_AUDIO_SAMPLE_PCM16) != 0u) {
+        if (bytes > SIZE_MAX / 2u) {
+            return 0;
+        }
+        bytes *= 2u;
+    }
+    return range_ok(size, desc->offset, bytes);
+}
+
 /* The default instrument every cartridge starts with: sample 62, a 30-byte
  * looped sine-like wave, played by instruments 0 (PRG32_DEFAULT_INSTRUMENT_ID)
  * and 31. Moved here unchanged from audio.c so that the host golden vectors
@@ -36,6 +49,8 @@ void prg32_audio_restore_defaults(void) {
     prg32_audio_register_instrument(31, &default_inst);
 }
 
+/* `samples` holds `length` samples: `length` bytes, or 2 x `length` bytes
+ * with PRG32_AUDIO_SAMPLE_PCM16 in `flags`. */
 int prg32_audio_register_sample(uint16_t sample_id,
                                 const uint8_t *samples,
                                 uint32_t length,
@@ -178,7 +193,7 @@ int prg32_audio_load_block(const void *block, size_t block_size) {
 
     for (uint16_t i = 0; i < header->sample_count; ++i) {
         const prg32_sample_desc_t *desc = &samples[i];
-        if (!range_ok(sample_data_size, desc->offset, desc->length)) {
+        if (!sample_bytes_ok(sample_data_size, desc)) {
             prg32_audio_unlock();
             prg32_audio_clear_assets();
             return -1;

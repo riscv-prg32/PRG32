@@ -311,6 +311,44 @@ void prg32_audio_voices_step(uint32_t elapsed_ms) {
   prg32_audio_unlock();
 }
 
+/* Sample `index` of a PCM sample on the signed 16-bit scale: an unsigned
+ * 8-bit byte becomes (s - 128) x 256 (a multiply, not `<< 8`, which is
+ * undefined in C for negative values); PCM16 data is read as two
+ * little-endian bytes, so neither alignment nor the host's byte order
+ * matters. */
+static int32_t sample_value(const prg32_audio_sample_slot_t *sample, uint32_t index) {
+  if ((sample->desc.flags & PRG32_AUDIO_SAMPLE_PCM16) != 0u) {
+    const uint8_t *bytes = &sample->data[index * 2u];
+    uint16_t raw = (uint16_t)(bytes[0] | ((uint16_t)bytes[1] << 8));
+    return (int32_t)(int16_t)raw;
+  }
+  return ((int32_t)sample->data[index] - 128) * 256;
+}
+
+/* Linear interpolation (PRG32_AUDIO_SAMPLE_INTERPOLATE): between sample
+ * `index` (a) and the one that plays next (b), at the Q16 fraction of the
+ * position. The weight is that fraction halved, w = frac >> 1 (Q15), so
+ * (b - a) x w stays below 2^31 for any two 16-bit values:
+ *   y = a + ((b - a) x w >> 15), the shift rounding toward minus infinity.
+ * The next sample is index + 1, or loop_start when index + 1 reaches the end
+ * of a valid loop; at the end of a one-shot sample b = a (no extrapolation). */
+static int32_t interpolated_value(const prg32_audio_voice_t *voice,
+                                  const prg32_audio_sample_slot_t *sample,
+                                  uint32_t index) {
+  int32_t a = sample_value(sample, index);
+  uint32_t next = index + 1u;
+  bool valid_loop = voice->loop && voice->loop_end > voice->loop_start &&
+                    voice->loop_end <= sample->desc.length;
+  if (valid_loop && next >= voice->loop_end) {
+    next = voice->loop_start;
+  } else if (next >= sample->desc.length) {
+    next = index;
+  }
+  int32_t b = sample_value(sample, next);
+  int32_t w = (int32_t)((voice->position_fp & 0xffffu) >> 1);
+  return a + (((b - a) * w) >> 15);
+}
+
 static int32_t mix_voice_sample(prg32_audio_voice_t *voice, uint8_t channel) {
   if (voice->synth) {
     int32_t pcm = prg32_audio_synth_next(
@@ -331,13 +369,13 @@ static int32_t mix_voice_sample(prg32_audio_voice_t *voice, uint8_t channel) {
     voice->position_fp = index << PRG32_AUDIO_FP_SHIFT;
   }
 
-  /* Unsigned 8-bit to signed 16-bit. A multiply, not `<< 8`: shifting a
-   * negative value left is undefined in C, and the host engines (PRG32-QT,
-   * PRG32-iOS) compile this with optimizing compilers. Same values on every
-   * target (golden vectors unchanged). The `>>` below are arithmetic shifts on
-   * every supported compiler; docs/software/audio_engine.md specifies them as
-   * division rounded toward minus infinity. */
-  int32_t pcm = ((int32_t)sample->data[index] - 128) * 256;
+  /* The `>>` below are arithmetic shifts on every supported compiler;
+   * docs/software/audio_engine.md specifies them as division rounded toward
+   * minus infinity. Without either new flag this is the legacy nearest
+   * sample, unchanged (golden vectors). */
+  int32_t pcm = (sample->desc.flags & PRG32_AUDIO_SAMPLE_INTERPOLATE) != 0u
+                    ? interpolated_value(voice, sample, index)
+                    : sample_value(sample, index);
   // Apply volumes sequentially. We use bit-shifts (>> 8, effectively dividing by 256)
   // instead of division to maximize performance on the microcontroller.
   // Doing this in steps prevents the 32-bit overflow that happens if we multiply all gains first.

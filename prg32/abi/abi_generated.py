@@ -169,4 +169,5 @@ FEATURE_BITS = {
     'platformer': 128,
     'sprites': 256,
     'saves': 512,
+    'audio_pcm16': 1024,
 }

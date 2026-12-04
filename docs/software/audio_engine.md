@@ -8,8 +8,10 @@ legacy engine as it is, plus the changes Phase D made so far: the
 [logical audio clock](#logical-audio-clock) (increment 1), one engine rate
 with an [output stage](#output-stage) that resamples and counts underruns
 (increment 2), its [anti-aliasing filter](#anti-aliasing-filter)
-(increment 3), and [sample-accurate events](#logical-audio-clock)
-(increment 4).
+(increment 3), [sample-accurate events](#logical-audio-clock)
+(increment 4), and
+[16-bit samples and interpolation](#16-bit-samples-and-interpolation)
+(increment 5).
 
 For how to use the API, read [audio polyphony](audio_polyphony.md),
 [notes and instruments](audio_note_internals.md), and the
@@ -207,12 +209,13 @@ rounds toward zero. Both matter for bit-exact host engines.
 
 ### PCM Samples
 
-- Source samples are unsigned 8-bit. A sample becomes signed 16-bit as
-  `(s - 128) x 256`.
+- Source samples are unsigned 8-bit unless flagged 16-bit
+  ([below](#16-bit-samples-and-interpolation)). An 8-bit sample becomes
+  signed 16-bit as `(s - 128) x 256`.
 - Pitch is Q10: 1024 (`PRG32_AUDIO_PITCH_BASE`) plays the sample at its own
   rate; 0 means 1024. The step is `pitch x 65536 / 1024`, the position is Q16,
-  and the sample read is `data[position >> 16]`: nearest sample, no
-  interpolation.
+  and the sample read is `data[position >> 16]`: the nearest sample, unless
+  the sample is flagged for interpolation.
 - A one-shot sample stops when the position passes its length. A looped
   sample jumps back by `loop_end - loop_start` whenever the position reaches
   `loop_end`.
@@ -220,6 +223,52 @@ rounds toward zero. Both matter for bit-exact host engines.
   ratio table per semitone (1024, 1085, 1149, 1218, 1290, 1367, 1448, 1534,
   1625, 1722, 1825, 1933), doubled per octave up and halved per octave down
   (never below 1), clamped to 65535.
+
+### 16-Bit Samples and Interpolation
+
+Added in Phase D increment 5 (2026-12-04) as two sample flags in
+`prg32_sample_desc_t.flags`, next to `PRG32_AUDIO_SAMPLE_LOOP` (bit 0). A
+sample with neither flag plays exactly as before: no golden vector of the
+legacy engine changed.
+
+| Flag | Bit | Meaning |
+|---|---|---|
+| `PRG32_AUDIO_SAMPLE_PCM16` | 1 | The data is signed 16-bit little-endian, two bytes per sample. `length`, `loop_start`, and `loop_end` still count samples. The value is used as it is, with no `- 128` or `x 256` |
+| `PRG32_AUDIO_SAMPLE_INTERPOLATE` | 2 | Linear interpolation instead of the nearest sample, for 8-bit and 16-bit data |
+
+The interpolated value, with `a` the sample at `i = position >> 16`, `b` the
+next one, and `frac = position & 0xffff`:
+
+```text
+w = frac >> 1                       Q15 weight
+y = a + ((b - a) x w >> 15)         the shift rounds toward minus infinity
+```
+
+Halving the fraction keeps `(b - a) x w` below 2^31 for any two 16-bit values
+(at most 65535 x 32767), so the mixer needs no 64-bit multiply. `b` is sample
+`i + 1`. When `i + 1` reaches the end of a valid loop it is `loop_start`; at
+the end of a one-shot sample it is `a` itself (no extrapolation). `y` then
+goes through the [gains](#mixing) like any sample.
+
+The loader checks the data of a 16-bit sample at two bytes per sample, and
+refuses a length whose byte count would wrap. Firmware older than increment 5
+ignores both flags. It would read 16-bit data as twice as many 8-bit samples,
+so a cartridge with a 16-bit sample requires the feature bit
+`PRG32_FEATURE_AUDIO_PCM16` (`1 << 10`), and such firmware refuses it.
+`python3 -m prg32 cartridge build` adds the bit when the AUDIO block holds a
+16-bit sample. Interpolation alone needs no feature: older firmware plays the
+nearest sample instead.
+
+The golden harness checks every frame of seven single-voice cases against a
+reference written from these formulas (`audio_pcm16.txt`):
+
+- 16-bit nearest, one-shot and looped;
+- 16-bit interpolated, looped and one-shot, and at the highest pitch;
+- 8-bit interpolated, at two pitches.
+
+It also checks the loader's byte counts. Three mutations stop it: a weight
+shifted by 16 instead of 15, no loop wrap, and swapped bytes. Tool side:
+[16-bit samples](../tools/audio.md#16-bit-samples).
 
 ### Procedural Synth
 
@@ -332,10 +381,9 @@ change will be a visible, documented decision.
 
 ## Not Done Yet
 
-The rest of Phase D: the common engine (signed 8/16-bit PCM, interpolation,
-music and SFX buses, time-stamped cartridge commands, resource handles and
+The rest of Phase D: the common engine (music and SFX buses, time-stamped cartridge commands, resource handles and
 queue-full behaviour; the engine's own events are sample-accurate since
-increment 4), external I2S stereo on the boards, MOD playback (licence to be
+increment 4, and 16-bit samples and interpolation exist since increment 5), external I2S stereo on the boards, MOD playback (licence to be
 chosen), and the host engines (PRG32-QT, PRG32-iOS). The SDK's
 [WAV import](../tools/audio.md#wav-import) is done (increment 3).
 Status: [roadmap](../roadmap/README.md#phase-d-progress).

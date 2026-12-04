@@ -16,6 +16,10 @@
 #define PRG32_FEATURE_PLATFORMER   (1u << 7)
 #define PRG32_FEATURE_SPRITES      (1u << 8)
 #define PRG32_FEATURE_SAVES        (1u << 9)
+/* 16-bit PCM samples in AUDIO blocks (Phase D increment 5). A feature bit
+ * without new table entries: the ABI hash and minor do not change, and a
+ * cartridge that requires it is refused by firmware that lacks it. */
+#define PRG32_FEATURE_AUDIO_PCM16  (1u << 10)
 
 typedef struct prg32_abi_table {
     uint32_t magic;

@@ -1,0 +1,73 @@
+# Phase D increment 5: 16-bit samples and linear interpolation (2026-12-04). Base commit e4c0f64 on development,
+# changes uncommitted at the time of these runs; ESP-IDF v5.4; macOS arm64.
+# Request: "Proceed with Phase D increment 5"; scope chosen by the user: "16-bit PCM + interpolation". Builds agreed
+# earlier in the session for QEMU and ESP32-C6, pin profile pcb1; the ESP32-P4 (bring-up, not supported) built too.
+# The boards were not available: no board was flashed; no cartridge slot of any board was written or erased. The QEMU
+# run below wrote cart0 of a scratch copy of build-qemu/qemu_flash.bin only.
+#
+# Scope: sample flags PRG32_AUDIO_SAMPLE_PCM16 (bit 1, signed 16-bit little-endian, lengths in samples) and
+# PRG32_AUDIO_SAMPLE_INTERPOLATE (bit 2, y = a + ((b - a) x (frac >> 1) >> 15)) in prg32_audio.h; sample_value() and
+# interpolated_value() in audio_mixer.c; the loader counts two bytes per 16-bit sample, with a wrap guard
+# (audio_assets.c); PRG32_FEATURE_AUDIO_PCM16 (1 << 10) in prg32_abi.h, abi_gen.py, and the generated table (ABI 1.9,
+# hash 0x37657de4 unchanged); cartridge build requires it for a block with a 16-bit sample (audio_block_features);
+# wav2prg32sample.py --bits 16; prg32audio_pack.py "bits": 16 and "interpolate": true.
+#
+# Command                                                              exit  result
+python3 tests/golden/golden.py (engine change only, before the new      0   71 vectors, 0 mismatches: legacy samples
+  scenario)                                                                 unchanged
+python3 tests/golden/golden.py (with the new scenario, before --update) 1   golden_before_update.txt: 3 new outputs
+                                                                            (audio_pcm16.txt, audio_pcm16_mono.pcm,
+                                                                            audio_pcm16_stereo.pcm), no mismatch
+audio harness, audio_pcm16.txt                                          0   7 single-voice cases, 4410 frames each, 0
+                                                                            samples differ from the reference: 16-bit
+                                                                            nearest (pitch 1024; looped 1536); 16-bit
+                                                                            interpolated (looped 1536, one-shot 300, looped
+                                                                            65535); 8-bit interpolated (looped 700, 1024).
+                                                                            load_block with 8 data bytes: 4 16-bit samples
+                                                                            0, 5 16-bit -1, 5 8-bit 0, 0xffffffff 16-bit -1
+harness with the weight shifted by 16 instead of 15 (mutation)          4   "a 16-bit or interpolated sample differs from
+                                                                            the reference"
+harness without the loop wrap of the next sample (mutation)             4   same message
+harness with the two bytes of a 16-bit sample swapped (mutation)        4   same message
+harness_audio.c and the four engine files with                          0   no report; outputs identical to the normal build
+  -fsanitize=address,undefined -fno-sanitize-recover=undefined (host)
+python3 tests/golden/golden.py --update                                 0   74 vectors; compared with the old file: changed
+                                                                            none, removed none, added the 3 above
+python3 tests/golden/golden.py                                          0   74 vectors, 0 mismatches
+python3 -m unittest discover -s tests -p test_prg32_audio_pcm16.py      0   13 tests: 16-bit rounding and clamps, a 16-bit
+                                                                            WAV at 22050 Hz kept byte for byte, 8-bit output
+                                                                            unchanged, widths refused, the CLI, packer wav
+                                                                            and raw 16-bit entries (flags, length in
+                                                                            samples, even offset), odd files refused, 8-bit
+                                                                            blocks packed as before, the feature bit and
+                                                                            flags equal to the firmware headers, the build
+                                                                            requiring audio_pcm16 only for 16-bit samples
+python3 -m prg32 abi gen && python3 -m prg32 abi check                  0   hash 0x37657de4 before and after
+prg32audio_pack.py + cartridge build (pong with a 16-bit block, and     0   cartridge summary: required_features 1024 with
+  with an interpolated 8-bit block)                                         the 16-bit sample, 0 with the 8-bit one
+the 16-bit-block pong uploaded with run to QEMU (this firmware, QEMU    0   reply running: true, name pong, slot cart0;
+  9.2.2 source build; scratch flash copy)                                   QEMU still running 2 s later
+git diff --check                                                        0
+python3 -m compileall -q prg32 tests tools                              0
+PRG32_QEMU=<QEMU 9.2.2 source build> PRG32_CONSTRUCTION_KIT=/nonexistent   0   321 unit tests OK (1 skipped, the Kit parity
+  script -q <log> python3 -m prg32 test </dev/null                          test); full QEMU ESP32-C3 build, the same 3
+                                                                            warnings in unchanged code; SMOKE TEST PASSED
+python3 -m prg32 doctor (ESP-IDF sourced)                               0
+cartridges/devicedemo/tests/check_source.sh                             0
+cartridges/bachdemo/scripts/test.sh                                     0
+cartridges/poing/tests/run.sh                                           0
+cartridges/poingwall/tests/run.sh                                       0
+cc ... blackjack test_rules.c blackjack_rules.c && /tmp/prg32-blackjack-rules   0
+sha256sum --check cartridges/blackjack/SHA256SUMS                       0   (shasum -a 256 on macOS)
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   no Kconfig, profile, or sdkconfig change; 0
+                                                                            warnings; PRG32.bin 0x1924a0 bytes (21% free,
+                                                                            +240 bytes); prg32_cart_exec 0x408023a0
+python3 -m prg32 esp32p4 build -s -k                                    0   0 warnings; PRG32.bin 0x185460 bytes (24% free)
+git checkout -- dependencies.lock                                       0   rewritten by the builds; restored
+#
+# Not run: flashing either board; listening to a 16-bit or interpolated sample; firmware older than this change
+# refusing a 16-bit cartridge (the existing required-feature check, not exercised here); a shipped cartridge with a
+# 16-bit sample (none uses one); the Qt and iOS engines (companion repositories, not edited here).
+#
+# Rollback: revert the commit. Flags 1 and 2 are ignored again, 16-bit data plays as 8-bit noise, and the
+# audio_pcm16 bit disappears, so firmware refuses cartridges built with it; the three new vectors go away.

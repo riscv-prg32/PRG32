@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert WAV audio to PRG32 unsigned 8-bit mono sample data.
+"""Convert WAV audio to PRG32 mono sample data, unsigned 8-bit or signed 16-bit.
 
 The SDK's WAV import (Phase D increment 3, docs/tools/audio.md#wav-import).
 It reads RIFF/WAVE files itself, without the `wave` module, so that it takes
@@ -14,7 +14,9 @@ Then it mixes the channels down (their mean), changes the rate with a
 band-limited Kaiser-windowed sinc interpolator (no aliasing when the rate goes
 down), optionally trims silence and normalizes, and rounds to unsigned 8 bits:
 u = floor(v / 256 + 1/2) + 128, clamped to 0..255, where v is the sample on the
-signed 16-bit scale.
+signed 16-bit scale. With `--bits 16` (Phase D increment 5) it keeps 16 bits
+instead: s = floor(v + 1/2), clamped to -32768..32767, written little-endian,
+for a sample flagged PRG32_AUDIO_SAMPLE_PCM16.
 
 A sample plays at its own pitch when its rate is the engine rate, 22050 Hz
 (the default `--rate`). tools/prg32audio_pack.py calls convert_wav() for a
@@ -63,12 +65,19 @@ class WavData:
 
 @dataclass
 class Sample:
-    """A converted PRG32 sample: unsigned 8-bit mono at `rate`."""
+    """A converted PRG32 sample, mono at `rate`: unsigned 8-bit bytes, or
+    signed 16-bit little-endian pairs when `bits` is 16. `frames` counts
+    samples, not bytes."""
     data: bytes
     rate: int
     base_note: int | None
     loop: tuple[int, int] | None
     warnings: list[str]
+    bits: int = 8
+
+    @property
+    def frames(self) -> int:
+        return len(self.data) // (self.bits // 8)
 
 
 def _chunks(blob: bytes, path: Path):
@@ -262,10 +271,21 @@ def to_unsigned8(samples: list[float]) -> bytes:
     return bytes(out)
 
 
+def to_signed16(samples: list[float]) -> bytes:
+    """s = floor(v + 1/2), clamped to -32768..32767, little-endian."""
+    out = bytearray()
+    for value in samples:
+        code = min(32767, max(-32768, math.floor(value + 0.5)))
+        out += struct.pack("<h", code)
+    return bytes(out)
+
+
 def convert_wav(path: Path, rate: int = ENGINE_RATE, normalize_peak: bool = False,
-                trim: bool = False) -> Sample:
+                trim: bool = False, bits: int = 8) -> Sample:
     if rate < 1:
         raise ValueError(f"invalid target rate {rate}")
+    if bits not in (8, 16):
+        raise ValueError(f"invalid sample width {bits}: PRG32 samples are 8 or 16 bits")
     wav = read_wav(path)
     warnings = list(wav.warnings)
     samples = resample(wav.samples, wav.rate, rate)
@@ -283,8 +303,9 @@ def convert_wav(path: Path, rate: int = ENGINE_RATE, normalize_peak: bool = Fals
         loop = None
     if normalize_peak:
         samples = normalize(samples)
-    return Sample(data=to_unsigned8(samples), rate=rate, base_note=wav.base_note,
-                  loop=loop, warnings=warnings)
+    data = to_signed16(samples) if bits == 16 else to_unsigned8(samples)
+    return Sample(data=data, rate=rate, base_note=wav.base_note,
+                  loop=loop, warnings=warnings, bits=bits)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -296,17 +317,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--trim-silence", action="store_true")
     parser.add_argument("--normalize", action="store_true")
+    parser.add_argument("--bits", type=int, choices=(8, 16), default=8,
+                        help="8: unsigned 8-bit (default); 16: signed 16-bit little-endian, "
+                             "for a sample flagged PCM16 (needs the audio_pcm16 firmware feature)")
     args = parser.parse_args(argv)
 
     try:
-        sample = convert_wav(args.input, args.rate, args.normalize, args.trim_silence)
+        sample = convert_wav(args.input, args.rate, args.normalize, args.trim_silence,
+                             args.bits)
     except (OSError, ValueError) as exc:
         raise SystemExit(f"error: {exc}") from exc
     for warning in sample.warnings:
         print(f"warning: {warning}", file=sys.stderr)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_bytes(sample.data)
-    details = f"wrote {args.out} samples={len(sample.data)} rate={sample.rate}"
+    details = (f"wrote {args.out} samples={sample.frames} bits={sample.bits} "
+               f"rate={sample.rate}")
     if sample.base_note is not None:
         details += f" base_note={sample.base_note}"
     if sample.loop is not None:

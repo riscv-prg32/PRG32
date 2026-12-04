@@ -29,7 +29,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | A | Regression harness, HAL extraction | Done for ESP32-C6 and QEMU: [increments 1 to 6](#phase-a-progress); [exit record](#phase-a-exit) |
 | B | ESP32-P4 bring-up | Exit criterion met, task list open: [progress](#phase-b-progress) (board, build, native execution, Wi-Fi join with HTTP API and Store, ES8311 sound, Ethernet PHY, [completion checks](#phase-b-completion-checks)); backlight switch, Wi-Fi scores and multiplayer, Ethernet link, DSI, C6 firmware open |
 | C | Graphics backends, scaling, PPA/DMA | Started: [increment 1](#phase-c-progress), the software reference for scaling, letterbox, and rotation, used by the QEMU panel; DSI, PPA, P4 display parts open |
-| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; increment 4: sample-accurate tracker and timed-note events, the same PCM at every buffer size; the rest of the common engine, MOD, and board listening open |
+| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; increment 4: sample-accurate tracker and timed-note events, the same PCM at every buffer size; increment 5: 16-bit samples and interpolation (feature `audio_pcm16`); buses, time-stamped commands, MOD, and board listening open |
 | E | USB and BLE HID input | Started: USB HID game controllers on the P4; one joypad checked button by button on the board, others host-tested ([USB game controllers](../hardware/usb_gamepad.md)); keyboards, mice, hubs, BLE open |
 | F | Save/load ABI and `.prg32sav` | In progress: [increments 1 and 2](#phase-f-progress) done (ESP32-C6 and QEMU) |
 | G | SDK, Construction Kit, Qt, iOS, Store integration | Not started |
@@ -586,6 +586,31 @@ plays still starts at the next piece the audio task mixes); the cost of the
 extra mix pieces on a board (not measured: no board available); listening;
 the rest of the common engine; MOD; the Qt and iOS engines, which must make
 the same split to render the same PCM.
+
+**Increment 5 (2026-12-04)**, evidence in
+[`evidence/phase-d-inc5-2026-12-04/`](../../evidence/phase-d-inc5-2026-12-04/checks.txt):
+
+- [16-bit samples and interpolation](../software/audio_engine.md#16-bit-samples-and-interpolation):
+  sample flag bit 1 marks signed 16-bit little-endian data, bit 2 linear
+  interpolation (Q15 weight, no 64-bit multiply), for 8-bit and 16-bit
+  samples. Samples without them play as before: no existing golden vector
+  changed; three were added (74).
+- Feature `PRG32_FEATURE_AUDIO_PCM16` (`1 << 10`), without new ABI entries
+  (ABI 1.9, same hash). `cartridge build` requires it for an AUDIO block with
+  a 16-bit sample, so older firmware refuses the cartridge instead of playing
+  noise.
+- Tools: `wav2prg32sample.py --bits 16`; `"bits": 16` and
+  `"interpolate": true` in `prg32audio_pack.py`
+  ([16-bit samples](../tools/audio.md#16-bit-samples)).
+- Checks: seven single-voice cases equal a reference frame by frame, and the
+  loader counts two bytes per sample. Three mutations stop the harness.
+  Tool tests are in `tests/test_prg32_audio_pcm16.py`.
+
+**Not done in increment 5:** a 16-bit sample in a shipped cartridge (none
+uses one yet); listening on a board (no board available); 16-bit arrays from
+`prg32_audio_convert.py`; buses and voice allocation without silent loss;
+time-stamped cartridge commands; MOD; the Qt and iOS engines (companion
+repositories: they must read the two flags and the feature bit).
 
 ## Phase F Progress
 

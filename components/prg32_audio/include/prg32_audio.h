@@ -19,6 +19,16 @@ extern "C" {
 #define PRG32_AUDIO_BLOCK_VERSION 1
 
 #define PRG32_AUDIO_SAMPLE_LOOP (1u << 0)
+/* Phase D increment 5 (docs/software/audio_engine.md#16-bit-samples-and-interpolation).
+ * PCM16: the data is signed 16-bit little-endian, two bytes per sample;
+ * length, loop_start, and loop_end still count samples. A cartridge whose AUDIO
+ * block holds one requires PRG32_FEATURE_AUDIO_PCM16: older firmware would
+ * read the bytes as 8-bit samples. INTERPOLATE: linear interpolation between
+ * neighbouring samples instead of the nearest one, for 8-bit and 16-bit data;
+ * older firmware ignores it and plays the nearest sample. Samples with neither
+ * flag play exactly as before. */
+#define PRG32_AUDIO_SAMPLE_PCM16 (1u << 1)
+#define PRG32_AUDIO_SAMPLE_INTERPOLATE (1u << 2)
 
 /* Values 0..63 remain ordinary PCM sample slots.  Bit 15 selects a
  * procedural instrument without changing prg32_instrument_desc_t. */

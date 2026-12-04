@@ -14,7 +14,8 @@ const prg32_abi_table_t prg32_abi_table = {
                          PRG32_FEATURE_MULTIPLAYER | PRG32_FEATURE_METRICS |
                          PRG32_FEATURE_AUDIO_PLUS | PRG32_FEATURE_KEYBOARD |
                          PRG32_FEATURE_TILEMAP | PRG32_FEATURE_PLATFORMER |
-                         PRG32_FEATURE_SPRITES | PRG32_FEATURE_SAVES,
+                         PRG32_FEATURE_SPRITES | PRG32_FEATURE_SAVES |
+                         PRG32_FEATURE_AUDIO_PCM16,
     .functions = {
         [PRG32_ABI_FN_PRG32_TICKS_MS] = (const void *)prg32_ticks_ms,
         [PRG32_ABI_FN_PRG32_INPUT_READ] = (const void *)prg32_input_read,

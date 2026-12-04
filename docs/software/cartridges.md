@@ -252,7 +252,13 @@ typedef struct {
 } prg32_sample_desc_t;
 ```
 
-Flag bit 0 enables looping. Source sample bytes are unsigned 8-bit PCM mono.
+Flag bit 0 enables looping. Source sample bytes are unsigned 8-bit PCM mono,
+unless flag bit 1 (`PRG32_AUDIO_SAMPLE_PCM16`) marks signed 16-bit
+little-endian data: two bytes per sample, with `length` and the loop points
+still counting samples. Flag bit 2 (`PRG32_AUDIO_SAMPLE_INTERPOLATE`) plays
+the sample with linear interpolation. A cartridge with a 16-bit sample
+requires the `audio_pcm16` feature; see
+[16-bit samples](../tools/audio.md#16-bit-samples).
 
 #### Instrument Descriptor
 

@@ -971,6 +971,206 @@ static void scenario_clock(const char *dir, const char *block_name,
     fclose(text);
 }
 
+/* ---- 16-bit samples and interpolation (Phase D increment 5) ------------- */
+
+/* 64 signed 16-bit samples, little-endian: a ramp that reaches both limits. */
+static uint8_t g_pcm16_data[64 * 2];
+
+static void pcm16_fill(void) {
+    for (int i = 0; i < 64; ++i) {
+        int32_t v = i < 32 ? -32768 + i * 2114 : 32767 - (i - 32) * 2114;
+        if (i == 0) {
+            v = -32768;
+        } else if (i == 32) {
+            v = 32767;
+        }
+        uint16_t raw = (uint16_t)(int16_t)v;
+        g_pcm16_data[i * 2] = (uint8_t)(raw & 0xff);
+        g_pcm16_data[i * 2 + 1] = (uint8_t)(raw >> 8);
+    }
+}
+
+static int64_t floor_div(int64_t a, int64_t b) {
+    int64_t q = a / b;
+    if ((a % b != 0) && ((a < 0) != (b < 0))) {
+        q--;
+    }
+    return q;
+}
+
+/* The reference, written from the specification rather than from the
+ * mixer: the value of sample i (8-bit: (u - 128) x 256; 16-bit: two
+ * little-endian bytes), then, with interpolation, y = a + floor((b - a) x
+ * floor(frac / 2) / 32768), b being sample i + 1, loop_start past the end of
+ * the loop, or a past the end of a one-shot sample; then the three gains. */
+static int32_t reference_value(const uint8_t *data, bool pcm16, uint32_t i) {
+    if (pcm16) {
+        return (int16_t)(uint16_t)(data[i * 2] | (data[i * 2 + 1] << 8));
+    }
+    return ((int32_t)data[i] - 128) * 256;
+}
+
+static uint64_t reference_voice(const uint8_t *data, uint32_t length, bool pcm16,
+                                bool interpolate, bool loop, uint32_t loop_start,
+                                uint32_t loop_end, uint16_t pitch, uint8_t master,
+                                const int16_t *got, size_t frames) {
+    uint64_t step = ((uint64_t)pitch << 16) / 1024u;
+    uint64_t pos = 0;
+    bool active = true;
+    uint64_t differ = 0;
+    for (size_t k = 0; k < frames; ++k) {
+        int64_t y = 0;
+        if (active) {
+            uint32_t i = (uint32_t)(pos >> 16);
+            if (i >= length) {
+                active = false;
+            } else {
+                int64_t a = reference_value(data, pcm16, i);
+                y = a;
+                if (interpolate) {
+                    uint32_t n = i + 1u;
+                    if (loop && n >= loop_end) {
+                        n = loop_start;
+                    } else if (n >= length) {
+                        n = i;
+                    }
+                    int64_t b = reference_value(data, pcm16, n);
+                    int64_t w = (int64_t)((pos & 0xffffu) / 2u);
+                    y = a + floor_div((b - a) * w, 32768);
+                }
+                y = floor_div(y * 255, 256);
+                y = floor_div(y * 255, 256);
+                y = floor_div(y * master, 512);
+                pos += step;
+                if (loop) {
+                    while (pos >= ((uint64_t)loop_end << 16)) {
+                        pos -= (uint64_t)(loop_end - loop_start) << 16;
+                    }
+                }
+            }
+        }
+        if (y > 32767) {
+            y = 32767;
+        } else if (y < -32768) {
+            y = -32768;
+        }
+        if (got[k] != (int16_t)y) {
+            differ++;
+        }
+    }
+    return differ;
+}
+
+/* One voice alone, mono, every frame against the reference. */
+static void pcm16_check(FILE *text, const char *label, uint16_t id, const uint8_t *data,
+                        uint32_t length, uint8_t flags, uint32_t loop_start,
+                        uint32_t loop_end, uint16_t pitch) {
+    static int16_t got[PRG32_AUDIO_MIX_FRAMES * 10];
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    if (prg32_audio_register_sample(id, data, length, 60, flags, loop_start, loop_end) != 0) {
+        fail("register_sample refused a valid sample");
+    }
+    prg32_audio_play_sample(id, 255, pitch);
+    for (int b = 0; b < 10; ++b) {
+        prg32_audio_render(&got[b * PRG32_AUDIO_MIX_FRAMES], PRG32_AUDIO_MIX_FRAMES);
+    }
+    uint64_t differ = reference_voice(
+        data, length, (flags & PRG32_AUDIO_SAMPLE_PCM16) != 0,
+        (flags & PRG32_AUDIO_SAMPLE_INTERPOLATE) != 0,
+        (flags & PRG32_AUDIO_SAMPLE_LOOP) != 0, loop_start, loop_end, pitch,
+        g_prg32_audio.master_volume, got, PRG32_AUDIO_MIX_FRAMES * 10);
+    fprintf(text, "%s: pitch %u, %u frames, %llu samples differ from the reference\n",
+            label, pitch, PRG32_AUDIO_MIX_FRAMES * 10, (unsigned long long)differ);
+    if (differ != 0) {
+        fail("a 16-bit or interpolated sample differs from the reference");
+    }
+}
+
+/* AUD0 blocks with one sample, to check that a 16-bit sample's data must hold
+ * two bytes per sample. */
+static int pcm16_block(uint32_t length, uint8_t flags) {
+    static uint8_t block[68];
+    memset(block, 0, sizeof(block));
+    memcpy(block, "AUD0", 4);
+    put_u16(block + 4, 1);        /* version */
+    put_u16(block + 6, 40);       /* header size */
+    put_u16(block + 8, 1);        /* samples */
+    put_u32(block + 16, 40);      /* samples offset */
+    put_u32(block + 20, 60);      /* instruments */
+    put_u32(block + 24, 60);      /* tracks */
+    put_u32(block + 28, 60);      /* events */
+    put_u32(block + 32, 60);      /* data: 8 bytes */
+    put_u32(block + 36, 68);      /* block size */
+    put_u32(block + 40, 0);       /* sample offset */
+    put_u32(block + 44, length);
+    put_u16(block + 56, 60);      /* base note */
+    block[58] = flags;
+    return prg32_audio_load_block(block, sizeof(block));
+}
+
+static void scenario_pcm16(const char *dir, FILE *text, prg32_audio_mode_t mode,
+                           const char *mode_name) {
+    static const uint8_t ramp8[16] = {
+        128, 144, 160, 176, 192, 208, 224, 240, 255, 224, 192, 160, 128, 96, 64, 32,
+    };
+    const uint8_t pcm16 = PRG32_AUDIO_SAMPLE_PCM16;
+    const uint8_t interp = PRG32_AUDIO_SAMPLE_INTERPOLATE;
+    const uint8_t loop = PRG32_AUDIO_SAMPLE_LOOP;
+    FILE *out = open_out(dir, "pcm16", mode_name);
+    engine_start(mode);
+    int r0 = prg32_audio_register_sample(0, g_pcm16_data, 64, 60, pcm16, 0, 0);
+    int r1 = prg32_audio_register_sample(1, g_pcm16_data, 64, 60, pcm16 | interp | loop, 8, 64);
+    int r2 = prg32_audio_register_sample(2, ramp8, sizeof(ramp8), 60, interp | loop, 4, 16);
+    int r3 = prg32_audio_register_sample(3, g_pcm16_data, 64, 60, pcm16 | interp, 0, 0);
+    if (mode == PRG32_AUDIO_MODE_MONO) {
+        fprintf(text, "register: 16-bit %d, 16-bit looped interpolated %d, 8-bit looped "
+                "interpolated %d, 16-bit one-shot interpolated %d\n", r0, r1, r2, r3);
+    }
+    prg32_audio_play_sample(0, 255, PRG32_AUDIO_PITCH_BASE);
+    prg32_audio_play_sample_pan(1, 200, 1536, -40);
+    prg32_audio_play_sample_pan(2, 180, 700, 50);
+    prg32_audio_play_sample(3, 255, 300);
+    render(out, mode, 20);
+    prg32_audio_stop_all();
+    render(out, mode, 2);
+    fclose(out);
+}
+
+static void scenario_pcm16_checks(const char *dir) {
+    static const uint8_t ramp8[16] = {
+        128, 144, 160, 176, 192, 208, 224, 240, 255, 224, 192, 160, 128, 96, 64, 32,
+    };
+    FILE *text = open_text(dir, "audio_pcm16.txt");
+    scenario_pcm16(dir, text, PRG32_AUDIO_MODE_MONO, "mono");
+    scenario_pcm16(dir, text, PRG32_AUDIO_MODE_STEREO, "stereo");
+    const uint8_t pcm16 = PRG32_AUDIO_SAMPLE_PCM16;
+    const uint8_t interp = PRG32_AUDIO_SAMPLE_INTERPOLATE;
+    const uint8_t loop = PRG32_AUDIO_SAMPLE_LOOP;
+    pcm16_check(text, "16-bit, nearest", 0, g_pcm16_data, 64, pcm16, 0, 0, 1024);
+    pcm16_check(text, "16-bit, nearest, looped", 0, g_pcm16_data, 64, pcm16 | loop, 8, 64, 1536);
+    pcm16_check(text, "16-bit, interpolated, looped", 0, g_pcm16_data, 64,
+                pcm16 | interp | loop, 8, 64, 1536);
+    pcm16_check(text, "16-bit, interpolated, one-shot", 0, g_pcm16_data, 64,
+                pcm16 | interp, 0, 0, 300);
+    pcm16_check(text, "8-bit, interpolated, looped", 0, ramp8, 16, interp | loop, 4, 16, 700);
+    pcm16_check(text, "8-bit, interpolated, at the base pitch", 0, ramp8, 16,
+                interp | loop, 4, 16, 1024);
+    pcm16_check(text, "16-bit, interpolated, highest pitch", 0, g_pcm16_data, 64,
+                pcm16 | interp | loop, 0, 64, 65535);
+
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    int fits = pcm16_block(4, pcm16);
+    int past = pcm16_block(5, pcm16);
+    int eight = pcm16_block(5, 0);
+    int huge = pcm16_block(0xffffffffu, pcm16);
+    fprintf(text, "load_block, 8 data bytes: 4 16-bit samples %d, 5 16-bit samples %d, "
+            "5 8-bit samples %d, 0xffffffff 16-bit samples %d\n", fits, past, eight, huge);
+    if (fits != 0 || past != -1 || eight != 0 || huge != -1) {
+        fail("a 16-bit sample's data is not checked at two bytes per sample");
+    }
+    fclose(text);
+}
+
 int main(int argc, char **argv) {
     if (argc < 2 || (argc % 2) != 0) {
         fprintf(stderr, "usage: %s <out_dir> [<name> <block>]...\n", argv[0]);
@@ -990,6 +1190,8 @@ int main(int argc, char **argv) {
     scenario_tracker(dir, PRG32_AUDIO_MODE_STEREO, "stereo");
     scenario_sample_edges(dir, PRG32_AUDIO_MODE_MONO, "mono");
     scenario_sample_edges(dir, PRG32_AUDIO_MODE_STEREO, "stereo");
+    pcm16_fill();
+    scenario_pcm16_checks(dir);
     for (int i = 2; i + 1 < argc; i += 2) {
         size_t size = 0;
         uint8_t *block = read_file(argv[i + 1], &size);

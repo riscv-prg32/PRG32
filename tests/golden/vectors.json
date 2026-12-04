@@ -51,6 +51,18 @@
       "sha256": "46419ad7bbbd0b1fa6fbf3fd0b3224b20c04159e211485ebbd5a9c42a8a6697f",
       "bytes": 4428
     },
+    "audio_pcm16.txt": {
+      "sha256": "06fd18fc98b43f3526e47f0eced68346238b17c03eba48a5066d5536a2b6c2fd",
+      "bytes": 861
+    },
+    "audio_pcm16_mono.pcm": {
+      "sha256": "411ae47d9a31b3343d0299a41f926c7936a55f6ec3595656b1ec25a63507afc5",
+      "bytes": 19404
+    },
+    "audio_pcm16_stereo.pcm": {
+      "sha256": "41d02cd7d0c6b121e425c21ca3cd8dd848a6d5c8c0a2b710aa018f45b6335eb9",
+      "bytes": 38808
+    },
     "audio_sample_edges_mono.pcm": {
       "sha256": "bcd5e15a9ab1b782f59767304f9a966490e9013c49c3812dc848134fce826a1b",
       "bytes": 13230

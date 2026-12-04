@@ -51,11 +51,25 @@ def _command(value: str | int) -> int:
         raise SystemExit(f"unknown audio command: {value}") from exc
 
 
+# Sample flags (components/prg32_audio/include/prg32_audio.h).
+SAMPLE_LOOP = 1 << 0
+SAMPLE_PCM16 = 1 << 1
+SAMPLE_INTERPOLATE = 1 << 2
+
+
+def _sample_bits(sample: dict) -> int:
+    bits = int(sample.get("bits", 8))
+    if bits not in (8, 16):
+        raise SystemExit(f"sample bits must be 8 or 16, not {bits}")
+    return bits
+
+
 def _import_wav(sample: dict, base_dir: Path) -> tuple[bytes, dict]:
     """A sample given as {"wav": "file.wav"}: converted by the SDK's WAV import
     (tools/wav2prg32sample.py) at "rate" (default 22050 Hz, the engine rate),
-    with "normalize" and "trim_silence" as options. The WAV's smpl chunk gives
-    the base note and the loop unless the entry sets them."""
+    with "normalize", "trim_silence", and "bits" (8 or 16) as options. The
+    WAV's smpl chunk gives the base note and the loop unless the entry sets
+    them."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import wav2prg32sample
 
@@ -65,6 +79,7 @@ def _import_wav(sample: dict, base_dir: Path) -> tuple[bytes, dict]:
             int(sample.get("rate", wav2prg32sample.ENGINE_RATE)),
             bool(sample.get("normalize", False)),
             bool(sample.get("trim_silence", False)),
+            _sample_bits(sample),
         )
     except (OSError, ValueError) as exc:
         raise SystemExit(f"failed to import {sample['wav']}: {exc}") from exc
@@ -86,25 +101,38 @@ def pack_audio(config: dict, base_dir: Path) -> bytes:
     sample_payload = bytearray()
     sample_descs = bytearray()
     for sample in samples_cfg:
+        bits = _sample_bits(sample)
         if "wav" in sample:
             raw, defaults = _import_wav(sample, base_dir)
         else:
             raw = (base_dir / sample["file"]).read_bytes()
             defaults = {}
+            if bits == 16 and len(raw) % 2:
+                raise SystemExit(f"{sample['file']}: a 16-bit sample needs an even "
+                                 "number of bytes (signed 16-bit little-endian)")
+        frames = len(raw) // (bits // 8)
+        if bits == 16 and len(sample_payload) % 2:
+            sample_payload.append(0)   # 16-bit data starts on an even offset
         offset = len(sample_payload)
         sample_payload.extend(raw)
         if "loop" in sample:
-            flags = 1 if sample["loop"] else int(sample.get("flags", 0))
+            flags = SAMPLE_LOOP if sample["loop"] else int(sample.get("flags", 0))
         else:
-            flags = 1 if "loop_start" in defaults else int(sample.get("flags", 0))
-        # The smpl chunk's loop only applies to a looped sample.
+            flags = SAMPLE_LOOP if "loop_start" in defaults else int(sample.get("flags", 0))
+        looped = flags & SAMPLE_LOOP
+        if bits == 16:
+            flags |= SAMPLE_PCM16
+        if sample.get("interpolate", False):
+            flags |= SAMPLE_INTERPOLATE
+        # The smpl chunk's loop only applies to a looped sample. Lengths and
+        # loop points count samples, two bytes each for 16-bit data.
         loop_start = int(sample.get("loop_start",
-                                    defaults.get("loop_start", 0) if flags else 0))
+                                    defaults.get("loop_start", 0) if looped else 0))
         loop_end = int(sample.get("loop_end",
-                                  defaults.get("loop_end", len(raw)) if flags else 0))
+                                  defaults.get("loop_end", frames) if looped else 0))
         sample_descs.extend(SAMPLE_DESC.pack(
             offset,
-            len(raw),
+            frames,
             loop_start,
             loop_end,
             int(sample.get("base_note", defaults.get("base_note", 60))),

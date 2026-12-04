@@ -388,3 +388,18 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | Unchanged: no file added or moved | — | Review | Nothing to add |
 | `docs/software/audio_polyphony.md`, `docs/software/audio_note_internals.md`, `docs/tools/audio.md` | Unchanged: no API or asset change; they do not describe the step order | — | Review | Still accurate |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-04: Phase D increment 5 (16-bit samples and interpolation)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | New 16-Bit Samples and Interpolation section (flags, formula, loader, feature bit, checks); PCM Samples and intro updated; not-done list | AUD-01, DOC-01 | Golden harness reference cases and mutations ([evidence](phase-d-inc5-2026-12-04/checks.txt)) | New engine behaviour |
+| `docs/tools/audio.md` | New 16-Bit Samples section (`bits`, `interpolate`, feature, size, CLI); 16-bit row in the WAV import table; overview, mode table, and AUDIO block list | AUD-02, DOC-01 | `tests/test_prg32_audio_pcm16.py` | New tool options |
+| `docs/software/cartridges.md` | Sample descriptor flags 1 and 2 | COMP-02 | Review, golden loader checks | AUDIO block format grew |
+| `docs/software/abi.md` | Feature `audio_pcm16` (bit 10), no table change, hash unchanged | COMP-02 | `python3 -m prg32 abi check` | New feature bit |
+| `docs/software/framework_manual.md` | `prg32_audio_register_sample` accepts 16-bit data | DOC-01 | Golden harness | API reach |
+| `docs/software/golden_vectors.md` | Audio harness row: `audio_pcm16` vectors and the new exit condition | QA-01 | `python3 tests/golden/golden.py` (74 vectors) | Harness grew |
+| `docs/roadmap/README.md` | Phase D row and increment 5 progress, not done | DOC-01 | Review | Status |
+| `docs/repository_structure.md` | `tests/test_prg32_audio_pcm16.py` | DOC-01 | Review | Required after every change |
+| `docs/tools/assets.md`, `docs/learn/examples.md` | Unchanged: `prg32_audio_convert.py` and the examples still use 8-bit samples | — | Review | Still accurate |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

@@ -1,0 +1,4 @@
+audio_pcm16.txt: new output without a recorded vector
+audio_pcm16_mono.pcm: new output without a recorded vector
+audio_pcm16_stereo.pcm: new output without a recorded vector
+74 vectors, 3 mismatches

@@ -60,7 +60,14 @@ Compatibility rules:
   builds are rejected
 
 Feature bits currently cover audio, Wi-Fi, multiplayer, metrics, audio-plus,
-keyboard, tilemap, platformer, sprites, and saves.
+keyboard, tilemap, platformer, sprites, saves, and audio-pcm16.
+
+`PRG32_FEATURE_AUDIO_PCM16` (`1 << 10`, Phase D increment 5) marks firmware
+that plays 16-bit samples from AUDIO blocks
+([16-bit samples](../tools/audio.md#16-bit-samples)). It adds no table entry,
+so the ABI stays 1.9 with the same hash. `python3 -m prg32 cartridge build`
+requires it when the cartridge's AUDIO block holds a 16-bit sample, and older
+firmware refuses such a cartridge for the missing feature.
 
 ## Cartridge Package ABI
 

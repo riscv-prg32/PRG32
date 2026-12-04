@@ -22,8 +22,9 @@ PRG32 program
 `-- ESP-IDF I2S output to MAX98357A amplifier boards
 ```
 
-The runtime mixes unsigned 8-bit mono samples and procedural synth voices as
-signed 16-bit PCM. Integer and fixed-point arithmetic keep the real-time path
+The runtime mixes unsigned 8-bit or signed 16-bit mono samples (see
+[16-bit samples](#16-bit-samples)) and procedural synth voices as signed
+16-bit PCM. Integer and fixed-point arithmetic keep the real-time path
 teachable and avoid floating point inside the mixer.
 
 ## Audio Modes
@@ -47,7 +48,7 @@ Mono mode is the classroom baseline:
 | Feature | Value |
 |---|---|
 | Sample rate | 22050 Hz (the engine rate on every target; a board with another codec rate resamples at the output) |
-| Source samples | unsigned 8-bit PCM mono |
+| Source samples | unsigned 8-bit PCM mono, or signed 16-bit ([16-bit samples](#16-bit-samples)) |
 | Internal mixer | signed 16-bit PCM |
 | Default voices | 8 (set by every profile; Kconfig default 6) |
 | Amplifier | one MAX98357A |
@@ -235,7 +236,8 @@ An AUDIO block contains:
 - instrument descriptors
 - track descriptors
 - event data
-- raw unsigned 8-bit sample bytes
+- raw sample bytes: unsigned 8-bit, or signed 16-bit little-endian for a
+  sample flagged 16-bit
 
 Pack assets:
 
@@ -265,6 +267,41 @@ Convert WAV files with the [WAV import](#wav-import):
 python3 tools/wav2prg32sample.py jump.wav --rate 22050 --normalize --out build/jump.raw
 ```
 
+## 16-Bit Samples
+
+Since Phase D increment 5 (2026-12-04), a sample can keep 16 bits and be
+played with linear interpolation. The rules are in the
+[engine reference](../software/audio_engine.md#16-bit-samples-and-interpolation).
+In `audio.json`:
+
+```json
+{"samples": [
+  {"wav": "strings.wav", "bits": 16, "interpolate": true, "base_note": 57},
+  {"file": "hit16.raw", "bits": 16},
+  {"file": "bass.raw", "interpolate": true}
+]}
+```
+
+- `"bits": 16` sets `PRG32_AUDIO_SAMPLE_PCM16`. A `"wav"` entry is converted
+  to signed 16-bit. A `"file"` entry must hold signed 16-bit little-endian
+  data, so an even number of bytes. The packer writes the sample count as the
+  length and starts 16-bit data on an even offset. A block without 16-bit
+  samples is packed byte for byte as before.
+- `"interpolate": true` sets `PRG32_AUDIO_SAMPLE_INTERPOLATE`, for 8-bit or
+  16-bit samples.
+- A cartridge built with a block that holds a 16-bit sample requires the
+  `audio_pcm16` feature. `python3 -m prg32 cartridge build` adds it, so
+  firmware before increment 5 refuses the cartridge instead of playing noise.
+  Interpolation alone requires nothing: such firmware plays the nearest
+  sample.
+- A 16-bit sample takes twice the bytes of an 8-bit one in the cartridge.
+
+From the command line: `python3 tools/wav2prg32sample.py strings.wav --bits 16
+--out build/strings16.raw`. `tools/prg32_audio_convert.py` (C and assembly
+arrays for `prg32_audio_register_sample`) still writes 8-bit samples. A C
+program can register a 16-bit array itself, with `PRG32_AUDIO_SAMPLE_PCM16`
+in `flags` and the sample count as `length`.
+
 ## WAV Import
 
 `tools/wav2prg32sample.py` is the SDK's WAV import (Phase D increment 3,
@@ -279,6 +316,7 @@ and `tools/prg32_audio_convert.py` for C and assembly arrays.
 | Rate | Changed with a band-limited Kaiser-windowed sinc interpolator (16 zero crossings, Kaiser shape 8.6, cut off at 0.45 of the lower rate), so high frequencies that the new rate cannot hold are removed instead of folding back. Measured from 44.1 to 22.05 kHz: flat to 8 kHz, -2.6 dB at 9.5 kHz, -50 dB at 11.5 kHz, and -91 dB or less from 12.5 kHz. The length becomes `round(frames x new / old)` |
 | Trim, normalize | `--trim-silence` drops leading and trailing samples quieter than 256 (16-bit scale); `--normalize` scales the peak to 32767 |
 | 8-bit output | `u = floor(v / 256 + 1/2) + 128`, clamped to 0..255; 8-bit input at the same rate passes unchanged |
+| 16-bit output (`--bits 16`, `"bits": 16`) | `s = floor(v + 1/2)`, clamped to -32768..32767, little-endian; 16-bit input at the same rate passes unchanged |
 | `smpl` chunk | The MIDI unity note becomes the base note; the first forward loop becomes the sample's loop (its inclusive end made exclusive), scaled to the new rate and moved by the trim. Ping-pong and backward loops are ignored with a warning: PRG32 plays forward loops only |
 
 The default rate is 22050 Hz, the engine rate: a sample at that rate plays at

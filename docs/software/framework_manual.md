@@ -698,7 +698,9 @@ Useful calls:
 
 - `prg32_audio_init(config)`: start the I2S mixer runtime.
 - `prg32_audio_get_mode()`: return mono or stereo.
-- `prg32_audio_register_sample(...)`: register unsigned 8-bit PCM.
+- `prg32_audio_register_sample(...)`: register unsigned 8-bit PCM, or signed
+  16-bit PCM with `PRG32_AUDIO_SAMPLE_PCM16` in `flags`
+  ([16-bit samples](../tools/audio.md#16-bit-samples)).
 - `prg32_audio_play_sample(sample_id, volume, pitch)`: trigger a sample.
 - `prg32_audio_play_sample_pan(sample_id, volume, pitch, pan)`: trigger with pan.
 - `prg32_audio_note_on(channel, instrument, note, volume)`: start a PCM or
