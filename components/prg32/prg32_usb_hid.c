@@ -1,0 +1,460 @@
+/* USB HID game controllers on the ESP32-P4's USB host port
+ * (docs/hardware/usb_gamepad.md).
+ *
+ * Built with CONFIG_PRG32_USB_HID, which Kconfig offers on the ESP32-P4 only.
+ * Every other build compiles the stubs at the end of this file, so the
+ * controller code calls the same functions on every target and reads 0.
+ *
+ * Four tasks take part:
+ *
+ *   usb_lib   runs the ESP-IDF USB Host Library (enumeration, hotplug);
+ *   hid       the HID class driver's own task: it delivers input reports
+ *             and disconnections to interface_event();
+ *   usb_hid   opens a newly connected HID interface, reads its report
+ *             descriptor, and starts it when it is a game controller;
+ *   usb_log   logs every device the host enumerates (VID:PID, speed,
+ *             interface classes), HID or not, so a controller that is not
+ *             read can be told apart from one that never reached the host.
+ *
+ * The HID task writes each controller's state and the main loop reads it, so
+ * both sides go through g_lock, held only for a few loads and stores. */
+#include "prg32.h"
+#include "sdkconfig.h"
+
+#if defined(CONFIG_PRG32_USB_HID) && CONFIG_PRG32_USB_HID
+
+#include <stdio.h>
+#include <string.h>
+
+#include "esp_err.h"
+#include "esp_intr_alloc.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
+#include "usb/hid_host.h"
+#include "usb/usb_host.h"
+
+#include "prg32_hid_gamepad.h"
+#include "prg32_port.h"
+
+/* Controllers used at the same time; their buttons are combined. */
+#define PRG32_USB_HID_MAX_DEVICES 4
+/* Largest input report read. Game controllers send 64 bytes or fewer; a
+ * longer report is cut, and fields past the cut read as absent. */
+#define PRG32_USB_HID_REPORT_MAX 64
+
+/* Set to 1 to log every change of a controller's state: the raw report bytes
+ * and the PRG32 mask and axes they give. Useful to see which HID button
+ * number a physical button sends (docs/hardware/usb_gamepad.md#buttons).
+ * Off in normal builds: a held stick would fill the console. */
+#ifndef PRG32_USB_HID_LOG_REPORTS
+#define PRG32_USB_HID_LOG_REPORTS 0
+#endif
+
+#define PRG32_USB_HID_TASK_STACK 4096
+#define PRG32_USB_HID_TASK_PRIORITY 5
+#define PRG32_USB_LIB_TASK_PRIORITY 2
+
+static const char *TAG = "prg32_usb_hid";
+
+typedef struct {
+    int in_use;                     /* slot taken by an open interface */
+    int started;                    /* reports arrive */
+    hid_host_device_handle_t handle;
+    prg32_hid_gamepad_layout_t layout;
+    prg32_hid_gamepad_state_t state; /* written by the HID task under g_lock */
+} usb_hid_slot_t;
+
+typedef struct {
+    hid_host_device_handle_t handle;
+    hid_host_driver_event_t event;
+} usb_hid_event_t;
+
+static usb_hid_slot_t g_slots[PRG32_USB_HID_MAX_DEVICES];
+static prg32_port_lock_t g_lock = PRG32_PORT_LOCK_INITIALIZER;
+static QueueHandle_t g_events;
+static volatile int g_ready;
+
+/* ---- USB Host Library ---------------------------------------------------- */
+
+static void usb_lib_task(void *arg) {
+    TaskHandle_t parent = (TaskHandle_t)arg;
+    const usb_host_config_t config = {
+        .skip_phy_setup = false,
+        .intr_flags = ESP_INTR_FLAG_LEVEL1,
+    };
+    esp_err_t err = usb_host_install(&config);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "USB host install failed: %s", esp_err_to_name(err));
+        xTaskNotify(parent, 0, eSetValueWithOverwrite);
+        vTaskDelete(NULL);
+        return;
+    }
+    xTaskNotify(parent, 1, eSetValueWithOverwrite);
+    /* The HID driver stays installed, so the library runs for ever. */
+    for (;;) {
+        uint32_t flags = 0;
+        usb_host_lib_handle_events(portMAX_DELAY, &flags);
+    }
+}
+
+/* ---- Device log (usb_log task) -------------------------------------------- */
+
+/* Addresses of new devices, set by the client callback and logged by the task
+ * outside it (a client may not open devices inside its callback). */
+static volatile uint8_t g_new_devices[8];
+static volatile int g_new_device_count;
+static usb_host_client_handle_t g_log_client;
+
+static void log_client_event(const usb_host_client_event_msg_t *msg, void *arg) {
+    (void)arg;
+    if (msg->event == USB_HOST_CLIENT_EVENT_NEW_DEV &&
+        g_new_device_count < (int)sizeof(g_new_devices)) {
+        g_new_devices[g_new_device_count++] = msg->new_dev.address;
+    }
+}
+
+static const char *speed_name(usb_speed_t speed) {
+    switch (speed) {
+        case USB_SPEED_LOW: return "low speed";
+        case USB_SPEED_FULL: return "full speed";
+        case USB_SPEED_HIGH: return "high speed";
+        default: return "unknown speed";
+    }
+}
+
+static void log_device(uint8_t address) {
+    usb_device_handle_t device;
+    if (usb_host_device_open(g_log_client, address, &device) != ESP_OK) {
+        ESP_LOGW(TAG, "USB device at address %d could not be opened", address);
+        return;
+    }
+    usb_device_info_t info;
+    const usb_device_desc_t *desc = NULL;
+    const usb_config_desc_t *config = NULL;
+    if (usb_host_device_info(device, &info) == ESP_OK &&
+        usb_host_get_device_descriptor(device, &desc) == ESP_OK && desc != NULL) {
+        ESP_LOGI(TAG, "USB device connected: address %d, %04x:%04x, %s, device class 0x%02x",
+                 address, desc->idVendor, desc->idProduct, speed_name(info.speed),
+                 desc->bDeviceClass);
+    }
+    /* Interface classes: 0x03 is HID; 0xff (vendor) is what XInput pads use. */
+    if (usb_host_get_active_config_descriptor(device, &config) == ESP_OK && config != NULL) {
+        const uint8_t *bytes = (const uint8_t *)config;
+        int total = config->wTotalLength;
+        int offset = 0;
+        while (offset + 2 <= total && bytes[offset] >= 2) {
+            if (bytes[offset + 1] == USB_B_DESCRIPTOR_TYPE_INTERFACE && offset + 9 <= total) {
+                ESP_LOGI(TAG, "  interface %d: class 0x%02x subclass 0x%02x protocol 0x%02x%s",
+                         bytes[offset + 2], bytes[offset + 5], bytes[offset + 6],
+                         bytes[offset + 7], bytes[offset + 5] == 0x03 ? " (HID)" : "");
+            }
+            offset += bytes[offset];
+        }
+    }
+    usb_host_device_close(g_log_client, device);
+}
+
+static void usb_log_task(void *arg) {
+    (void)arg;
+    for (;;) {
+        usb_host_client_handle_events(g_log_client, pdMS_TO_TICKS(100));
+        while (g_new_device_count > 0) {
+            uint8_t address = g_new_devices[--g_new_device_count];
+            log_device(address);
+        }
+    }
+}
+
+static void start_device_log(void) {
+    const usb_host_client_config_t config = {
+        .is_synchronous = false,
+        .max_num_event_msg = 5,
+        .async = {
+            .client_event_callback = log_client_event,
+            .callback_arg = NULL,
+        },
+    };
+    if (usb_host_client_register(&config, &g_log_client) != ESP_OK) {
+        ESP_LOGW(TAG, "USB device log not available");
+        return;
+    }
+    if (xTaskCreate(usb_log_task, "usb_log", PRG32_USB_HID_TASK_STACK, NULL,
+                    PRG32_USB_LIB_TASK_PRIORITY, NULL) != pdPASS) {
+        ESP_LOGW(TAG, "cannot start the USB device log task");
+    }
+}
+
+/* ---- Input reports (HID driver task) ------------------------------------- */
+
+static void clear_slot(usb_hid_slot_t *slot) {
+    prg32_port_lock(&g_lock);
+    slot->in_use = 0;
+    slot->started = 0;
+    slot->handle = NULL;
+    memset(&slot->state, 0, sizeof(slot->state));
+    prg32_port_unlock(&g_lock);
+}
+
+static void interface_event(hid_host_device_handle_t handle,
+                            const hid_host_interface_event_t event, void *arg) {
+    usb_hid_slot_t *slot = (usb_hid_slot_t *)arg;
+    switch (event) {
+        case HID_HOST_INTERFACE_EVENT_INPUT_REPORT: {
+            uint8_t report[PRG32_USB_HID_REPORT_MAX];
+            size_t length = 0;
+            if (hid_host_device_get_raw_input_report_data(handle, report, sizeof(report),
+                                                          &length) != ESP_OK) {
+                break;
+            }
+            /* This task is the only writer of slot->state, so it may read it
+             * without the lock; it publishes the new state under the lock. */
+            prg32_hid_gamepad_state_t state = slot->state;
+            if (prg32_hid_gamepad_decode(&slot->layout, report, length, &state)) {
+#if PRG32_USB_HID_LOG_REPORTS
+                if (state.buttons != slot->state.buttons || state.x != slot->state.x ||
+                    state.y != slot->state.y) {
+                    char hex[3 * PRG32_USB_HID_REPORT_MAX + 1];
+                    size_t used = 0;
+                    for (size_t i = 0; i < length && used + 4 <= sizeof(hex); ++i) {
+                        used += (size_t)snprintf(hex + used, sizeof(hex) - used, "%02x ",
+                                                 report[i]);
+                    }
+                    hex[used] = '\0';
+                    ESP_LOGI(TAG, "report %s-> buttons 0x%03lx x %d y %d", hex,
+                             (unsigned long)state.buttons, state.x, state.y);
+                }
+#endif
+                prg32_port_lock(&g_lock);
+                slot->state = state;
+                prg32_port_unlock(&g_lock);
+            }
+            break;
+        }
+        case HID_HOST_INTERFACE_EVENT_DISCONNECTED:
+            /* Release every button of the controller at once. */
+            ESP_LOGI(TAG, "USB game controller disconnected");
+            hid_host_device_close(handle);
+            clear_slot(slot);
+            break;
+        case HID_HOST_INTERFACE_EVENT_TRANSFER_ERROR:
+            ESP_LOGW(TAG, "USB game controller transfer error");
+            break;
+        default:
+            break;
+    }
+}
+
+/* ---- Connection (usb_hid task) ------------------------------------------- */
+
+static usb_hid_slot_t *take_free_slot(void) {
+    usb_hid_slot_t *found = NULL;
+    prg32_port_lock(&g_lock);
+    for (int i = 0; i < PRG32_USB_HID_MAX_DEVICES; ++i) {
+        if (!g_slots[i].in_use) {
+            g_slots[i].in_use = 1;
+            found = &g_slots[i];
+            break;
+        }
+    }
+    prg32_port_unlock(&g_lock);
+    return found;
+}
+
+static void open_device(hid_host_device_handle_t handle) {
+    hid_host_dev_params_t params;
+    if (hid_host_device_get_params(handle, &params) != ESP_OK) {
+        return;
+    }
+    usb_hid_slot_t *slot = take_free_slot();
+    if (slot == NULL) {
+        ESP_LOGW(TAG, "USB HID device at address %d ignored: %d controllers in use",
+                 params.addr, PRG32_USB_HID_MAX_DEVICES);
+        return;
+    }
+    const hid_host_device_config_t config = {
+        .callback = interface_event,
+        .callback_arg = slot,
+    };
+    esp_err_t err = hid_host_device_open(handle, &config);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "USB HID open failed: %s", esp_err_to_name(err));
+        clear_slot(slot);
+        return;
+    }
+
+    size_t desc_len = 0;
+    const uint8_t *desc = hid_host_get_report_descriptor(handle, &desc_len);
+    if (!prg32_hid_gamepad_parse(desc, desc_len, &slot->layout)) {
+        /* Keyboards, mice, and other HID interfaces are not controllers. */
+        ESP_LOGI(TAG, "USB HID interface %d at address %d is not a game controller "
+                 "(protocol %d), ignored", params.iface_num, params.addr, params.proto);
+        hid_host_device_close(handle);
+        clear_slot(slot);
+        return;
+    }
+
+    /* A controller in the known-controllers table gets its own buttons. */
+    const char *known = NULL;
+    hid_host_dev_info_t info;
+    if (hid_host_get_device_info(handle, &info) == ESP_OK) {
+        known = prg32_hid_gamepad_use_device(&slot->layout, info.VID, info.PID);
+    }
+
+    slot->handle = handle;
+    err = hid_host_device_start(handle);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "USB HID start failed: %s", esp_err_to_name(err));
+        hid_host_device_close(handle);
+        clear_slot(slot);
+        return;
+    }
+    prg32_port_lock(&g_lock);
+    slot->started = 1;
+    prg32_port_unlock(&g_lock);
+    ESP_LOGI(TAG, "USB game controller connected: address %d, %s, report ID %d, "
+             "%d buttons, axes %s, hat %s, buttons %s",
+             params.addr,
+             slot->layout.usage == 0x05 ? "gamepad" : "joystick",
+             slot->layout.report_id,
+             slot->layout.button_count,
+             (slot->layout.x.bit_size && slot->layout.y.bit_size) ? "yes" : "no",
+             slot->layout.hat.bit_size ? "yes" : "no",
+             known ? known : "generic table");
+}
+
+/* The HID driver calls this from its own task, which must keep running for
+ * hid_host_device_open() to finish; so the open happens in usb_hid_task. */
+static void driver_event(hid_host_device_handle_t handle,
+                         const hid_host_driver_event_t event, void *arg) {
+    (void)arg;
+    usb_hid_event_t message = {.handle = handle, .event = event};
+    if (g_events) {
+        xQueueSend(g_events, &message, 0);
+    }
+}
+
+static void usb_hid_task(void *arg) {
+    (void)arg;
+    usb_hid_event_t message;
+    for (;;) {
+        if (xQueueReceive(g_events, &message, portMAX_DELAY) == pdTRUE &&
+            message.event == HID_HOST_DRIVER_EVENT_CONNECTED) {
+            open_device(message.handle);
+        }
+    }
+}
+
+/* ---- Firmware interface --------------------------------------------------- */
+
+void prg32_usb_hid_init(void) {
+    if (g_ready) {
+        return;
+    }
+    g_events = xQueueCreate(8, sizeof(usb_hid_event_t));
+    if (g_events == NULL) {
+        ESP_LOGE(TAG, "no memory for the USB HID queue");
+        return;
+    }
+    if (xTaskCreate(usb_lib_task, "usb_lib", PRG32_USB_HID_TASK_STACK,
+                    xTaskGetCurrentTaskHandle(), PRG32_USB_LIB_TASK_PRIORITY,
+                    NULL) != pdPASS) {
+        ESP_LOGE(TAG, "cannot start the USB host task");
+        return;
+    }
+    uint32_t installed = 0;
+    if (xTaskNotifyWait(0, UINT32_MAX, &installed, pdMS_TO_TICKS(1000)) != pdTRUE ||
+        !installed) {
+        ESP_LOGE(TAG, "USB host did not start; USB game controllers are off");
+        return;
+    }
+    start_device_log();
+    const hid_host_driver_config_t driver_config = {
+        .create_background_task = true,
+        .task_priority = PRG32_USB_HID_TASK_PRIORITY,
+        .stack_size = PRG32_USB_HID_TASK_STACK,
+        .core_id = tskNO_AFFINITY,
+        .callback = driver_event,
+        .callback_arg = NULL,
+    };
+    esp_err_t err = hid_host_install(&driver_config);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "HID host install failed: %s", esp_err_to_name(err));
+        return;
+    }
+    if (xTaskCreate(usb_hid_task, "usb_hid", PRG32_USB_HID_TASK_STACK, NULL,
+                    PRG32_USB_HID_TASK_PRIORITY, NULL) != pdPASS) {
+        ESP_LOGE(TAG, "cannot start the USB HID task");
+        return;
+    }
+    g_ready = 1;
+    ESP_LOGI(TAG, "USB host ready for HID game controllers");
+}
+
+uint32_t prg32_usb_hid_read(void) {
+    if (!g_ready) {
+        return 0;
+    }
+    uint32_t buttons = 0;
+    prg32_port_lock(&g_lock);
+    for (int i = 0; i < PRG32_USB_HID_MAX_DEVICES; ++i) {
+        if (g_slots[i].started) {
+            buttons |= g_slots[i].state.buttons;
+        }
+    }
+    prg32_port_unlock(&g_lock);
+    return buttons;
+}
+
+int prg32_usb_hid_get_axes(int *out_x, int *out_y) {
+    int x = 0;
+    int y = 0;
+    int has_axes = 0;
+    if (g_ready) {
+        prg32_port_lock(&g_lock);
+        /* The first controller that tilts an axis drives it. */
+        for (int i = 0; i < PRG32_USB_HID_MAX_DEVICES; ++i) {
+            const usb_hid_slot_t *slot = &g_slots[i];
+            if (!slot->started || !slot->state.has_axes) {
+                continue;
+            }
+            has_axes = 1;
+            if (x == 0) {
+                x = slot->state.x;
+            }
+            if (y == 0) {
+                y = slot->state.y;
+            }
+        }
+        prg32_port_unlock(&g_lock);
+    }
+    if (out_x) {
+        *out_x = x;
+    }
+    if (out_y) {
+        *out_y = y;
+    }
+    return has_axes;
+}
+
+#else /* !CONFIG_PRG32_USB_HID: ESP32-C6, QEMU, and host harnesses */
+
+void prg32_usb_hid_init(void) {
+}
+
+uint32_t prg32_usb_hid_read(void) {
+    return 0;
+}
+
+int prg32_usb_hid_get_axes(int *out_x, int *out_y) {
+    if (out_x) {
+        *out_x = 0;
+    }
+    if (out_y) {
+        *out_y = 0;
+    }
+    return 0;
+}
+
+#endif

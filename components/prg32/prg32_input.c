@@ -58,6 +58,8 @@ void prg32_input_init(void) {
     }
 
     pin_in("SETUP", PRG32_PIN_SETUP);
+    /* USB game controllers (ESP32-P4 only; does nothing elsewhere). */
+    prg32_usb_hid_init();
     ESP_LOGI(TAG, "prg32_input_init END");
 }
 
@@ -80,7 +82,11 @@ static int32_t digital_axis(uint32_t negative, uint32_t positive) {
 int32_t prg32_input_axis_x(void) {
     int x = 0;
     prg32_joystick_analog_get_axes(&x, NULL);
-    /* A resting stick still lets remote and QEMU keys steer. */
+    /* A resting stick lets a USB controller's stick steer (ESP32-P4)... */
+    if (x == 0) {
+        prg32_usb_hid_get_axes(&x, NULL);
+    }
+    /* ...and both resting still let the buttons, remote, and QEMU keys steer. */
     if (x == 0) {
         return digital_axis(PRG32_BTN_LEFT, PRG32_BTN_RIGHT);
     }
@@ -90,6 +96,9 @@ int32_t prg32_input_axis_x(void) {
 int32_t prg32_input_axis_y(void) {
     int y = 0;
     prg32_joystick_analog_get_axes(NULL, &y);
+    if (y == 0) {
+        prg32_usb_hid_get_axes(NULL, &y);
+    }
     if (y == 0) {
         return digital_axis(PRG32_BTN_UP, PRG32_BTN_DOWN);
     }
@@ -101,7 +110,10 @@ int prg32_input_axes_raw(int *out_x, int *out_y) {
 }
 
 int prg32_input_has_analog(void) {
-    return prg32_joystick_analog_available();
+    if (prg32_joystick_analog_available()) {
+        return 1;
+    }
+    return prg32_usb_hid_get_axes(NULL, NULL);
 }
 
 uint32_t prg32_input_read_menu(void) {

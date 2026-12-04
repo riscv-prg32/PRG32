@@ -344,6 +344,14 @@ uint32_t prg32_controller_remote_bit(const char *name);
 void prg32_controller_remote_press(uint32_t mask, uint32_t hold_ms);
 void prg32_controller_remote_release(uint32_t mask);
 uint32_t prg32_controller_remote_active(void);
+/* USB HID game controllers on the ESP32-P4's USB host port
+ * (docs/hardware/usb_gamepad.md). Firmware only, not cartridge ABI: the
+ * controller joins prg32_input_read() and the axes of prg32_input_axis_x()/_y().
+ * Without CONFIG_PRG32_USB_HID (every target but the ESP32-P4) they read 0.
+ * get_axes returns 1 while a controller with an X and a Y axis is connected. */
+void prg32_usb_hid_init(void);
+uint32_t prg32_usb_hid_read(void);
+int prg32_usb_hid_get_axes(int *out_x, int *out_y);
 void prg32_joystick_digital_init(void);
 uint32_t prg32_joystick_digital_read(void);
 void prg32_joystick_analog_init(void);

@@ -1,6 +1,8 @@
 # PRG32 Controller Support
 
-PRG32 uses one local digital joystick on the ESP32-C6 board. 
+PRG32 uses one local digital joystick on the ESP32-C6 board. On the ESP32-P4
+bring-up board, USB HID game controllers on the USB host port press the same
+bits of that one controller ([USB game controllers](usb_gamepad.md)).
 
 The input API uses a small register-like button mask: you can mask the input with the following constants to get the current input.
 

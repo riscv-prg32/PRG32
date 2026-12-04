@@ -26,6 +26,6 @@ dependencies:
 direct_dependencies:
 - espressif/esp_websocket_client
 - espressif/mdns
-manifest_hash: 07970f7f0468b31c3257db1656a712b99497ac41a3acff8950b5f9859bf3e98d
+manifest_hash: 05b80d33deadaca562cd924cc48c5ba8439a3a404d545c93b9457a88da0aa9ee
 target: esp32c6
 version: 2.0.0

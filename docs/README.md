@@ -44,6 +44,7 @@ Welcome to the documentation for PRG32! To make it easier to find what you need,
 - [Bill of Materials and Where to Buy](hardware/where_to_buy.md)
 - [Hardware Availability](hardware/availability.md): third-party boards that may fit, and the no-affiliation notice
 - [External Controllers](hardware/external_controllers.md)
+- [USB Game Controllers (ESP32-P4, bring-up)](hardware/usb_gamepad.md)
 
 ## Software
 *Software architecture, APIs, ABI, and firmware internals.*

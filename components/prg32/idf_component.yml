@@ -23,3 +23,10 @@ dependencies:
     require: no
     rules:
       - if: "target == esp32p4"
+  # ESP32-P4: USB HID class driver over the USB Host Library, for game
+  # controllers on the USB-OTG port (prg32_usb_hid.c, CONFIG_PRG32_USB_HID).
+  espressif/usb_host_hid:
+    version: "^1.0.1"
+    require: no
+    rules:
+      - if: "target == esp32p4"

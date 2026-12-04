@@ -17,6 +17,9 @@ PRG32 supports two primary hardware joystick architectures on the ESP32-C6:
 
 Both architectures combine directional input with two tactile momentary pushbuttons (A and B).
 
+On the ESP32-P4 bring-up board a USB HID game controller can be used as well;
+it is described in [USB game controllers](usb_gamepad.md).
+
 ---
 
 ## 1. Digital 5-Way Navigation Joystick (`breadboard1`)

@@ -267,3 +267,19 @@ file reviewed; unchanged files say why.
 | `docs/cartridge_store/*`, `docs/software/multiplayer_protocol.md`, `docs/software/api.md` | No protocol change |
 | `.github/workflows/*.yml` | Phase B completion (2026-12-03) added the `esp-idf-p4-build` job |
 | `CHANGELOG` | The repository has no changelog file; release notes come from GitHub releases ([firmware releases](../docs/usage/firmware_releases.md)) |
+
+## 2026-12-04: USB HID game controllers on the ESP32-P4
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/usb_gamepad.md` | New: how a USB HID controller joins the input path, what is read, button table, known controllers (The A500 Mini Joypad), how to add one with the report log, the DEV-KIT's four USB-A sockets and jumper (Waveshare FAQ), limits, configuration | IN-01, DOC-01 | `tests/test_hid_gamepad.py` ([checks](p4-usb-hid-2026-12-04/checks.txt)) | One home for the feature; says it is not tried on the board |
+| `docs/usage/esp32p4.md` | Status row: USB HID game controllers work with one joypad in port 1 | IN-01 | P4 build | Status table |
+| `docs/hardware/profiles/p4devkit1.md` | USB-A OTG port row: jumper HOST uses port 1 for HID controllers | IN-01 | Review | Records what uses the port |
+| `docs/software/framework_manual.md` | Input section: a P4 USB controller presses the same bits | DOC-01 | Review | Input API unchanged for cartridges |
+| `docs/hardware/joystick.md`, `docs/hardware/external_controllers.md`, `docs/hardware/README.md`, `docs/README.md` | Links to the new page | DOC-01 | `tests/test_docs.py` | Index |
+| `docs/software/platform_port.md` | Input rules used by the USB controller stick | IN-02 | Review | Shared rules gain a user |
+| `docs/software/golden_vectors.md` | Controller harness links `prg32_usb_hid.c` (stubs) | QA-01 | `python3 tests/golden/golden.py` (35 vectors unchanged) | Harness inputs changed |
+| `docs/roadmap/README.md` | Phase E row: started, one joypad checked on the board | IN-01 | Review | Status |
+| `docs/repository_structure.md` | New files and test | DOC-01 | Review | Required after every change |
+| `docs/hardware/where_to_buy.md` | Unchanged: it covers the ESP32-C6 breadboard profiles, which need no USB gamepad | — | Review | No P4 parts in the purchasing list |
+| `docs/software/usb_protocol.md`, `docs/agents/device_protocol_consistency.md` | Unchanged: no protocol message, key name, or button added | — | `tests/test_key_protocol.py` | The USB controller uses existing buttons only |

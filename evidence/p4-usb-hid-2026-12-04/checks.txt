@@ -1,0 +1,107 @@
+# USB HID game controllers on the ESP32-P4 (Phase E, first increment)
+# Date: 2026-12-04. Base commit 388fc22 on development, changes uncommitted.
+# Request: map a USB game controller on the P4 transparently into prg32_input_read() and the joystick axes,
+# only when the firmware is built for the P4. ESP-IDF v5.4; usb_host_hid 1.2.1 (component manager, ESP32-P4 only).
+#
+# --- Host checks ------------------------------------------------------------------------------------------------------
+python3 -m unittest discover -s tests -p test_hid_gamepad.py            0   5 tests OK; hid_gamepad_test.c built with
+                                                                            -fsanitize=address,undefined: USB SNES copy (X listed
+                                                                            four times), report-ID gamepad with hat and 14 buttons,
+                                                                            signed two-button joystick, D-pad usages, keyboard
+                                                                            refused, every truncation of a descriptor, unbalanced
+                                                                            collections, Pop without Push, report ID 0, oversized
+                                                                            report, 2000 random descriptors
+python3 tests/golden/golden.py                                          0   35 vectors, 0 mismatches (controller harness now links
+                                                                            prg32_usb_hid.c, which compiles its stubs)
+python3 -m prg32 test --unit-only (ESP-IDF env)                         1   280 tests, 1 failure: ConstructionKitParityTests
+                                                                            against the sibling PRG32-Construction-Kit checkout.
+                                                                            PRE-EXISTING, unrelated (also failed before this
+                                                                            change; see roadmap baseline finding 2)
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test --unit-only   0   280 tests OK (1 skipped: the parity test)
+git diff --check                                                        0
+python3 -m compileall prg32 tests tools                                 0
+python3 -m prg32 abi check                                              0   ABI unchanged (no new cartridge entry)
+cartridge CI checks (devicedemo, bachdemo, poing, poingwall,
+  blackjack rules and SHA256SUMS)                                       0   all pass
+#
+# --- Firmware builds --------------------------------------------------------------------------------------------------
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test               0   QEMU ESP32-C3 full build; smoke: HELLO (firmware
+                                                                            v1.8.1-21-g388fc22-dirty), upload+run pong in cart0,
+                                                                            frames advance. CONFIG_PRG32_USB_HID absent (stubs).
+                                                                            Built before the ESP32-P4-only CMake requirement
+                                                                            below, which does not apply to the C3.
+python3 -m prg32 esp32p4 build                                          2   first try: usb/hid_host.h not found; the manifest's
+                                                                            `require: no` does not add usb_host_hid to the
+                                                                            requirements. Fixed by naming espressif__usb_host_hid
+                                                                            in the ESP32-P4 PRIV_REQUIRES block
+python3 -m prg32 esp32p4 build -s -k                                    0   CONFIG_PRG32_USB_HID=y; no warnings in the new files;
+                                                                            PRG32.bin 0x184100 bytes, 24% of the app partition free;
+                                                                            hid_host_install, prg32_usb_hid_read,
+                                                                            prg32_hid_gamepad_parse present in PRG32.elf
+dependencies.lock                                                       -   restored (the builds rewrite it per target); only
+                                                                            manifest_hash changed (07970f7f... -> 05b80d33...)
+ESP32-C6 build                                                          NOT RUN  not requested; CONFIG_PRG32_USB_HID cannot be
+                                                                            set there (Kconfig depends on IDF_TARGET_ESP32P4)
+#
+# --- Hardware ---------------------------------------------------------------------------------------------------------
+python3 -m prg32 esp32p4 flash --port PORT                              0   bootloader, partition table, app written and verified;
+                                                                            no cartridge slot or save written or erased
+console after reset (25 s)                                              -   "prg32_usb_hid: USB host ready for HID game controllers"
+                                                                            at 2522 ms; boot otherwise as before (ESP-Hosted link,
+                                                                            capability line, protocol ready); no USB errors
+generic/PS-style HID pad, powered (LED on), on the USB-A port at boot   FAIL     no connect line, no enumeration message
+unplug and replug during a 90 s capture (no reset)                      FAIL     nothing logged: the USB host saw no attach
+# Diagnostic added: a USB host client in prg32_usb_hid.c that logs every enumerated device (VID:PID, speed, interface
+# classes), HID or not. Rebuilt (-s -k, PRG32.bin 0x1845c0, 24% free) and reflashed; slots and saves kept.
+console after reset (25 s), joypad on the USB-A port                    FAIL     only "USB host ready"; no device logged
+hotplug, 120 s capture (no reset): The A500 Mini Joypad (wired USB
+  pad of the A500 Mini console) replugged, then another USB device
+  (keyboard, mouse, or stick) in the same socket                        FAIL     no device logged for either: nothing on the socket
+                                                                            reaches the host controller, so the joypad and the
+                                                                            HID mapping are not the cause
+# ESP-IDF 5.4 sets up only the ESP32-P4's UTMI (high-speed) PHY for the host (components/usb/usb_phy_p4.c, marked
+# "TODO ... IDF-11144" as a temporary P4 PHY implementation) and drives DWC port 0 (high speed) only.
+# Reading: VBUS reaches the pad (it lights), but the data lines do not reach the controller that ESP-IDF 5.4's USB
+# Host Library drives on the ESP32-P4 (port 0, the high-speed OTG with the UTMI PHY; hcd_dwc.c usb_dwc_hal_init(.., 0)).
+# Possible causes, not yet told apart: the USB-A socket is wired to the full-speed OTG (USB1P1, GPIO24/25); a switch,
+# jumper, or mux on the board picks the host role; or the pad is a low-speed device the high-speed root port does not
+# report. Waveshare's ESP32-P4-Platform repository has no USB example and does not describe the USB-A port; the wiki
+# was not readable. The board schematic is needed before changing the controller selection.
+#
+# --- Port 1 (after Waveshare's FAQ) -------------------------------------------------------------------------------------
+# docs.waveshare.com/ESP32-P4-Module-DEV-KIT/FAQ (supplied by the user): of the four USB-A sockets, port 1 (the lower one
+# next to the Ethernet jack) is wired directly to the ESP32-P4 and is live with the jumper on HOST; ports 2 to 4 go
+# through the CH334 hub and are live with the jumper on DEVICE. All earlier tries were in ports 2 to 4 with the jumper on
+# HOST, which explains the silence.
+joypad moved to port 1 (jumper on HOST), 120 s capture, no reset        PASS     "USB device connected: address 1, 1c59:0026, low speed,
+                                                                            device class 0x00"; "interface 0: class 0x03 (HID)";
+                                                                            "USB game controller connected: address 1, joystick,
+                                                                            report ID 0, 8 buttons, axes yes, hat no"
+first button press from the joypad                                      PASS     setup menu read mask 32 (PRG32_BTN_B, a face button)
+                                                                            and went BACK to the idle screen ("PRG32 READY")
+each direction and button, one at a time                                NOT RUN  after the menu closed, the console shows input only
+                                                                            in a heartbeat every 5 s (all 0x00000000); no per-press
+                                                                            record, so the mapping is not confirmed on the board
+#
+# --- Each button and direction (report log on: PRG32_USB_HID_LOG_REPORTS 1, test builds only) ---------------------------
+# Build -s -k and flash (slots and saves kept). The checkout also held another session's uncommitted Phase C display
+# work (prg32_present.c, used only by the QEMU panel); the user agreed to build the P4 with it in.
+# The ESP32-C6 build of that session (02:30) had emptied managed_components; the P4 build fetched them again.
+# dependencies.lock restored after each build: only manifest_hash differs from HEAD.
+press order given by the user: D-pad L, R, U, D; shoulder L, R; Menu, Home; face A, B, X, Y
+D-pad LEFT / RIGHT / UP / DOWN                                          PASS     byte 0 = 00 / ff, bytes 1-4 = 00 / ff
+                                                                            -> 0x001 / 0x002 / 0x004 / 0x008
+shoulder L, shoulder R                                                  PASS     HID 5, HID 6 -> L (0x200), R (0x400)
+Menu                                                                    -        HID 7 (byte 6 = 04); generic table gave L
+Home (pressed 3 times)                                                  -        no report at all: not sent to the host
+face A, B, X, Y                                                         -        HID 3, 2, 4, 1: Nintendo-style numbering; the generic
+                                                                            table gave A -> B and B -> A
+# Fix, chosen by the user ("by label"): KNOWN_DEVICES in prg32_hid_gamepad.c, 1c59:0026 "The A500 Mini Joypad":
+# 1 Y -> D, 2 B -> B, 3 A -> A, 4 X -> C, 5 -> L, 6 -> R, 7 Menu -> START. Host test test_known_device uses the logged bytes.
+python3 -m unittest discover -s tests -p test_hid_gamepad.py            0   OK
+connect line after flashing the table                                   PASS     "... 8 buttons, axes yes, hat no, buttons The A500 Mini Joypad"
+A, B, X, Y, L, R, Menu once each                                        PASS     0x010 A, 0x020 B, 0x080 C, 0x100 D, 0x200 L, 0x400 R,
+                                                                            0x040 START
+final build with PRG32_USB_HID_LOG_REPORTS 0, flash, reset               PASS     PRG32.bin 0x184540, 24% free; boot: device 1c59:0026,
+                                                                            "buttons The A500 Mini Joypad"; no report lines. The
+                                                                            board runs this firmware; slots and saves untouched

@@ -28,9 +28,10 @@ uint32_t prg32_qemu_input_read(void);
 /*
  * PRG32 controller layer.
  *
- * The runtime reads the reference GPIO joystick on hardware, QEMU keyboard
- * input on desktop builds, diagnostic input used by tests, and remote keys
- * sent by a developer through the device protocol.
+ * The runtime reads the reference GPIO joystick on hardware, USB HID game
+ * controllers on the ESP32-P4 (prg32_usb_hid.c), QEMU keyboard input on
+ * desktop builds, diagnostic input used by tests, and remote keys sent by a
+ * developer through the device protocol.
  *
  * The game sees only the stable PRG32 bitmask:
  * LEFT/RIGHT/UP/DOWN/SELECT/A/B/C/D/L/R.
@@ -158,6 +159,7 @@ static uint32_t read_gpio_buttons(void) {
 
 uint32_t prg32_controller_read(void) {
     uint32_t v = read_gpio_buttons();
+    v |= prg32_usb_hid_read();
     v |= prg32_qemu_input_read();
     v |= prg32_diag_input_state();
     v |= read_remote_keys();

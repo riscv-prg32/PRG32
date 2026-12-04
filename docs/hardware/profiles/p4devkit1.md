@@ -213,7 +213,7 @@ what PRG32 does with each. The schematic PDF was not read.
 | UART0 (CH343 bridge) | TX 37, RX 38 | Console, device protocol, esptool |
 | microSD (SDIO 3.0) | D0-D3 39-42, CLK 43, CMD 44, power 45 | Not used yet |
 | Full-speed USB (USB1P1) | N 24, P 25 | Not used yet |
-| USB-A OTG high-speed port | Dedicated pins; host or device role chosen on the board | Not used yet (Phase E) |
+| USB-A OTG high-speed port | Dedicated pins; a jumper picks HOST (port 1, the lower socket next to Ethernet, wired directly) or DEVICE (ports 2 to 4 through the CH334 hub), per [Waveshare's FAQ](https://docs.waveshare.com/ESP32-P4-Module-DEV-KIT/FAQ) | USB host for HID game controllers (`CONFIG_PRG32_USB_HID`): jumper on HOST, controller in port 1; a joypad worked there on 2026-12-04 ([USB game controllers](../usb_gamepad.md)) |
 | MIPI-DSI (2 lanes) and MIPI-CSI | Dedicated pins | No DSI panel attached; not used |
 | Free on the table | 0-5, 20-23, 26, 27, 32, 33, 36, 46-48 | Display (backlight on 1), joystick, buttons, MAX98357A option; 26 is no longer used (backlight flicker) |
 

@@ -447,6 +447,18 @@ config PRG32_JOYSTICK_AXIS_DEADZONE
         point read as 0, so a released stick does not drift. The remaining
         travel is rescaled, so full tilt still reads +/-127.
 
+config PRG32_USB_HID
+    bool "USB HID game controllers on the USB host port (ESP32-P4)"
+    depends on IDF_TARGET_ESP32P4
+    default y
+    help
+        Runs the ESP32-P4's USB-OTG port as a USB host and reads HID game
+        controllers (gamepads and joysticks) plugged into it. Their buttons,
+        D-pad or hat, and left stick join prg32_input_read() and the axes of
+        prg32_input_axis_x()/_y(), so cartridges need no change. Keyboards,
+        mice, and XInput (Xbox) controllers are not read. ESP32-P4 only: the
+        ESP32-C6 has no USB host. See docs/hardware/usb_gamepad.md.
+
 config PRG32_PIN_BTN_UP
     int "Joystick UP GPIO"
     depends on PRG32_JOYSTICK_DIGITAL

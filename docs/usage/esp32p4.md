@@ -33,7 +33,8 @@ Checked on the bring-up board on 2026-12-03 and 2026-12-04
 | Wi-Fi through the ESP32-C6 companion | Works for scanning: the P4 drives the C6 over SDIO (ESP-Hosted), and **SETUP > WIFI SETUP** lists the networks ([below](#wi-fi-through-the-esp32-c6), [evidence](../../evidence/p4-wifi-hosted-2026-12-03/checks.txt)). On 2026-12-04 the board joined its stored network at boot, served the HTTP API, and browsed and installed a cartridge from the Store ([evidence](../../evidence/p4-wifi-join-2026-12-04/checks.txt)). Scores, multiplayer, and the SoftAP upload page have not been tried on the board yet |
 | Ethernet | The IP101 PHY answers and the driver starts at boot ([Ethernet](network.md#ethernet)); no cable was connected, so link, DHCP, and services are not tried |
 | PSRAM | 32 MB, passes ESP-IDF's memory test in a separate probe; not enabled in PRG32 |
-| MIPI-DSI panel, USB HID, microSD | Not started |
+| USB HID game controllers | Works with one controller: with the USB jumper on HOST, The A500 Mini Joypad in USB-A port 1 (next to Ethernet) gives every direction and button by its labels (2026-12-04, [evidence](../../evidence/p4-usb-hid-2026-12-04/checks.txt)); ports 2 to 4 sit behind the CH334 hub and are not used; other pads use the generic table, checked only on a computer ([USB game controllers](../hardware/usb_gamepad.md)) |
+| MIPI-DSI panel, microSD | Not started |
 | QEMU | No ESP32-P4 machine build ([QEMU](qemu.md)) |
 
 ## Build
