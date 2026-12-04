@@ -25,13 +25,21 @@ In every iteration of this loop it fills one output buffer with
 `prg32_audio_render_output()`. At the engine rate (QEMU, the ESP32-C6) that is
 `prg32_audio_render()` itself; on the ESP32-P4, whose codec runs at 16 kHz,
 the [output stage](audio_engine.md#output-stage) calls `prg32_audio_render()`
-for 128-frame engine blocks and resamples them. `prg32_audio_render()`:
-1. Advances the [logical audio clock](audio_engine.md#logical-audio-clock) by
-   the buffer's frames and turns them into elapsed milliseconds (`elapsed_ms`),
-   keeping the sub-millisecond rest for the next buffer.
-2. Calls `prg32_audio_tracker_step(elapsed_ms)` to advance the tracker (and
+for 128-frame engine blocks and resamples them. `prg32_audio_render()`
+repeats these steps until the buffer is full:
+1. Mixes the active audio voices (via `prg32_audio_mix_stereo` or
+   `prg32_audio_mix_mono`), up to the next millisecond boundary while a track
+   plays or a timed note waits, or the rest of the buffer otherwise.
+2. Advances the [logical audio clock](audio_engine.md#logical-audio-clock)
+   over those frames and turns them into elapsed milliseconds (`elapsed_ms`),
+   keeping the sub-millisecond rest.
+3. Calls `prg32_audio_tracker_step(elapsed_ms)` to advance the tracker (and
    `prg32_audio_voices_step(elapsed_ms)` for timed notes).
-3. Mixes the active audio voices into the buffer (via `prg32_audio_mix_stereo` or `prg32_audio_mix_mono`).
+
+So an event acts from the first frame of its millisecond, and the buffer size
+changes no sample ([sample-accurate events](audio_engine.md#logical-audio-clock),
+since Phase D increment 4; before it, the tracker stepped once per buffer,
+before mixing).
 
 Then the task writes the buffer to the I2S peripheral, which blocks until the
 codec has room and so paces the loop, or to QEMU's virtual audio output.
@@ -100,7 +108,7 @@ Inside this `while` loop, the tracker handles timing and event execution:
 - It calls `execute_event(&event)` to actually perform the action (or handles `JUMP`/`END` itself).
 
 > [!NOTE]
-> Because fetching an event consumes no time, multiple events with `delta_ticks = 0` (like a chord) are processed in the exact same tick. The first events of a track run on the very first `prg32_audio_tracker_step` call after `prg32_audio_play_track`.
+> Because fetching an event consumes no time, multiple events with `delta_ticks = 0` (like a chord) are processed in the exact same tick. The first events of a track run on the very first `prg32_audio_tracker_step` call after `prg32_audio_play_track`, at the end of the first millisecond the engine renders.
 
 > [!IMPORTANT]
 > One step executes at most `PRG32_AUDIO_TRACKER_MAX_EVENTS_PER_STEP` (256) events. This protects the audio task from malformed tracks, such as a delta-0 `JUMP` to itself, that would otherwise never wait. Any remaining events resume on the next step.

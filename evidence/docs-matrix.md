@@ -376,3 +376,15 @@ file reviewed; unchanged files say why.
 | `docs/software/multiplayer_protocol.md` | Dated test record points to the cause | DOC-01 | Review | The record's freeze is the same bug |
 | `docs/repository_structure.md` | `prg32/qemu/qemu_release.py`, `tests/test_qemu_release.py` | DOC-01 | Review | Required after every change |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-04: Phase D increment 4 (sample-accurate events)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | Logical Audio Clock: the mix splits at millisecond boundaries, events act from the first frame of their millisecond, PCM independent of buffer size, the old order and what it cost, the tracker's millisecond-1 rule; the harness checks; not-done list | AUD-01, DOC-01 | `python3 tests/golden/golden.py`, harness checks and mutations ([evidence](phase-d-inc4-2026-12-04/checks.txt)) | The render step changed |
+| `docs/software/audio_track_internals.md` | Render steps in the new order | AUD-01 | Review | Described the old order |
+| `docs/software/golden_vectors.md` | Audio harness row: four cadences compared, the schedule check, new exit conditions | QA-01 | `python3 tests/golden/golden.py` (71 vectors) | Harness changed |
+| `docs/roadmap/README.md` | Phase D row and increment 4 progress, not done | DOC-01 | Review | Status |
+| `docs/repository_structure.md` | Unchanged: no file added or moved | — | Review | Nothing to add |
+| `docs/software/audio_polyphony.md`, `docs/software/audio_note_internals.md`, `docs/tools/audio.md` | Unchanged: no API or asset change; they do not describe the step order | — | Review | Still accurate |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

@@ -7,8 +7,9 @@ cartridge. It is the Phase D inventory of the
 legacy engine as it is, plus the changes Phase D made so far: the
 [logical audio clock](#logical-audio-clock) (increment 1), one engine rate
 with an [output stage](#output-stage) that resamples and counts underruns
-(increment 2), and its [anti-aliasing filter](#anti-aliasing-filter)
-(increment 3).
+(increment 2), its [anti-aliasing filter](#anti-aliasing-filter)
+(increment 3), and [sample-accurate events](#logical-audio-clock)
+(increment 4).
 
 For how to use the API, read [audio polyphony](audio_polyphony.md),
 [notes and instruments](audio_note_internals.md), and the
@@ -44,22 +45,47 @@ engine still runs at 22050 Hz.
 ## Logical Audio Clock
 
 Engine time is the number of frames rendered, never a wall clock. Every audio
-task runs the same step, `prg32_audio_render(buffer, frames)`:
+task runs the same step, `prg32_audio_render(buffer, frames)`. The clock
+(`prg32_audio_clock_advance`) adds `frames x 1000` to the remainder kept from
+the last call, counts the whole milliseconds at the sample rate, and keeps the
+rest. After `N` frames in any mix of buffer sizes the engine has advanced
+exactly `floor(N x 1000 / sample_rate)` ms.
 
-1. Advance the clock by `frames` (`prg32_audio_clock_advance`): add
-   `frames x 1000` to the remainder kept from the last call, count the whole
-   milliseconds at the sample rate, and keep the rest. After `N` frames in any
-   mix of buffer sizes the engine has advanced exactly
-   `floor(N x 1000 / sample_rate)` ms.
-2. Step the tracker and the timed notes (`prg32_audio_note`) by those
-   milliseconds.
-3. Mix `frames` frames, mono or interleaved stereo.
+**Sample-accurate events (Phase D increment 4, 2026-12-04).** While a track
+plays or a timed note (`prg32_audio_note`) waits, the step mixes the buffer in
+pieces that end at millisecond boundaries:
 
-Time comes first, so events that fall due inside a buffer's time start at its
-first frame: an event can run up to one buffer early, never late. On QEMU a
-buffer is exactly 20 ms, as before. The I2S DMA queue paces the boards (a write
-blocks until the codec has played a buffer); without I2S the task sleeps about
-one buffer, at least one tick.
+1. Mix the frames up to the next boundary: `ceil((sample_rate - remainder) /
+   1000)` frames, 1 to 23 at 22050 Hz, or the rest of the buffer if that is
+   fewer.
+2. Advance the clock over them.
+3. Step the tracker and the timed notes by the milliseconds that completed.
+
+An event due at engine millisecond `m` therefore acts from frame
+`ceil(m x sample_rate / 1000)`, the first frame of that millisecond, whatever
+the buffer size. When nothing waits for time, the buffer is mixed in one
+piece. Splitting a mix changes no sample, so **every buffer size renders the
+same PCM**: QEMU's 441 frames, the boards' 128-frame engine blocks, and any
+other.
+
+Before increment 4, time came first: the step advanced the clock by the whole
+buffer, stepped, then mixed, so an event ran at the first frame of the buffer
+in which its millisecond fell. That was up to one buffer early: 20 ms on QEMU,
+5.8 ms on the boards. The PCM therefore depended on the buffer size, up to
+19.0 ms of event time between QEMU and the ESP32-C6 cadence. Every vector with
+a track or a timed note changed with increment 4 (13 of 71; the
+[evidence](../../evidence/phase-d-inc4-2026-12-04/checks.txt) lists them).
+Notes and calls a cartridge makes are not stamped. They act from the next
+piece the audio task mixes, as before.
+
+The tracker rules themselves did not change. Ticks count from the start of the
+track. An event runs at the end of the last tick of its delta. The events
+before the first wait run at millisecond 1, because the tracker steps only
+when time has passed.
+
+On QEMU a buffer is exactly 20 ms, as before. The I2S DMA queue paces the
+boards: a write blocks until the codec has played a buffer. Without I2S, the
+task sleeps about one buffer, at least one tick.
 
 **Change in Phase D increment 1 (2026-12-04).** Before it, the ESP32-C6 and
 ESP32-P4 task stepped the tracker by elapsed `esp_timer` milliseconds and
@@ -69,11 +95,21 @@ took 1.160 times as long in the host model below) and at another speed than on
 QEMU. Now the boards play at the authored tempo, the same as QEMU. The QEMU
 output did not change by one sample.
 
-The golden harness plays the Bach demo track for 10 s in each cadence
-(`tests/golden/expected/audio_clock.txt`) and fails if the clock gains or
-loses a millisecond or if an event runs more than 21 ms (one QEMU buffer plus
-rounding) away from the QEMU reference. Measured largest differences: 19.0 ms
-for the ESP32-C6 cadence, 16.0 ms for the ESP32-P4 cadence.
+The golden harness plays the Bach demo track for 10 s in five cadences
+(`tests/golden/expected/audio_clock.txt`):
+
+- one frame per render;
+- QEMU's 441 frames;
+- the boards' 128 frames;
+- 97 frames, which no millisecond boundary divides;
+- the pre-increment 1 ESP32-C6 stepping.
+
+It fails if the clock gains or loses a millisecond, or if any of the 441-,
+128- and 97-frame cadences differs by one sample from the one-frame render. It
+also fails if a tracker event is not on the frame given by a schedule computed
+separately from the tracker rules above. All 339 events of the 10 s match.
+Until increment 4 the check allowed 21 ms; the measured differences were
+19.0 ms (ESP32-C6 cadence) and 16.0 ms (ESP32-P4 cadence).
 
 **Timed on the targets (2026-12-04).** A 20.000 s probe track
 ([evidence](../../evidence/phase-d-inc1-2026-12-04/board_checks.txt)) took
@@ -297,8 +333,9 @@ change will be a visible, documented decision.
 ## Not Done Yet
 
 The rest of Phase D: the common engine (signed 8/16-bit PCM, interpolation,
-music and SFX buses, sample-accurate scheduling, resource handles and
-queue-full behaviour), external I2S stereo on the boards, MOD playback (licence to be
+music and SFX buses, time-stamped cartridge commands, resource handles and
+queue-full behaviour; the engine's own events are sample-accurate since
+increment 4), external I2S stereo on the boards, MOD playback (licence to be
 chosen), and the host engines (PRG32-QT, PRG32-iOS). The SDK's
 [WAV import](../tools/audio.md#wav-import) is done (increment 3).
 Status: [roadmap](../roadmap/README.md#phase-d-progress).

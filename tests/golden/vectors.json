@@ -12,32 +12,32 @@
       "bytes": 208
     },
     "audio_bachdemo_c6_cadence_mono.pcm": {
-      "sha256": "84deafb73c7ddebb225ac0081805b9bd4d288b053eb14624c636b775b0c6d2e7",
+      "sha256": "77aa6bd9167fcd9173880c4979bcdae98f28dd1a44b10f37bb83c17e385aec9b",
       "bytes": 441088
     },
     "audio_bachdemo_mono.pcm": {
-      "sha256": "fac1dd53385a974de112bed8f1733b452526be86ec7cc0391629700e04d87470",
+      "sha256": "ab79dbf8be74809b879a7805cf34a8f25cc1bb03de2de3f9661ac9948d2c3b1d",
       "bytes": 441000
     },
     "audio_bachdemo_p4_cadence_mono.pcm": {
-      "sha256": "3d3e84044794e4b12f7f1e80453f36dc64b7c7f389e4010eedd9f45a916d79ba",
+      "sha256": "c544aa614ba16890387a856f5c6c2770d48bece829e99599026cfdb0a6e17a80",
       "bytes": 320000
     },
     "audio_bachdemo_stereo.pcm": {
-      "sha256": "14eb866d24a285824fd8552cf7309b0a2c930e1fd5d69376e7f66b14498d44f2",
+      "sha256": "0d86668d32060494719f263bb184f77a3571db9e469209553db5381ab1be843e",
       "bytes": 882000
     },
     "audio_blackjack_mono.pcm": {
-      "sha256": "bacb82c205c97ee623713872d0913ba8d7abcb65e969cf7ea93a2d048d4f7fab",
+      "sha256": "dbfb96dea579f8c6f14a1384a47202e1b1c9b23de84b022c062bdf13b26a4fed",
       "bytes": 441000
     },
     "audio_blackjack_stereo.pcm": {
-      "sha256": "4862363c6b013ddc4f70b02b5473000759df1cb627fb66f0b158e3a3d8ffc1f5",
+      "sha256": "5d3594f23670dedb47d3da605a8e35bb5d28c6d1051e28373df4568969cb0e08",
       "bytes": 882000
     },
     "audio_clock.txt": {
-      "sha256": "b4d42a328be08695d8cd25be78db517b257b99d2c250c0365ed1635596f95d87",
-      "bytes": 1874
+      "sha256": "c8a5e664264cc52af4fbd36b7efd57ee79ebc32023a8aaa4cb3cc51ab4a1d7f5",
+      "bytes": 2261
     },
     "audio_default_notes_mono.pcm": {
       "sha256": "bfcbf0268b442cfca7908c756c5f40717344a9d1e9e510b2217669527ad23605",
@@ -60,11 +60,11 @@
       "bytes": 26460
     },
     "audio_samples_mono.pcm": {
-      "sha256": "8f085e5b378da5584bae3bc32c44b2f47326767f0dbf8738abd860f29d6f0606",
+      "sha256": "31844c1d1a43247ed56d12978afdeffd985c577a4e7e24e53298941a6275323c",
       "bytes": 19404
     },
     "audio_samples_stereo.pcm": {
-      "sha256": "71df3b1233d9770b92d9a1bb8a54b2aef0479deb45198863e28f8354d41d717d",
+      "sha256": "3a1e9dacf65ccc707ae18dff9fb8bf24b87ea6d089ee1da482d8a4a044890443",
       "bytes": 38808
     },
     "audio_synth_mono.pcm": {
@@ -76,19 +76,19 @@
       "bytes": 162288
     },
     "audio_tracker_mono.pcm": {
-      "sha256": "8cac70e141bb911c0d135fb68bc1a389734583f1809c953e6937b3f8be0f9e2c",
+      "sha256": "9152798be96bb2f1b71d10ee957349943ff14dbcd7c27046339616363a847733",
       "bytes": 196686
     },
     "audio_tracker_stereo.pcm": {
-      "sha256": "1bd435bf405143f72eeddaada750b5dbc7ba161d2586d373845297f562584bb2",
+      "sha256": "5d24198a7e73a66efc0a6c0682c32814be81abe0657b3e8cd052b137f60eb654",
       "bytes": 393372
     },
     "audio_voices_mono.pcm": {
-      "sha256": "bcf4473cb35474fab323c4613777942b5412d2a588688d72edd73345ab685519",
+      "sha256": "f9e99e5b4e2cd3fe63ecf8e539235b8a4c96061762db446be783076ca099c8af",
       "bytes": 17640
     },
     "audio_voices_stereo.pcm": {
-      "sha256": "d1c19e1015903f8624e8522a97705d5047f1e7db2d40264072f91307e590712f",
+      "sha256": "4fc90b6290f7342c2c892a24a1526460e4d093978a9a4ee0ace827d9dacc5a2d",
       "bytes": 35280
     },
     "cart_storage.txt": {

@@ -4,8 +4,8 @@
  * audio_tracker}.c and the stub headers in tests/golden/stubs/. Every scenario
  * calls prg32_audio_render(), the step every audio task runs (QEMU's
  * mix_and_send_buffer() and the I2S loop in components/prg32_audio/audio.c):
- * advance the logical audio clock by the buffer's frames, step the tracker and
- * timed notes by that time, then mix. The reference cadence is QEMU's, 441
+ * mix the buffer, stopping at each millisecond boundary while a track or a
+ * timed note waits, to step them there. The reference cadence is QEMU's, 441
  * frames at 22050 Hz (20 ms). No wall clock is involved, so the PCM is
  * deterministic.
  *
@@ -14,13 +14,13 @@
  * interleaved left/right for stereo), and two text traces:
  * audio_engine.txt (results and state of the legacy engine calls the PCM
  * scenarios make, and AUD0 blocks with damaged fields) and audio_clock.txt
- * (the first block's track under the QEMU and the board buffer sizes, under a
- * model of the pre-Phase D ESP32-C6 stepping, and through the output stage
- * at the ESP32-P4's 16 kHz and other output rates).
- * tests/golden/golden.py hashes the files. Exits 4 when the logical clock
- * loses time, an event runs more than one QEMU buffer away from the
- * reference cadence, or the output stage differs by one sample from the
- * reference resampler below. */
+ * (the first block's track rendered one frame at a time and in the QEMU, board,
+ * and an odd buffer size, under a model of the pre-Phase D ESP32-C6 stepping,
+ * and through the output stage at the ESP32-P4's 16 kHz and other output
+ * rates). tests/golden/golden.py hashes the files. Exits 4 when the logical
+ * clock loses time, a buffer size changes one sample, a tracker event is not
+ * on the first frame of its millisecond in the reference schedule below, or
+ * the output stage differs by one sample from the reference resampler. */
 #include "audio_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -500,32 +500,34 @@ static void scenario_block_validation(const char *name, const uint8_t *block,
 
 #define CLOCK_MAX_EVENTS 4096u
 #define CLOCK_SECONDS 10u
-/* An event may run up to one buffer before it is due, in either cadence; one
- * QEMU buffer (20 ms) plus 1 ms of whole-millisecond rounding. */
-#define CLOCK_TOLERANCE_US 21000u
 
 typedef struct {
     const char *name;
     uint32_t sample_rate;
     size_t frames;       /* per buffer */
     uint32_t legacy_ms;  /* nonzero: model of the old ESP32-C6 task */
-    uint64_t event_us[CLOCK_MAX_EVENTS];
+    /* The first frame each event acts on: exact in the one-frame cadence,
+     * the buffer's first frame in the legacy model. */
+    uint64_t event_frame[CLOCK_MAX_EVENTS];
     uint32_t events;     /* events run before the first JUMP back */
     uint64_t frames_total;
     uint64_t clock_ms;
     unsigned buffers;
+    int16_t *pcm;        /* every frame rendered (logical-clock cadences) */
 } clock_run_t;
 
 /* Plays track 0 of the block for CLOCK_SECONDS of rendered audio in one
- * cadence and records, for every event, the audio time (in microseconds) at
- * the start of the buffer in which it ran. The legacy model steps the tracker
- * and timed notes by `legacy_ms` per buffer, the whole milliseconds the old
- * ESP32-C6 task counted for a buffer, and keeps no remainder. */
+ * cadence and records, for every event, the first frame it acts on. Since
+ * increment 4 the tracker steps after the frames that complete a millisecond,
+ * so an event that runs during a one-frame render acts on the next frame. The
+ * legacy model steps the tracker and timed notes by `legacy_ms` per buffer
+ * before mixing it, the whole milliseconds the old ESP32-C6 task counted for
+ * a buffer, and keeps no remainder. */
 static void clock_run(const char *dir, clock_run_t *run, const char *block_name,
                       const uint8_t *block, size_t size) {
     static int16_t buffer[PRG32_AUDIO_MIX_FRAMES * 2];
     FILE *out = NULL;
-    if (!run->legacy_ms && strcmp(run->name, "qemu") != 0) {
+    if (!run->legacy_ms && strcmp(run->name, "c6") == 0) {
         char name[256];
         snprintf(name, sizeof(name), "%s_%s_cadence", block_name, run->name);
         out = open_out(dir, name, "mono");
@@ -537,10 +539,16 @@ static void clock_run(const char *dir, clock_run_t *run, const char *block_name,
     }
     prg32_audio_play_track(0);
     uint64_t total_frames = (uint64_t)CLOCK_SECONDS * run->sample_rate;
+    if (!run->legacy_ms) {
+        run->pcm = calloc((size_t)total_frames + PRG32_AUDIO_MIX_FRAMES, sizeof(int16_t));
+        if (!run->pcm) {
+            fail("out of memory");
+        }
+    }
     bool jumped = false;
     while (run->frames_total < total_frames) {
         uint32_t before = g_prg32_audio.tracker.event_index;
-        uint64_t start_us = run->frames_total * 1000000u / run->sample_rate;
+        uint64_t acts_on = run->frames_total;
         if (run->legacy_ms) {
             prg32_audio_tracker_step(run->legacy_ms);
             prg32_audio_voices_step(run->legacy_ms);
@@ -562,16 +570,18 @@ static void clock_run(const char *dir, clock_run_t *run, const char *block_name,
             if (run->clock_ms != expected_ms) {
                 fail("the logical audio clock lost or gained time");
             }
+            memcpy(&run->pcm[run->frames_total], buffer, run->frames * sizeof(int16_t));
             if (out) {
                 write_pcm(out, buffer, run->frames);
             }
+            acts_on = run->frames_total + run->frames;
         }
         uint32_t after = g_prg32_audio.tracker.event_index;
         if (after < before) {
             jumped = true;
         }
         for (uint32_t i = before; !jumped && i < after && i < CLOCK_MAX_EVENTS; ++i) {
-            run->event_us[i] = start_us;
+            run->event_frame[i] = acts_on;
             run->events = i + 1u;
         }
         run->frames_total += run->frames;
@@ -580,6 +590,46 @@ static void clock_run(const char *dir, clock_run_t *run, const char *block_name,
     if (out) {
         fclose(out);
     }
+}
+
+/* The reference schedule, written from the tracker rules rather than from the
+ * firmware's stepping: ticks are counted from the start of the track, a tick
+ * lasting 60000 / (bpm x 4) whole milliseconds at the tempo in force when it
+ * starts; an event runs at the end of the last tick of its delta, and the
+ * events before the first wait run at millisecond 1 (the tracker steps only
+ * when time has passed). An event at millisecond m acts on frame
+ * ceil(m x rate / 1000), the first frame of that millisecond. Stops at the
+ * first JUMP back, as clock_run() does. Returns the number of events. */
+static uint32_t reference_schedule(uint32_t rate, uint64_t *frame, uint32_t max_events) {
+    const prg32_audio_track_slot_t *track = &g_prg32_audio.tracks[0];
+    uint32_t bpm = 120;
+    uint64_t tick_base_ms = 0;
+    uint32_t index = 0;
+    uint32_t count = 0;
+    uint64_t limit_ms = (uint64_t)CLOCK_SECONDS * 1000u;
+    while (index < track->event_count && count < max_events) {
+        const prg32_audio_event_t *event = &track->events[index];
+        uint64_t at_ms = tick_base_ms > 0 ? tick_base_ms : 1u;
+        if (at_ms > limit_ms) {
+            break;
+        }
+        frame[count++] = (at_ms * rate + 999u) / 1000u;
+        index++;
+        if (event->command == PRG32_AUDIO_CMD_SET_TEMPO) {
+            bpm = event->arg0 ? event->arg0 : 120u;
+            bpm = bpm < 30u ? 30u : (bpm > 300u ? 300u : bpm);
+        } else if (event->command == PRG32_AUDIO_CMD_JUMP) {
+            uint32_t target = ((uint32_t)event->arg1 << 8) | event->arg0;
+            if (target <= index - 1u) {
+                break;
+            }
+            index = target;
+        } else if (event->command == PRG32_AUDIO_CMD_END) {
+            break;
+        }
+        tick_base_ms += (uint64_t)event->delta_ticks * (60000u / (bpm * 4u));
+    }
+    return count;
 }
 
 /* ---- Output stage: one engine rate, resampled at the output ----------- */
@@ -826,16 +876,22 @@ static void scenario_output(const char *dir, FILE *text, const char *block_name,
 static void scenario_clock(const char *dir, const char *block_name,
                            const uint8_t *block, size_t size) {
     static clock_run_t runs[] = {
+        /* Every frame its own render: the exact event frames. */
+        {.name = "frame", .sample_rate = 22050, .frames = 1},
         {.name = "qemu", .sample_rate = 22050, .frames = 441},
         /* The engine on both boards: 128-frame blocks at the engine rate. The
          * ESP32-P4 then resamples them (scenario_output). */
         {.name = "c6", .sample_rate = 22050, .frames = 128},
+        /* A size that no millisecond boundary divides. */
+        {.name = "odd", .sample_rate = 22050, .frames = 97},
         {.name = "legacy_c6_model", .sample_rate = 22050, .frames = 128, .legacy_ms = 5},
     };
+    enum { FRAME = 0, LEGACY = 4, RUNS = 5 };
+    static uint64_t reference[CLOCK_MAX_EVENTS];
     FILE *text = open_text(dir, "audio_clock.txt");
     fprintf(text, "track 0 of %s, %u s of rendered audio per cadence\n",
             block_name, CLOCK_SECONDS);
-    for (size_t r = 0; r < sizeof(runs) / sizeof(runs[0]); ++r) {
+    for (size_t r = 0; r < RUNS; ++r) {
         clock_run(dir, &runs[r], block_name, block, size);
         fprintf(text, "%s: %u Hz, %u frames per buffer, %s: %u buffers, %llu frames, "
                 "%llu ms, %u events\n", runs[r].name, runs[r].sample_rate,
@@ -845,48 +901,71 @@ static void scenario_clock(const char *dir, const char *block_name,
                 runs[r].buffers, (unsigned long long)runs[r].frames_total,
                 (unsigned long long)runs[r].clock_ms, runs[r].events);
     }
-    const clock_run_t *ref = &runs[0];
-    for (size_t r = 1; r < 2; ++r) {
-        uint64_t worst = 0;
-        uint32_t common = runs[r].events < ref->events ? runs[r].events : ref->events;
-        if (common == 0) {
-            fail("no tracker event ran");
-        }
-        for (uint32_t i = 0; i < common; ++i) {
-            uint64_t a = runs[r].event_us[i];
-            uint64_t b = ref->event_us[i];
-            uint64_t diff = a > b ? a - b : b - a;
-            if (diff > worst) {
-                worst = diff;
+
+    /* Sample-accurate events: the buffer size changes no sample. */
+    const clock_run_t *exact = &runs[FRAME];
+    for (size_t r = 1; r < LEGACY; ++r) {
+        uint64_t common = runs[r].frames_total < exact->frames_total
+                              ? runs[r].frames_total : exact->frames_total;
+        uint64_t differ = 0;
+        for (uint64_t f = 0; f < common; ++f) {
+            if (runs[r].pcm[f] != exact->pcm[f]) {
+                differ++;
             }
         }
-        if (worst > CLOCK_TOLERANCE_US) {
-            fail("an event ran more than one QEMU buffer away from the reference");
+        if (differ != 0) {
+            fail("the PCM depends on the buffer size");
         }
-        fprintf(text, "%s against qemu: %u common events, largest difference %llu us\n",
-                runs[r].name, common, (unsigned long long)worst);
+        fprintf(text, "%s against frame: %llu frames compared, 0 samples differ\n",
+                runs[r].name, (unsigned long long)common);
     }
-    fprintf(text, "event: qemu ms, c6 and p4 engine ms, legacy_c6_model ms\n");
-    for (uint32_t i = 0; i < ref->events; i += 100u) {
-        fprintf(text, "%u:", i);
-        for (size_t r = 0; r < 3; ++r) {
-            if (i < runs[r].events) {
-                fprintf(text, " %llu.%03llu", (unsigned long long)(runs[r].event_us[i] / 1000u),
-                        (unsigned long long)(runs[r].event_us[i] % 1000u));
-            } else {
-                fprintf(text, " -");
-            }
+
+    /* Every event on the frame the tracker rules give. The schedule walks the
+     * block loaded by the last run's engine start. */
+    engine_start_rate(PRG32_AUDIO_MODE_MONO, exact->sample_rate);
+    prg32_audio_load_block(block, size);
+    uint32_t expected = reference_schedule(exact->sample_rate, reference, CLOCK_MAX_EVENTS);
+    uint32_t checked = exact->events < expected ? exact->events : expected;
+    if (checked == 0) {
+        fail("no tracker event ran");
+    }
+    for (uint32_t i = 0; i < checked; ++i) {
+        if (exact->event_frame[i] != reference[i]) {
+            fprintf(stderr, "event %u: frame %llu, reference %llu\n", i,
+                    (unsigned long long)exact->event_frame[i],
+                    (unsigned long long)reference[i]);
+            fail("a tracker event is not on the frame of its millisecond");
         }
-        fprintf(text, "\n");
     }
-    const clock_run_t *legacy = &runs[2];
+    fprintf(text, "events against the reference schedule: %u checked, every one on the "
+            "first frame of its millisecond\n", checked);
+
+    fprintf(text, "event: engine ms (every cadence), legacy_c6_model ms\n");
+    const clock_run_t *legacy = &runs[LEGACY];
+    for (uint32_t i = 0; i < exact->events; i += 100u) {
+        uint64_t us = exact->event_frame[i] * 1000000u / exact->sample_rate;
+        fprintf(text, "%u: %llu.%03llu", i, (unsigned long long)(us / 1000u),
+                (unsigned long long)(us % 1000u));
+        if (i < legacy->events) {
+            uint64_t lus = legacy->event_frame[i] * 1000000u / legacy->sample_rate;
+            fprintf(text, " %llu.%03llu\n", (unsigned long long)(lus / 1000u),
+                    (unsigned long long)(lus % 1000u));
+        } else {
+            fprintf(text, " -\n");
+        }
+    }
     uint32_t last = legacy->events ? legacy->events - 1u : 0u;
-    if (legacy->events && last < ref->events && ref->event_us[last] > 0) {
+    if (legacy->events && last < exact->events && exact->event_frame[last] > 0) {
         fprintf(text, "legacy_c6_model: event %u at %llu ms of audio against %llu ms on the "
                 "logical clock: the track takes %llu/1000 of its time\n", last,
-                (unsigned long long)(legacy->event_us[last] / 1000u),
-                (unsigned long long)(ref->event_us[last] / 1000u),
-                (unsigned long long)(legacy->event_us[last] * 1000u / ref->event_us[last]));
+                (unsigned long long)(legacy->event_frame[last] * 1000u / legacy->sample_rate),
+                (unsigned long long)(exact->event_frame[last] * 1000u / exact->sample_rate),
+                (unsigned long long)(legacy->event_frame[last] * 1000u /
+                                     exact->event_frame[last]));
+    }
+    for (size_t r = 0; r < RUNS; ++r) {
+        free(runs[r].pcm);
+        runs[r].pcm = NULL;
     }
     scenario_output(dir, text, block_name, block, size);
     fclose(text);

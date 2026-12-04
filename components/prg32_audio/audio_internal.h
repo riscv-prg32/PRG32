@@ -135,9 +135,12 @@ void prg32_audio_voices_step(uint32_t elapsed_ms);
  * rest for the next call, so no time is lost: after N frames in any buffer
  * sizes, the engine has advanced exactly floor(N * 1000 / sample_rate) ms. */
 uint32_t prg32_audio_clock_advance(size_t frames);
-/* One buffer of the audio task on every target: advance the logical clock by
- * `frames`, step the tracker and the timed notes by that time, then mix
- * `frames` frames (interleaved left/right in stereo mode) into `buffer`. */
+/* One buffer of the audio task on every target: mix `frames` frames
+ * (interleaved left/right in stereo mode) into `buffer`, advancing the logical
+ * clock over them. While a track plays or a timed note waits, the mix stops at
+ * every millisecond boundary to step the tracker and the timed notes there, so
+ * events are sample-accurate and the PCM does not depend on the buffer size
+ * (docs/software/audio_engine.md#logical-audio-clock). */
 void prg32_audio_render(int16_t *buffer, size_t frames);
 /* One buffer at the physical output rate (output_rate): `frames` frames,
  * interleaved in stereo. At the engine rate it is prg32_audio_render() itself;

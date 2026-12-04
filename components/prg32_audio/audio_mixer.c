@@ -415,17 +415,66 @@ uint32_t prg32_audio_clock_advance(size_t frames) {
   return (uint32_t)(scaled / rate);
 }
 
-/* Time first, then sound: the events due within this buffer's time start at
- * its first frame, as the QEMU task has always done (441 frames = 20 ms). */
+/* True while something in the engine waits for a millisecond to pass: a
+ * playing track or a timed note (prg32_audio_note). Read under the lock, since
+ * a cartridge call can start either between two segments of a buffer. */
+static bool timed_work_pending(void) {
+  bool pending = false;
+  prg32_audio_lock();
+  if (g_prg32_audio.tracker.active) {
+    pending = true;
+  }
+  for (uint8_t ch = 0; !pending && ch < g_prg32_audio.max_voices; ++ch) {
+    const prg32_audio_voice_t *voice = &g_prg32_audio.voices[ch];
+    if (voice->active && voice->duration_left_ms > 0) {
+      pending = true;
+    }
+  }
+  prg32_audio_unlock();
+  return pending;
+}
+
+/* Frames from the current clock position to the frame at which the next whole
+ * millisecond is complete: the smallest k with k x 1000 + remainder >= rate,
+ * that is ceil((rate - remainder) / 1000). Between 1 and 23 at 22050 Hz. */
+static size_t frames_to_next_ms(void) {
+  uint32_t rate = g_prg32_audio.config.sample_rate;
+  uint32_t missing = rate - g_prg32_audio.clock_remainder;
+  return (size_t)((missing + 999u) / 1000u);
+}
+
+/* Sample-accurate events (Phase D increment 4): sound first, then time. The
+ * frames up to the next millisecond boundary are mixed, the clock advances
+ * over them, and only then do the tracker and the timed notes step, so an
+ * event due at engine millisecond m takes effect from frame ceil(m x rate /
+ * 1000), the first frame of that millisecond, whatever the buffer size. While
+ * nothing waits for time the buffer is mixed in one piece. Every split mixes
+ * the same frames in the same order, so any sequence of buffer sizes renders
+ * the same PCM. */
 void prg32_audio_render(int16_t *buffer, size_t frames) {
-  uint32_t elapsed_ms = prg32_audio_clock_advance(frames);
-  g_prg32_audio.rendered_frames += frames;
-  prg32_audio_tracker_step(elapsed_ms);
-  prg32_audio_voices_step(elapsed_ms);
-  if (g_prg32_audio.config.mode == PRG32_AUDIO_MODE_STEREO) {
-    prg32_audio_mix_stereo(buffer, frames);
-  } else {
-    prg32_audio_mix_mono(buffer, frames);
+  size_t channels =
+      g_prg32_audio.config.mode == PRG32_AUDIO_MODE_STEREO ? 2u : 1u;
+  size_t done = 0;
+  while (done < frames) {
+    size_t run = frames - done;
+    if (g_prg32_audio.config.sample_rate != 0 && timed_work_pending()) {
+      size_t boundary = frames_to_next_ms();
+      if (boundary < run) {
+        run = boundary;
+      }
+    }
+    if (channels == 2u) {
+      prg32_audio_mix_stereo(&buffer[done * 2u], run);
+    } else {
+      prg32_audio_mix_mono(&buffer[done], run);
+    }
+    uint32_t elapsed_ms = prg32_audio_clock_advance(run);
+    g_prg32_audio.rendered_frames += run;
+    if (elapsed_ms != 0) {
+      prg32_audio_tracker_step(elapsed_ms);
+      prg32_audio_voices_step(elapsed_ms);
+    }
+    done += run;
   }
 }
 

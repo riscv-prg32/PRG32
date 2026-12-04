@@ -1,0 +1,60 @@
+# Phase D increment 4: sample-accurate tracker and timed-note events (2026-12-04). Base commit f5927f9 on
+# development, changes uncommitted at the time of these runs; ESP-IDF v5.4; macOS arm64.
+# Request: "Proceed with Phase D increment 4"; builds agreed earlier in the session for QEMU and ESP32-C6, pin
+# profile pcb1; the ESP32-P4 (bring-up, not supported) built too, because its engine blocks changed. The boards were
+# not available: no board was flashed; no cartridge slot of any board was written or erased.
+#
+# Scope: prg32_audio_render() in audio_mixer.c mixes up to each millisecond boundary while a track plays or a timed
+# note waits, then advances the clock and steps the tracker and timed notes (before: advance and step for the whole
+# buffer, then mix). tests/golden/harness_audio.c: the clock scenario renders one frame at a time and in 441-, 128-
+# and 97-frame buffers, compares every sample, and checks every event frame against a schedule computed separately
+# from the tracker rules (reference_schedule); the 21 ms tolerance is gone.
+#
+# Command                                                              exit  result
+python3 tests/golden/golden.py (before the change)                      0   71 vectors, 0 mismatches
+python3 tests/golden/golden.py (after the change, before --update)      1   golden_before_update.txt: 13 mismatches, every
+                                                                            vector with a track or a timed note: bachdemo
+                                                                            and blackjack mono/stereo, the C6 and P4
+                                                                            cadences, samples, tracker, voices (mono and
+                                                                            stereo), audio_clock.txt. Unchanged: default
+                                                                            notes, synth, sample edges, audio_engine.txt,
+                                                                            every non-audio vector
+audio harness checks (golden.run_harnesses, audio_clock.txt)            0   frame / qemu 441 / c6 128 / odd 97: 220500
+                                                                            frames compared, 0 samples differ; clock 10000
+                                                                            ms in each; 339 events checked against the
+                                                                            reference schedule, each on the first frame of
+                                                                            its millisecond (event 0 at 1.043 ms, event 100
+                                                                            at 2670.022 ms; QEMU ran it at 2660.000 before);
+                                                                            output stage still 0 samples off the reference
+harness with frames_to_next_ms() one frame late (mutation)              4   "the PCM depends on the buffer size"
+harness with the step before the mix, the old order (mutation)          4   "the PCM depends on the buffer size"
+harness_audio.c and the four engine files with                          0   no report
+  -fsanitize=address,undefined -fno-sanitize-recover=undefined (host)
+python3 tests/golden/golden.py --update                                 0   71 vectors; compared with the old file:
+                                                                            changed the 13 above, removed and added none
+python3 tests/golden/golden.py                                          0   71 vectors, 0 mismatches
+git diff --check                                                        0
+python3 -m compileall -q prg32 tests tools                              0
+PRG32_QEMU=<QEMU 9.2.2 source build> PRG32_CONSTRUCTION_KIT=/nonexistent   0   308 unit tests OK (1 skipped, the Kit parity
+  script -q <log> python3 -m prg32 test </dev/null                          test); full QEMU ESP32-C3 build, the same 3
+                                                                            warnings in unchanged code; SMOKE TEST PASSED
+python3 -m prg32 doctor (ESP-IDF sourced)                               0
+python3 -m prg32 abi check                                              0   no ABI change
+cartridges/devicedemo/tests/check_source.sh                             0
+cartridges/bachdemo/scripts/test.sh                                     0
+cartridges/poing/tests/run.sh                                           0
+cartridges/poingwall/tests/run.sh                                       0
+cc ... blackjack test_rules.c blackjack_rules.c && /tmp/prg32-blackjack-rules   0
+sha256sum --check cartridges/blackjack/SHA256SUMS                       0   (shasum -a 256 on macOS)
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   no Kconfig, profile, or sdkconfig change; 0
+                                                                            warnings; PRG32.bin 0x1923b0 bytes (21% free,
+                                                                            +256 bytes); prg32_cart_exec 0x408023a0
+python3 -m prg32 esp32p4 build -s -k                                    0   0 warnings; PRG32.bin 0x185370 bytes (24% free)
+git checkout -- dependencies.lock                                       0   rewritten by the builds; restored
+#
+# Not run: flashing either board; the cost of the extra mix pieces on a board (up to one per millisecond while music
+# plays, each taking the audio lock); listening; the Qt and iOS engines (companion repositories, not edited here: they
+# must split their mix the same way to render the same PCM).
+#
+# Rollback: revert the commit. Events run at the start of their buffer again, and the PCM depends on the buffer size;
+# the 13 vectors return to their increment 3 values.

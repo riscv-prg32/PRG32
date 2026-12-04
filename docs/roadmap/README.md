@@ -29,7 +29,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | A | Regression harness, HAL extraction | Done for ESP32-C6 and QEMU: [increments 1 to 6](#phase-a-progress); [exit record](#phase-a-exit) |
 | B | ESP32-P4 bring-up | Exit criterion met, task list open: [progress](#phase-b-progress) (board, build, native execution, Wi-Fi join with HTTP API and Store, ES8311 sound, Ethernet PHY, [completion checks](#phase-b-completion-checks)); backlight switch, Wi-Fi scores and multiplayer, Ethernet link, DSI, C6 firmware open |
 | C | Graphics backends, scaling, PPA/DMA | Started: [increment 1](#phase-c-progress), the software reference for scaling, letterbox, and rotation, used by the QEMU panel; DSI, PPA, P4 display parts open |
-| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; the common engine, MOD, and board listening open |
+| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; increment 4: sample-accurate tracker and timed-note events, the same PCM at every buffer size; the rest of the common engine, MOD, and board listening open |
 | E | USB and BLE HID input | Started: USB HID game controllers on the P4; one joypad checked button by button on the board, others host-tested ([USB game controllers](../hardware/usb_gamepad.md)); keyboards, mice, hubs, BLE open |
 | F | Save/load ABI and `.prg32sav` | In progress: [increments 1 and 2](#phase-f-progress) done (ESP32-C6 and QEMU) |
 | G | SDK, Construction Kit, Qt, iOS, Store integration | Not started |
@@ -562,6 +562,30 @@ both boards, not flashed.
 **Not done in increment 3:** listening to the filtered P4 output and the
 underrun counters on a board (no board available); the common engine; MOD;
 the Qt and iOS engines.
+
+**Increment 4 (2026-12-04)**, evidence in
+[`evidence/phase-d-inc4-2026-12-04/`](../../evidence/phase-d-inc4-2026-12-04/checks.txt):
+
+- [Sample-accurate events](../software/audio_engine.md#logical-audio-clock):
+  while a track plays or a timed note waits, `prg32_audio_render()` mixes up
+  to each millisecond boundary, then steps the tracker and the timed notes.
+  An event acts from the first frame of its millisecond, where it used to run
+  at the start of its buffer, up to 20 ms early on QEMU.
+- The same engine PCM at every buffer size. The harness renders the Bach
+  track one frame at a time and in 441-, 128-, and 97-frame buffers, and
+  0 samples differ in 220,500 frames. All 339 events match a schedule
+  computed separately from the tracker rules. This replaces increment 1's
+  21 ms tolerance between QEMU and the board cadence (measured 19.0 ms).
+- Golden: 13 of 71 vectors changed, every one with a track or a timed note.
+  Synth, sample, and output-rate vectors without timing are unchanged. Two
+  mutations of the step (a boundary one frame late, stepping before mixing)
+  both stop the harness.
+
+**Not done in increment 4:** time-stamped cartridge calls (a note a cartridge
+plays still starts at the next piece the audio task mixes); the cost of the
+extra mix pieces on a board (not measured: no board available); listening;
+the rest of the common engine; MOD; the Qt and iOS engines, which must make
+the same split to render the same PCM.
 
 ## Phase F Progress
 
