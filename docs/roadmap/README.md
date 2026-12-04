@@ -21,16 +21,16 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 > the [traceability matrix](../../evidence/traceability.md). Do not document a
 > planned feature as available anywhere else.
 
-## Status (2026-12-03)
+## Status (2026-12-04)
 
 | Phase | Scope | Status |
 |---|---|---|
 | Baseline freeze | Inventory, builds, tests, hashes | Done: [`baseline.json`](../../evidence/baseline.json) |
 | A | Regression harness, HAL extraction | Done for ESP32-C6 and QEMU: [increments 1 to 6](#phase-a-progress); [exit record](#phase-a-exit) |
-| B | ESP32-P4 bring-up | Exit criterion met, task list open: [progress](#phase-b-progress) (board, build, native execution, Wi-Fi scan, Ethernet PHY, [completion checks](#phase-b-completion-checks)); Wi-Fi scores and multiplayer, Ethernet link, DSI, C6 firmware open |
-| C | Graphics backends, scaling, PPA/DMA | Not started (P4 parts blocked) |
-| D | Portable audio engine, codec, MOD | Not started (codec blocked) |
-| E | USB and BLE HID input | Not started (P4 parts blocked) |
+| B | ESP32-P4 bring-up | Exit criterion met, task list open: [progress](#phase-b-progress) (board, build, native execution, Wi-Fi join with HTTP API and Store, ES8311 sound, Ethernet PHY, [completion checks](#phase-b-completion-checks)); backlight switch, Wi-Fi scores and multiplayer, Ethernet link, DSI, C6 firmware open |
+| C | Graphics backends, scaling, PPA/DMA | Not started; the P4 bring-up board is available for its P4 parts |
+| D | Portable audio engine, codec, MOD | Not started; ES8311 output works on the P4 since Phase B |
+| E | USB and BLE HID input | Not started; the P4 bring-up board is available for its P4 parts |
 | F | Save/load ABI and `.prg32sav` | In progress: [increments 1 and 2](#phase-f-progress) done (ESP32-C6 and QEMU) |
 | G | SDK, Construction Kit, Qt, iOS, Store integration | Not started |
 

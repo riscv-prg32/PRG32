@@ -243,6 +243,16 @@ file reviewed; unchanged files say why.
 | `docs/hardware/profiles/p4devkit1.md` | Current bring-up wiring: LED directly on GPIO1, flicker expected | P4-01 | The user's wiring | Profile records the real wiring |
 | `docs/roadmap/README.md` | Completion table and next increments for Wi-Fi | NET-01 | Review | Phase B record |
 
+## 2026-12-04: README and status pages after Phase B
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `README.md` | The ESP32-P4 note: in bring-up, not supported, what runs on the board, Phase B state; academic profile line; ESP32-P4 page in the index (requested by the user) | DOC-01, P4-01 | Links checked against the files; claims match `evidence/traceability.md` | The note still said "planned, not available" |
+| `docs/README.md` | ESP32-P4 bring-up page in the roadmap section; ES8311 named for audio | DOC-01 | Review | Index |
+| `docs/ecosystem.md` | ESP32-P4 "in bring-up, not supported" instead of "planned" | DOC-01 | Review | Status wording |
+| `docs/roadmap/README.md` | Status date; Phase B row; Phases C, D, E no longer "blocked" for lack of a board or codec | DOC-01 | Review | A P4 board and ES8311 output exist since Phase B |
+| `docs/usage/esp32p4.md` | Dates of the board checks | P4-01 | Review | Status table covers 2026-12-04 |
+
 ## Reviewed and unchanged
 
 | File | Rationale |

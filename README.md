@@ -75,8 +75,15 @@ portable audio engine, USB and Bluetooth LE controllers, and an
 application-defined save/load ABI.
 
 > [!NOTE]
-> **ESP32-P4 support is planned, not available.** Today the supported firmware
-> targets are the ESP32-C6 and the ESP32-C3 QEMU emulator. See the
+> **The ESP32-P4 is in bring-up, not supported.** The supported firmware
+> targets are the ESP32-C6 and the ESP32-C3 QEMU emulator. The same firmware
+> source also builds for the ESP32-P4, and on one Waveshare ESP32-P4-Module
+> DEV-KIT portable cartridges built for the ESP32-C6 run natively, with sound
+> through the onboard ES8311 codec and Wi-Fi through the kit's ESP32-C6
+> companion ([ESP32-P4 bring-up](docs/usage/esp32p4.md)). Phase B's exit
+> criterion is met, but parts of its task list are still open, and nothing on
+> the P4 counts as supported until the
+> [traceability matrix](evidence/traceability.md) says PASS. See the
 > [roadmap](docs/roadmap/README.md) for the current status and the
 > [unified platform implementation plan](docs/roadmap/unified_platform_plan.md)
 > for the specification. Progress is recorded with evidence in
@@ -112,7 +119,7 @@ in [Hardware Availability](docs/hardware/availability.md).
 ## Academic Profile
 
 - Project domain: Embedded Systems and Computer Architecture Education
-- Platform focus: ESP32-C6 (hardware) and ESP32-C3 QEMU path (desktop emulation); ESP32-P4 planned ([roadmap](docs/roadmap/README.md))
+- Platform focus: ESP32-C6 (hardware) and ESP32-C3 QEMU path (desktop emulation); ESP32-P4 in bring-up, not supported ([roadmap](docs/roadmap/README.md))
 - Course style: first-year/early undergraduate assembly and systems labs
 - Academic supervisor / project lead: Raffaele Montella - UniParthenope - Associate Professor of Computer Science, head of the High-Performance Scientific Computing Laboratory (HPSC Lab)
 - Contributor (student): Simone Boscaglia - UniParthenope - BSC in Computer Science student
@@ -309,6 +316,7 @@ The PlatformIO environment is for the physical ESP32-C6 classroom board. Keep us
 - [Hardware Availability](docs/hardware/availability.md): Building a console and third-party boards that may fit, with the no-affiliation notice.
 - [The PRG32 Ecosystem](docs/ecosystem.md): Companion repositories and the protocols between them.
 - [Roadmap](docs/roadmap/README.md): The unified five-target platform plan (ESP32-P4, portable audio, USB/BLE input, saves) and its status.
+- [ESP32-P4 Bring-Up](docs/usage/esp32p4.md): Building, flashing, and what works on the ESP32-P4 DEV-KIT (not a supported target yet).
 
 **Learning Materials:**
 - [Teaching with PRG32](docs/learn/teaching_with_prg32.md): Instructor notes and classroom setup.

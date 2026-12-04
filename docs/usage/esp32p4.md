@@ -15,7 +15,7 @@ cartridges built for the ESP32-C6 run on the P4 unchanged.
 
 ## What Works and What Does Not
 
-Checked on the bring-up board on 2026-12-03
+Checked on the bring-up board on 2026-12-03 and 2026-12-04
 ([evidence](../../evidence/phase-b-inc1-2026-12-03/checks.txt)):
 
 | Area | State |
