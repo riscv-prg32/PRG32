@@ -1,0 +1,12 @@
+tempo run 1: upload exit 0, run exit 0
+runtime: engine_rate 22050 output_rate 22050 running True; 22057 engine frames per host second over 10.26 s; output buffers +1768; underruns +0 (total 24)
+tempo run 1: 19.899 s for 20.000 s; tempo 100.51%
+tempo run 2: run exit 0
+tempo run 2: 19.959 s for 20.000 s; tempo 100.20%
+tempo run 3: run exit 0
+tempo run 3: 19.979 s for 20.000 s; tempo 100.10%
+after the tempo runs: underruns total 24
+pcm16_probe: upload exit 0, run exit 0
+pcm16_probe runtime: cart pcm16-probe loaded True audio True; dropped 0
+busprobe: upload exit 0, run exit 0
+busprobe runtime: stolen 1 overridden 1 dropped 1

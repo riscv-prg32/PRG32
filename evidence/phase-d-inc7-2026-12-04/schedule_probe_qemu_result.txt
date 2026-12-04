@@ -1,0 +1,5 @@
+firmware abi: None capabilities: ['upload', 'run', 'performance', 'keys', 'saves']
+upload reply: {'running': True, 'name': 'schedule-probe', 'slot': 'cart0'}
+saves: [{'app': 'name:schedule-probe', 'slot': 0, 'size': 52, 'schema': 1, 'sequence': 1, 'timestamp': 0}]
+export bytes: 164
+magic 37484353 accepted 32 refused -1 queued [0, 0, 0, 0] clock_at_init 2340 clock_at_90 5260 (+2920 ms) free_at_90 7 late 1 queue_full 1 dropped 0

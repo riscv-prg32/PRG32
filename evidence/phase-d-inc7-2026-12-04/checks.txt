@@ -1,0 +1,107 @@
+# Phase D increment 7: scheduled, sample-accurate cartridge audio calls (ABI 1.11)
+# Date: 2026-12-04. Base commit 4872343 (development); changes uncommitted at the run.
+# Host: macOS (Darwin 25.6.0), ESP-IDF v5.4 from $HOME/esp-idf, patched source-built
+# Espressif QEMU (PRG32_QEMU, see docs/usage/qemu.md#2-qemu-release).
+#
+# Change: prg32_audio_clock_ms() returns the engine's whole rendered milliseconds.
+# prg32_audio_note_at, _note_off_at and _play_sample_at queue the immediate call
+# with an engine millisecond (32 slots). While the queue is not empty the engine
+# stops at every millisecond boundary, as it does for the tracker, and after the
+# tracker and note timers runs the calls due there, in time order then queue
+# order. A call for millisecond m so acts from frame ceil(m x rate / 1000) at every
+# buffer size. A call for a millisecond already begun is queued, counted late
+# (loss kind 3) and runs at the next boundary; a full queue refuses the call and
+# counts it (kind 4). stop_all and every cartridge load empty the queue.
+# ABI 1.11: indices 155-158 prg32_audio_clock_ms, _note_at, _note_off_at,
+# _play_sample_at; feature audio_schedule (1 << 12); hash 0xa54883e7; 1.10
+# (0x0c8e97ea) listed as compatible. /api/runtime gains scheduled_late and
+# scheduled_refused (buffer 1280 bytes, longest reply estimated at about 881).
+# Spec: docs/software/audio_engine.md#scheduled-commands
+#
+# command                                                              exit  result
+python3 tests/golden/golden.py (engine change, before the new scenario)  0   77 vectors, 0 mismatches: legacy PCM unchanged
+python3 tests/golden/golden.py (with the scenario and ABI 1.11)          1   80 vectors, 4 mismatches (golden_before_update.txt):
+                                                                              3 new audio_schedule outputs; cart_storage.txt
+                                                                              (the ABI hash in its cartridge headers only, as in
+                                                                              increment 6)
+python3 tests/golden/golden.py --update; golden.py                       0   80 vectors, 0 mismatches; 3 added, cart_storage.txt
+                                                                              changed, nothing else
+harness_audio (alone)                                                    0   audio_schedule.txt (copy here, sha256 d29a5d4e...):
+                                                                              a 24-call pattern with 128-, 97- and 1-frame buffers:
+                                                                              0 samples differ from 441-frame buffers, mono and
+                                                                              stereo; first frame of the scheduled millisecond:
+                                                                              25 cases, 0 wrong; three calls due together run in
+                                                                              time then queue order; late calls run at the next
+                                                                              boundary (frame 2007 = start of ms 91), late 2;
+                                                                              32 queued, the 33rd -1, queue full 1; stop_all
+                                                                              empties the queue; clear_assets resets the counts;
+                                                                              a call across the clock's wrap acts 441 frames
+                                                                              (20 ms) later
+harness_audio, ASan + UBSan (-fno-sanitize-recover=all)                  0   no report (after fixing a NULL offset in the
+                                                                              harness's own render helper); 22 outputs
+                                                                              byte-identical to the plain build
+mutations (each rebuilt and run, source restored after)                      every one exits 4:
+  calls run one millisecond late                                         4
+  no render stop at the millisecond boundary                             4
+  same-time calls in reverse queue order                                 4
+  stop_all keeps the queue                                               4
+  late call not counted                                                  4
+  plain unsigned due compare (breaks the wrap)                           4
+python3 -m prg32 abi gen && python3 -m prg32 abi check                   0   ABI 1.11, 159 entries, hash 0xa54883e7
+tests/test_prg32_abi_gen.py                                              0   7 tests; the first 155 entries with minor 10 hash to
+                                                                              0x0c8e97ea (pure append)
+tests/test_prg32_audio_schedule.py                                       0   7 tests (new)
+tests/test_prg32_audio_buses.py                                          0   updated for loss kinds 3 and 4
+tests/test_prg32.py                                                      0   58 tests; compatible-hash list gains 0x0c8e97ea
+python3 -m prg32 test (PRG32_QEMU set, under script for a TTY)           0   336 tests OK (1 skipped), SMOKE TEST PASSED; QEMU
+                                                                              build warnings: 3, all pre-existing (audio_i2s.c,
+                                                                              prg32_led.c)
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                             0   0 warnings; PRG32.bin 0x192c60 (+1104 bytes from
+                                                                              0x192810); prg32_cart_exec 0x408023a0 (unchanged)
+python3 -m prg32 esp32p4 build -s -k (bring-up, not supported)           0   0 warnings; PRG32.bin 0x185c20 (+1104 bytes)
+git checkout -- dependencies.lock                                        0   restored after the builds and flashes
+#
+# End to end through the firmware's ABI table: schedule_probe.c, built with
+#   python3 -m prg32 cartridge build schedule_probe.c --portable --required-feature audio_schedule ...
+# (sha256 930e32b3..., required_features audio_schedule). It fills the queue (32 accepted, the 33rd
+# refused), calls stop_all, queues a note with a duration, a sample, a note-off, and one late note,
+# and at update frame 90 saves the clock, free voices and counters to save slot 0.
+QEMU ESP32-C3 machine, run_probe.py (scratch flash copy, slot cart0)     0   schedule_probe_qemu_result.txt: accepted 32, refused
+                                                                              -1, queued 0 0 0 0, free 7 (sample 62 loops), late 1,
+                                                                              queue full 1, dropped 0
+ESP32-C6 pcb1: idf.py ... -p <C6 port> flash, then board_probe.py        0   ABI hash 0xa54883e7; upload+run over HTTP to cart7;
+  (HTTP; the C6's native USB port does not answer with pcb1 firmware)        /api/runtime: scheduled_late 1, scheduled_refused 1,
+                                                                              notes_dropped 0
+ESP32-P4 (bring-up): prg32 esp32p4 flash --port, then board_probe.py     0   ABI hash 0xa54883e7; upload+run over the protocol to
+  --protocol                                                                 cart4; /api/runtime late 1, refused 1, dropped 0,
+                                                                              underruns 0; save: accepted 32, refused -1, queued
+                                                                              0 0 0 0, free 7, late 1, queue full 1, dropped 0;
+                                                                              save deleted
+#   (schedule_probe_boards_result.txt.) The engine clock moved 2920 ms (QEMU) and 4458 ms (P4) over
+#   90 update frames: those are the targets' frame rates with this probe, not checked here.
+#   The C6 read 25 underruns since its boot after the flash (24 at boot in the increment 1-6 board
+#   run); the open item of evidence/phase-d-boards-2026-12-04 stays open.
+#
+# Slots and saves: the C6's cart7 and the P4's cart4, and each board's saves partition, were written
+# by the probe; afterwards both were written back from the backups of the increment 1-6 board run with
+# esptool and read back: C6 0x2f0000-0x3b0000 and P4 0x290000-0x3b0000 equal the backups. No other
+# slot was written or erased. Flashing the application does not touch cartridge slots or saves.
+#
+#
+# NOT RUN: listening on a board; PRG32-QT and PRG32-iOS (companion repositories: they must add the
+# clock, the queue, the two counters, and ABI entries 155-158).
+# Rollback: revert the increment's commit; ABI 1.11 cartridges then fail the hash check on 1.10
+# firmware, as any newer-minor cartridge does.
+
+# Fast checks (ESP-IDF environment), after the documentation
+git diff --check                                                         0
+python3 -m compileall -q prg32 tests tools                               0
+python3 -m prg32 doctor                                                  0
+python3 -m prg32 test --unit-only                                        0   336 tests OK (1 skipped)
+python3 -m prg32 abi check                                               0
+cartridges/devicedemo/tests/check_source.sh                              0
+cartridges/bachdemo/scripts/test.sh                                      0
+cartridges/poing/tests/run.sh                                            0
+cartridges/poingwall/tests/run.sh                                        0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules              0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                    0

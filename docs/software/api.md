@@ -192,14 +192,18 @@ Typical response fields:
     "underruns": 0,
     "voices_stolen": 0,
     "voices_overridden": 0,
-    "notes_dropped": 0
+    "notes_dropped": 0,
+    "scheduled_late": 0,
+    "scheduled_refused": 0
   }
 }
 ```
 
-The last three `audio` fields count the running cartridge's
+The last five `audio` fields count the running cartridge's
 [lost voices](audio_engine.md#buses-and-lost-voices) since it was loaded
-(Phase D increment 6).
+(Phase D increment 6): voices stolen, overridden, and dropped, then
+[scheduled calls](audio_engine.md#scheduled-commands) queued late and refused
+by a full queue (increment 7).
 
 Expected behavior:
 

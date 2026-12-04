@@ -1,0 +1,16 @@
+tempo run 1: running=True
+runtime: engine_rate 22050 output_rate 16000 running True; 22004 engine frames per host second over 10.06 s; output buffers +1255; underruns +0 (total 0)
+tempo run 1: 19.906 s for 20.000 s; tempo 100.47%
+tempo run 2: running=None
+tempo run 2: 19.853 s for 20.000 s; tempo 100.74%
+tempo run 3: running=None
+tempo run 3: 19.899 s for 20.000 s; tempo 100.51%
+after the tempo runs: underruns total 0
+pcm16_probe: running=True
+pcm16_probe runtime: cart pcm16-probe loaded True audio True; dropped 0
+pcm16_probe save: magic 50363150 channel8 0 channel16 1 free 6 dropped 0
+pcm16_probe save deleted: True
+busprobe: running=True
+busprobe runtime: stolen 1 overridden 1 dropped 1
+busprobe save: free at start 8 channels [0, 1, 2, 3, 4, 5, 6, 7, 0] free when full 0 stolen 1 overridden 1 dropped 1 loss_count(7) 0
+busprobe save deleted: True

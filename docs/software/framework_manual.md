@@ -715,6 +715,12 @@ Useful calls:
 - `prg32_audio_loss_count(kind)`, `prg32_audio_free_voices()`: voices stolen,
   overridden, or dropped since the cartridge was loaded, and the free voices
   ([buses and lost voices](audio_engine.md#buses-and-lost-voices), ABI 1.10).
+- `prg32_audio_clock_ms()`, `prg32_audio_note_at(at_ms, ...)`,
+  `prg32_audio_note_off_at(at_ms, channel)`,
+  `prg32_audio_play_sample_at(at_ms, ...)`: engine time, and the three calls
+  queued to act at the first frame of engine millisecond `at_ms`, whatever the
+  buffer size ([scheduled commands](audio_engine.md#scheduled-commands),
+  ABI 1.11).
 
 Pitch `1024` means natural sample speed. Volumes use `0..255`. Pan uses
 `-64..+63`; mono mode accepts pan calls but outputs mono.

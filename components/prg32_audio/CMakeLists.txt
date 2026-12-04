@@ -11,6 +11,7 @@ idf_component_register(
         "audio_es8311.c"
         "audio_i2s.c"
         "audio_mixer.c"
+        "audio_schedule.c"
         "audio_synth.c"
         "audio_tracker.c"
         "prg32_qemu_audio.c"

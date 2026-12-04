@@ -30,6 +30,7 @@ FEATURE_BITS = {
     "saves": "PRG32_FEATURE_SAVES",
     "audio_pcm16": "PRG32_FEATURE_AUDIO_PCM16",
     "audio_buses": "PRG32_FEATURE_AUDIO_BUSES",
+    "audio_schedule": "PRG32_FEATURE_AUDIO_SCHEDULE",
 }
 
 
@@ -132,7 +133,8 @@ def generated_files(abi: dict) -> dict[Path, str]:
         "                         PRG32_FEATURE_AUDIO_PLUS | PRG32_FEATURE_KEYBOARD |",
         "                         PRG32_FEATURE_TILEMAP | PRG32_FEATURE_PLATFORMER |",
         "                         PRG32_FEATURE_SPRITES | PRG32_FEATURE_SAVES |",
-        "                         PRG32_FEATURE_AUDIO_PCM16 | PRG32_FEATURE_AUDIO_BUSES,",
+        "                         PRG32_FEATURE_AUDIO_PCM16 | PRG32_FEATURE_AUDIO_BUSES |",
+        "                         PRG32_FEATURE_AUDIO_SCHEDULE,",
         "    .functions = {",
     ]
     for fn in functions:
@@ -178,6 +180,7 @@ def feature_value(name: str) -> int:
         "saves",
         "audio_pcm16",
         "audio_buses",
+        "audio_schedule",
     ]
     return 1 << order.index(name)
 

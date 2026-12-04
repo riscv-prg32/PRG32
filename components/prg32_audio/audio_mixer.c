@@ -298,11 +298,14 @@ void prg32_audio_stop_channel(int channel) {
   prg32_audio_unlock();
 }
 
+/* Also forgets the scheduled calls (increment 7): after stop_all nothing
+ * sounds, not even a note queued for later. */
 void prg32_audio_stop_all(void) {
   prg32_audio_lock();
   for (uint8_t i = 0; i < CONFIG_PRG32_AUDIO_MAX_VOICES; ++i) {
     g_prg32_audio.voices[i].active = false;
   }
+  prg32_audio_schedule_clear_locked();
   prg32_audio_unlock();
 }
 
@@ -568,12 +571,13 @@ uint32_t prg32_audio_clock_advance(size_t frames) {
 }
 
 /* True while something in the engine waits for a millisecond to pass: a
- * playing track or a timed note (prg32_audio_note). Read under the lock, since
- * a cartridge call can start either between two segments of a buffer. */
+ * playing track, a timed note (prg32_audio_note), or a scheduled call
+ * (increment 7). Read under the lock, since a cartridge call can start any of
+ * them between two segments of a buffer. */
 static bool timed_work_pending(void) {
   bool pending = false;
   prg32_audio_lock();
-  if (g_prg32_audio.tracker.active) {
+  if (g_prg32_audio.tracker.active || g_prg32_audio.scheduled_count != 0) {
     pending = true;
   }
   for (uint8_t ch = 0; !pending && ch < g_prg32_audio.max_voices; ++ch) {
@@ -623,8 +627,14 @@ void prg32_audio_render(int16_t *buffer, size_t frames) {
     uint32_t elapsed_ms = prg32_audio_clock_advance(run);
     g_prg32_audio.rendered_frames += run;
     if (elapsed_ms != 0) {
+      prg32_audio_lock();
+      g_prg32_audio.clock_ms += elapsed_ms;
+      prg32_audio_unlock();
+      /* Same order at every boundary: tracker events, note timers, then the
+       * cartridge's scheduled calls due by the millisecond just reached. */
       prg32_audio_tracker_step(elapsed_ms);
       prg32_audio_voices_step(elapsed_ms);
+      prg32_audio_schedule_run();
     }
     done += run;
   }

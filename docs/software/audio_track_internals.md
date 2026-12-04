@@ -29,12 +29,15 @@ for 128-frame engine blocks and resamples them. `prg32_audio_render()`
 repeats these steps until the buffer is full:
 1. Mixes the active audio voices (via `prg32_audio_mix_stereo` or
    `prg32_audio_mix_mono`), up to the next millisecond boundary while a track
-   plays or a timed note waits, or the rest of the buffer otherwise.
+   plays, a timed note waits, or a scheduled call is queued, or the rest of
+   the buffer otherwise.
 2. Advances the [logical audio clock](audio_engine.md#logical-audio-clock)
    over those frames and turns them into elapsed milliseconds (`elapsed_ms`),
    keeping the sub-millisecond rest.
 3. Calls `prg32_audio_tracker_step(elapsed_ms)` to advance the tracker (and
-   `prg32_audio_voices_step(elapsed_ms)` for timed notes).
+   `prg32_audio_voices_step(elapsed_ms)` for timed notes), then
+   `prg32_audio_schedule_run()` for the cartridge's
+   [scheduled calls](audio_engine.md#scheduled-commands) now due.
 
 So an event acts from the first frame of its millisecond, and the buffer size
 changes no sample ([sample-accurate events](audio_engine.md#logical-audio-clock),

@@ -60,10 +60,17 @@ To use the advanced API, you must have instruments registered. The engine provid
 *   `uint8_t prg32_audio_free_voices(void);` and `uint32_t prg32_audio_loss_count(uint8_t kind);`
     *   **Description:** How many voices are free, and how many sounds were stolen, cut by the other bus, or dropped since your cartridge was loaded ([buses and lost voices](audio_engine.md#buses-and-lost-voices)).
 
+### Scheduled Calls
+*   `uint32_t prg32_audio_clock_ms(void);`
+    *   **Description:** Engine time in milliseconds. Read it once, then add to it.
+*   `int prg32_audio_note_at(uint32_t at_ms, uint8_t channel, uint8_t instrument, uint8_t note, uint8_t volume, uint32_t duration_ms);`, `int prg32_audio_note_off_at(uint32_t at_ms, uint8_t channel);`, `int prg32_audio_play_sample_at(uint32_t at_ms, uint16_t sample_id, uint8_t volume, uint16_t pitch, int8_t pan);`
+    *   **Description:** The same calls, made by the engine at engine millisecond `at_ms`, so rhythms keep their timing on every board. They return 0 when queued and -1 when the 32-call queue is full. A time already past plays at the next millisecond and is counted late ([scheduled commands](audio_engine.md#scheduled-commands)).
+
 Every cartridge starts with a fresh mixer. Loading a cartridge's audio block,
 or clearing the audio assets, stops every voice and the tracker, sets every
 channel volume to 255 and centres every pan; it also puts every bus back at 255,
-every channel on the SFX bus, and the loss counters at 0. Starting a voice stores its volume
+every channel on the SFX bus, the loss counters at 0, and empties the queue of
+scheduled calls. Starting a voice stores its volume
 as the channel volume, and tracker notes play at the channel volume, so without
 this reset the sounds of the setup menu or of the previous cartridge would
 change how the next cartridge's notes sound.

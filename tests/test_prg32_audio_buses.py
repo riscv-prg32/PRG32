@@ -34,7 +34,7 @@ def read(relative: str) -> str:
 
 class AbiTest(unittest.TestCase):
     def test_calls_are_appended_behind_the_feature(self) -> None:
-        self.assertEqual(IMPORT_NAMES[-4:], NEW_CALLS)
+        self.assertEqual(IMPORT_NAMES[151:155], NEW_CALLS)
         self.assertEqual(IMPORT_NAMES.index(NEW_CALLS[0]), 151)
         manifest = json.loads(read("prg32/abi/prg32_abi.json"))
         features = {fn["name"]: fn["feature"] for fn in manifest["functions"]}
@@ -42,7 +42,7 @@ class AbiTest(unittest.TestCase):
             self.assertEqual(features[name], "audio_buses")
 
     def test_abi_1_10_keeps_1_9_cartridges_loadable(self) -> None:
-        self.assertEqual(ABI_MINOR, 10)
+        self.assertGreaterEqual(ABI_MINOR, 10)
         self.assertIn(0x37657DE4, COMPATIBLE_ABI_HASHES)
 
     def test_feature_bit_matches_the_firmware(self) -> None:
@@ -70,7 +70,9 @@ class ConstantsTest(unittest.TestCase):
             "PRG32_AUDIO_LOSS_STOLEN": 0,
             "PRG32_AUDIO_LOSS_OVERRIDDEN": 1,
             "PRG32_AUDIO_LOSS_DROPPED": 2,
-            "PRG32_AUDIO_LOSS_KINDS": 3,
+            "PRG32_AUDIO_LOSS_LATE": 3,
+            "PRG32_AUDIO_LOSS_QUEUE_FULL": 4,
+            "PRG32_AUDIO_LOSS_KINDS": 5,
         }
         for name, value in expected.items():
             self.assertRegex(header, rf"#define {name}\s+{value}u\b")

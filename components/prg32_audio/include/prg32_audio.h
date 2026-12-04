@@ -208,12 +208,33 @@ void prg32_audio_set_channel_pan(uint8_t channel, int8_t pan);
 #define PRG32_AUDIO_LOSS_STOLEN     0u
 #define PRG32_AUDIO_LOSS_OVERRIDDEN 1u
 #define PRG32_AUDIO_LOSS_DROPPED    2u
-#define PRG32_AUDIO_LOSS_KINDS      3u
+/* Increment 7 (scheduled commands): a scheduled call whose time had already
+ * come when it was queued (it acts at the next millisecond), and a scheduled
+ * call refused because the queue was full. */
+#define PRG32_AUDIO_LOSS_LATE       3u
+#define PRG32_AUDIO_LOSS_QUEUE_FULL 4u
+#define PRG32_AUDIO_LOSS_KINDS      5u
 
 void prg32_audio_set_bus_volume(uint8_t bus, uint8_t volume);
 void prg32_audio_set_channel_bus(uint8_t channel, uint8_t bus);
 uint32_t prg32_audio_loss_count(uint8_t kind);
 uint8_t prg32_audio_free_voices(void);
+
+/* Scheduled commands (Phase D increment 7, feature PRG32_FEATURE_AUDIO_SCHEDULE;
+ * docs/software/audio_engine.md#scheduled-commands). prg32_audio_clock_ms is
+ * engine time: the whole milliseconds the engine has rendered. A call
+ * scheduled for engine millisecond `at_ms` acts from the first frame of that
+ * millisecond, as a tracker event does, whatever the buffer size and whenever
+ * the cartridge's frame runs. The queue holds PRG32_AUDIO_SCHEDULE_SLOTS
+ * calls; the _at calls return 0 when queued and -1 when the queue is full. */
+#define PRG32_AUDIO_SCHEDULE_SLOTS 32u
+
+uint32_t prg32_audio_clock_ms(void);
+int prg32_audio_note_at(uint32_t at_ms, uint8_t channel, uint8_t instrument,
+                        uint8_t note, uint8_t volume, uint32_t duration_ms);
+int prg32_audio_note_off_at(uint32_t at_ms, uint8_t channel);
+int prg32_audio_play_sample_at(uint32_t at_ms, uint16_t sample_id, uint8_t volume,
+                               uint16_t pitch, int8_t pan);
 
 void prg32_audio_mix_mono(int16_t *buffer, size_t frames);
 void prg32_audio_mix_stereo(int16_t *buffer, size_t frames);

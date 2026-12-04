@@ -1,8 +1,8 @@
 {
   "name": "prg32-cart-abi",
   "major": 1,
-  "minor": 10,
-  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4"],
+  "minor": 11,
+  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea"],
   "functions": [
     {
       "name": "prg32_ticks_ms",
@@ -1088,6 +1088,34 @@
       "args": [],
       "feature": "audio_buses",
       "notes": "Return the number of voices not playing, so a cartridge can avoid stealing one."
+    },
+    {
+      "name": "prg32_audio_clock_ms",
+      "return": "uint32_t",
+      "args": [],
+      "feature": "audio_schedule",
+      "notes": "Return engine time: the whole milliseconds of audio the engine has rendered."
+    },
+    {
+      "name": "prg32_audio_note_at",
+      "return": "int",
+      "args": ["uint32_t", "uint8_t", "uint8_t", "uint8_t", "uint8_t", "uint32_t"],
+      "feature": "audio_schedule",
+      "notes": "Queue prg32_audio_note for engine millisecond at_ms (channel, instrument, note, volume, duration_ms); return 0, or -1 when the queue is full."
+    },
+    {
+      "name": "prg32_audio_note_off_at",
+      "return": "int",
+      "args": ["uint32_t", "uint8_t"],
+      "feature": "audio_schedule",
+      "notes": "Queue prg32_audio_note_off(channel) for engine millisecond at_ms; return 0, or -1 when the queue is full."
+    },
+    {
+      "name": "prg32_audio_play_sample_at",
+      "return": "int",
+      "args": ["uint32_t", "uint16_t", "uint8_t", "uint16_t", "int8_t"],
+      "feature": "audio_schedule",
+      "notes": "Queue prg32_audio_play_sample_pan for engine millisecond at_ms (sample, volume, pitch, pan); return 0, or -1 when the queue is full."
     }
   ]
 }

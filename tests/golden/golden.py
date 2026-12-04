@@ -240,6 +240,7 @@ def run_harnesses(work: Path) -> dict[str, Path]:
     audio = build(cc, work / "harness_audio", [
         HERE / "harness_audio.c",
         AUDIO / "audio_mixer.c",
+        AUDIO / "audio_schedule.c",
         AUDIO / "audio_synth.c",
         AUDIO / "audio_assets.c",
         AUDIO / "audio_tracker.c",

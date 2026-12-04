@@ -130,7 +130,8 @@ void prg32_audio_reset_buses_locked(void) {
  * must not change how its notes sound. A started voice records its volume as the
  * channel volume, and tracker notes use the channel volume. Bus volumes,
  * channel buses, and loss counters start again too, so the counters a
- * cartridge reads are its own. */
+ * cartridge reads are its own. Calls a cartridge scheduled are forgotten
+ * (increment 7). */
 static void reset_playback_locked(void) {
     for (uint8_t i = 0; i < CONFIG_PRG32_AUDIO_MAX_VOICES; ++i) {
         g_prg32_audio.voices[i].active = false;
@@ -139,6 +140,7 @@ static void reset_playback_locked(void) {
     }
     g_prg32_audio.tracker.active = false;
     prg32_audio_reset_buses_locked();
+    prg32_audio_schedule_clear_locked();
 }
 
 void prg32_audio_clear_assets(void) {

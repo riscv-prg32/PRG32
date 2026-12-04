@@ -1,0 +1,2 @@
+I (2533) prg32_port: target=esp32p4 cores=2 display=ili9341 game=320x200 exec=0x4ff40000+131072 slots=8 audio=mono voices=8 rate=16000 engine=22050
+I (3148) prg32_port: target=esp32c6 cores=1 display=ili9341 game=320x200 exec=0x408023a0+131072 slots=8 audio=mono voices=8 rate=22050 engine=22050

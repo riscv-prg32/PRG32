@@ -146,11 +146,14 @@ class PortableHeaderTests(unittest.TestCase):
         # ABI 1.9 (saves): its 151 entries are the unchanged prefix of 1.10.
         prior = {**abi, "minor": 9, "functions": abi["functions"][:151]}
         self.assertEqual(abi_hash(prior), 0x37657DE4)
+        # ABI 1.10 (audio buses): its 155 entries are the unchanged prefix of 1.11.
+        prior = {**abi, "minor": 10, "functions": abi["functions"][:155]}
+        self.assertEqual(abi_hash(prior), 0x0C8E97EA)
 
     def test_runtime_rejects_old_hashes_with_reassigned_audio_slots(self) -> None:
         self.assertEqual(COMPATIBLE_ABI_HASHES,
                          [0x006427C2, 0x6BE6E8D0, 0x260F6136, 0xB3845925, 0x71B93E23,
-                          0x37657DE4])
+                          0x37657DE4, 0x0C8E97EA])
         payload = b"\0\0\0\0"
         for old_hash in (0xEC21EFE2, 0x5626CB8A):
             header = env_variables.CART_HEADER_V2.pack(

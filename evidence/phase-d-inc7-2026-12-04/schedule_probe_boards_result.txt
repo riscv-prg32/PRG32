@@ -1,0 +1,10 @@
+# P4 (bring-up, not a supported target), device protocol
+firmware ABI hash 2772992999
+upload+run over the protocol: running=True
+runtime: cart schedule-probe loaded True; scheduled_late 1 scheduled_refused 1 notes_dropped 0 underruns 0
+save: magic 37484353 accepted 32 refused -1 queued [0, 0, 0, 0] clock +4458 ms over 90 frames; free 7 late 1 queue_full 1 dropped 0
+save deleted: True
+# C6 pcb1, HTTP
+firmware ABI hash 2772992999
+upload+run over HTTP: upload exit 0, run exit 0
+runtime: cart schedule-probe loaded True; scheduled_late 1 scheduled_refused 1 notes_dropped 0 underruns 25

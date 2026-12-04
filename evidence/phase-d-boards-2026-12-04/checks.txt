@@ -1,0 +1,67 @@
+# Phase D increments 1 to 6 on the boards (2026-12-04)
+# Request: "The boards are connected. Verify on the boards increments 1-6". Pin profile pcb1 (C6), p4devkit1 (P4).
+# Firmware: commit 4872343 (development). ESP-IDF v5.4, macOS arm64. The ESP32-C6 image reports v1.8.1-30-g4872343;
+# the ESP32-P4 (bring-up, not a supported target) image was built from the same sources before the commit and
+# reports v1.8.1-29-ga829d64-dirty.
+# Boards: ESP32-C6 pcb1 on its USB-UART bridge (console and esptool; its native USB port does not answer the
+# device protocol with pcb1 firmware), uploads over HTTP. ESP32-P4 DEV-KIT on its CH343 bridge (console, device
+# protocol, esptool). Both on the user's Wi-Fi; addresses not recorded.
+#
+# Scripts and probes here: board_check.py (checks 1 to 4), clock_rate.py, tempo_probe_late.c, pcm16_probe/;
+# tempo_probe.c/.json from evidence/phase-d-inc1-2026-12-04/tempo_probe; busprobe.c from
+# evidence/phase-d-inc6-2026-12-04. Cartridge SHA-256: tempo_probe 0aa9f4b7..., tempo_probe_late f492b996...,
+# pcm16_probe 5f19890f... (required_features 1024 = audio_pcm16), busprobe 32099396... (ABI hash 0x0c8e97ea).
+#
+# step                                                         C6 pcb1                       P4 (bring-up)
+flash backup before (esptool read_flash)                       0-8 MB, sha256 6ff1495b...    0-4 MB, sha256 a58c0516...
+flash app (bootloader, app, partition table only)              exit 0, hashes verified       exit 0, hashes verified
+boot capability line (boot_capability_lines.txt)               rate=22050 engine=22050       rate=16000 engine=22050
+/api/runtime after boot                                        ABI hash 0x0c8e97ea, features 4095 (bits 0-11) on both
+#
+# Increment 1 and 4: logical audio clock, sample-accurate events. Track = 20.000 s of tracker time.
+tempo_probe, started at cartridge init, 3 runs                 19.899, 19.959, 19.979 s      19.906, 19.853, 19.899 s
+tempo_probe_late, started 180 frames after load, 3 runs        20.003, 19.999, 20.002 s      20.002, 20.006, 20.002 s
+engine frames per host second, 60 s (clock_rate.py)            22048.8 and 22047.4           22047.5
+                                                               (99.99%, +-0.06%)             (99.99%, +-0.05%)
+#   The console lines are printed when the audio is rendered, not when it is heard. Loading a cartridge maps flash,
+#   which stalls the audio task while the I2S DMA queue keeps playing, so at init the engine is less far ahead of
+#   the speaker than it is 20 s later, and the end line comes early by that difference. Started late, the track
+#   measures 20.000 s within 6 ms on both boards, and the engine rate equals 22050 within the HTTP timing error.
+#   The heard tempo is therefore exact; the init-start method of increment 1 (19.988-19.999 s then) reads up to
+#   150 ms short now. One C6 rate read with a 303 ms HTTP round trip (+-0.28%) was discarded and repeated.
+#
+# Increment 2: one engine rate, output stage, counters.
+output rate in /api/runtime                                    22050                         16000 (resampled)
+output buffers per 60 s (128 frames each)                      10343 = 22050 Hz              7503 = 15999 Hz
+underruns while tracks played (about 4 minutes)                +0                            +0
+underruns since boot                                           24, all counted during boot   0
+#   C6 observation: 24 underruns are already counted about 27 s after reset, before any cartridge ran, and none
+#   later. Not investigated in this run; recorded as an open item (boot load: Wi-Fi, display, setup).
+#
+# Increment 3: anti-aliasing filter below the engine rate (P4 only).
+P4 output with the 47-tap filter running                       -                             0 underruns, full 16 kHz rate:
+                                                                                             the filter keeps up on the board
+listening                                                      NOT RUN (no listening in this check)
+#
+# Increment 5: 16-bit samples and interpolation.
+pcm16_probe upload + run (requires audio_pcm16)                accepted, loaded, audio true  running=true, audio true
+pcm16_probe save (P4 only, device protocol)                    -                             8-bit sample on channel 0,
+                                                                                             16-bit on channel 1, 6 free,
+                                                                                             0 dropped
+#
+# Increment 6: buses and lost voices, ABI 1.10.
+busprobe /api/runtime counters                                 stolen 1, overridden 1,       stolen 1, overridden 1,
+                                                               dropped 1                     dropped 1
+busprobe save (P4 only)                                        -                             free 8; play_sample x 9 -> 0..7, 0;
+                                                                                             free 0 when full; 1/1/1;
+                                                                                             loss_count(7) 0
+#
+# Slots and saves. C6: cart7 (a copy of FairWind-napoli97, also in cart0) was written with the probes; P4: cart4
+# (empty) was written. Each probe wrote save slot 0 of its application (P4: deleted over the protocol after reading).
+# Afterwards cart7/cart4 and the whole saves partition were written back from the backups with esptool and read
+# back: C6 0x2f0000-0x3b0000 (cart7, scores, saves) and P4 0x290000-0x3b0000 (cart4-cart7, scores, saves) equal
+# the backups. No other slot was written or erased. The default slot is set only from the setup menu and was not
+# changed. The backups are in the session scratchpad only, not durable.
+#
+# PASS: increments 1, 2, 4, 5, 6 on both boards; increment 3 runs on the P4 without underruns.
+# NOT RUN: listening to either board's output.

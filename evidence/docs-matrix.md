@@ -389,6 +389,14 @@ file reviewed; unchanged files say why.
 | `docs/software/audio_polyphony.md`, `docs/software/audio_note_internals.md`, `docs/tools/audio.md` | Unchanged: no API or asset change; they do not describe the step order | — | Review | Still accurate |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
 
+## 2026-12-04: Phase D increments 1 to 6 on the boards
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | Logical audio clock: the board runs after increment 6, and why a track timed from cartridge init reads short | AUD-01, DOC-01 | [Board checks](phase-d-boards-2026-12-04/checks.txt) | New hardware results, measurement method |
+| `docs/roadmap/README.md` | Board results after increment 6; the C6 boot underruns as an open item | DOC-01 | Board checks | Status |
+| `docs/repository_structure.md` | Unchanged: only evidence files were added | — | Review | No source change |
+
 ## 2026-12-04: Phase D increment 6 (music and SFX buses, lost voices)
 
 | File | Change | Requirement | Validation | Rationale |
@@ -418,4 +426,20 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase D row and increment 5 progress, not done | DOC-01 | Review | Status |
 | `docs/repository_structure.md` | `tests/test_prg32_audio_pcm16.py` | DOC-01 | Review | Required after every change |
 | `docs/tools/assets.md`, `docs/learn/examples.md` | Unchanged: `prg32_audio_convert.py` and the examples still use 8-bit samples | — | Review | Still accurate |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-04: Phase D increment 7 (scheduled cartridge audio calls)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | New Scheduled Commands section (calls, timing, late and queue-full kinds, wrap, reset, checks); the boundary rule names the queue; a voice-rules row; intro and not-done list | AUD-01, DOC-01 | Golden `audio_schedule.txt`, [checks](phase-d-inc7-2026-12-04/checks.txt) | New engine behaviour |
+| `docs/software/abi.md` | ABI minor 11: indices 155 to 158, feature `audio_schedule` (bit 12), hash, 1.10 compatible | COMP-02 | `python3 -m prg32 abi check`, `tests/test_prg32_abi_gen.py` | ABI grew |
+| `docs/software/audio_polyphony.md` | Scheduled calls; the reset empties the queue | DOC-01 | Review | User guide for the new calls |
+| `docs/software/framework_manual.md` | The four new audio calls | DOC-01 | `tests/test_prg32_audio_schedule.py` | API reach |
+| `docs/software/api.md` | `/api/runtime` example and the two schedule fields | DOC-01 | `tests/test_prg32_audio_schedule.py`; read on both boards | Diagnostics grew |
+| `docs/software/golden_vectors.md` | Audio harness row: `audio_schedule.c`, the `audio_schedule` vectors and exit conditions | QA-01 | `python3 tests/golden/golden.py` (80 vectors) | Harness grew |
+| `docs/software/audio_track_internals.md` | Render steps: the queue keeps the boundary split, and the due calls run after the tracker and timed notes | AUD-01 | Review | Step order grew |
+| `docs/roadmap/README.md` | Phase D row and increment 7 progress, not done | DOC-01 | Review | Status |
+| `docs/repository_structure.md` | `audio_schedule.c`; `tests/test_prg32_audio_schedule.py`; the engine clock in `audio_mixer.c` | DOC-01 | Review | Required after every change |
+| `docs/tools/audio.md`, `docs/software/audio_note_internals.md` | Unchanged: the AUDIO block format and note timing did not change | — | Review | Still accurate |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

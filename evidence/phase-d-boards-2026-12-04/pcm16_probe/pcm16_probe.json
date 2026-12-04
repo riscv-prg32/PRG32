@@ -1,0 +1,6 @@
+{
+  "samples": [
+    {"file": "sine8.raw", "loop": true, "interpolate": true},
+    {"file": "sine16.raw", "bits": 16, "loop": true, "interpolate": true}
+  ]
+}

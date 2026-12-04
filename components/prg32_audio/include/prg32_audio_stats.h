@@ -34,6 +34,10 @@ typedef struct {
     uint32_t voices_stolen;
     uint32_t voices_overridden;
     uint32_t notes_dropped;
+    /* Scheduled calls (increment 7) queued after their millisecond had begun,
+     * and refused because the queue was full. */
+    uint32_t scheduled_late;
+    uint32_t scheduled_refused;
 } prg32_audio_stats_t;
 
 void prg32_audio_get_stats(prg32_audio_stats_t *stats);

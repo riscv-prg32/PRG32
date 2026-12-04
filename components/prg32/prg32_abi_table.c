@@ -15,7 +15,8 @@ const prg32_abi_table_t prg32_abi_table = {
                          PRG32_FEATURE_AUDIO_PLUS | PRG32_FEATURE_KEYBOARD |
                          PRG32_FEATURE_TILEMAP | PRG32_FEATURE_PLATFORMER |
                          PRG32_FEATURE_SPRITES | PRG32_FEATURE_SAVES |
-                         PRG32_FEATURE_AUDIO_PCM16 | PRG32_FEATURE_AUDIO_BUSES,
+                         PRG32_FEATURE_AUDIO_PCM16 | PRG32_FEATURE_AUDIO_BUSES |
+                         PRG32_FEATURE_AUDIO_SCHEDULE,
     .functions = {
         [PRG32_ABI_FN_PRG32_TICKS_MS] = (const void *)prg32_ticks_ms,
         [PRG32_ABI_FN_PRG32_INPUT_READ] = (const void *)prg32_input_read,
@@ -172,5 +173,9 @@ const prg32_abi_table_t prg32_abi_table = {
         [PRG32_ABI_FN_PRG32_AUDIO_SET_CHANNEL_BUS] = (const void *)prg32_audio_set_channel_bus,
         [PRG32_ABI_FN_PRG32_AUDIO_LOSS_COUNT] = (const void *)prg32_audio_loss_count,
         [PRG32_ABI_FN_PRG32_AUDIO_FREE_VOICES] = (const void *)prg32_audio_free_voices,
+        [PRG32_ABI_FN_PRG32_AUDIO_CLOCK_MS] = (const void *)prg32_audio_clock_ms,
+        [PRG32_ABI_FN_PRG32_AUDIO_NOTE_AT] = (const void *)prg32_audio_note_at,
+        [PRG32_ABI_FN_PRG32_AUDIO_NOTE_OFF_AT] = (const void *)prg32_audio_note_off_at,
+        [PRG32_ABI_FN_PRG32_AUDIO_PLAY_SAMPLE_AT] = (const void *)prg32_audio_play_sample_at,
     },
 };

@@ -1392,6 +1392,229 @@ static void scenario_buses_checks(const char *dir) {
     fclose(text);
 }
 
+/* ---- Scheduled commands (Phase D increment 7) --------------------------- */
+
+/* Render `frames` frames in pieces of `piece` into `buffer`, or, with a NULL
+ * buffer, into a scratch buffer that is thrown away (pieces of at most
+ * SCRATCH_FRAMES then). */
+#define SCRATCH_FRAMES 2048u
+static void render_frames(int16_t *buffer, size_t frames, size_t piece) {
+    static int16_t scratch[SCRATCH_FRAMES * 2];
+    size_t channels = g_prg32_audio.config.mode == PRG32_AUDIO_MODE_STEREO ? 2u : 1u;
+    size_t done = 0;
+    if (!buffer && piece > SCRATCH_FRAMES) {
+        piece = SCRATCH_FRAMES;
+    }
+    while (done < frames) {
+        size_t run = frames - done < piece ? frames - done : piece;
+        prg32_audio_render(buffer ? &buffer[done * channels] : scratch, run);
+        done += run;
+    }
+}
+
+/* The reference for a call scheduled at engine millisecond m: it acts from
+ * the first frame of m, ceil(m x rate / 1000) frames after the reset. */
+static uint64_t first_frame_of_ms(uint64_t ms) {
+    return (ms * PRG32_AUDIO_ENGINE_RATE + 999u) / 1000u;
+}
+
+/* Render one frame at a time until `channel` starts; the engine frame count
+ * at that moment is the first frame the voice is mixed into. */
+static uint64_t frame_voice_starts(uint8_t channel, uint32_t limit) {
+    int16_t one[2];
+    for (uint32_t i = 0; i < limit; ++i) {
+        if (g_prg32_audio.voices[channel].active) {
+            return g_prg32_audio.rendered_frames;
+        }
+        prg32_audio_render(one, 1);
+    }
+    return g_prg32_audio.voices[channel].active ? g_prg32_audio.rendered_frames : 0;
+}
+
+static void schedule_expect(FILE *text, const char *label, uint32_t late, uint32_t full) {
+    uint32_t got_late = prg32_audio_loss_count(PRG32_AUDIO_LOSS_LATE);
+    uint32_t got_full = prg32_audio_loss_count(PRG32_AUDIO_LOSS_QUEUE_FULL);
+    fprintf(text, "%s: late %u, queue full %u, queued %u\n", label, (unsigned)got_late,
+            (unsigned)got_full, (unsigned)g_prg32_audio.scheduled_count);
+    if (got_late != late || got_full != full) {
+        fail("a late or refused scheduled call was not counted, or counted wrongly");
+    }
+}
+
+/* A pattern of 24 calls queued 300 frames in: notes with and without a
+ * duration, a note off, samples with pan, two calls in the same millisecond
+ * on one channel, and calls queued out of time order. */
+static void schedule_pattern(void) {
+    uint32_t t = prg32_audio_clock_ms();
+    static const prg32_instrument_desc_t pluck = {
+        PRG32_AUDIO_SYNTH_PULSE(6, 11, 1), 190, -10, 1, 30, 120, 25,
+    };
+    prg32_audio_register_instrument(1, &pluck);
+    prg32_audio_register_sample(0, g_pcm16_data, 64, 60,
+                                PRG32_AUDIO_SAMPLE_PCM16 | PRG32_AUDIO_SAMPLE_LOOP, 0, 64);
+    static const uint8_t melody[8] = {60, 64, 67, 72, 71, 67, 64, 62};
+    for (uint32_t i = 0; i < 8; ++i) {
+        prg32_audio_note_at(t + 7u + i * 113u, 1, 1, melody[i], 200, 90);
+    }
+    for (uint32_t i = 0; i < 6; ++i) {
+        prg32_audio_play_sample_at(t + 50u + i * 151u, 0, 150, (uint16_t)(1024u + i * 256u),
+                                   (int8_t)(i * 20 - 50));
+    }
+    prg32_audio_note_at(t + 400u, 2, PRG32_DEFAULT_INSTRUMENT_ID, 48, 220, 0);
+    prg32_audio_note_off_at(t + 777u, 2);
+    prg32_audio_note_at(t + 333u, 3, 1, 55, 180, 0);   /* same ms, same channel: */
+    prg32_audio_note_at(t + 333u, 3, 1, 79, 180, 200); /* the later call wins */
+    prg32_audio_note_at(t + 900u, 4, 1, 84, 160, 50);  /* queued before ... */
+    prg32_audio_note_at(t + 600u, 4, 1, 36, 160, 50);  /* ... an earlier one */
+    prg32_audio_play_sample_at(t + 1u, 0, 120, 2048, 0);
+    prg32_audio_note_at(t + 1u, 5, 1, 66, 150, 30);
+    prg32_audio_note_at(t + 1200u, 6, 9, 60, 200, 0);  /* unregistered: dropped */
+    prg32_audio_note_at(t + 1300u, 1, 1, 60, 200, 300);
+}
+
+static void scenario_schedule(const char *dir, FILE *text, prg32_audio_mode_t mode,
+                              const char *mode_name) {
+    static int16_t reference[2 * PRG32_AUDIO_ENGINE_RATE * 2];
+    static int16_t other[2 * PRG32_AUDIO_ENGINE_RATE * 2];
+    static const size_t pieces[] = {441, 128, 97, 1};
+    size_t channels = mode == PRG32_AUDIO_MODE_STEREO ? 2u : 1u;
+    size_t frames = 2u * PRG32_AUDIO_ENGINE_RATE;
+    for (size_t p = 0; p < sizeof(pieces) / sizeof(pieces[0]); ++p) {
+        int16_t *out = p == 0 ? reference : other;
+        engine_start(mode);
+        render_frames(out, 300, pieces[p]);
+        schedule_pattern();
+        render_frames(&out[300 * channels], frames - 300, pieces[p]);
+        if (p == 0) {
+            FILE *pcm = open_out(dir, "schedule", mode_name);
+            write_pcm(pcm, reference, frames * channels);
+            fclose(pcm);
+            continue;
+        }
+        uint64_t differ = 0;
+        for (size_t i = 0; i < frames * channels; ++i) {
+            differ += reference[i] != other[i];
+        }
+        fprintf(text, "%s, %zu-frame buffers: %llu samples differ from 441-frame buffers\n",
+                mode_name, pieces[p], (unsigned long long)differ);
+        if (differ != 0) {
+            fail("a scheduled call depends on the buffer size");
+        }
+    }
+}
+
+static void scenario_schedule_checks(const char *dir) {
+    FILE *text = open_text(dir, "audio_schedule.txt");
+    scenario_schedule(dir, text, PRG32_AUDIO_MODE_MONO, "mono");
+    scenario_schedule(dir, text, PRG32_AUDIO_MODE_STEREO, "stereo");
+
+    /* Every call acts from the first frame of its millisecond, queued at any
+     * point inside a millisecond. */
+    static const uint32_t ahead[] = {1, 2, 7, 37, 1000};
+    uint32_t cases = 0;
+    uint32_t wrong = 0;
+    for (uint32_t offset = 0; offset < 23; offset += 5) {
+        for (size_t a = 0; a < sizeof(ahead) / sizeof(ahead[0]); ++a) {
+            engine_start(PRG32_AUDIO_MODE_MONO);
+            render_frames(NULL, 1000 + offset, 1000 + offset);
+            uint32_t m = prg32_audio_clock_ms() + ahead[a];
+            prg32_audio_note_at(m, 2, PRG32_DEFAULT_INSTRUMENT_ID, 60, 200, 0);
+            uint64_t got = frame_voice_starts(2, 30000);
+            cases++;
+            if (got != first_frame_of_ms(m)) {
+                wrong++;
+                fprintf(text, "  at ms %u: first frame %llu, expected %llu\n", m,
+                        (unsigned long long)got, (unsigned long long)first_frame_of_ms(m));
+            }
+        }
+    }
+    fprintf(text, "first frame of the scheduled millisecond: %u cases, %u wrong\n", cases, wrong);
+    if (wrong != 0) {
+        fail("a scheduled call does not act on the first frame of its millisecond");
+    }
+
+    /* Order: two samples in one millisecond start in queue order; calls queued
+     * out of time order run in time order. */
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    uint32_t t = prg32_audio_clock_ms();
+    prg32_audio_play_sample_at(t + 5, 62, 100, 3072, 0);
+    prg32_audio_play_sample_at(t + 3, 62, 100, 1024, 0);
+    prg32_audio_play_sample_at(t + 3, 62, 100, 2048, 0);
+    render_frames(NULL, 300, 300);
+    uint32_t steps[3] = {g_prg32_audio.voices[0].step_fp >> 16 << 10,
+                         g_prg32_audio.voices[1].step_fp >> 16 << 10,
+                         g_prg32_audio.voices[2].step_fp >> 16 << 10};
+    fprintf(text, "voices 0, 1, 2 play pitches %u %u %u\n", steps[0], steps[1], steps[2]);
+    if (steps[0] != 1024 || steps[1] != 2048 || steps[2] != 3072) {
+        fail("scheduled calls do not run in time order, then queue order");
+    }
+
+    /* Late calls: due now or before, they act at the next millisecond. */
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    render_frames(NULL, 2000, 2000);
+    uint32_t now = prg32_audio_clock_ms();
+    int late_now = prg32_audio_note_at(now, 3, PRG32_DEFAULT_INSTRUMENT_ID, 60, 200, 0);
+    int late_past = prg32_audio_note_at(now - 10u, 4, PRG32_DEFAULT_INSTRUMENT_ID, 60, 200, 0);
+    uint64_t late_frame = frame_voice_starts(3, 100);
+    fprintf(text, "late calls at ms %u and %u -> %d %d; first frame %llu (ms %u starts at %llu), "
+            "channel 4 %s\n", now, now - 10u, late_now, late_past,
+            (unsigned long long)late_frame, now + 1u,
+            (unsigned long long)first_frame_of_ms(now + 1u),
+            g_prg32_audio.voices[4].active ? "playing" : "silent");
+    if (late_now != 0 || late_past != 0 || late_frame != first_frame_of_ms(now + 1u) ||
+        !g_prg32_audio.voices[4].active) {
+        fail("a late scheduled call does not act at the next millisecond");
+    }
+    schedule_expect(text, "after two late calls", 2, 0);
+
+    /* A full queue refuses the next call; stop_all forgets the queue. */
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    now = prg32_audio_clock_ms();
+    int accepted = 0;
+    for (uint32_t i = 0; i < PRG32_AUDIO_SCHEDULE_SLOTS; ++i) {
+        accepted += prg32_audio_note_at(now + 50u, (uint8_t)(i % 8u),
+                                        PRG32_DEFAULT_INSTRUMENT_ID, 60, 200, 0) == 0;
+    }
+    int refused = prg32_audio_play_sample_at(now + 50u, 62, 200, 1024, 0);
+    fprintf(text, "%d calls queued, call %u -> %d\n", accepted,
+            (unsigned)PRG32_AUDIO_SCHEDULE_SLOTS + 1u, refused);
+    if (accepted != (int)PRG32_AUDIO_SCHEDULE_SLOTS || refused != -1) {
+        fail("the schedule queue does not hold exactly its slots");
+    }
+    schedule_expect(text, "after a full queue", 0, 1);
+    prg32_audio_stop_all();
+    render_frames(NULL, 4410, 441);
+    uint32_t free_voices = prg32_audio_free_voices();
+    schedule_expect(text, "after stop_all and 200 ms", 0, 1);
+    fprintf(text, "free voices after stop_all: %u\n", (unsigned)free_voices);
+    if (free_voices != CONFIG_PRG32_AUDIO_MAX_VOICES || g_prg32_audio.scheduled_count != 0) {
+        fail("stop_all leaves scheduled calls behind");
+    }
+
+    /* A cartridge load forgets the queue and the counters. */
+    prg32_audio_note_at(prg32_audio_clock_ms() + 10u, 0, PRG32_DEFAULT_INSTRUMENT_ID, 60, 200, 0);
+    prg32_audio_clear_assets();
+    schedule_expect(text, "after clear_assets", 0, 0);
+    if (g_prg32_audio.scheduled_count != 0) {
+        fail("a cartridge load keeps the previous cartridge's scheduled calls");
+    }
+
+    /* The engine clock wraps after 2^32 ms; a call 20 ms ahead across the wrap
+     * still waits 20 ms. */
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    g_prg32_audio.clock_ms = 0xfffffff0u;
+    prg32_audio_note_at(0xfffffff0u + 20u, 5, PRG32_DEFAULT_INSTRUMENT_ID, 60, 200, 0);
+    uint64_t start = g_prg32_audio.rendered_frames;
+    uint64_t wrap_frame = frame_voice_starts(5, 2000);
+    fprintf(text, "across the clock wrap: started %llu frames later (20 ms = %llu)\n",
+            (unsigned long long)(wrap_frame - start),
+            (unsigned long long)first_frame_of_ms(20));
+    if (wrap_frame - start != first_frame_of_ms(20)) {
+        fail("a scheduled call is wrong across the clock wrap");
+    }
+    fclose(text);
+}
+
 int main(int argc, char **argv) {
     if (argc < 2 || (argc % 2) != 0) {
         fprintf(stderr, "usage: %s <out_dir> [<name> <block>]...\n", argv[0]);
@@ -1414,6 +1637,7 @@ int main(int argc, char **argv) {
     pcm16_fill();
     scenario_pcm16_checks(dir);
     scenario_buses_checks(dir);
+    scenario_schedule_checks(dir);
     for (int i = 2; i + 1 < argc; i += 2) {
         size_t size = 0;
         uint8_t *block = read_file(argv[i + 1], &size);

@@ -11,8 +11,8 @@ with an [output stage](#output-stage) that resamples and counts underruns
 (increment 3), [sample-accurate events](#logical-audio-clock)
 (increment 4),
 [16-bit samples and interpolation](#16-bit-samples-and-interpolation)
-(increment 5), and [buses and lost voices](#buses-and-lost-voices)
-(increment 6).
+(increment 5), [buses and lost voices](#buses-and-lost-voices)
+(increment 6), and [scheduled commands](#scheduled-commands) (increment 7).
 
 For how to use the API, read [audio polyphony](audio_polyphony.md),
 [notes and instruments](audio_note_internals.md), and the
@@ -55,14 +55,16 @@ rest. After `N` frames in any mix of buffer sizes the engine has advanced
 exactly `floor(N x 1000 / sample_rate)` ms.
 
 **Sample-accurate events (Phase D increment 4, 2026-12-04).** While a track
-plays or a timed note (`prg32_audio_note`) waits, the step mixes the buffer in
+plays, a timed note (`prg32_audio_note`) waits, or (since increment 7) a
+[scheduled call](#scheduled-commands) is queued, the step mixes the buffer in
 pieces that end at millisecond boundaries:
 
 1. Mix the frames up to the next boundary: `ceil((sample_rate - remainder) /
    1000)` frames, 1 to 23 at 22050 Hz, or the rest of the buffer if that is
    fewer.
 2. Advance the clock over them.
-3. Step the tracker and the timed notes by the milliseconds that completed.
+3. Step the tracker and the timed notes by the milliseconds that completed,
+   then run the scheduled calls now due.
 
 An event due at engine millisecond `m` therefore acts from frame
 `ceil(m x sample_rate / 1000)`, the first frame of that millisecond, whatever
@@ -121,6 +123,17 @@ and 19.988 to 19.994 s on the ESP32-P4 (bring-up). With the old stepping the
 same board took 23.200 s (86% tempo, as the host model predicted) and the P4
 20.837 s (96%). The times are host timestamps of console lines; nobody
 listened to the output for this check.
+
+**Again after increment 6 (2026-12-04).** Both boards ran firmware 4872343
+([evidence](../../evidence/phase-d-boards-2026-12-04/checks.txt)). Over 60 s
+the engine rendered 22047 to 22049 frames per second of host time (99.99%,
+within the ±0.06% timing error) on both, with no underrun while tracks
+played. A console line is printed when its audio is rendered, not when it is
+heard. Loading a cartridge maps flash, which stalls the audio task while the
+I2S queue keeps playing, so the engine is less far ahead of the speaker at
+init than 20 s later. The probe started at init therefore read 19.85 to
+19.98 s. Started 180 frames after load, it read 19.999 to 20.006 s on both
+boards. The heard tempo is exact; time a board from a late start.
 
 QEMU's [audio frame clock](../usage/qemu.md#qemu-audio-uart-redirection), which
 lets a cartridge's frames decide when buffers are rendered, works on top of
@@ -333,6 +346,7 @@ ignores pan.
 | Unregistered instrument | The note is ignored |
 | Bus of a voice | Tracker `NOTE_ON` and `PLAY_SAMPLE`: music. `play_sample`: SFX. `note_on`, `note`: the channel's bus, SFX unless `prg32_audio_set_channel_bus` changed it |
 | Lost voices | Counted, never refused: see [buses and lost voices](#buses-and-lost-voices) |
+| `note_at`, `note_off_at`, `play_sample_at` | Queued with an engine millisecond, then as the call above at the first frame of it: see [scheduled commands](#scheduled-commands) |
 
 ## Buses and Lost Voices
 
@@ -386,6 +400,69 @@ renders a track and effects while both bus volumes change (`audio_buses_*.pcm`).
 Five mutations stop it: a gain without the `v >> 7` term, a steal not counted,
 tracker notes on the SFX bus, no bus gain on synth voices, and a same-bus
 retrigger counted. Every legacy vector is unchanged.
+
+## Scheduled Commands
+
+Added in Phase D increment 7 (2026-12-04), ABI 1.11 with the feature bit
+`PRG32_FEATURE_AUDIO_SCHEDULE` (`1 << 12`). The plan asks for time-stamped
+cartridge commands. A call such as `prg32_audio_note` acts in the next piece
+of audio the audio task mixes, so when it is heard depends on where the
+cartridge's frame falls between two output buffers: up to one buffer late
+(5.8 ms on the boards, 20 ms on QEMU). Two notes a frame apart can be 11 ms
+apart on one target and 22 ms on another. A scheduled call names the engine
+millisecond it is for instead, and acts at the same frame on every target.
+
+| Call | Effect |
+|---|---|
+| `prg32_audio_clock_ms()` | Engine time: the whole milliseconds the engine has rendered since it started. It wraps after 2^32 ms (49.7 days) |
+| `prg32_audio_note_at(at_ms, channel, instrument, note, volume, duration_ms)` | `prg32_audio_note` at engine millisecond `at_ms` |
+| `prg32_audio_note_off_at(at_ms, channel)` | `prg32_audio_note_off` at `at_ms` |
+| `prg32_audio_play_sample_at(at_ms, sample_id, volume, pitch, pan)` | `prg32_audio_play_sample_pan` at `at_ms` |
+
+The three `_at` calls return 0 when the call is queued and -1 when it is not
+(the queue is full, or the engine is not running). What the call does when it
+runs, including its bus and the [lost-voice](#buses-and-lost-voices) counts,
+is what the immediate call does; a channel past the voice count or a missing
+sample is found then, and counted as dropped.
+
+**Timing.** While the queue holds a call, the engine stops its rendering at
+every millisecond boundary, as it does for the tracker
+([logical audio clock](#logical-audio-clock)), and after the tracker and the
+note timers it runs the calls that are due. A call for millisecond `m` so acts
+from frame `ceil(m x rate / 1000)`, the first frame of `m`, whatever the
+buffer size. Calls due at the same boundary run in time order, then in the
+order they were queued. A cartridge keeps its timing by reading the clock
+once and adding to it, for example a beat every 125 ms:
+
+```c
+uint32_t t = prg32_audio_clock_ms() + 20;   /* leave room for one buffer */
+for (int i = 0; i < 8; ++i) {
+    prg32_audio_note_at(t + i * 125u, 0, PRG32_DEFAULT_INSTRUMENT_ID, 60 + i, 120, 100);
+}
+```
+
+**Late calls and a full queue.** Each counts as a lost voice of a new kind:
+
+| Kind | Number | Counted when |
+|---|---:|---|
+| `PRG32_AUDIO_LOSS_LATE` | 3 | A call queued for a millisecond that has already begun (`at_ms` at or before `prg32_audio_clock_ms()`): it is not refused, and runs at the next millisecond boundary |
+| `PRG32_AUDIO_LOSS_QUEUE_FULL` | 4 | A call refused because `PRG32_AUDIO_SCHEDULE_SLOTS` (32) calls are waiting |
+
+Times are compared on the wrapping clock (`(int32_t)(due - now) <= 0`), so a
+call up to 24.8 days ahead is read correctly across the wrap.
+`prg32_audio_stop_all` and every cartridge load empty the queue, and a load
+resets both counters with the others. The firmware's `/api/runtime` shows them
+as `scheduled_late` and `scheduled_refused` ([HTTP API](api.md)).
+
+The golden harness checks that a pattern of 24 scheduled notes, samples and
+note-offs renders the same PCM with buffers of 441, 128, 97 and 1 frames, mono
+and stereo; that 25 calls start on the first frame of their millisecond; the
+order of three calls due together; that a late call runs at the next boundary
+and is counted; the 33rd call refused; the queue emptied by `stop_all` and the
+counters reset by a load; and a call across the clock's wrap
+(`audio_schedule.txt`, `audio_schedule_*.pcm`). Six mutations stop it: a call
+one millisecond late, no stop at the boundary, reverse order, `stop_all`
+keeping the queue, a late call not counted, and a plain unsigned time compare.
 
 ## Tracker
 
@@ -447,11 +524,12 @@ change will be a visible, documented decision.
 
 ## Not Done Yet
 
-The rest of Phase D: the common engine (time-stamped cartridge commands,
-resource handles and queue-full behaviour, a voice allocation that keeps a
-guaranteed number of voices per bus; the engine's own events are
-sample-accurate since increment 4, 16-bit samples and interpolation exist
-since increment 5, and buses with counted voice losses since increment 6),
+The rest of Phase D: the common engine (resource handles, a voice allocation
+that keeps a guaranteed number of voices per bus, scheduled calls beyond
+notes, note-offs and samples; the engine's own events are sample-accurate
+since increment 4, 16-bit samples and interpolation exist since increment 5,
+buses with counted voice losses since increment 6, and time-stamped cartridge
+calls with a counted queue since increment 7),
 external I2S stereo on the boards, MOD playback (licence to be
 chosen), and the host engines (PRG32-QT, PRG32-iOS). The SDK's
 [WAV import](../tools/audio.md#wav-import) is done (increment 3).

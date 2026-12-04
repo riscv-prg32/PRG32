@@ -62,6 +62,28 @@ typedef struct {
     prg32_audio_synth_voice_t synth_state;
 } prg32_audio_voice_t;
 
+/* One scheduled cartridge call (audio_schedule.c, increment 7). */
+typedef enum {
+    PRG32_AUDIO_SCHEDULED_NOTE = 1,
+    PRG32_AUDIO_SCHEDULED_NOTE_OFF = 2,
+    PRG32_AUDIO_SCHEDULED_SAMPLE = 3,
+} prg32_audio_scheduled_kind_t;
+
+typedef struct {
+    bool used;
+    uint8_t kind;          /* prg32_audio_scheduled_kind_t */
+    uint8_t channel;
+    uint8_t instrument;
+    uint8_t note;
+    uint8_t volume;
+    int8_t pan;
+    uint16_t sample_id;
+    uint16_t pitch;
+    uint32_t due_ms;       /* engine millisecond it acts at */
+    uint32_t order;        /* queue order, for calls due at the same ms */
+    uint32_t duration_ms;
+} prg32_audio_scheduled_t;
+
 typedef struct {
     bool active;
     uint16_t track_id;
@@ -87,6 +109,12 @@ typedef struct {
     uint8_t bus_volume[PRG32_AUDIO_BUS_COUNT];
     uint8_t channel_bus[CONFIG_PRG32_AUDIO_MAX_VOICES];
     uint32_t loss[PRG32_AUDIO_LOSS_KINDS];
+    /* Engine time in whole milliseconds rendered (wraps after 49.7 days), and
+     * the scheduled cartridge calls (increment 7). */
+    uint32_t clock_ms;
+    prg32_audio_scheduled_t scheduled[PRG32_AUDIO_SCHEDULE_SLOTS];
+    uint8_t scheduled_count;
+    uint32_t schedule_order;
     prg32_audio_sample_slot_t samples[PRG32_AUDIO_MAX_SAMPLES];
     prg32_audio_instrument_slot_t instruments[PRG32_AUDIO_MAX_INSTRUMENTS];
     prg32_audio_track_slot_t tracks[PRG32_AUDIO_MAX_TRACKS];
@@ -142,6 +170,18 @@ void prg32_audio_note_on_bus(uint8_t channel, uint8_t instrument, uint8_t note,
                              uint8_t volume, uint8_t bus);
 int prg32_audio_play_sample_bus(uint16_t sample_id, uint8_t volume,
                                 uint16_t pitch, int8_t pan, uint8_t bus);
+/* Scheduled calls (audio_schedule.c): run every call due at or before the
+ * engine millisecond just reached, in time order and, at the same time, in
+ * the order queued. The render step calls it at each millisecond boundary. */
+void prg32_audio_schedule_run(void);
+/* Forget every scheduled call. Call with the lock held. Inline so that
+ * audio_assets.c still builds on its own. */
+static inline void prg32_audio_schedule_clear_locked(void) {
+    for (uint32_t i = 0; i < PRG32_AUDIO_SCHEDULE_SLOTS; ++i) {
+        g_prg32_audio.scheduled[i].used = false;
+    }
+    g_prg32_audio.scheduled_count = 0;
+}
 /* The bus and loss settings of power-on: every bus at 255, every channel on
  * the SFX bus, the loss counters at 0. Call with the lock held. */
 void prg32_audio_reset_buses_locked(void);

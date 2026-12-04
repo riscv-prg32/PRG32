@@ -1,0 +1,16 @@
+mono, 128-frame buffers: 0 samples differ from 441-frame buffers
+mono, 97-frame buffers: 0 samples differ from 441-frame buffers
+mono, 1-frame buffers: 0 samples differ from 441-frame buffers
+stereo, 128-frame buffers: 0 samples differ from 441-frame buffers
+stereo, 97-frame buffers: 0 samples differ from 441-frame buffers
+stereo, 1-frame buffers: 0 samples differ from 441-frame buffers
+first frame of the scheduled millisecond: 25 cases, 0 wrong
+voices 0, 1, 2 play pitches 1024 2048 3072
+late calls at ms 90 and 80 -> 0 0; first frame 2007 (ms 91 starts at 2007), channel 4 playing
+after two late calls: late 2, queue full 0, queued 0
+32 calls queued, call 33 -> -1
+after a full queue: late 0, queue full 1, queued 32
+after stop_all and 200 ms: late 0, queue full 1, queued 0
+free voices after stop_all: 8
+after clear_assets: late 0, queue full 0, queued 0
+across the clock wrap: started 441 frames later (20 ms = 441)
