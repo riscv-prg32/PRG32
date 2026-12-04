@@ -1,0 +1,25 @@
+# python3 -m prg32 esp32p4 build (full, p4devkit1), then riscv32-esp-elf-nm and idf.py -B build-esp32p4 size
+exit=0; build warnings: none reported
+4ff40000 B prg32_cart_exec
+riscv32-esp-elf-nm build-esp32p4/PRG32.elf | grep -c prg32_present -> 0 (not linked: the ILI9341 driver does not use the layer)
+grep DISPLAY_SCALER|QEMU_PANEL|LETTERBOX build-esp32p4/sdkconfig -> 0 lines
+                            Memory Type Usage Summary
+┏━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓
+┃ Memory Type/Section ┃ Used [bytes] ┃ Used [%] ┃ Remain [bytes] ┃ Total [bytes] ┃
+┡━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━┩
+│ Flash               │      1491202 │          │                │               │
+│    .text            │       956178 │          │                │               │
+│    .rodata          │       534528 │          │                │               │
+│    .appdesc         │          256 │          │                │               │
+│    .init_array      │          240 │          │                │               │
+│ DIRAM               │       328797 │    57.04 │         247667 │        576464 │
+│    .bss             │       229700 │    39.85 │                │               │
+│    .text            │        87948 │    15.26 │                │               │
+│    .data            │        11149 │     1.93 │                │               │
+│ HP core RAM         │          134 │     1.64 │           8058 │          8192 │
+│    .text            │           74 │      0.9 │                │               │
+│    .data            │           60 │     0.73 │                │               │
+│ LP RAM              │           52 │     0.16 │          32716 │         32768 │
+│    .force_fast      │           28 │     0.09 │                │               │
+│    .rtc_reserved    │           24 │     0.07 │                │               │
+└─────────────────────┴──────────────┴──────────┴────────────────┴───────────────┘

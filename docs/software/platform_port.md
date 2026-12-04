@@ -69,7 +69,8 @@ framebuffer asks for:
 |---|---|
 | `prg32_framebuffer.c` / `.h` | The 320x200 game area as 64,000 bytes of palette indices, the 256-entry palette, every graphics call of the [ABI](abi.md) (clear, pixel, rect, text, indexed calls, palette, bands, fullscreen, row snapshot), the dirty rectangle, and `prg32_gfx_present()` |
 | `prg32_display_ili9341.c` | ESP32-C6 boards: `prg32_panel_init()` brings up the SPI bus and the ILI9341; `prg32_panel_flush()` sends the dirty rectangle in 8-row RGB565 strips ([ILI9341](../hardware/ili9341.md)) |
-| `prg32_display_qemu_rgb.c` | QEMU, on the ESP32-C3 or the patched [ESP32-C6 machine](../usage/qemu.md#esp32-c6-machine): expands the dirty rows into the virtual panel's own memory and asks the panel to show them |
+| `prg32_display_qemu_rgb.c` | QEMU, on the ESP32-C3 or the patched [ESP32-C6 machine](../usage/qemu.md#esp32-c6-machine): expands the dirty rows into the virtual panel's own memory and asks the panel to show them; with a panel other than 320x240, or a rotation, it lays them on through the presentation layer |
+| `prg32_present.c` / `.h` | Presentation (Phase C): integer, aspect-fit, or stretch scaling, letterbox, and rotation of the 320x240 console image onto a panel kept whole in memory ([display presentation](display_presentation.md)) |
 | `prg32_gfx_common.c` / `.h` | The 8x8 font, the dirty-rectangle tracker, and the palette colour cube |
 
 A driver implements two functions (`prg32_framebuffer.h`): `prg32_panel_init()`
@@ -78,7 +79,9 @@ sends a panel rectangle, reading each row with
 `prg32_framebuffer_render_row()` in the panel's native byte order
 (`prg32_gfx_native_color()`, byte-swapped for the ILI9341). A new display (the
 ESP32-P4 panel in the [unified platform plan](../roadmap/unified_platform_plan.md))
-adds a driver with these two functions.
+adds a driver with these two functions. A driver whose panel is not
+320x240 maps the rectangle with the [presentation layer](display_presentation.md),
+which leaves the logical image unchanged.
 
 The behaviour is the one the ESP32-C6 boards always had, now on every target:
 

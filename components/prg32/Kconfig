@@ -47,6 +47,104 @@ config PRG32_QEMU_UART_INPUT
         them into the normal PRG32 player 1 input bits. This is for desktop
         classroom testing only; physical ESP32-C6 builds still use GPIO buttons.
 
+config PRG32_DISPLAY_SCALER
+    bool
+    default y if PRG32_DISPLAY_QEMU_RGB
+    help
+        Set when the display backend keeps the whole panel in memory and lays
+        the 320x240 console image onto it through the presentation layer
+        (prg32_present.c, docs/software/display_presentation.md). Only those
+        backends offer the scaling, rotation, and letterbox options below.
+        The ILI9341 backend sends 320x240 strips and does not use it.
+
+config PRG32_QEMU_PANEL_WIDTH
+    int "QEMU panel width (pixels)"
+    depends on PRG32_DISPLAY_QEMU_RGB
+    range 10 800
+    default 320
+    help
+        Width of QEMU's virtual panel window. 320 with a height of 240 shows
+        the console image pixel for pixel, as before. Other sizes go through
+        the scaling and rotation below; Espressif QEMU allows up to 800x600.
+
+config PRG32_QEMU_PANEL_HEIGHT
+    int "QEMU panel height (pixels)"
+    depends on PRG32_DISPLAY_QEMU_RGB
+    range 10 600
+    default 240
+    help
+        Height of QEMU's virtual panel window; see the width.
+
+choice PRG32_DISPLAY_SCALE
+    prompt "Display scaling"
+    depends on PRG32_DISPLAY_SCALER
+    default PRG32_DISPLAY_SCALE_INTEGER
+    help
+        How the 320x240 console image fills a panel of another size. The
+        cartridge still draws into the same 320x200 game area; only the
+        pixels sent to the panel change.
+
+config PRG32_DISPLAY_SCALE_INTEGER
+    bool "Integer: largest whole multiple, letterboxed"
+    help
+        Every logical pixel becomes N x N panel pixels, the largest N that
+        fits, centred with letterbox bars. A panel smaller than 320x240 falls
+        back to aspect-fit.
+
+config PRG32_DISPLAY_SCALE_ASPECT_FIT
+    bool "Aspect-fit: as large as fits, shape kept"
+    help
+        The largest size with the 4:3 shape of the image, centred; pixels may
+        differ in size by one panel pixel.
+
+config PRG32_DISPLAY_SCALE_STRETCH
+    bool "Stretch: the whole panel"
+    help
+        Fill the whole panel; the image is distorted when the panel is not
+        4:3.
+
+endchoice
+
+choice PRG32_DISPLAY_ROTATION_CHOICE
+    prompt "Display rotation"
+    depends on PRG32_DISPLAY_SCALER
+    default PRG32_DISPLAY_ROTATION_0
+    help
+        Clockwise rotation of the image on the panel, for a panel mounted
+        sideways or upside down. At 90 and 270 degrees the image is laid onto
+        the panel's height x width.
+
+config PRG32_DISPLAY_ROTATION_0
+    bool "0 degrees"
+
+config PRG32_DISPLAY_ROTATION_90
+    bool "90 degrees clockwise"
+
+config PRG32_DISPLAY_ROTATION_180
+    bool "180 degrees"
+
+config PRG32_DISPLAY_ROTATION_270
+    bool "270 degrees clockwise"
+
+endchoice
+
+config PRG32_DISPLAY_ROTATION
+    int
+    depends on PRG32_DISPLAY_SCALER
+    default 90 if PRG32_DISPLAY_ROTATION_90
+    default 180 if PRG32_DISPLAY_ROTATION_180
+    default 270 if PRG32_DISPLAY_ROTATION_270
+    default 0
+
+config PRG32_DISPLAY_LETTERBOX_RGB565
+    hex "Letterbox colour (RGB565)"
+    depends on PRG32_DISPLAY_SCALER
+    range 0x0 0xffff
+    default 0x0000
+    help
+        Colour of the panel pixels outside the image (bars), as an RGB565
+        value; 0x0000 is black.
+
 config PRG32_SPLASH_ENABLED
     bool "Show PRG32 startup splash"
     default y

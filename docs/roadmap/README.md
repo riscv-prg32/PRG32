@@ -28,7 +28,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | Baseline freeze | Inventory, builds, tests, hashes | Done: [`baseline.json`](../../evidence/baseline.json) |
 | A | Regression harness, HAL extraction | Done for ESP32-C6 and QEMU: [increments 1 to 6](#phase-a-progress); [exit record](#phase-a-exit) |
 | B | ESP32-P4 bring-up | Exit criterion met, task list open: [progress](#phase-b-progress) (board, build, native execution, Wi-Fi join with HTTP API and Store, ES8311 sound, Ethernet PHY, [completion checks](#phase-b-completion-checks)); backlight switch, Wi-Fi scores and multiplayer, Ethernet link, DSI, C6 firmware open |
-| C | Graphics backends, scaling, PPA/DMA | Not started; the P4 bring-up board is available for its P4 parts |
+| C | Graphics backends, scaling, PPA/DMA | Started: [increment 1](#phase-c-progress), the software reference for scaling, letterbox, and rotation, used by the QEMU panel; DSI, PPA, P4 display parts open |
 | D | Portable audio engine, codec, MOD | Not started; ES8311 output works on the P4 since Phase B |
 | E | USB and BLE HID input | Started: USB HID game controllers on the P4; one joypad checked button by button on the board, others host-tested ([USB game controllers](../hardware/usb_gamepad.md)); keyboards, mice, hubs, BLE open |
 | F | Save/load ABI and `.prg32sav` | In progress: [increments 1 and 2](#phase-f-progress) done (ESP32-C6 and QEMU) |
@@ -433,6 +433,35 @@ and multiplayer over the C6; a C6
 coprocessor firmware matching the host version; an Ethernet link with a cable;
 a P4 controller golden trace; an `esp32p4` architecture string coordinated with CartridgeStore
 ([Store rules](../agents/cartridge_store_consistency.md)).
+
+## Phase C Progress
+
+**Increment 1 (2026-12-04)**, evidence in
+[`evidence/phase-c-inc1-2026-12-04/`](../../evidence/phase-c-inc1-2026-12-04/checks.txt):
+
+- [Display presentation](../software/display_presentation.md):
+  `prg32_present.c` lays the 320x240 console image onto a panel of any size,
+  with integer (default), aspect-fit, or stretch scaling, a letterbox colour,
+  and rotation by 0, 90, 180, or 270 degrees; nearest neighbour, integers
+  only, with counters of the work done. It copies pixels already converted
+  through the palette, so the logical framebuffer is unchanged.
+- The QEMU panel driver uses it when a build sets another panel size
+  (`CONFIG_PRG32_QEMU_PANEL_WIDTH`/`_HEIGHT`, up to QEMU's 800x600) or a
+  rotation; the default 320x240 window takes the identity path, as before.
+  The options exist only for backends that set `PRG32_DISPLAY_SCALER`
+  (checked by Kconfig); the ILI9341 keeps its 320x240 strips.
+- Golden vectors (59, from 35; none of the 35 changed): the presentation
+  harness on 13 console panels and an odd 7x5 image on 5 odd panels in every
+  mode and rotation, with checks (identity equals the logical image, dirty
+  rectangles equal a whole redraw, letterbox and nearest-neighbour pixels,
+  invalid configurations refused); and an 800x600 QEMU driver build whose
+  logical frames must equal those of the other builds.
+
+**Not done in this increment:** a DSI backend (no DSI panel attached, so no
+verified panel timing: BLOCKED); PPA and its A/B counters (needs a scaled P4
+panel); vsync and buffer ownership (the QEMU panel copy waits for its own
+completion; a DSI frame buffer will need them); a P4 display check. Physical
+rotation of an ILI9341 stays MADCTL.
 
 ## Phase F Progress
 

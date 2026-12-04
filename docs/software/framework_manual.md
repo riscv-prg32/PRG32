@@ -170,7 +170,10 @@ For classroom debugging, optional helper `prg32_debug_overlay_draw` can print
 Display backend selection:
 
 - `CONFIG_PRG32_DISPLAY_ILI9341`: physical ILI9341 SPI TFT, default.
-- `CONFIG_PRG32_DISPLAY_QEMU_RGB`: QEMU virtual RGB framebuffer.
+- `CONFIG_PRG32_DISPLAY_QEMU_RGB`: QEMU virtual RGB framebuffer; its window
+  may be larger than 320x240, with the image scaled, letterboxed, or rotated
+  ([display presentation](display_presentation.md)). Cartridge coordinates
+  stay the same.
 
 Use the QEMU defaults file when running on a desktop:
 

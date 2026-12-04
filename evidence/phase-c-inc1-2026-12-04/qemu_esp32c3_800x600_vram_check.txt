@@ -1,0 +1,3 @@
+letterbox pixels not 0x0841: 0 of 172800
+2x2 blocks inside 640x480 at 80,60 that are not one colour: 0 of 76800
+image pixels equal to the letterbox colour: 0

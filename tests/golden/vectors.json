@@ -71,6 +71,50 @@
       "sha256": "1afe95b8318551a87f58228398f251483d81aaf995ce28e9a78e4a82a7aa9769",
       "bytes": 153600
     },
+    "display_qemu_rgb_800x600_bands.rgb565": {
+      "sha256": "1c42aa5c1f8b5fc90d87907284410a47cd701ab12415f37337205dc06a9de362",
+      "bytes": 153600
+    },
+    "display_qemu_rgb_800x600_bands_panel.rgb565": {
+      "sha256": "6a0c2fbeb1b14e61e747e7fa4ed8a153718c56bd44ccf27497f75e3f0b0a4a03",
+      "bytes": 960000
+    },
+    "display_qemu_rgb_800x600_fullscreen.rgb565": {
+      "sha256": "a8f204bf06bbae43be1fed05db44361c489816c00f03d2b7e777a08ed7f32cc4",
+      "bytes": 153600
+    },
+    "display_qemu_rgb_800x600_fullscreen_panel.rgb565": {
+      "sha256": "95811c2d26e3fcbe947288ebb650dfadf7d5a1cdbdd7848101216a3fbbdebf76",
+      "bytes": 960000
+    },
+    "display_qemu_rgb_800x600_indexed.rgb565": {
+      "sha256": "a0624c65aa2646bc350a27f9cc7ec785423eaafcd19109e336a942eac229665d",
+      "bytes": 153600
+    },
+    "display_qemu_rgb_800x600_indexed_panel.rgb565": {
+      "sha256": "5770ad4e5d51031dd0022cd39a6b25a7ae294d4436112762dbe16a963f36f0b5",
+      "bytes": 960000
+    },
+    "display_qemu_rgb_800x600_palette.txt": {
+      "sha256": "7394687c6480bc41c91e1a4e5e0625dc1459870872034781b57213da33ff8887",
+      "bytes": 2304
+    },
+    "display_qemu_rgb_800x600_primitives.rgb565": {
+      "sha256": "dd0eb8803e69e9f9d884f580f19859d6cd70fed8d1f6d4652ff616ed4d4b9701",
+      "bytes": 153600
+    },
+    "display_qemu_rgb_800x600_primitives_panel.rgb565": {
+      "sha256": "534fc4aa24c70cc6a79c5a619a931b0ef3bf6ec71cbfcc3e4d5f4565d565fac9",
+      "bytes": 960000
+    },
+    "display_qemu_rgb_800x600_sprites_tiles.rgb565": {
+      "sha256": "1afe95b8318551a87f58228398f251483d81aaf995ce28e9a78e4a82a7aa9769",
+      "bytes": 153600
+    },
+    "display_qemu_rgb_800x600_sprites_tiles_panel.rgb565": {
+      "sha256": "144f99d0c40a164b3e7f4bcb7716b4ca605f63606e0fc9a7f5be480269dcc33a",
+      "bytes": 960000
+    },
     "display_qemu_rgb_bands.rgb565": {
       "sha256": "1c42aa5c1f8b5fc90d87907284410a47cd701ab12415f37337205dc06a9de362",
       "bytes": 153600
@@ -126,6 +170,58 @@
     "input_qemu_keys.txt": {
       "sha256": "872641faabcee1b4c829c68070e020a3fdff08802b2df9aed7c4479c056d35dc",
       "bytes": 2238
+    },
+    "present_aspect_1024x600.rgb565": {
+      "sha256": "d845772782dbeb83016b66d9f687976f8324adc1703bbfc7352cdd14c51f87b7",
+      "bytes": 1228800
+    },
+    "present_aspect_10x10.rgb565": {
+      "sha256": "cd5f191142ff0dcee15e4aacc279e37c4d4533ef887f6644e013309643521708",
+      "bytes": 200
+    },
+    "present_aspect_333x251.rgb565": {
+      "sha256": "b04fc5ccde6f5290cbb8cc2a2d8d74215d4f36c023b3ce7c7468d2596fe0a7d2",
+      "bytes": 167166
+    },
+    "present_integer_200x150.rgb565": {
+      "sha256": "eaa0fe4baf2e3f2f0c0c9093dfeb3ebca585a2061d924d43b5b3ebf6d20f7b07",
+      "bytes": 60000
+    },
+    "present_integer_240x320_r270.rgb565": {
+      "sha256": "264b7d3d748956159c052f28ecb94bc20053fac021a789a6ef81e4c31933db69",
+      "bytes": 153600
+    },
+    "present_integer_320x240_r180.rgb565": {
+      "sha256": "cac8497339476a1fba86839f1a63d6eb61c38cf17346284e34cbd889416dd417",
+      "bytes": 153600
+    },
+    "present_integer_480x800_r90.rgb565": {
+      "sha256": "e13fc5e71319361b95a866a9c1ae7a993bda8843a46364fcf19960eb9dbf890c",
+      "bytes": 768000
+    },
+    "present_integer_640x480.rgb565": {
+      "sha256": "678c24c110f97c265105ac78b61972afe855d04478508ec067905d2849feb0bf",
+      "bytes": 614400
+    },
+    "present_integer_800x480.rgb565": {
+      "sha256": "40b7ccf04e3ef8a60edda92423e82944c759f4e8ee8a6d234712c0d71b7de90c",
+      "bytes": 768000
+    },
+    "present_integer_800x600.rgb565": {
+      "sha256": "c5b5500d940b92740ceaf30647e977031b9919fb6ab9bb23588935d9d6c3bf92",
+      "bytes": 960000
+    },
+    "present_layouts.txt": {
+      "sha256": "734e6d0df51670fcab9bd02feff666e3455aaea46be4aa0f8c61164cb4e3f4ca",
+      "bytes": 14029
+    },
+    "present_stretch_1024x600.rgb565": {
+      "sha256": "670f95ee1cdcf9e92a7ccb126785dadb404b2e0ea586844440fd05a470e850d9",
+      "bytes": 1228800
+    },
+    "present_stretch_333x251_r90.rgb565": {
+      "sha256": "87e2dff69e10100cbe50a2e0aed72cf76dce880695bee19b79a68e1685bc1cf8",
+      "bytes": 167166
     },
     "save_container.bin": {
       "sha256": "8037b69b372c822d5f06b5f5bb02318d18d6bb3191026bcb7d804c6151789d84",

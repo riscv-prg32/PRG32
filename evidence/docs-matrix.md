@@ -283,3 +283,21 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | New files and test | DOC-01 | Review | Required after every change |
 | `docs/hardware/where_to_buy.md` | Unchanged: it covers the ESP32-C6 breadboard profiles, which need no USB gamepad | — | Review | No P4 parts in the purchasing list |
 | `docs/software/usb_protocol.md`, `docs/agents/device_protocol_consistency.md` | Unchanged: no protocol message, key name, or button added | — | `tests/test_key_protocol.py` | The USB controller uses existing buttons only |
+
+## 2026-12-04: Phase C increment 1 (display presentation)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/display_presentation.md` | New: console image vs panel image, layout rules (rotation, integer/aspect-fit/stretch, centring, letterbox), functions, QEMU options, cost, tests | GFX-01, DOC-01 | `python3 tests/golden/golden.py` (59 vectors), scaled QEMU runs ([checks](phase-c-inc1-2026-12-04/checks.txt)) | Single home for the presentation layer |
+| `docs/software/platform_port.md` | One-framebuffer table: `prg32_present.c`, QEMU driver scaling; a non-320x240 driver uses the layer | ARCH-01, GFX-01 | Review | Driver interface gains a helper |
+| `docs/software/golden_vectors.md` | `harness_present.c` row; third display build `qemu_rgb_800x600` and the logical-frame equality check | QA-01 | `python3 tests/golden/golden.py` | New harness and vectors |
+| `docs/usage/qemu.md` | Panel size, scaling, rotation options; tools expect the default 320x240 | DOC-01 | Scaled QEMU runs | New user-facing Kconfig options |
+| `docs/hardware/ili9341.md` | The ILI9341 does not use the layer; orientation stays MADCTL | GFX-01 | Review | Avoid implying scaling on boards |
+| `docs/software/framework_manual.md` | Display backend list: QEMU window may be scaled; cartridge coordinates unchanged | DOC-01 | Review | Cartridge-facing manual |
+| `docs/README.md` | Index entry | DOC-01 | `tests/test_docs.py` | Index |
+| `docs/roadmap/README.md` | Phase C row started; Phase C progress section with what is not done | DOC-01, GFX-01 | Review | Status |
+| `docs/repository_structure.md` | `prg32_present.c/.h`, QEMU driver note, new doc, golden harness | DOC-01 | Review | Required after every change |
+| `docs/hardware/profiles/p4devkit1.md`, `docs/usage/esp32p4.md` | Unchanged: the P4 keeps the ILI9341 path; no P4 display change in this increment | — | Review | No P4 behaviour changed |
+| `docs/hardware/memory.md` | Unchanged: no RAM added on the boards (the layer's row buffer is in the QEMU driver only; the QEMU panel memory is outside SRAM) | — | `pcb1` size ([checks](phase-c-inc1-2026-12-04/checks.txt)) | No memory layout change |
+| `docs/software/abi.md`, `docs/software/api.md` | Unchanged: no ABI entry; screenshots stay 320x240 logical | COMP-01 | `python3 -m prg32 abi check` | Cartridge contract unchanged |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

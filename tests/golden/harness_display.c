@@ -9,6 +9,13 @@
  * record what each target shows, status bands included. Since the common
  * framebuffer, both builds must produce the same bytes.
  *
+ * Built with PRG32_HOST_PANEL_DUMP (the QEMU driver builds), it also reads
+ * the panel memory of the host panel stand-in: at 320x240 it must equal the
+ * logical frame (the run stops otherwise); at any other size (a scaled QEMU
+ * panel, Phase C) it is written as display_<backend>_<scene>_panel.rgb565.
+ * The logical frames of a scaled build must equal those of every other
+ * build: golden.py checks that.
+ *
  * Usage: harness_display <out_dir> <backend name>
  * Writes <out_dir>/display_<backend>_<scene>.rgb565 (320x240, little-endian)
  * and <out_dir>/display_<backend>_palette.txt. */
@@ -52,6 +59,40 @@ const char *prg32_band_render_text(uint8_t band, uint32_t now_ms) {
 static const char *g_dir;
 static const char *g_backend;
 
+#ifdef PRG32_HOST_PANEL_DUMP
+const uint16_t *prg32_qemu_rgb_panel_host_vram(int *width, int *height);
+
+static void panel_dump(const char *scene) {
+    int width, height;
+    const uint16_t *vram = prg32_qemu_rgb_panel_host_vram(&width, &height);
+    static uint16_t row[PRG32_LCD_W];
+    if (width == PRG32_LCD_W && height == PRG32_LCD_H) {
+        for (int y = 0; y < PRG32_LCD_H; ++y) {
+            prg32_gfx_snapshot_row_rgb565(y, row, PRG32_LCD_W);
+            if (memcmp(row, &vram[y * PRG32_LCD_W], sizeof(row)) != 0) {
+                fprintf(stderr, "%s: panel row %d differs from the logical frame\n", scene, y);
+                exit(4);
+            }
+        }
+        return;
+    }
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/display_%s_%s_panel.rgb565", g_dir, g_backend, scene);
+    FILE *out = fopen(path, "wb");
+    if (!out) {
+        perror(path);
+        exit(2);
+    }
+    for (int i = 0; i < width * height; ++i) {
+        fputc(vram[i] & 0xff, out);
+        fputc(vram[i] >> 8, out);
+    }
+    fclose(out);
+}
+#else
+static void panel_dump(const char *scene) { (void)scene; }
+#endif
+
 static void snapshot(const char *scene) {
     char path[1024];
     snprintf(path, sizeof(path), "%s/display_%s_%s.rgb565", g_dir, g_backend, scene);
@@ -72,6 +113,7 @@ static void snapshot(const char *scene) {
         }
     }
     fclose(out);
+    panel_dump(scene);
 }
 
 static void reset_state(void) {

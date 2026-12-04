@@ -1,0 +1,10 @@
+[STEP] Booting QEMU and checking the device protocol
+[OK] qemu-hello (target esp32c3, firmware v1.8.1-21-g388fc22-dirty)
+[OK] qemu-upload-run (pong in cart0)
+[OK] qemu-frames-advance
+[OK] smoke-test-complete
+=== SMOKE TEST PASSED ===
+[OK] Smoke test passed
+[OK] All tests passed successfully.
+Ran 280 tests in 11.001s
+OK (skipped=1)

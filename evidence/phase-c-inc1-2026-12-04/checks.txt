@@ -1,0 +1,99 @@
+# Phase C increment 1: display presentation (2026-12-04). Base commit 388fc22 on development, with the uncommitted
+# Phase E USB HID work in the same tree (left as it was); ESP-IDF v5.4; macOS arm64.
+# Request: "Proceed with phase C"; builds agreed for QEMU and ESP32-C6, pin profile pcb1. No board was flashed;
+# no cartridge slot of any board was written or erased.
+#
+# Scope: software reference for integer/aspect-fit/stretch scaling, letterbox, and rotation (prg32_present.c),
+# used by the QEMU panel driver for panels other than 320x240. Not in scope (see docs/roadmap/README.md#phase-c-progress):
+# DSI backend (BLOCKED: no DSI panel attached), PPA (needs a scaled P4 panel), vsync and buffer ownership for a DSI
+# frame buffer, P4 display checks. The ILI9341 path is unchanged.
+#
+# Command                                                              exit  result
+python3 tests/golden/golden.py (before --update)                        1   35 existing vectors match; 24 new outputs without
+                                                                            a recorded vector; logical frames of the new
+                                                                            qemu_rgb_800x600 build equal qemu_rgb and ili9341
+                                                                            (check_logical_frames); every harness_present check
+                                                                            passed
+python3 tests/golden/golden.py --update                                 0   59 vectors; git diff of vectors.json: additions only
+python3 tests/golden/golden.py                                          0   59 vectors, 0 mismatches
+harness_present.c with -fsanitize=address,undefined (host)              0   no report; present_layouts.txt identical to
+                                                                            tests/golden/expected/present_layouts.txt
+#
+# Layouts recorded (tests/golden/expected/present_layouts.txt), console image 320x240:
+#   320x240 identity; 640x480 integer x2; 800x600 integer x2 at 80,60; 800x480 integer x2 at 80,0;
+#   1024x600 aspect-fit 800x600 at 112,0; 1024x600 stretch; 480x800 rot 90 integer x2 at 80,0 of 800x480;
+#   240x320 rot 270 x1; 320x240 rot 180 x1; 200x150 integer -> aspect-fit 200x150; 333x251 aspect-fit 333x249
+#   at 0,1; 333x251 rot 90 stretch; 10x10 aspect-fit 10x7 at 0,1. Plus a 7x5 image on 7x5, 23x17, 5x3, 1x1, 64x9
+#   in every mode and rotation (60 cases); 6 invalid configurations and 2 invalid sources refused.
+#
+PRG32_CONSTRUCTION_KIT=/nonexistent script -q <log> python3 -m prg32 test   0   280 unit tests OK (1 skipped: the Kit
+  </dev/null                                                                parity test), full QEMU ESP32-C3 build, smoke:
+                                                                            HELLO, upload-run pong, frames advance
+                                                                            (qemu_smoke_esp32c3.txt). Build warnings: 3, in
+                                                                            unchanged files (audio_i2s.c, prg32_led.c x2)
+  first run without PRG32_CONSTRUCTION_KIT: 1 failure, ConstructionKitParityTests (the Kit checkout beside the
+  repository differs: pre-existing since the baseline, unrelated); the unit-test failure stopped the run before the
+  QEMU build
+python3 -m prg32 esp32c6 build -p pcb1 (full)                           0   esp32c6_pcb1_build.txt: prg32_cart_exec still at
+                                                                            0x408023a0; no prg32_present symbol linked; none of
+                                                                            the new options in build-esp32c6/sdkconfig (hidden
+                                                                            for the ILI9341 backend)
+#
+# Scaled QEMU panels (ESP32-C3 machine, ESP-IDF's qemu-system-riscv32), each a separate scratch build:
+#   idf.py --ccache -B <scratch>/build-qemu-<case> -D SDKCONFIG=<scratch>/build-qemu-<case>/sdkconfig
+#     -D "SDKCONFIG_DEFAULTS=profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.qemu;<fragment>" set-target esp32c3 build
+#   esptool merge_bin qemu_flash.bin; python3 qemu_panel_capture.py <build> <w> <h> <prefix> 30
+#   (boots with -display sdl, then monitor pmemsave of the panel VRAM at 0x20000000, converted to PNG)
+#
+sdkconfig.panel800x600 (800x600, integer, letterbox 0x0841)            0   boot: "display: image 640x480 at 80,60 of 800x600,
+                                                                            scale integer x2, rotation 0, path software";
+                                                                            qemu_esp32c3_800x600_setup.png;
+                                                                            qemu_esp32c3_800x600_vram_check.txt: 0 of 172,800
+                                                                            letterbox pixels wrong, 0 of 76,800 2x2 blocks
+                                                                            not one colour; VRAM SHA-256 345117f6...7f97
+sdkconfig.panel600x800r90 (meant 600x800, rotation 90)                  0   FINDING: height 800 is outside the Kconfig range
+                                                                            (QEMU allows 600 at most); Kconfig used the default
+                                                                            240 without an error. The boot line shows the real
+                                                                            layout: "image 240x180 at 0,210 of 240x600, scale
+                                                                            aspect-fit x0, rotation 90" (integer falling back to
+                                                                            aspect-fit, rotated): qemu_esp32c3_600x240_r90_*;
+                                                                            VRAM SHA-256 0b32bd34...528a. Documented in
+                                                                            docs/software/display_presentation.md
+sdkconfig.panel300x400r90 (300x400 portrait, rotation 90, integer)      0   boot: "image 320x240 at 40,30 of 400x300, scale
+                                                                            integer x1, rotation 90"; qemu_esp32c3_300x400_r90_*;
+                                                                            vram check: 0 of 43,200 letterbox pixels wrong;
+                                                                            VRAM SHA-256 537de7c1...e6f3
+#
+# HELLO heap is not compared: the scaled builds were booted without the device protocol. The setup screen of the
+# 800x600 build shows RAM 70K, as the 320x240 smoke build's screen did.
+#
+# Phase 4 checks (AGENTS.md), after the code changes:
+git diff --check                                                        0
+grep for trailing whitespace in the new (untracked) files               0   none
+python3 -m compileall -q prg32 tests tools                              0
+python3 -m prg32 doctor                                                 0
+python3 -m prg32 abi check                                              0
+cartridges/devicedemo/tests/check_source.sh                             0
+cartridges/bachdemo/scripts/test.sh                                     0
+cartridges/poing/tests/run.sh                                           0
+cartridges/poingwall/tests/run.sh                                       0
+cc ... blackjack test_rules.c blackjack_rules.c; /tmp/prg32-blackjack-rules   0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                   0   (sha256sum is not on macOS)
+python3 -m unittest test_docs test_single_source (tests/)               0   7 tests
+python3 tests/golden/golden.py (after all edits)                        0   59 vectors, 0 mismatches
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test --unit-only   0   280 tests OK (1 skipped), ESP-IDF environment
+  the same without sourcing export.sh: 7 errors, all "No module named 'serial'" in test_find_port (the system
+  python3 has no pyserial): an environment issue, not this change
+#
+python3 -m prg32 esp32p4 build (full, p4devkit1; agreed after the        0   esp32p4_p4devkit1_build.txt: prg32_cart_exec at
+  first report)                                                             0x4ff40000 (unchanged); no prg32_present symbol
+                                                                            linked; none of the new options in its sdkconfig.
+                                                                            Built only; the board was not flashed
+# Not run: no QEMU ESP32-C6 machine run; nothing on the P4 board.
+#
+# dependencies.lock: every QEMU build rewrote it; it was restored from a copy taken before the first build, so it
+# keeps the uncommitted Phase E manifest_hash change and nothing else.
+#
+# Rollback: remove prg32_present.c/.h, harness_present.c, the qemu_rgb_800x600 entry and check_logical_frames in
+# golden.py, the new vectors, and the Kconfig block from PRG32_DISPLAY_SCALER to PRG32_DISPLAY_LETTERBOX_RGB565;
+# restore prg32_display_qemu_rgb.c and the host panel stub from 388fc22.

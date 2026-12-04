@@ -44,16 +44,27 @@ TEXT_OUTPUTS = (
         "qemu", "breadboard1", "breadboard2", "pcb1")],
     "display_qemu_rgb_palette.txt",
     "display_ili9341_palette.txt",
+    "display_qemu_rgb_800x600_palette.txt",
+    "present_layouts.txt",
     "cart_storage.txt",
     "save_store.txt",
     "save_transfer.txt",
 )
 
-# The two display backends, each built into its own harness_display with its
+# The display backends, each built into its own harness_display with its
 # host stand-ins from stubs/. Pin numbers do not affect the image; any valid
-# GPIO works.
+# GPIO works. qemu_rgb_800x600 is the QEMU driver with a larger panel and the
+# presentation layer (Phase C): integer 2x with a letterbox; its logical frames
+# must equal the others (check_logical_frames), its panel memory is recorded.
 DISPLAY_BACKENDS = {
-    "qemu_rgb": ("prg32_display_qemu_rgb.c", ("prg32_qemu_rgb_panel_host.c",), ()),
+    "qemu_rgb": ("prg32_display_qemu_rgb.c", ("prg32_qemu_rgb_panel_host.c",),
+                 ("PRG32_HOST_PANEL_DUMP=1",)),
+    "qemu_rgb_800x600": ("prg32_display_qemu_rgb.c", ("prg32_qemu_rgb_panel_host.c",), (
+        "PRG32_HOST_PANEL_DUMP=1",
+        "CONFIG_PRG32_QEMU_PANEL_WIDTH=800", "CONFIG_PRG32_QEMU_PANEL_HEIGHT=600",
+        "CONFIG_PRG32_DISPLAY_SCALER=1", "CONFIG_PRG32_DISPLAY_SCALE_INTEGER=1",
+        "CONFIG_PRG32_DISPLAY_ROTATION=0", "CONFIG_PRG32_DISPLAY_LETTERBOX_RGB565=0x0841",
+    )),
     "ili9341": ("prg32_display_ili9341.c", (), (
         "CONFIG_PRG32_DISPLAY_ILI9341=1",
         "PRG32_PIN_LCD_MOSI=1", "PRG32_PIN_LCD_MISO=2", "PRG32_PIN_LCD_SCLK=3",
@@ -265,9 +276,18 @@ def run_harnesses(work: Path) -> dict[str, Path]:
             *[stubs / host for host in host_sources],
             PRG32 / "prg32_framebuffer.c",
             PRG32 / "prg32_gfx_common.c",
+            PRG32 / "prg32_present.c",
             PRG32 / "prg32_sprite.c",
             PRG32 / "prg32_tile.c",
         ], [stubs, PRG32 / "include", PRG32, AUDIO / "include"], defines)))
+
+    # The presentation layer on many panels, with its checks (Phase C).
+    present = build(cc, work / "harness_present", [
+        HERE / "harness_present.c",
+        PRG32 / "prg32_present.c",
+        PRG32 / "prg32_framebuffer.c",
+        PRG32 / "prg32_gfx_common.c",
+    ], [stubs, PRG32 / "include", PRG32, AUDIO / "include"])
 
     controllers = []
     for profile in INPUT_PROFILES:
@@ -299,6 +319,7 @@ def run_harnesses(work: Path) -> dict[str, Path]:
                     [str(keys), str(outputs)],
                     [str(cart), str(outputs)],
                     [str(save), str(outputs)],
+                    [str(present), str(outputs)],
                     *[[str(binary), str(outputs), name] for name, binary in displays],
                     *[[str(binary), str(outputs), name] for name, binary in controllers]):
         result = subprocess.run(command, capture_output=True, text=True)
@@ -334,9 +355,23 @@ def load_expected() -> dict[str, dict[str, object]]:
     return data["vectors"]
 
 
+DISPLAY_SCENES = ("primitives", "indexed", "bands", "fullscreen", "sprites_tiles")
+
+
+def check_logical_frames(actual: dict[str, dict[str, object]]) -> list[str]:
+    """Every display backend, scaled or not, shows the same logical frames
+    and palette (the Phase C exit criterion: logical hashes unchanged)."""
+    problems = []
+    for scene in (*[f"{s}.rgb565" for s in DISPLAY_SCENES], "palette.txt"):
+        digests = {name: actual.get(f"display_{name}_{scene}") for name in DISPLAY_BACKENDS}
+        if len({json.dumps(d, sort_keys=True) for d in digests.values()}) != 1:
+            problems.append(f"display backends differ on {scene}: {digests}")
+    return problems
+
+
 def compare(actual: dict[str, dict[str, object]]) -> list[str]:
     expected = load_expected()
-    problems = []
+    problems = check_logical_frames(actual)
     for name in sorted(set(expected) | set(actual)):
         if name not in actual:
             problems.append(f"{name}: no longer produced")

@@ -1,0 +1,6 @@
+I (179) prg32_qemu: QEMU RGB panel ready at 800x600
+I (179) prg32_qemu: display: image 640x480 at 80,60 of 800x600, scale integer x2, rotation 0, path software
+I (239) prg32_qemu_audio: UART1 initialized successfully.
+I (1149) prg32_port: target=esp32c3 cores=1 display=qemu-rgb game=320x200 exec=0x40381a80+131072 slots=8 audio=mono voices=8 rate=22050
+prg32_init: stored cartridges=1
+I (1199) prg32_qemu_input: QEMU keyboard input enabled

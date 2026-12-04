@@ -60,6 +60,7 @@ Welcome to the documentation for PRG32! To make it easier to find what you need,
 - [Colophon ABI](software/colophon_abi.md)
 - [Save ABI](software/save_abi.md): cartridge saves and the `.prg32sav` format
 - [Platform Primitives](software/platform_port.md): the target-specific layer under the runtime
+- [Display Presentation](software/display_presentation.md): scaling, letterbox, and rotation of the console image on other panel sizes (QEMU today)
 - [Golden Vectors and the ABI Freeze](software/golden_vectors.md): regression fixtures for audio, graphics, input, and the ABI
 - [Multiplayer Protocol in the Firmware](software/multiplayer_protocol.md)
 - [PRG32 Python Language](software/python_language.md)

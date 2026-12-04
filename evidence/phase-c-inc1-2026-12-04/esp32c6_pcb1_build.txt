@@ -1,0 +1,21 @@
+# python3 -m prg32 esp32c6 build -p pcb1 (full), then riscv32-esp-elf-nm and idf.py -B build-esp32c6 size
+408023a0 T prg32_cart_exec
+PRG32.bin binary size 0x1919c0 bytes. Smallest app partition is 0x200000 bytes. 0x6e640 bytes (22%) free.
+PRG32.bin binary size 0x1919c0 bytes. Smallest app partition is 0x200000 bytes. 0x6e640 bytes (22%) free.
+                            Memory Type Usage Summary
+┏━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓
+┃ Memory Type/Section ┃ Used [bytes] ┃ Used [%] ┃ Remain [bytes] ┃ Total [bytes] ┃
+┡━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━┩
+│ Flash Code          │      1431922 │          │                │               │
+│    .text            │      1039786 │          │                │               │
+│    .rodata          │       391880 │          │                │               │
+│    .appdesc         │          256 │          │                │               │
+│ DIRAM               │       321255 │    71.06 │         130857 │        452112 │
+│    .text            │       196346 │    43.43 │                │               │
+│    .bss             │       108296 │    23.95 │                │               │
+│    .data            │        16613 │     3.67 │                │               │
+│ LP SRAM             │           24 │     0.15 │          16360 │         16384 │
+│    .rtc_reserved    │           24 │     0.15 │                │               │
+└─────────────────────┴──────────────┴──────────┴────────────────┴───────────────┘
+riscv32-esp-elf-nm build-esp32c6/PRG32.elf | grep -c prg32_present -> 0 (the layer is not linked into the ILI9341 build)
+grep DISPLAY_SCALER|QEMU_PANEL|DISPLAY_ROTATION|LETTERBOX build-esp32c6/sdkconfig -> no lines (options hidden for the ILI9341 backend)

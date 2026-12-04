@@ -34,6 +34,14 @@ The same firmware can also run on QEMU's **ESP32-C6** machine, with an Espressif
   framebuffer, outside the emulated SRAM, which leaves 153,600 bytes more for
   the heap; see [memory](../hardware/memory.md#maximizing-free-heap).
 - **Screenshots**: The QEMU backend exposes the same framebuffer snapshot API, meaning the `/api/screenshot.bmp` endpoint generates identical 320x240 BMPs as the real hardware.
+- **Panel size, scaling, and rotation**: the panel window is 320x240 by
+  default. `CONFIG_PRG32_QEMU_PANEL_WIDTH` and `_HEIGHT` (up to 800x600) make
+  it another size; the console image is then scaled (integer by default,
+  aspect-fit, or stretch), letterboxed, and optionally rotated by the
+  [presentation layer](../software/display_presentation.md#using-it-on-qemu).
+  Cartridges, screenshots, and the 320x200 game area do not change. Tools
+  that read the panel memory or crop the window (preview recording) expect
+  the default 320x240.
 
 ## Prerequisites and Installation
 
