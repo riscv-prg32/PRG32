@@ -29,7 +29,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | A | Regression harness, HAL extraction | Done for ESP32-C6 and QEMU: [increments 1 to 6](#phase-a-progress); [exit record](#phase-a-exit) |
 | B | ESP32-P4 bring-up | Exit criterion met, task list open: [progress](#phase-b-progress) (board, build, native execution, Wi-Fi join with HTTP API and Store, ES8311 sound, Ethernet PHY, [completion checks](#phase-b-completion-checks)); backlight switch, Wi-Fi scores and multiplayer, Ethernet link, DSI, C6 firmware open |
 | C | Graphics backends, scaling, PPA/DMA | Started: [increment 1](#phase-c-progress), the software reference for scaling, letterbox, and rotation, used by the QEMU panel; DSI, PPA, P4 display parts open |
-| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; increment 4: sample-accurate tracker and timed-note events, the same PCM at every buffer size; increment 5: 16-bit samples and interpolation (feature `audio_pcm16`); increment 6: music and SFX buses and counted voice losses (ABI 1.10, feature `audio_buses`), increments 1 to 6 checked on the C6 `pcb1` and the P4; increment 7: time-stamped cartridge calls at the first frame of their millisecond (ABI 1.11, feature `audio_schedule`); increment 8: 32 voices on the P4 and per-bus voice reserves (ABI 1.12, feature `audio_voices`); increment 9: PRG32's own 4-channel MOD player (ABI 1.13, feature `audio_mod`), run on QEMU, the C6 `pcb1`, and the P4; board listening open |
+| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; increment 4: sample-accurate tracker and timed-note events, the same PCM at every buffer size; increment 5: 16-bit samples and interpolation (feature `audio_pcm16`); increment 6: music and SFX buses and counted voice losses (ABI 1.10, feature `audio_buses`), increments 1 to 6 checked on the C6 `pcb1` and the P4; increment 7: time-stamped cartridge calls at the first frame of their millisecond (ABI 1.11, feature `audio_schedule`); increment 8: 32 voices on the P4 and per-bus voice reserves (ABI 1.12, feature `audio_voices`); increment 9: PRG32's own 4-channel MOD player (ABI 1.13, feature `audio_mod`), run on QEMU, the C6 `pcb1`, and the P4; increment 10: samples of any length, 64-bit voice positions (finding 10, feature `audio_long_samples`, ABI unchanged), run on QEMU, the C6 `pcb1`, and the P4; board listening open |
 | E | USB and BLE HID input | Started: USB HID game controllers on the P4; one joypad checked button by button on the board, others host-tested ([USB game controllers](../hardware/usb_gamepad.md)); keyboards, mice, hubs, BLE open |
 | F | Save/load ABI and `.prg32sav` | In progress: [increments 1 and 2](#phase-f-progress) done (ESP32-C6 and QEMU) |
 | G | SDK, Construction Kit, Qt, iOS, Store integration | Not started |
@@ -744,6 +744,33 @@ count, the reserves, and the three ABI entries).
 than 4 channels; samples over 65535 frames (finding 10); a demo cartridge in
 `cartridges/`; listening on a board; the Qt and iOS engines (they must add the
 player and the three ABI entries).
+
+**Increment 10 (2026-12-04)**, evidence in
+[`evidence/phase-d-inc10-2026-12-04/`](../../evidence/phase-d-inc10-2026-12-04/checks.txt):
+
+- [Long samples](../software/audio_engine.md#long-samples): a voice's
+  position is 32.16 fixed point in 64 bits, as are the loop end and length, so
+  samples of 65536 samples and more end and loop where they should (finding
+  10 resolved). The MOD player accepts every sample length of the format (up
+  to 131070 bytes) and no longer returns `PRG32_AUDIO_MOD_ERR_SAMPLE`.
+- Feature bit `PRG32_FEATURE_AUDIO_LONG_SAMPLES` (`1 << 15`) with no table
+  entry: the ABI stays 1.13 (hash `0x22f1daae`). `cartridge build` requires it
+  for an AUDIO block with a sample over 65535 samples, so older firmware
+  refuses such a cartridge instead of looping it.
+- Golden: 91 vectors (`audio_long.txt` added); no PCM vector changed;
+  `audio_mod.txt` changed in two lines, the 65536-byte header case and the 60
+  damaged modules once refused for their sample size, which now play. Ten
+  single-voice cases and two MOD cases match a closed form at every frame and
+  the PCM reference; six mutations stop the harness, among them the mixer of
+  increment 9; ASan and UBSan clean at 8 and 32 voices.
+- Boards: two probe cartridges (a 70000-frame AUD0 one-shot and a module with
+  a 70000-byte sample) stop on the engine frame the rules give, within one
+  cartridge frame, on QEMU, the C6 `pcb1`, and the P4. RAM: 8 bytes a voice
+  (`g_prg32_audio` 5,736 bytes on the C6, 7,920 on the P4).
+
+**Not done in increment 10:** a demo cartridge in `cartridges/`; the ignored
+MOD effects and modules of more than 4 channels; listening on a board; the Qt
+and iOS engines (they must use 64-bit positions and honour the feature bit).
 
 ## Phase F Progress
 

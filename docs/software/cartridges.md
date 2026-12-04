@@ -258,7 +258,9 @@ little-endian data: two bytes per sample, with `length` and the loop points
 still counting samples. Flag bit 2 (`PRG32_AUDIO_SAMPLE_INTERPOLATE`) plays
 the sample with linear interpolation. A cartridge with a 16-bit sample
 requires the `audio_pcm16` feature; see
-[16-bit samples](../tools/audio.md#16-bit-samples).
+[16-bit samples](../tools/audio.md#16-bit-samples). A sample of more than 65535
+samples requires the `audio_long_samples` feature; see
+[long samples](../tools/audio.md#long-samples).
 
 #### Instrument Descriptor
 

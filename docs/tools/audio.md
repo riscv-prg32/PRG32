@@ -226,7 +226,10 @@ or next to, its AUD0 tracks. The module is not part of the AUDIO block: embed
 the file in the cartridge as a `static const uint8_t` array (for example the
 output of `xxd -i assets/song.mod`), which stays in memory while it plays,
 and call `prg32_audio_mod_play(song, sizeof(song), PRG32_AUDIO_MOD_LOOP)`.
-Samples longer than 65535 bytes are refused. Use only modules you may
+Since increment 10 samples of any length play (up to the format's 131070
+bytes); firmware before it refuses samples over 65535 bytes, so a cartridge
+with such a module adds `--required-feature audio_long_samples`
+([long samples](#long-samples)). Use only modules you may
 redistribute with the cartridge. The rules the player follows, its effects
 and its errors are in the
 [audio engine reference](../software/audio_engine.md#mod-playback).
@@ -314,6 +317,23 @@ From the command line: `python3 tools/wav2prg32sample.py strings.wav --bits 16
 arrays for `prg32_audio_register_sample`) still writes 8-bit samples. A C
 program can register a 16-bit array itself, with `PRG32_AUDIO_SAMPLE_PCM16`
 in `flags` and the sample count as `length`.
+
+## Long Samples
+
+Since Phase D increment 10 a sample may hold more than 65535 samples: it ends
+and loops where it should on every target. Firmware before increment 10 wraps
+such a sample to its start after sample 65535 and never ends it
+([finding 10](../software/audio_engine.md#long-samples)).
+
+- A cartridge whose AUDIO block holds a sample of more than 65535 samples
+  requires the `audio_long_samples` feature. `python3 -m prg32 cartridge
+  build` adds it (lengths count samples, so a 16-bit sample of 40000 samples
+  needs nothing), and older firmware refuses the cartridge.
+- A MOD module with a sample over 65535 bytes needs the same feature; the
+  build cannot see inside a C array, so add `--required-feature
+  audio_long_samples` (and `--required-feature audio_mod`).
+- The 128 KiB cartridge slot still bounds the data: one 8-bit sample of about
+  120,000 samples (5.4 s at 22050 Hz) at most, with the code.
 
 ## WAV Import
 

@@ -63,9 +63,13 @@
       "sha256": "46419ad7bbbd0b1fa6fbf3fd0b3224b20c04159e211485ebbd5a9c42a8a6697f",
       "bytes": 4428
     },
+    "audio_long.txt": {
+      "sha256": "b96ada656a2117080d3d97b02e2396e5bc6a0271cc883b5a5ed1c8232e87516b",
+      "bytes": 1918
+    },
     "audio_mod.txt": {
-      "sha256": "9a6b05c16c776450885095329b4019e8d4bda0d53aab3b857b8affea28af1ad6",
-      "bytes": 3531
+      "sha256": "9c7eb4ee391c28259cfa2d445fefa003d82acd6240bd498cd304f72e67ff7b8c",
+      "bytes": 3567
     },
     "audio_mod_demo.mod": {
       "sha256": "63b7062bd75c573b4def13e9d077b44d74695c9a8fdcf06ca5e61d0a69ab1af8",

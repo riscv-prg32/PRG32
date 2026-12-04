@@ -188,4 +188,5 @@ FEATURE_BITS = {
     'audio_schedule': 4096,
     'audio_voices': 8192,
     'audio_mod': 16384,
+    'audio_long_samples': 32768,
 }

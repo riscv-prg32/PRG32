@@ -1,0 +1,6 @@
+long-aud-probe: upload+run over the protocol, running=True
+long-aud-probe: save deleted True
+long-aud-probe: start 0, voices 1, played 3200 engine ms (expected 3174 to 3215: the longest frame gap 40 ms): PASS
+long-mod-probe: upload+run over the protocol, running=True
+long-mod-probe: save deleted True
+long-mod-probe: start 0, voices 1, played 2240 engine ms (expected 2230 to 2271: the longest frame gap 40 ms), MOD at order 0 row 18: PASS

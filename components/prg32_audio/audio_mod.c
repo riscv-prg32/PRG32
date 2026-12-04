@@ -28,7 +28,6 @@
 #define MOD_TICK_UNITS 2500u     /* ms x bpm in one tick */
 /* Amiga PAL Paula clock / 2: a period p plays 3546895 / p samples a second. */
 #define MOD_PAULA_HZ 3546895u
-#define MOD_MAX_SAMPLE_BYTES 65535u /* the engine's 16.16 sample positions */
 
 /* ProTracker's periods for finetune 0, C-1 to B-3. */
 static const uint16_t k_periods[36] = {
@@ -504,9 +503,9 @@ static int parse(const uint8_t *mod, uint32_t size) {
     uint8_t volume = h[25] > 64 ? 64 : h[25];
     uint32_t loop_start = (uint32_t)be16(h + 26) * 2u;
     uint32_t loop_length = (uint32_t)be16(h + 28) * 2u;
-    if (length > MOD_MAX_SAMPLE_BYTES) {
-      return PRG32_AUDIO_MOD_ERR_SAMPLE;
-    }
+    /* Up to 131070 bytes (a 16-bit word count x 2). Since increment 10 the
+     * engine plays samples over 65535 frames, so no sample is refused and
+     * PRG32_AUDIO_MOD_ERR_SAMPLE is no longer returned (finding 10). */
     uint32_t available = offset < size ? size - offset : 0;
     uint32_t played = length < available ? length : available;
     prg32_audio_sample_slot_t *slot = &M.samples[s];

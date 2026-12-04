@@ -33,6 +33,13 @@
 /* MOD playback (Phase D increment 9, ABI 1.13): prg32_audio_mod_play,
  * prg32_audio_mod_stop, prg32_audio_mod_position. */
 #define PRG32_FEATURE_AUDIO_MOD (1u << 14)
+/* Samples of 65536 frames and more (Phase D increment 10, finding 10): they
+ * end and loop where they should; older firmware wraps their position after
+ * frame 65535. Like PRG32_FEATURE_AUDIO_PCM16 a bit without new table
+ * entries: the ABI hash and minor do not change. cartridge build requires it
+ * for an AUDIO block with such a sample; a cartridge passing a module with a
+ * sample over 65535 bytes to prg32_audio_mod_play should require it too. */
+#define PRG32_FEATURE_AUDIO_LONG_SAMPLES (1u << 15)
 
 typedef struct prg32_abi_table {
     uint32_t magic;

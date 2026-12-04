@@ -1,0 +1,112 @@
+# Phase D increment 10: samples of any length, 64-bit voice positions (finding 10)
+# Date: 2026-12-04. Base commit d3420cc (development); changes uncommitted at the run.
+# Request: "Proceed with Phase D increment 10"; scope chosen by the user: "Long samples".
+# Host: macOS (Darwin 25.6.0), ESP-IDF v5.4 from $HOME/esp-idf, patched source-built
+# Espressif QEMU (PRG32_QEMU, see docs/usage/qemu.md#2-qemu-release).
+#
+# Change: prg32_audio_voice_t.position_fp is uint64_t (32.16), and the mixer computes the loop end
+# and length in 64 bits and compares the index with the length in 64 bits, so samples of 65536
+# samples and more end and loop where they should (finding 10 of the engine reference). The MOD
+# parser no longer refuses samples over 65535 bytes (format limit 131070); PRG32_AUDIO_MOD_ERR_SAMPLE
+# stays defined and is no longer returned. Feature bit audio_long_samples (1 << 15) with no table
+# entry: ABI 1.13, hash 0x22f1daae unchanged. cartridge build requires it for an AUDIO block with
+# a sample over 65535 samples.
+# Spec: docs/software/audio_engine.md#long-samples
+#
+# command                                                              exit  result
+python3 tests/golden/golden.py (engine change and new scenario, before   1   91 vectors, 2 mismatches (golden_before_update.txt):
+  --update)                                                                   audio_long.txt new; audio_mod.txt. Every PCM vector
+                                                                              and every other text vector unchanged
+#   audio_mod.txt differs from increment 9's copy in two lines, both intended: the 65536-byte sample
+#   header (was -4, now plays, cut to the 0 bytes the file holds) and the 3000 damaged modules (played
+#   2156 -> 2216, format 473, truncated 311; the 60 refused for their sample size now play).
+python3 tests/golden/golden.py --update; golden.py                       0   91 vectors, 0 mismatches
+harness_audio (audio_long.txt, copy here)                                0   10 single-voice cases rendered one frame at a time:
+                                                                              every frame's position and play state equal the
+                                                                              closed form (k x step, folded into a valid loop;
+                                                                              a one-shot stops at ceil(length x 65536 / step)),
+                                                                              PCM equal to reference_voice. Stops: 70000 frames
+                                                                              at 70000 (was still playing at 140000), 65535 and
+                                                                              65536 frames on their length, 65500 at pitch 65535
+                                                                              on 1024, 131070 at pitch 1536 on 87380, 16-bit
+                                                                              interpolated 131070 at pitch 700 on 191737; loops
+                                                                              1000..100000, 65000..66000 (across 65536),
+                                                                              70000..131070 at 3001, 0..131070 at 65535. MOD: a
+                                                                              131070-byte sample at B-3 (step 93291) stops on
+                                                                              frame 92076 as predicted; looped 65536..131070 it
+                                                                              plays until the song ends (frame 169343)
+harness_audio, ASan + UBSan (-fno-sanitize-recover=all), 8 and 32        0   no report; audio_long.txt and the MOD outputs equal
+                                                                              the vectors
+python3 mutate.py (mutations.txt; copies of the sources, never the       0   6 caught, 0 survived: the mixer and voice struct of
+  repository's)                                                               d3420cc (32-bit positions), positions back to 32
+                                                                              bits, loop end in 32 bits, loop length in 32 bits,
+                                                                              the MOD refusal restored, a one-shot ending a frame
+                                                                              late
+python3 -m prg32 abi gen && python3 -m prg32 abi check                   0   ABI 1.13, 165 entries, hash 0x22f1daae (unchanged);
+                                                                              provided_features gains bit 15
+tests/test_prg32_audio_long.py                                           0   8 tests (new)
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test (PRG32_QEMU    0   367 tests OK (1 skipped), SMOKE TEST PASSED; QEMU
+  set, under script for a TTY)                                                build warnings: 3, all pre-existing (audio_i2s.c,
+                                                                              prg32_led.c)
+python3 -m prg32 esp32c6 build -p pcb1 -s -k (no Kconfig/profile         0   0 warnings; PRG32.bin 0x194960 (-128 bytes from
+  change; build-esp32c6 last built with pcb1)                                 0x1949e0); prg32_cart_exec 0x408023a0 (unchanged);
+                                                                              g_prg32_audio 5736 bytes (+72: 8 voices x 8 bytes)
+python3 -m prg32 esp32p4 build -s -k (bring-up, not supported)           0   0 warnings; PRG32.bin 0x187a20 (-16 bytes);
+                                                                              g_prg32_audio 7920 bytes (+264: 32 voices x 8)
+git checkout -- dependencies.lock                                        0   after the builds and flashes
+#
+# End to end through the firmware's ABI table: two probe cartridges, data from
+#   python3 long_probe_data.py <dir>; python3 tools/prg32audio_pack.py <dir>/long_aud.json --out long_aud.aud
+#   python3 -m prg32 cartridge build long_aud_probe.c --portable --audio-block long_aud.aud ...
+#       (required_features 32768: the build added audio_long_samples by itself)
+#   python3 -m prg32 cartridge build long_mod_probe.c --portable --required-feature audio_mod
+#       --required-feature audio_long_samples ...   (required_features 49152)
+# long_aud_probe: a 70000-frame AUD0 one-shot at the base pitch stops on frame 70000, 3174.6 engine
+# ms after the start. long_mod_probe: a module with a 70000-byte sample at B-3 stops on frame 49175,
+# 2230.2 ms, at row 18 of the song. Each probe sees the stop at its next frame, so it passes when
+# the time lies between the whole millisecond and that plus the longest gap between two of its
+# frames, which it records (max_gap_ms).
+#   A first C6 run with a fixed allowance of 40 ms failed the AUD0 probe at 3222 ms (the MOD probe
+#   passed at 2264): the C6 redraws its SPI screen every frame, and its frames are longer than 40 ms.
+#   The probes then recorded their longest frame gap; the runs below use that version.
+QEMU ESP32-C3 machine, prg32 qemu run --instance 1 (its own flash copy), 0   AUD0 3200 ms (gap 40); MOD start 0, 1 voice, 2240
+  long_board_probe.py --protocol socket://127.0.0.1:5565 --slot cart0         ms (gap 40), order 0 row 18: PASS; saves deleted
+  (long_probe_qemu_result.txt)
+ESP32-C6 pcb1: idf.py ... -p <C6 UART port> flash, then                  0   ABI hash 0x22f1daae, voices 8; upload+run over HTTP
+  long_board_probe.py --http --slot cart7 (long_probe_c6_result.txt)          to cart7; records read from /api/screenshot.bmp:
+                                                                              AUD0 3210 ms (gap 58), MOD 2276 ms (gap 75), row
+                                                                              18: PASS; underruns 24 since boot (the open boot
+                                                                              item), none added
+ESP32-P4 (bring-up): prg32 esp32p4 flash --port, then                    0   upload+run over the protocol to cart4: AUD0 3216 ms
+  long_board_probe.py --protocol --slot cart4 (long_probe_p4_result.txt)      (gap 64), MOD 2275 ms (gap 69), row 18: PASS; saves
+                                                                              deleted; runtime: ABI 0x22f1daae, voices 32,
+                                                                              underruns 0
+#
+# Slots and saves: before the runs, fresh backups with esptool of the C6's 0x2f0000-0x3b0000 (cart7,
+# scores, saves) and the P4's 0x290000-0x3b0000 (cart4-cart7, scores, saves). The probes wrote cart7
+# (C6) and cart4 (P4) and saves; QEMU wrote cart0 of instance 1's own flash copy only. Afterwards
+# each board's whole region was written back from its backup and read back: both equal their
+# backups byte for byte. The P4 region also equals the backup taken before this increment (the
+# analog stick check), with the scores entry of increment 8 still in it. No other slot was written
+# or erased. Both boards run the new firmware.
+#
+# NOT RUN: listening on a board; a probe with a 131070-byte MOD sample on a board (a cartridge slot
+# holds 128 KiB; the harness plays it); PRG32-QT and PRG32-iOS (companion repositories: they must use
+# 64-bit positions and honour audio_long_samples).
+# Rollback: revert the increment's commit; cartridges that require audio_long_samples are then
+# refused by the firmware for the missing feature.
+
+# Fast checks (ESP-IDF environment, PRG32_CONSTRUCTION_KIT=/nonexistent), after the documentation
+git diff --check                                                         0   (after removing a blank line at the end of
+                                                                              docs-matrix.md that the first run reported)
+python3 -m compileall -q prg32 tests tools                               0
+python3 -m prg32 doctor                                                  0
+python3 -m prg32 test --unit-only                                        0   367 tests OK (1 skipped)
+python3 -m prg32 abi check                                               0
+python3 tests/golden/golden.py                                           0   91 vectors, 0 mismatches
+cartridges/devicedemo/tests/check_source.sh                              0
+cartridges/bachdemo/scripts/test.sh                                      0
+cartridges/poing/tests/run.sh                                            0
+cartridges/poingwall/tests/run.sh                                        0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules              0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                    0

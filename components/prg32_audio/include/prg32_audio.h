@@ -29,6 +29,10 @@ extern "C" {
  * flag play exactly as before. */
 #define PRG32_AUDIO_SAMPLE_PCM16 (1u << 1)
 #define PRG32_AUDIO_SAMPLE_INTERPOLATE (1u << 2)
+/* Phase D increment 10: a sample may hold 65536 samples and more; it ends and
+ * loops where it should (finding 10). Firmware without
+ * PRG32_FEATURE_AUDIO_LONG_SAMPLES wraps such a sample to its start after
+ * sample 65535, so a cartridge with one requires that feature. */
 
 /* Values 0..63 remain ordinary PCM sample slots.  Bit 15 selects a
  * procedural instrument without changing prg32_instrument_desc_t. */
@@ -265,6 +269,8 @@ int prg32_audio_play_sample_at(uint32_t at_ms, uint16_t sample_id, uint8_t volum
 #define PRG32_AUDIO_MOD_ERR_ARGS       (-1)
 #define PRG32_AUDIO_MOD_ERR_FORMAT     (-2)
 #define PRG32_AUDIO_MOD_ERR_TRUNCATED  (-3)
+/* Returned only by firmware without PRG32_FEATURE_AUDIO_LONG_SAMPLES, for a
+ * sample over 65535 bytes; since increment 10 every sample length plays. */
 #define PRG32_AUDIO_MOD_ERR_SAMPLE     (-4)
 #define PRG32_AUDIO_MOD_STOPPED        0xffffffffu
 

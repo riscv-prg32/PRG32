@@ -1,0 +1,8 @@
+unmutated: passes
+the mixer of d3420cc (32-bit positions): caught: exit 4 audio harness check failed: a long sample stopped on the wrong frame
+voice positions back to 32 bits: caught: exit 4 audio harness check failed: a long sample stopped on the wrong frame
+loop end computed in 32 bits: caught: exit 4 audio harness check failed: a long sample's position or PCM differs from the reference
+loop length computed in 32 bits: caught: exit 4 audio harness check failed: a long sample's position or PCM differs from the reference
+the MOD refuses samples over 65535 bytes again: caught: exit 4 audio harness check failed: a voice or reserve call returned the wrong result
+a one-shot ends one frame late: caught: exit 4 audio harness check failed: a 16-bit or interpolated sample differs from the reference
+6 mutations (with the mixer of d3420cc), 6 caught, 0 survived

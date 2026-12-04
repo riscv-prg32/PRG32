@@ -52,7 +52,10 @@ typedef struct {
     bool active;
     bool synth;
     uint16_t sample_id;
-    uint32_t position_fp;
+    /* Sample position in 32.16 fixed point: index = position_fp >> 16.
+     * 64 bits since increment 10, so samples of 65536 frames and more end
+     * and loop where they should (finding 10); 32 bits wrapped there. */
+    uint64_t position_fp;
     uint32_t step_fp;
     uint8_t volume;
     int8_t pan;

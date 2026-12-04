@@ -13,8 +13,9 @@ with an [output stage](#output-stage) that resamples and counts underruns
 [16-bit samples and interpolation](#16-bit-samples-and-interpolation)
 (increment 5), [buses and lost voices](#buses-and-lost-voices)
 (increment 6), [scheduled commands](#scheduled-commands) (increment 7),
-[voices and reserves](#voices-and-reserves) (increment 8), and
-[MOD playback](#mod-playback) (increment 9).
+[voices and reserves](#voices-and-reserves) (increment 8),
+[MOD playback](#mod-playback) (increment 9), and
+[long samples](#long-samples) (increment 10).
 
 For how to use the API, read [audio polyphony](audio_polyphony.md),
 [notes and instruments](audio_note_internals.md), and the
@@ -229,9 +230,11 @@ rounds toward zero. Both matter for bit-exact host engines.
   ([below](#16-bit-samples-and-interpolation)). An 8-bit sample becomes
   signed 16-bit as `(s - 128) x 256`.
 - Pitch is Q10: 1024 (`PRG32_AUDIO_PITCH_BASE`) plays the sample at its own
-  rate; 0 means 1024. The step is `pitch x 65536 / 1024`, the position is Q16,
-  and the sample read is `data[position >> 16]`: the nearest sample, unless
-  the sample is flagged for interpolation.
+  rate; 0 means 1024. The step is `pitch x 65536 / 1024`, the position is Q16
+  (32.16 fixed point in 64 bits since increment 10, see
+  [long samples](#long-samples)), and the sample read is
+  `data[position >> 16]`: the nearest sample, unless the sample is flagged for
+  interpolation.
 - A one-shot sample stops when the position passes its length. A looped
   sample jumps back by `loop_end - loop_start` whenever the position reaches
   `loop_end`.
@@ -285,6 +288,66 @@ reference written from these formulas (`audio_pcm16.txt`):
 It also checks the loader's byte counts. Three mutations stop it: a weight
 shifted by 16 instead of 15, no loop wrap, and swapped bytes. Tool side:
 [16-bit samples](../tools/audio.md#16-bit-samples).
+
+### Long Samples
+
+Added in Phase D increment 10 (2026-12-04), feature bit
+`PRG32_FEATURE_AUDIO_LONG_SAMPLES` (`1 << 15`), no new ABI entries (the ABI
+stays 1.13, hash `0x22f1daae`). It resolves
+[finding 10](#findings-in-the-legacy-engine).
+
+A voice's position (`prg32_audio_voice_t.position_fp`) is 32.16 fixed point
+in a `uint64_t`; it was a `uint32_t`, so the index `position >> 16` wrapped
+to 0 after sample 65535. The rules are the ones above, now for any length:
+
+```text
+index = position >> 16                  compared with length in 64 bits
+position = position + step              after the sample is read
+loop:     while position >= loop_end x 65536:
+              position = position - (loop_end - loop_start) x 65536
+```
+
+`loop_end x 65536` and the loop length are computed in 64 bits too, so loop
+points past 65535 are exact. In closed form, a voice started at position 0
+plays frame `k` at `k x step`, folded into `[loop_start, loop_end)` once it
+reaches `loop_end`; a one-shot stops on the first frame `k` with
+`floor(k x step / 65536) >= length`, `k = ceil(length x 65536 / step)`. The
+interpolation weight is still the low 16 bits of the position.
+
+A sample under 65536 samples plays as before: no PCM vector changed. The
+32-bit position could also overflow on the last step of a sample shorter
+than that, at a high pitch (a 65500-sample one-shot at pitch 65535): it
+restarted instead of stopping, and now stops. On RV32 the position add and
+compare take a few more instructions per voice and frame; the RAM cost is
+8 bytes a voice (see [memory](../hardware/memory.md)).
+
+The engine has no length limit of its own: an AUD0 sample is limited by the
+cartridge (128 KiB slot), a MOD sample by its format (65535 words, 131070
+bytes), and the [MOD player](#mod-playback) no longer refuses long samples.
+Firmware without the feature wraps such a sample, so a cartridge with one
+requires `PRG32_FEATURE_AUDIO_LONG_SAMPLES`. `python3 -m prg32 cartridge
+build` adds the bit when an AUDIO block holds a sample over 65535 samples
+(lengths count samples, 16-bit ones too); a cartridge that passes such a MOD
+to `prg32_audio_mod_play` adds it with `--required-feature
+audio_long_samples`.
+
+The golden harness (`audio_long.txt`) runs ten single-voice cases frame by
+frame (8-bit and 16-bit, nearest and interpolated, one-shot and looped, at
+pitches 700 to 65535, lengths 65500 to 131070, a loop across sample 65536)
+and two MOD cases (a 131070-byte sample at B-3, without and with a loop of
+bytes 65536..131070). At every frame the voice's position and whether it
+still plays must equal the closed form above, and the PCM must equal the
+16-bit reference. Six mutations stop it, among them the 32-bit position and
+the mixer of increment 9. Tool side: [long samples](../tools/audio.md#long-samples).
+
+On the targets, two probe cartridges play through the ABI table a 70000-frame
+AUD0 one-shot (it stops on frame 70000, 3174.6 engine ms after the start) and
+a module with a 70000-byte sample at B-3 (frame 49175, 2230.2 ms). The probe
+sees each stop at its next frame: QEMU 3200 and 2240 ms, the ESP32-C6 `pcb1`
+3210 and 2276 ms, the ESP32-P4 (bring-up) 3216 and 2275 ms, each within the
+longest gap between two of its frames (40 to 75 ms); firmware with 32-bit
+positions never stops the first and refuses the second
+(`evidence/phase-d-inc10-2026-12-04/`).
 
 ### Procedural Synth
 
@@ -567,7 +630,7 @@ cartridge load stop the module.
 | Under 1084 bytes, or the tag at byte 1080 is not `M.K.`, `M!K!`, `4CHN` or `FLT4` | `PRG32_AUDIO_MOD_ERR_FORMAT` (-2) |
 | Song length (byte 950) outside 1..128, or any of the 128 order entries above 127 | `PRG32_AUDIO_MOD_ERR_FORMAT` |
 | Fewer bytes than the patterns: 1084 + 1024 x (highest order entry + 1), counting entries past the song length | `PRG32_AUDIO_MOD_ERR_TRUNCATED` (-3) |
-| A sample header longer than 65535 bytes | `PRG32_AUDIO_MOD_ERR_SAMPLE` (-4), [finding 10](#findings-in-the-legacy-engine) |
+| A sample header longer than 65535 bytes | Played since increment 10 ([long samples](#long-samples)); firmware before it returns `PRG32_AUDIO_MOD_ERR_SAMPLE` (-4), [finding 10](#findings-in-the-legacy-engine) |
 
 Samples follow the patterns in header order. A sample the file cuts short
 plays the bytes present. A loop exists when its length is over one word and it
@@ -739,9 +802,10 @@ change will be a visible, documented decision.
     fixed point in 32 bits, so the sample index wraps to 0 after frame 65535:
     an AUD0 one-shot of 70,000 frames is still playing, from its start again,
     after 140,000 frames (`evidence/phase-d-inc9-2026-12-04/finding10.c`).
-    Found in increment 9; the MOD
-    player refuses such samples (`PRG32_AUDIO_MOD_ERR_SAMPLE`), AUD0 blocks
-    still load them.
+    Found in increment 9, when the MOD player refused such samples
+    (`PRG32_AUDIO_MOD_ERR_SAMPLE`). **Resolved in increment 10:** positions
+    are 64 bits ([long samples](#long-samples)); a cartridge with such a
+    sample requires `PRG32_FEATURE_AUDIO_LONG_SAMPLES`.
 
 ## Not Done Yet
 
@@ -751,10 +815,11 @@ own events are sample-accurate since increment 4, 16-bit samples and
 interpolation exist since increment 5, buses with counted voice losses since
 increment 6, time-stamped cartridge calls with a counted queue since
 increment 7, 32 voices on the ESP32-P4 with per-bus reserves since
-increment 8, and 4-channel MOD playback since increment 9),
+increment 8, 4-channel MOD playback since increment 9, and samples of any
+length since increment 10),
 external I2S stereo on the boards, MOD effects `E0x`, `E3x`-`E5x`, `E7x`,
-`E8x` and `EFx` and modules of more than 4 channels, samples over 65535
-frames (finding 10), a demo cartridge playing a module, and the host engines
+`E8x` and `EFx` and modules of more than 4 channels, a demo cartridge playing
+a module, and the host engines
 (PRG32-QT, PRG32-iOS). The SDK's
 [WAV import](../tools/audio.md#wav-import) is done (increment 3).
 Status: [roadmap](../roadmap/README.md#phase-d-progress).

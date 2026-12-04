@@ -1,0 +1,12 @@
+8-bit one-shot, 70000 frames: pitch 1024, 140000 frames, stopped on frame 70000; positions off 0; 0 samples differ from the reference; pcm d4867b9c
+8-bit one-shot, 65535 frames: pitch 1024, 70000 frames, stopped on frame 65535; positions off 0; 0 samples differ from the reference; pcm 12bae56b
+8-bit one-shot, 65536 frames: pitch 1024, 70000 frames, stopped on frame 65536; positions off 0; 0 samples differ from the reference; pcm f768fcb0
+8-bit one-shot, 65500 frames, highest pitch: pitch 65535, 2048 frames, stopped on frame 1024; positions off 0; 0 samples differ from the reference; pcm ffbc60c9
+8-bit one-shot, 131070 frames: pitch 1536, 90000 frames, stopped on frame 87380; positions off 0; 0 samples differ from the reference; pcm 481a1652
+16-bit interpolated one-shot, 131070 frames: pitch 700, 200000 frames, stopped on frame 191737; positions off 0; 0 samples differ from the reference; pcm 74954b41
+8-bit looped 1000..100000: pitch 1024, 250000 frames, still playing at index 52000; positions off 0; 0 samples differ from the reference; pcm 066df7e3
+16-bit interpolated looped 65000..66000 (across 65536): pitch 1536, 150000 frames, still playing at index 65000; positions off 0; 0 samples differ from the reference; pcm 7b7c74da
+8-bit interpolated looped 70000..131070: pitch 3001, 300000 frames, still playing at index 85289; positions off 0; 0 samples differ from the reference; pcm 62ca0d32
+8-bit looped 0..131070, highest pitch: pitch 65535, 100000 frames, still playing at index 108542; positions off 0; 0 samples differ from the reference; pcm 51367a58
+MOD, 131070-byte sample at B-3: step 93291, started on frame 0, stopped on frame 92076 (expected 92076), positions off 0, song over yes, pcm b9d96ee3
+MOD, 131070-byte sample, loop 65536..131070 at B-3: step 93291, started on frame 0, stopped on frame 169343 (expected the end of the song, 169343), positions off 0, song over yes, pcm 7dfdb203

@@ -1,0 +1,7 @@
+long-aud-probe: upload over HTTP, exit 0
+long-aud-probe: run over HTTP, exit 0
+long-aud-probe: start 0, voices 1, played 3210 engine ms (expected 3174 to 3233: the longest frame gap 58 ms): PASS
+long-mod-probe: upload over HTTP, exit 0
+long-mod-probe: run over HTTP, exit 0
+long-mod-probe: start 0, voices 1, played 2276 engine ms (expected 2230 to 2306: the longest frame gap 75 ms), MOD at order 0 row 18: PASS
+runtime: underruns 24, voices 8

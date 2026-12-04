@@ -482,3 +482,20 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/unified_platform_plan.md` | Unchanged: the plan text is the requirement; its status lives in the roadmap | — | Review | Governing plan |
 | `docs/usage/esp32p4.md` | Unchanged: nothing P4-specific in the player (bring-up, nothing called supported) | — | P4 board probe | Still accurate |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-04: Phase D increment 10 (long samples, ABI 1.13 unchanged)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | New Long Samples section (64-bit positions, closed form, feature, limits, checks, board results); Q16 position note; MOD row for long samples; finding 10 resolved; intro and not-done list | AUD-01, AUD-02, DOC-01 | Golden `audio_long.txt`, `audio_mod.txt`; [checks](phase-d-inc10-2026-12-04/checks.txt) | Engine behaviour changed |
+| `docs/software/abi.md` | Feature `audio_long_samples` (bit 15), no table entry, ABI 1.13 hash unchanged | COMP-02 | `python3 -m prg32 abi check`, `tests/test_prg32_audio_long.py` | New feature bit |
+| `docs/software/cartridges.md` | Sample descriptor: a sample over 65535 samples requires `audio_long_samples` | DOC-01 | `tests/test_prg32_audio_long.py` | Cartridge contract |
+| `docs/tools/audio.md` | New Long Samples section; MOD Modules no longer states a 65535-byte limit | DOC-01 | `tests/test_prg32_audio_long.py` | SDK workflow |
+| `docs/hardware/memory.md` | `g_prg32_audio` 5736 / 7920 bytes, 8 bytes a voice | DOC-01 | C6 `pcb1` and P4 builds | RAM statement |
+| `docs/software/golden_vectors.md` | `audio_long.txt` and its exit condition | QA-01 | `python3 tests/golden/golden.py` (91 vectors) | Harness grew |
+| `docs/roadmap/README.md` | Phase D row and increment 10 progress, not done | DOC-01 | Review | Status |
+| `docs/repository_structure.md` | 64-bit positions in `audio_mixer.c`; `tests/test_prg32_audio_long.py`; long-sample harness note | DOC-01 | Review | Required after every change |
+| `docs/software/audio_polyphony.md`, `framework_manual.md`, `api.md` | Unchanged: no call, argument or runtime field changed | — | Review | Still accurate |
+| `docs/roadmap/unified_platform_plan.md` | Unchanged: the plan text is the requirement; its status lives in the roadmap | — | Review | Governing plan |
+| `docs/usage/esp32p4.md` | Unchanged: nothing P4-specific (bring-up, nothing called supported) | — | P4 board probe | Still accurate |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

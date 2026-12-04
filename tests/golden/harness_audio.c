@@ -2575,15 +2575,20 @@ static void mod_parser_checks(FILE *text) {
         fail("a MOD sample header was read wrongly");
     }
 
-    /* A sample longer than 65535 bytes is refused (finding 10). */
+    /* A sample longer than 65535 bytes plays since increment 10 (finding 10;
+     * it was refused with PRG32_AUDIO_MOD_ERR_SAMPLE): here the file ends
+     * after the pattern, so it is cut to the bytes that are there (none). The
+     * full lengths are played in audio_long.txt. */
     modb_init(&m, 1, &order0, 1);
     put_be16(m.data + 20 + 22, 32768);
     engine_start(PRG32_AUDIO_MODE_MONO);
     int big = prg32_audio_mod_play(m.data, m.size, 0);
-    fprintf(text, "65536-byte sample: %d\n", big);
-    expect_int(big, PRG32_AUDIO_MOD_ERR_SAMPLE, "65536-byte sample");
-    put_be16(m.data + 20 + 22, 32767);
-    expect_int(prg32_audio_mod_play(m.data, m.size, 0), 0, "65534-byte sample");
+    fprintf(text, "65536-byte sample header, file ending after the pattern: %d, length %u\n",
+            big, (unsigned)g_prg32_audio.mod.samples[0].desc.length);
+    expect_int(big, 0, "65536-byte sample");
+    expect_int((int)g_prg32_audio.mod.samples[0].desc.length, 0, "65536-byte sample cut by the file");
+    put_be16(m.data + 20 + 22, 65535);
+    expect_int(prg32_audio_mod_play(m.data, m.size, 0), 0, "131070-byte sample");
 
     /* Arguments: no module, an engine with fewer than 4 voices. */
     expect_int(prg32_audio_mod_play(NULL, 4000, 0), PRG32_AUDIO_MOD_ERR_ARGS, "NULL module");
@@ -2862,7 +2867,8 @@ static void mod_damage_checks(FILE *text) {
         }
         engine_start(trial % 3u ? PRG32_AUDIO_MODE_MONO : PRG32_AUDIO_MODE_STEREO);
         int got = prg32_audio_mod_play(copy, m.size, PRG32_AUDIO_MOD_LOOP);
-        if (got > 0 || got < PRG32_AUDIO_MOD_ERR_SAMPLE) {
+        /* PRG32_AUDIO_MOD_ERR_SAMPLE is no longer returned (increment 10). */
+        if (got > 0 || got < PRG32_AUDIO_MOD_ERR_TRUNCATED) {
             fail("a damaged MOD gave an unknown result");
         }
         results[-got]++;
@@ -2880,8 +2886,8 @@ static void mod_damage_checks(FILE *text) {
         prg32_audio_mod_stop();
         free(copy);
     }
-    fprintf(text, "3000 damaged modules: played %u, format %u, truncated %u, sample %u\n",
-            results[0], results[2], results[3], results[4]);
+    fprintf(text, "3000 damaged modules: played %u, format %u, truncated %u\n",
+            results[0], results[2], results[3]);
 }
 
 static void scenario_mod_checks(const char *dir) {
@@ -2894,6 +2900,225 @@ static void scenario_mod_checks(const char *dir) {
     scenario_mod_song(dir, text, PRG32_AUDIO_MODE_MONO, "mono");
     scenario_mod_song(dir, text, PRG32_AUDIO_MODE_STEREO, "stereo");
     mod_damage_checks(text);
+    fclose(text);
+}
+
+/* ---- Long samples (Phase D increment 10, finding 10) --------------------- */
+
+/* Voice positions are 32.16 fixed point. In 32 bits the index wrapped after
+ * frame 65535, so a longer sample never ended and its loop points past 65535
+ * were wrong; since increment 10 they are 64 bits. Every case below runs one
+ * voice frame by frame and checks, at every frame, the voice's position and
+ * whether it still plays against a closed form written from the
+ * specification (position k x step, folded into a valid loop once it reaches
+ * loop_end; a one-shot stops on the first frame whose index reaches the
+ * length), and the PCM against reference_voice. The data is pseudo-random,
+ * so a voice that wrapped to index 0 would differ at once. */
+#define LONG_FRAMES 131070u   /* the longest MOD sample: 65535 words */
+static uint8_t g_long8[LONG_FRAMES];
+static uint8_t g_long16[LONG_FRAMES * 2u];
+
+static void long_fill(void) {
+    uint32_t seed = 0x2468aceu;
+    for (uint32_t i = 0; i < LONG_FRAMES; ++i) {
+        seed = seed * 1664525u + 1013904223u;
+        g_long8[i] = (uint8_t)(seed >> 24);
+        g_long16[i * 2u] = (uint8_t)(seed >> 8);
+        g_long16[i * 2u + 1u] = (uint8_t)(seed >> 16);
+    }
+}
+
+/* Where a voice started at position 0 with `step` is after `k` steps: k x
+ * step, folded into [loop_start, loop_end) once it reaches loop_end. */
+static uint64_t long_position(uint64_t k, uint64_t step, bool loop, uint32_t loop_start,
+                              uint32_t loop_end) {
+    uint64_t pos = k * step;
+    uint64_t end = (uint64_t)loop_end << 16;
+    if (loop && pos >= end) {
+        uint64_t start = (uint64_t)loop_start << 16;
+        pos = start + (pos - start) % (end - start);
+    }
+    return pos;
+}
+
+/* The frame on which a one-shot voice stops (outputs nothing and becomes
+ * inactive): the first k with floor(k x step / 65536) >= length. */
+static uint64_t long_stop_frame(uint32_t length, uint64_t step) {
+    return (((uint64_t)length << 16) + step - 1u) / step;
+}
+
+static uint32_t fnv1a_pcm(const int16_t *pcm, size_t samples) {
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < samples; ++i) {
+        uint16_t v = (uint16_t)pcm[i];
+        h = (h ^ (v & 0xffu)) * 16777619u;
+        h = (h ^ (v >> 8)) * 16777619u;
+    }
+    return h;
+}
+
+static void long_check(FILE *text, const char *label, const uint8_t *data, uint32_t length,
+                       uint8_t flags, uint32_t loop_start, uint32_t loop_end, uint16_t pitch,
+                       uint32_t frames) {
+    const bool loop = (flags & PRG32_AUDIO_SAMPLE_LOOP) != 0u;
+    const uint64_t step = ((uint64_t)pitch << 16) / 1024u;
+    const uint64_t want_stop = loop ? UINT64_MAX : long_stop_frame(length, step);
+    int16_t *got = malloc(frames * sizeof(int16_t));
+    if (!got) {
+        fail("out of memory");
+    }
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    if (prg32_audio_register_sample(0, data, length, 60, flags, loop_start, loop_end) != 0) {
+        fail("register_sample refused a long sample");
+    }
+    int ch = prg32_audio_play_sample(0, 255, pitch);
+    const prg32_audio_voice_t *voice = &g_prg32_audio.voices[ch];
+    uint64_t stopped = UINT64_MAX;
+    uint64_t wrong_position = 0;
+    for (uint32_t k = 0; k < frames; ++k) {
+        prg32_audio_render(&got[k], 1);
+        bool should_play = k < want_stop;
+        if (voice->active != should_play) {
+            fprintf(stderr, "%s: frame %u active %d, expected %d\n", label, k, voice->active,
+                    should_play);
+            fail("a long sample stopped on the wrong frame");
+        }
+        if (!voice->active) {
+            if (stopped == UINT64_MAX) {
+                stopped = k;
+            }
+        } else if (voice->position_fp != long_position(k + 1u, step, loop, loop_start, loop_end)) {
+            wrong_position++;
+        }
+    }
+    uint64_t differ = reference_voice(data, length, (flags & PRG32_AUDIO_SAMPLE_PCM16) != 0,
+                                      (flags & PRG32_AUDIO_SAMPLE_INTERPOLATE) != 0, loop,
+                                      loop_start, loop_end, pitch, g_prg32_audio.master_volume,
+                                      256, got, frames);
+    if (stopped == UINT64_MAX) {
+        fprintf(text, "%s: pitch %u, %u frames, still playing at index %llu",
+                label, pitch, frames, (unsigned long long)(voice->position_fp >> 16));
+    } else {
+        fprintf(text, "%s: pitch %u, %u frames, stopped on frame %llu", label, pitch, frames,
+                (unsigned long long)stopped);
+    }
+    fprintf(text, "; positions off %llu; %llu samples differ from the reference; pcm %08x\n",
+            (unsigned long long)wrong_position, (unsigned long long)differ,
+            fnv1a_pcm(got, frames));
+    free(got);
+    if (wrong_position != 0 || differ != 0) {
+        fail("a long sample's position or PCM differs from the reference");
+    }
+}
+
+/* A module with one sample of 131070 bytes (65535 words), played from row 0
+ * at B-3 (period 113). Without a loop the voice stops when the index reaches
+ * 131070; with a loop of bytes 65536..131070 it stays in the loop until the
+ * song ends (64 rows of 6 ticks at 125 BPM: 7680 ms). */
+#define LONG_MOD_BYTES (1084u + 1024u + LONG_FRAMES)
+static uint8_t g_long_mod[LONG_MOD_BYTES];
+
+static void long_mod_check(FILE *text, bool loop) {
+    memset(g_long_mod, 0, sizeof(g_long_mod));
+    memcpy(g_long_mod, "PRG32 long sample", 17);
+    uint8_t *h = g_long_mod + 20;
+    put_be16(h + 22, (uint16_t)(LONG_FRAMES / 2u));
+    h[25] = 64;
+    put_be16(h + 26, loop ? 32768u : 0u);
+    put_be16(h + 28, loop ? 32767u : 1u);
+    g_long_mod[950] = 1;           /* song length; order 0 = pattern 0 */
+    memcpy(g_long_mod + 1080, "M.K.", 4);
+    uint8_t *cell = g_long_mod + 1084;   /* row 0, channel 0 */
+    cell[0] = (uint8_t)(113u >> 8);      /* sample 1 (high nibble 0) */
+    cell[1] = (uint8_t)(113u & 0xffu);
+    cell[2] = 0x10;                      /* sample 1, no effect */
+    memcpy(g_long_mod + 1084 + 1024, g_long8, LONG_FRAMES);
+
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    int r = prg32_audio_mod_play(g_long_mod, sizeof(g_long_mod), 0);
+    expect_int(r, 0, "a module with a 131070-byte sample");
+    /* The spec's step for a period: 3546895 x 65536 / (period x 22050). */
+    const uint64_t step = (3546895ull << 16) / (113u * 22050u);
+    const uint32_t loop_start = loop ? 65536u : 0u;
+    const uint32_t loop_end = loop ? LONG_FRAMES : 0u;
+    const uint32_t song_frames = 7680u * 22050u / 1000u;
+    const prg32_audio_voice_t *voice = &g_prg32_audio.voices[0];
+    uint64_t started = UINT64_MAX;
+    uint64_t stopped = UINT64_MAX;
+    uint64_t wrong_position = 0;
+    int16_t pcm;
+    uint32_t h32 = 2166136261u;
+    for (uint32_t k = 0; k < song_frames + 2205u; ++k) {
+        prg32_audio_render(&pcm, 1);
+        h32 = (h32 ^ (uint16_t)pcm) * 16777619u;
+        if (started == UINT64_MAX) {
+            if (voice->active) {
+                started = k;
+            } else {
+                continue;
+            }
+        }
+        if (voice->active) {
+            if (stopped != UINT64_MAX) {
+                fail("a long MOD sample started again");
+            }
+            uint64_t steps = k - started + 1u;
+            if (voice->position_fp != long_position(steps, step, loop, loop_start, loop_end)) {
+                wrong_position++;
+            }
+        } else if (stopped == UINT64_MAX) {
+            stopped = k;
+        }
+    }
+    uint64_t want = loop ? UINT64_MAX : started + long_stop_frame(LONG_FRAMES, step);
+    fprintf(text, "MOD, 131070-byte sample%s at B-3: step %llu, started on frame %llu, "
+            "stopped on frame %llu (expected %s%llu), positions off %llu, song over %s, "
+            "pcm %08x\n", loop ? ", loop 65536..131070" : "", (unsigned long long)step,
+            (unsigned long long)started, (unsigned long long)stopped,
+            loop ? "the end of the song, " : "", (unsigned long long)(loop ? stopped : want),
+            (unsigned long long)wrong_position,
+            prg32_audio_mod_position() == PRG32_AUDIO_MOD_STOPPED ? "yes" : "no", h32);
+    if (started == UINT64_MAX || wrong_position != 0 ||
+        prg32_audio_mod_position() != PRG32_AUDIO_MOD_STOPPED) {
+        fail("a long MOD sample played wrongly");
+    }
+    if (!loop && stopped != want) {
+        fail("a long MOD sample stopped on the wrong frame");
+    }
+    /* Looped, the voice plays until the song's end clears it. */
+    if (loop && (stopped == UINT64_MAX || stopped + 1u < song_frames)) {
+        fail("a looped long MOD sample stopped before the end of the song");
+    }
+}
+
+static void scenario_long_checks(const char *dir) {
+    FILE *text = open_text(dir, "audio_long.txt");
+    const uint8_t pcm16 = PRG32_AUDIO_SAMPLE_PCM16;
+    const uint8_t interp = PRG32_AUDIO_SAMPLE_INTERPOLATE;
+    const uint8_t loop = PRG32_AUDIO_SAMPLE_LOOP;
+    long_fill();
+    /* Finding 10's case: it was still playing, from its start, at 140000. */
+    long_check(text, "8-bit one-shot, 70000 frames", g_long8, 70000, 0, 0, 0, 1024, 140000);
+    long_check(text, "8-bit one-shot, 65535 frames", g_long8, 65535, 0, 0, 0, 1024, 70000);
+    long_check(text, "8-bit one-shot, 65536 frames", g_long8, 65536, 0, 0, 0, 1024, 70000);
+    /* Near 65536 frames at the highest pitch, a 32-bit position overflowed
+     * on its last step even before the index reached 65536. */
+    long_check(text, "8-bit one-shot, 65500 frames, highest pitch", g_long8, 65500, 0, 0, 0,
+               65535, 2048);
+    long_check(text, "8-bit one-shot, 131070 frames", g_long8, LONG_FRAMES, 0, 0, 0, 1536,
+               90000);
+    long_check(text, "16-bit interpolated one-shot, 131070 frames", g_long16, LONG_FRAMES,
+               pcm16 | interp, 0, 0, 700, 200000);
+    long_check(text, "8-bit looped 1000..100000", g_long8, 100000, loop, 1000, 100000, 1024,
+               250000);
+    long_check(text, "16-bit interpolated looped 65000..66000 (across 65536)", g_long16,
+               66000, pcm16 | interp | loop, 65000, 66000, 1536, 150000);
+    long_check(text, "8-bit interpolated looped 70000..131070", g_long8, LONG_FRAMES,
+               interp | loop, 70000, LONG_FRAMES, 3001, 300000);
+    long_check(text, "8-bit looped 0..131070, highest pitch", g_long8, LONG_FRAMES, loop, 0,
+               LONG_FRAMES, 65535, 100000);
+    long_mod_check(text, false);
+    long_mod_check(text, true);
     fclose(text);
 }
 
@@ -2922,6 +3147,7 @@ int main(int argc, char **argv) {
     scenario_schedule_checks(dir);
     scenario_reserve_checks(dir);
     scenario_mod_checks(dir);
+    scenario_long_checks(dir);
     for (int i = 2; i + 1 < argc; i += 2) {
         size_t size = 0;
         uint8_t *block = read_file(argv[i + 1], &size);

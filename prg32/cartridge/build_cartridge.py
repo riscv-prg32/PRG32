@@ -128,22 +128,31 @@ def write_portable_stubs(path: Path,
 # flags, reserved (components/prg32_audio/include/prg32_audio.h).
 AUDIO_SAMPLE_DESC = struct.Struct("<IIIIHBB")
 AUDIO_SAMPLE_PCM16 = 1 << 1
+# The longest sample (in samples, not bytes) that firmware before Phase D
+# increment 10 plays correctly: its 16.16 positions wrapped after frame 65535.
+AUDIO_SHORT_SAMPLE_MAX = 65535
 
 
 def audio_block_features(block: bytes) -> int:
     """Feature bits an AUDIO block needs from the firmware: audio_pcm16 when
     one of its samples is signed 16-bit, which older firmware would read as
-    8-bit samples (docs/tools/audio.md#16-bit-samples)."""
+    8-bit samples (docs/tools/audio.md#16-bit-samples), and audio_long_samples
+    when one holds more than 65535 samples, which older firmware never ends
+    (docs/tools/audio.md#long-samples)."""
     sample_count = struct.unpack_from("<H", block, 8)[0]
     samples_offset = struct.unpack_from("<I", block, 16)[0]
+    mask = 0
     for i in range(sample_count):
         at = samples_offset + i * AUDIO_SAMPLE_DESC.size
         if at + AUDIO_SAMPLE_DESC.size > len(block):
             raise SystemExit("AUDIO block sample table runs past the block")
-        flags = AUDIO_SAMPLE_DESC.unpack_from(block, at)[5]
+        desc = AUDIO_SAMPLE_DESC.unpack_from(block, at)
+        length, flags = desc[1], desc[5]
         if flags & AUDIO_SAMPLE_PCM16:
-            return int(FEATURE_BITS["audio_pcm16"])
-    return 0
+            mask |= int(FEATURE_BITS["audio_pcm16"])
+        if length > AUDIO_SHORT_SAMPLE_MAX:
+            mask |= int(FEATURE_BITS["audio_long_samples"])
+    return mask
 
 
 def feature_mask(names: list[str]) -> int:

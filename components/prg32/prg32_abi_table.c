@@ -17,7 +17,7 @@ const prg32_abi_table_t prg32_abi_table = {
                          PRG32_FEATURE_SPRITES | PRG32_FEATURE_SAVES |
                          PRG32_FEATURE_AUDIO_PCM16 | PRG32_FEATURE_AUDIO_BUSES |
                          PRG32_FEATURE_AUDIO_SCHEDULE | PRG32_FEATURE_AUDIO_VOICES |
-                         PRG32_FEATURE_AUDIO_MOD,
+                         PRG32_FEATURE_AUDIO_MOD | PRG32_FEATURE_AUDIO_LONG_SAMPLES,
     .functions = {
         [PRG32_ABI_FN_PRG32_TICKS_MS] = (const void *)prg32_ticks_ms,
         [PRG32_ABI_FN_PRG32_INPUT_READ] = (const void *)prg32_input_read,

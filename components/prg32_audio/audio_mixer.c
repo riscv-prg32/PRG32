@@ -461,7 +461,7 @@ int prg32_audio_mod_voice_start_locked(uint8_t channel,
   voice->volume = volume;
   voice->pan = pan;
   voice->duration_left_ms = -1;
-  voice->position_fp = offset << PRG32_AUDIO_FP_SHIFT;
+  voice->position_fp = (uint64_t)offset << PRG32_AUDIO_FP_SHIFT;
   voice->step_fp = step_fp;
   voice->loop = (sample->desc.flags & PRG32_AUDIO_SAMPLE_LOOP) != 0u;
   voice->loop_start = sample->desc.loop_start;
@@ -679,16 +679,19 @@ static int32_t mix_voice_sample(prg32_audio_voice_t *voice, uint8_t channel) {
   const prg32_audio_sample_slot_t *sample =
       voice->mod_sample ? voice->mod_sample
                         : &g_prg32_audio.samples[voice->sample_id];
-  uint32_t index = voice->position_fp >> PRG32_AUDIO_FP_SHIFT;
-  if (index >= sample->desc.length) {
+  /* The index is compared in 64 bits: a sample can hold 65536 frames and
+   * more (increment 10, finding 10). Below the length it fits in 32 bits. */
+  uint64_t index64 = voice->position_fp >> PRG32_AUDIO_FP_SHIFT;
+  if (index64 >= sample->desc.length) {
     if (!voice->loop || voice->loop_end <= voice->loop_start ||
         voice->loop_end > sample->desc.length) {
       voice->active = false;
       return 0;
     }
-    index = voice->loop_start;
-    voice->position_fp = index << PRG32_AUDIO_FP_SHIFT;
+    index64 = voice->loop_start;
+    voice->position_fp = index64 << PRG32_AUDIO_FP_SHIFT;
   }
+  uint32_t index = (uint32_t)index64;
 
   /* The `>>` below are arithmetic shifts on every supported compiler;
    * docs/software/audio_engine.md specifies them as division rounded toward
@@ -711,8 +714,8 @@ static int32_t mix_voice_sample(prg32_audio_voice_t *voice, uint8_t channel) {
   voice->position_fp += voice->step_fp;
 
   if (voice->loop && voice->loop_end > voice->loop_start) {
-    uint32_t loop_end_fp = voice->loop_end << PRG32_AUDIO_FP_SHIFT;
-    uint32_t loop_len_fp = (voice->loop_end - voice->loop_start)
+    uint64_t loop_end_fp = (uint64_t)voice->loop_end << PRG32_AUDIO_FP_SHIFT;
+    uint64_t loop_len_fp = (uint64_t)(voice->loop_end - voice->loop_start)
                            << PRG32_AUDIO_FP_SHIFT;
     while (voice->position_fp >= loop_end_fp) {
       voice->position_fp -= loop_len_fp;

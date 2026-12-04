@@ -61,7 +61,7 @@ Compatibility rules:
 
 Feature bits currently cover audio, Wi-Fi, multiplayer, metrics, audio-plus,
 keyboard, tilemap, platformer, sprites, saves, audio-pcm16, audio-buses,
-audio-schedule, audio-voices, and audio-mod.
+audio-schedule, audio-voices, audio-mod, and audio-long-samples.
 
 `PRG32_FEATURE_AUDIO_PCM16` (`1 << 10`, Phase D increment 5) marks firmware
 that plays 16-bit samples from AUDIO blocks
@@ -69,6 +69,14 @@ that plays 16-bit samples from AUDIO blocks
 so the ABI stays 1.9 with the same hash. `python3 -m prg32 cartridge build`
 requires it when the cartridge's AUDIO block holds a 16-bit sample, and older
 firmware refuses such a cartridge for the missing feature.
+
+`PRG32_FEATURE_AUDIO_LONG_SAMPLES` (`1 << 15`, Phase D increment 10) marks
+firmware that plays samples of 65536 samples and more to their end and loop
+([long samples](audio_engine.md#long-samples)). It adds no table entry either,
+so the ABI stays 1.13 with the hash `0x22f1daae`. `cartridge build` requires
+it when an AUDIO block holds such a sample; a cartridge that passes a module
+with a sample over 65535 bytes to `prg32_audio_mod_play` requires it with
+`--required-feature audio_long_samples`.
 
 ## Cartridge Package ABI
 
