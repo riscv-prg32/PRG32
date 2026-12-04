@@ -1,0 +1,211 @@
+# Audio Engine Reference
+
+This page specifies what the PRG32 audio engine computes, number by number,
+so that every target and host engine can produce the same sound from the same
+cartridge. It is the Phase D inventory of the
+[unified platform plan](../roadmap/unified_platform_plan.md) (AUD-01): the
+legacy engine as it is, plus the one change Phase D made so far, the
+[logical audio clock](#logical-audio-clock).
+
+For how to use the API, read [audio polyphony](audio_polyphony.md),
+[notes and instruments](audio_note_internals.md), and the
+[audio tools guide](../tools/audio.md). For the tracker's control flow, read
+[track internals](audio_track_internals.md). The
+[golden vectors](golden_vectors.md) check everything stated here.
+
+## Where It Runs
+
+The engine is plain C in `components/prg32_audio/` with no target
+conditionals: `audio_mixer.c` (voices, mixing, clock, render step),
+`audio_synth.c` (oscillators, envelope, filter), `audio_tracker.c`, and
+`audio_assets.c` (registration, `AUD0` loading, the default instrument). The
+host golden harness compiles these four files unchanged. `audio.c` is the
+platform part: the audio task, the lock, and the output (I2S, or QEMU's UART).
+
+| Target | Sample rate | Voices | Frames per buffer | Buffer time | Output |
+|---|---:|---:|---:|---:|---|
+| ESP32-C3 QEMU (reference) | 22050 Hz | 8 | 441 | 20 ms | UART to the host player |
+| ESP32-C6, every profile | 22050 Hz | 8 | 128 | 5.805 ms | I2S to MAX98357A |
+| ESP32-P4 (bring-up) | 16000 Hz | 8 | 128 | 8 ms | I2S to the ES8311 codec |
+
+The rates and voice counts come from `profiles/sdkconfig.defaults*`
+(`CONFIG_PRG32_AUDIO_SAMPLE_RATE`, `CONFIG_PRG32_AUDIO_MAX_VOICES`); the
+Kconfig default of 6 voices applies only to a build without the profiles. The
+buffer size is `PRG32_AUDIO_MIX_FRAMES` in `audio_config.h`.
+
+## Logical Audio Clock
+
+Engine time is the number of frames rendered, never a wall clock. Every audio
+task runs the same step, `prg32_audio_render(buffer, frames)`:
+
+1. Advance the clock by `frames` (`prg32_audio_clock_advance`): add
+   `frames x 1000` to the remainder kept from the last call, count the whole
+   milliseconds at the sample rate, and keep the rest. After `N` frames in any
+   mix of buffer sizes the engine has advanced exactly
+   `floor(N x 1000 / sample_rate)` ms.
+2. Step the tracker and the timed notes (`prg32_audio_note`) by those
+   milliseconds.
+3. Mix `frames` frames, mono or interleaved stereo.
+
+Time comes first, so events that fall due inside a buffer's time start at its
+first frame: an event can run up to one buffer early, never late. On QEMU a
+buffer is exactly 20 ms, as before. The I2S DMA queue paces the boards (a write
+blocks until the codec has played a buffer); without I2S the task sleeps about
+one buffer, at least one tick.
+
+**Change in Phase D increment 1 (2026-12-04).** Before it, the ESP32-C6 and
+ESP32-P4 task stepped the tracker by elapsed `esp_timer` milliseconds and
+dropped the sub-millisecond rest of every step. At 22050 Hz a 5.805 ms buffer
+counted as 5 ms, so music ran at about 86% of its tempo (the Bach demo's track
+took 1.160 times as long in the host model below) and at another speed than on
+QEMU. Now the boards play at the authored tempo, the same as QEMU. The QEMU
+output did not change by one sample.
+
+The golden harness plays the Bach demo track for 10 s in each cadence
+(`tests/golden/expected/audio_clock.txt`) and fails if the clock gains or
+loses a millisecond or if an event runs more than 21 ms (one QEMU buffer plus
+rounding) away from the QEMU reference. Measured largest differences: 19.0 ms
+for the ESP32-C6 cadence, 16.0 ms for the ESP32-P4 cadence.
+
+QEMU's [audio frame clock](../usage/qemu.md#qemu-audio-uart-redirection), which
+lets a cartridge's frames decide when buffers are rendered, works on top of
+this step and is unchanged.
+
+## Numbers
+
+All arithmetic is integer. `>>` on a negative value is an arithmetic shift
+(division rounded toward minus infinity) on every supported compiler; `/` in C
+rounds toward zero. Both matter for bit-exact host engines.
+
+### PCM Samples
+
+- Source samples are unsigned 8-bit. A sample becomes signed 16-bit as
+  `(s - 128) x 256`.
+- Pitch is Q10: 1024 (`PRG32_AUDIO_PITCH_BASE`) plays the sample at its own
+  rate; 0 means 1024. The step is `pitch x 65536 / 1024`, the position is Q16,
+  and the sample read is `data[position >> 16]`: nearest sample, no
+  interpolation.
+- A one-shot sample stops when the position passes its length. A looped
+  sample jumps back by `loop_end - loop_start` whenever the position reaches
+  `loop_end`.
+- A note on a PCM instrument plays at `note_pitch(note, base_note)`: a Q10
+  ratio table per semitone (1024, 1085, 1149, 1218, 1290, 1367, 1448, 1534,
+  1625, 1722, 1825, 1933), doubled per octave up and halved per octave down
+  (never below 1), clamped to 65535.
+
+### Procedural Synth
+
+- Phase is a 32-bit accumulator. The increment for MIDI note `n` is
+  `(f0[n mod 12] << (n / 12) << 16) / sample_rate`, where `f0` is the Q16
+  frequency of octave 0 (535808 = 8.1758 Hz for C) and the shifted value is
+  clamped to 32 bits.
+- Triangle, saw, and pulse produce signed 16-bit values from the phase. The
+  pulse is high while `phase < (pw + 1) x 2^32 / 17`, `pw` being the 4-bit
+  pulse width.
+- Noise is a 23-bit LFSR, seed `0x7ffff8`, feedback bit 22 XOR bit 17,
+  clocked once per phase wrap; the output is bits 22..7 minus 32768. Every
+  note starts from the seed, so noise is the same on every target at the same
+  rate.
+- The envelope level is 0..65535 and multiplies the oscillator as
+  `(osc x level) >> 16` (64-bit intermediate). A stage of byte value `v`
+  lasts `1 + v x v x 2000 / 65025` ms (`v = 0`: no stage), converted to
+  samples at the sample rate (at least 1); the per-sample step is the distance
+  divided by the samples, rounded up. Sustain level is `sustain x 257`.
+  `note_off` starts the release; a zero release stops the voice at once.
+- The filter is a two-pole state-variable filter with a 16-entry Q15 cutoff
+  table and a 4-entry Q15 damping table (resonance); its state saturates at
+  plus or minus 2^22 and its output at the 16-bit limits.
+
+### Mixing
+
+Per voice and frame:
+
+```text
+pcm = sample or synth output (signed 16-bit)
+pcm = (pcm x voice_volume) >> 8
+pcm = (pcm x channel_volume) >> 8
+pcm = (pcm x master_volume) >> 9      one bit of headroom
+```
+
+Mono sums the voices in 32 bits and saturates the sum to 16 bits once. Stereo
+adds `pcm x left_gain / 255` and `pcm x right_gain / 255` to each side, then
+saturates each side. The pan law is linear on one side only: for pan `p` in
+-64..63, the left gain is 255 for `p <= 0` and `255 - p x 255 / 63` otherwise;
+the right gain is 255 for `p >= 0` and `255 - (-p) x 255 / 64` otherwise. Mono
+ignores pan.
+
+## Voices and Calls
+
+| Behaviour | Rule |
+|---|---|
+| Channel given (`note_on`, `note`) | That voice is reset and restarted; a channel at or past the voice count is ignored without a result |
+| No channel (`play_sample`) | First inactive voice; when all are busy, **voice 0** is taken (returns 0); -1 only when the sample is missing |
+| Volume 0 in `note_on` | The instrument's `default_volume` |
+| Pan 0 (centre) in `note_on_pan` | The instrument's `default_pan` |
+| Starting a voice | Writes its volume and pan into the channel volume and pan |
+| `note_off` | Synth: release; PCM: stops at once |
+| `prg32_audio_note(..., duration_ms)` | `note_on`, then a timer on the channel counted on the logical clock; at zero, as `note_off` |
+| `stop_channel`, `stop_all` | Stop at once, no release |
+| Unregistered instrument | The note is ignored |
+
+## Tracker
+
+- A tick is `60000 / (bpm x 4)` ms, a 16th note, in whole milliseconds (125
+  ms at 120 BPM). `prg32_audio_set_tempo` clamps to 30..300 BPM; the
+  `SET_TEMPO` event takes `arg0` (at most 255), and 0 means 120.
+- Only waiting consumes time; delta-0 events run in the same tick. One step
+  runs at most 256 events, so a delta-0 `JUMP` to itself cannot hang the task.
+- `NOTE_ON` plays on channel `arg0 mod CONFIG_PRG32_AUDIO_MAX_VOICES`, with
+  that channel number as the instrument and the channel volume as volume.
+  `JUMP` goes to event `arg0 | arg1 << 8`; a target past the end stops the
+  track, as do `END` and the last event. Unknown commands are skipped.
+
+## `AUD0` Blocks
+
+`prg32_audio_load_block` refuses a block (returns -1) when it is shorter than
+the 40-byte header, the magic is not `AUD0`, the version is not 1,
+`header_size` is under 40, `block_size` is larger than the data, a count is
+above 64 samples, 32 instruments, or 16 tracks, a table runs past
+`block_size`, or the event section starts after the sample data. A block
+refused at that point leaves the assets loaded before it. Otherwise the
+engine is reset to the default instruments and the block's tables are copied;
+a sample or a track that points outside its section then empties the engine
+back to the default instruments and the block is refused. The format itself
+is in the [audio tools guide](../tools/audio.md).
+
+## Findings in the Legacy Engine
+
+Recorded by the Phase D inventory and kept as they are, because cartridges
+may depend on them (COMP-01). The golden vectors record each one, so a later
+change will be a visible, documented decision.
+
+1. **Silent voice stealing.** `play_sample` with every voice busy takes voice
+   0, whatever it plays. The plan requires no silent loss of baseline voices.
+2. **Silent drops.** A note on a channel at or past the voice count, or on an
+   unregistered instrument, does nothing and reports nothing.
+3. **`prg32_audio_note` with an unregistered instrument** still sets the
+   timer on its channel, so the note already playing there stops when the
+   timer ends.
+4. **`play_sample` changes the channel's mix.** It writes its volume and pan
+   into the channel it takes, and later tracker notes on that channel use
+   them.
+5. **Pan 0 cannot force centre** on an instrument whose default pan is not 0.
+6. **Tempo in whole milliseconds.** Tempos that do not divide 15000 are
+   slightly fast (130 BPM: 115 ms ticks instead of 115.38).
+7. **Sound depends on the sample rate.** Envelope times, synth pitch, and
+   filter response are computed per sample rate, so the ESP32-P4 at 16 kHz
+   renders other PCM than the 22.05 kHz targets, with the same event timing.
+   One logical rate with resampling at the output is planned.
+8. **Undefined shift.** The PCM conversion was written `(s - 128) << 8`,
+   undefined in C for negative values (UBSan reports it). Rewritten as a
+   multiply in increment 1; the PCM is unchanged.
+
+## Not Done Yet
+
+The rest of Phase D: the common engine (signed 8/16-bit PCM, interpolation,
+music and SFX buses, sample-accurate scheduling, resource handles and
+queue-full behaviour), one logical sample rate with a resampler, underrun
+counters, external I2S stereo on the boards, MOD playback (licence to be
+chosen), WAV import in the SDK, and the host engines (PRG32-QT, PRG32-iOS).
+The new tempo on the boards was built, not yet heard or timed on a board.
+Status: [roadmap](../roadmap/README.md#phase-d-progress).

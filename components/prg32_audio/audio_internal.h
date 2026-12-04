@@ -82,6 +82,9 @@ typedef struct {
     prg32_audio_instrument_slot_t instruments[PRG32_AUDIO_MAX_INSTRUMENTS];
     prg32_audio_track_slot_t tracks[PRG32_AUDIO_MAX_TRACKS];
     prg32_audio_tracker_state_t tracker;
+    /* Logical audio clock: frames x 1000 not yet counted as a whole
+     * millisecond (always < config.sample_rate). See prg32_audio_render(). */
+    uint32_t clock_remainder;
     SemaphoreHandle_t lock;
     TaskHandle_t task;
 } prg32_audio_state_t;
@@ -99,6 +102,16 @@ void prg32_audio_lock(void);
 void prg32_audio_unlock(void);
 void prg32_audio_tracker_step(uint32_t elapsed_ms);
 void prg32_audio_voices_step(uint32_t elapsed_ms);
+/* Logical audio clock (Phase D, docs/software/audio_engine.md): engine time is
+ * the number of frames rendered, never a wall clock. Returns the whole
+ * milliseconds that `frames` frames add at config.sample_rate and keeps the
+ * rest for the next call, so no time is lost: after N frames in any buffer
+ * sizes, the engine has advanced exactly floor(N * 1000 / sample_rate) ms. */
+uint32_t prg32_audio_clock_advance(size_t frames);
+/* One buffer of the audio task on every target: advance the logical clock by
+ * `frames`, step the tracker and the timed notes by that time, then mix
+ * `frames` frames (interleaved left/right in stereo mode) into `buffer`. */
+void prg32_audio_render(int16_t *buffer, size_t frames);
 /* Wait between prg32_audio_notes notes (audio.c: rendered under the audio frame clock). */
 void prg32_audio_wait_ms(uint32_t ms);
 void prg32_audio_synth_start(prg32_audio_voice_t *voice,

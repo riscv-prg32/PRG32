@@ -1,0 +1,14 @@
+audio_bachdemo_c6_cadence_mono.pcm: new output without a recorded vector
+audio_bachdemo_p4_cadence_mono.pcm: new output without a recorded vector
+audio_clock.txt: new output without a recorded vector
+audio_engine.txt: new output without a recorded vector
+audio_sample_edges_mono.pcm: new output without a recorded vector
+audio_sample_edges_stereo.pcm: new output without a recorded vector
+audio_synth_mono.pcm: new output without a recorded vector
+audio_synth_stereo.pcm: new output without a recorded vector
+audio_tracker_mono.pcm: new output without a recorded vector
+audio_tracker_stereo.pcm: new output without a recorded vector
+audio_voices_mono.pcm: new output without a recorded vector
+audio_voices_stereo.pcm: new output without a recorded vector
+71 vectors, 12 mismatches
+exit 1

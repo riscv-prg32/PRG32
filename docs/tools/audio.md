@@ -49,7 +49,7 @@ Mono mode is the classroom baseline:
 | Sample rate | 22050 Hz |
 | Source samples | unsigned 8-bit PCM mono |
 | Internal mixer | signed 16-bit PCM |
-| Default voices | 6 |
+| Default voices | 8 (set by every profile; Kconfig default 6) |
 | Amplifier | one MAX98357A |
 
 Initialize the default mono configuration:
@@ -365,7 +365,10 @@ delta_ticks, command, arg0, arg1
 run in the same tick, so consecutive delta-0 `NOTE_ON` events form a chord.
 Only waiting consumes time; see
 [How `prg32_audio_play_track` Works](../software/audio_track_internals.md)
-for the step algorithm.
+for the step algorithm. Ticks are counted on the
+[logical audio clock](../software/audio_engine.md#logical-audio-clock), the
+audio rendered, so a track plays at the same tempo on every target. Firmware
+before Phase D played tracks about 14% slow on the ESP32-C6.
 
 Earlier firmware charged one tick for every event, even with
 `delta_ticks = 0`, which turned chords into arpeggios and stretched every

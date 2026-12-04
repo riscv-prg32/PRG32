@@ -2,14 +2,23 @@
  *
  * Compiled with components/prg32_audio/{audio_mixer,audio_synth,audio_assets,
  * audio_tracker}.c and the stub headers in tests/golden/stubs/. Every scenario
- * advances the engine exactly as the QEMU audio task does in
- * mix_and_send_buffer() (components/prg32_audio/audio.c): tracker step and
- * voice step by one buffer time (20 ms), then mix 441 frames at 22050 Hz.
- * That cadence has no wall clock in it, so the PCM is deterministic.
+ * calls prg32_audio_render(), the step every audio task runs (QEMU's
+ * mix_and_send_buffer() and the I2S loop in components/prg32_audio/audio.c):
+ * advance the logical audio clock by the buffer's frames, step the tracker and
+ * timed notes by that time, then mix. The reference cadence is QEMU's, 441
+ * frames at 22050 Hz (20 ms). No wall clock is involved, so the PCM is
+ * deterministic.
  *
  * Usage: harness_audio <out_dir> [<name> <AUD0 block file>]...
- * Writes <out_dir>/audio_<scenario>.pcm (little-endian int16, interleaved
- * left/right for stereo). tests/golden/golden.py hashes the files. */
+ * Writes <out_dir>/audio_<scenario>_<mode>.pcm (little-endian int16,
+ * interleaved left/right for stereo), and two text traces:
+ * audio_engine.txt (results and state of the legacy engine calls the PCM
+ * scenarios make, and AUD0 blocks with damaged fields) and audio_clock.txt
+ * (the first block's track under the QEMU, ESP32-C6, and ESP32-P4 buffer
+ * sizes and rates, and under a model of the pre-Phase D ESP32-C6 stepping).
+ * tests/golden/golden.py hashes the files. Exits 4 when the logical clock
+ * loses time or an event runs more than one QEMU buffer away from the
+ * reference cadence. */
 #include "audio_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,11 +33,12 @@ void prg32_audio_wait_ms(uint32_t ms) { (void)ms; }
 
 /* The firmware's default master volume (g_default_master_volume in audio.c). */
 #define GOLDEN_MASTER_VOLUME 96u
-#define GOLDEN_BUFFER_MS (PRG32_AUDIO_MIX_FRAMES * 1000u / CONFIG_PRG32_AUDIO_SAMPLE_RATE)
 
-static void engine_start(prg32_audio_mode_t mode) {
+static FILE *g_log; /* audio_engine.txt */
+
+static void engine_start_rate(prg32_audio_mode_t mode, uint32_t sample_rate) {
     prg32_audio_config_t config = {
-        .sample_rate = CONFIG_PRG32_AUDIO_SAMPLE_RATE,
+        .sample_rate = sample_rate,
         .mode = mode,
         .max_voices = CONFIG_PRG32_AUDIO_MAX_VOICES,
         .gpio_bclk = -1,
@@ -41,22 +51,26 @@ static void engine_start(prg32_audio_mode_t mode) {
     prg32_audio_restore_defaults();
 }
 
+static void engine_start(prg32_audio_mode_t mode) {
+    engine_start_rate(mode, CONFIG_PRG32_AUDIO_SAMPLE_RATE);
+}
+
+static void write_pcm(FILE *out, const int16_t *buffer, size_t samples) {
+    for (size_t s = 0; s < samples; ++s) {
+        uint16_t v = (uint16_t)buffer[s];
+        fputc(v & 0xff, out);
+        fputc(v >> 8, out);
+    }
+}
+
+/* One QEMU buffer after another through prg32_audio_render(), the step every
+ * audio task runs: 441 frames, which the logical clock counts as 20 ms. */
 static void render(FILE *out, prg32_audio_mode_t mode, unsigned buffers) {
     static int16_t buffer[PRG32_AUDIO_MIX_FRAMES * 2];
     size_t channels = mode == PRG32_AUDIO_MODE_STEREO ? 2u : 1u;
     for (unsigned i = 0; i < buffers; ++i) {
-        prg32_audio_tracker_step(GOLDEN_BUFFER_MS);
-        prg32_audio_voices_step(GOLDEN_BUFFER_MS);
-        if (mode == PRG32_AUDIO_MODE_STEREO) {
-            prg32_audio_mix_stereo(buffer, PRG32_AUDIO_MIX_FRAMES);
-        } else {
-            prg32_audio_mix_mono(buffer, PRG32_AUDIO_MIX_FRAMES);
-        }
-        for (size_t s = 0; s < PRG32_AUDIO_MIX_FRAMES * channels; ++s) {
-            uint16_t v = (uint16_t)buffer[s];
-            fputc(v & 0xff, out);
-            fputc(v >> 8, out);
-        }
+        prg32_audio_render(buffer, PRG32_AUDIO_MIX_FRAMES);
+        write_pcm(out, buffer, PRG32_AUDIO_MIX_FRAMES * channels);
     }
 }
 
@@ -135,22 +149,534 @@ static void scenario_block(const char *dir, const char *name, const uint8_t *blo
     fclose(out);
 }
 
+static void fail(const char *message) {
+    fprintf(stderr, "audio harness check failed: %s\n", message);
+    exit(4);
+}
+
+static FILE *open_text(const char *dir, const char *name) {
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/%s", dir, name);
+    FILE *out = fopen(path, "w");
+    if (!out) {
+        perror(path);
+        exit(2);
+    }
+    return out;
+}
+
+static void log_voices(const char *label) {
+    fprintf(g_log, "%s voices active:", label);
+    for (uint8_t ch = 0; ch < g_prg32_audio.max_voices; ++ch) {
+        fprintf(g_log, " %d", g_prg32_audio.voices[ch].active ? 1 : 0);
+    }
+    fprintf(g_log, "\n");
+}
+
+/* ---- Legacy engine coverage (Phase D inventory) ------------------------- */
+
+/* Every procedural waveform, the filter's cutoff and resonance extremes, all
+ * ADSR stages including zero attack and zero release, a release during the
+ * attack, a retrigger, and MIDI notes 0 and 127. */
+static void scenario_synth(const char *dir, prg32_audio_mode_t mode,
+                           const char *mode_name) {
+    static const prg32_instrument_desc_t instruments[] = {
+        {PRG32_AUDIO_SYNTH_TRI(15, 0), 220, 0, 0, 0, 255, 10},
+        {PRG32_AUDIO_SYNTH_SAW(8, 3), 200, -30, 20, 40, 128, 60},
+        {PRG32_AUDIO_SYNTH_PULSE(2, 12, 1), 180, 30, 2, 10, 200, 30},
+        {PRG32_AUDIO_SYNTH_PULSE(14, 4, 2), 160, 0, 60, 80, 64, 90},
+        {PRG32_AUDIO_SYNTH_NOISE(10, 0), 200, 10, 1, 120, 0, 20},
+        {PRG32_AUDIO_SYNTH_TRI(0, 3), 255, 63, 0, 0, 255, 0},
+    };
+    bool log = mode == PRG32_AUDIO_MODE_MONO;
+    FILE *out = open_out(dir, "synth", mode_name);
+    engine_start(mode);
+    for (uint16_t i = 0; i < 6; ++i) {
+        int result = prg32_audio_register_instrument((uint16_t)(i + 1u), &instruments[i]);
+        if (log) {
+            fprintf(g_log, "synth register_instrument(%u, 0x%04x) = %d\n",
+                    i + 1u, instruments[i].sample_id, result);
+        }
+    }
+    prg32_instrument_desc_t bad = instruments[0];
+    int bad_id = prg32_audio_register_instrument(PRG32_AUDIO_MAX_INSTRUMENTS, &bad);
+    bad.sample_id = PRG32_AUDIO_MAX_SAMPLES;
+    int bad_sample = prg32_audio_register_instrument(7, &bad);
+    if (log) {
+        fprintf(g_log, "synth register_instrument(32, tri) = %d\n", bad_id);
+        fprintf(g_log, "synth register_instrument(7, sample 64) = %d\n", bad_sample);
+    }
+    prg32_audio_note_on(1, 1, 60, 255);
+    prg32_audio_note_on_pan(2, 2, 36, 200, -64);
+    prg32_audio_note_on(3, 3, 96, 180);
+    prg32_audio_note_on(4, 4, 72, 160);
+    prg32_audio_note_on(5, 5, 48, 255);
+    prg32_audio_note_on(6, 6, 127, 255);
+    prg32_audio_note_on(7, 1, 0, 0);
+    render(out, mode, 2);
+    prg32_audio_note_off(2);   /* still in its 20-byte attack */
+    prg32_audio_note_off(6);   /* zero release: stops at once */
+    if (log) {
+        log_voices("synth after release in attack and zero release");
+    }
+    render(out, mode, 10);
+    prg32_audio_note_on(3, 3, 84, 255); /* retrigger a playing channel */
+    render(out, mode, 20);
+    for (uint8_t ch = 1; ch < 8; ++ch) {
+        prg32_audio_note_off(ch);
+    }
+    render(out, mode, 60);
+    if (log) {
+        log_voices("synth 1.2 s after note_off");
+    }
+    fclose(out);
+}
+
+/* Voice allocation: eight samples fill every voice, a ninth takes voice 0;
+ * full master volume clips; a note on a channel past the voices is dropped;
+ * prg32_audio_note() with an unregistered instrument still times out the
+ * note already on its channel. */
+static void scenario_voices(const char *dir, prg32_audio_mode_t mode,
+                            const char *mode_name) {
+    bool log = mode == PRG32_AUDIO_MODE_MONO;
+    FILE *out = open_out(dir, "voices", mode_name);
+    engine_start(mode);
+    prg32_audio_set_master_volume(255);
+    for (int i = 0; i < 9; ++i) {
+        int channel = prg32_audio_play_sample_pan(
+            62, 255, (uint16_t)(PRG32_AUDIO_PITCH_BASE * (1u + (unsigned)i % 3u)),
+            (int8_t)(i * 16 - 64));
+        if (log) {
+            fprintf(g_log, "voices play_sample #%d -> channel %d\n", i, channel);
+        }
+    }
+    render(out, mode, 10);
+    prg32_audio_stop_channel(3);
+    int reused = prg32_audio_play_sample(62, 255, PRG32_AUDIO_PITCH_BASE);
+    int missing = prg32_audio_play_sample(5, 255, PRG32_AUDIO_PITCH_BASE);
+    if (log) {
+        fprintf(g_log, "voices after stop_channel(3): play_sample -> channel %d\n", reused);
+        fprintf(g_log, "voices play_sample(unregistered 5) -> %d\n", missing);
+    }
+    prg32_audio_stop_all();
+    prg32_audio_set_master_volume(GOLDEN_MASTER_VOLUME);
+    prg32_audio_note_on(8, PRG32_DEFAULT_INSTRUMENT_ID, 60, 200);
+    prg32_audio_note_on(2, PRG32_DEFAULT_INSTRUMENT_ID, 64, 200);
+    prg32_audio_note(2, 9, 60, 200, 100);
+    if (log) {
+        log_voices("voices note_on(8) dropped, note(2, unregistered 9)");
+    }
+    render(out, mode, 10);
+    if (log) {
+        log_voices("voices 200 ms later");
+    }
+    fclose(out);
+}
+
+/* Every tracker command in one hand-made track: tempo (also 0 and a value
+ * below the 30 BPM limit), channel volume and pan, a channel number past the
+ * voices, note off, sample playback, an unknown command, and a JUMP back. */
+static void scenario_tracker(const char *dir, prg32_audio_mode_t mode,
+                             const char *mode_name) {
+    static const prg32_audio_event_t commands[] = {
+        {0, PRG32_AUDIO_CMD_SET_TEMPO, 200, 0},
+        {0, PRG32_AUDIO_CMD_SET_VOLUME, 1, 180},
+        {0, PRG32_AUDIO_CMD_SET_PAN, 1, 0xc0},
+        {2, PRG32_AUDIO_CMD_NOTE_ON, 1, 64},
+        {0, PRG32_AUDIO_CMD_NOTE_ON, 9, 67},
+        {3, PRG32_AUDIO_CMD_NOTE_OFF, 1, 0},
+        {1, PRG32_AUDIO_CMD_PLAY_SAMPLE, 62, 200},
+        {2, PRG32_AUDIO_CMD_SET_TEMPO, 0, 0},
+        {1, PRG32_AUDIO_CMD_SET_TEMPO, 10, 0},
+        {1, PRG32_AUDIO_CMD_SET_TEMPO, 255, 0},
+        {0, 99, 0, 0},
+        {1, PRG32_AUDIO_CMD_JUMP, 3, 0},
+    };
+    static const prg32_audio_event_t jump_self[] = {
+        {0, PRG32_AUDIO_CMD_JUMP, 0, 0},
+    };
+    static const prg32_audio_event_t jump_out[] = {
+        {1, PRG32_AUDIO_CMD_NOTE_ON, 0, 60},
+        {0, PRG32_AUDIO_CMD_JUMP, 9, 0},
+    };
+    static const prg32_audio_event_t ends[] = {
+        {1, PRG32_AUDIO_CMD_NOTE_ON, 0, 72},
+        {0, PRG32_AUDIO_CMD_END, 0, 0},
+        {0, PRG32_AUDIO_CMD_NOTE_ON, 0, 48},
+    };
+    const prg32_instrument_desc_t lead = {
+        PRG32_AUDIO_SYNTH_PULSE(8, 10, 1), 200, 0, 3, 20, 180, 15,
+    };
+    bool log = mode == PRG32_AUDIO_MODE_MONO;
+    FILE *out = open_out(dir, "tracker", mode_name);
+    engine_start(mode);
+    prg32_audio_register_instrument(1, &lead);
+    int registered = prg32_audio_register_track(0, commands,
+                                                sizeof(commands) / sizeof(commands[0]));
+    prg32_audio_register_track(1, jump_self, 1);
+    prg32_audio_register_track(2, jump_out, 2);
+    prg32_audio_register_track(3, ends, 3);
+    int empty = prg32_audio_register_track(4, commands, 0);
+    int past = prg32_audio_register_track(PRG32_AUDIO_MAX_TRACKS, commands, 1);
+    if (log) {
+        fprintf(g_log, "tracker register_track(0, 12 events) = %d, (4, 0 events) = %d, "
+                "(16) = %d\n", registered, empty, past);
+    }
+    prg32_audio_play_track(5);                     /* not present: ignored */
+    prg32_audio_play_track(PRG32_AUDIO_MAX_TRACKS); /* out of range: ignored */
+    if (log) {
+        fprintf(g_log, "tracker play_track(5), play_track(16): active %d\n",
+                g_prg32_audio.tracker.active ? 1 : 0);
+    }
+    prg32_audio_play_track(0);
+    for (int block = 0; block < 10; ++block) {
+        render(out, mode, 20);
+        if (log) {
+            fprintf(g_log, "tracker %d ms: active %d index %u tempo %u volume[1] %u "
+                    "pan[1] %d\n", (block + 1) * 400,
+                    g_prg32_audio.tracker.active ? 1 : 0,
+                    (unsigned)g_prg32_audio.tracker.event_index,
+                    g_prg32_audio.tracker.tempo_bpm,
+                    g_prg32_audio.channel_volume[1], g_prg32_audio.channel_pan[1]);
+        }
+    }
+    prg32_audio_stop_track();
+    prg32_audio_stop_all();
+
+    /* A delta-0 JUMP to itself never waits: each step runs at most 256 events
+     * and the next step resumes. */
+    prg32_audio_play_track(1);
+    render(out, mode, 3);
+    if (log) {
+        fprintf(g_log, "tracker jump to itself, 3 buffers: active %d index %u\n",
+                g_prg32_audio.tracker.active ? 1 : 0,
+                (unsigned)g_prg32_audio.tracker.event_index);
+    }
+    prg32_audio_play_track(2);
+    render(out, mode, 10);
+    if (log) {
+        fprintf(g_log, "tracker jump past the end: active %d index %u\n",
+                g_prg32_audio.tracker.active ? 1 : 0,
+                (unsigned)g_prg32_audio.tracker.event_index);
+    }
+    prg32_audio_stop_all();
+    prg32_audio_play_track(3);
+    render(out, mode, 10);
+    if (log) {
+        fprintf(g_log, "tracker END: active %d index %u\n",
+                g_prg32_audio.tracker.active ? 1 : 0,
+                (unsigned)g_prg32_audio.tracker.event_index);
+        log_voices("tracker END");
+    }
+    fclose(out);
+}
+
+/* PCM sample edges: a one-shot sample at the highest pitch, a loop inside a
+ * sample at pitch 0 (read as the base pitch), pan extremes, and a PCM
+ * instrument whose base note is 72 played at notes 12 and 127, with volume 0
+ * (the instrument's default) and centre pan (the instrument's default). */
+static void scenario_sample_edges(const char *dir, prg32_audio_mode_t mode,
+                                  const char *mode_name) {
+    static const uint8_t one_shot[] = {0, 64, 128, 192, 255};
+    static const uint8_t ramp[16] = {
+        128, 144, 160, 176, 192, 208, 224, 240, 255, 224, 192, 160, 128, 96, 64, 32,
+    };
+    const prg32_instrument_desc_t pcm = {1, 100, 20, 0, 0, 255, 0};
+    bool log = mode == PRG32_AUDIO_MODE_MONO;
+    FILE *out = open_out(dir, "sample_edges", mode_name);
+    engine_start(mode);
+    int results[7];
+    results[0] = prg32_audio_register_sample(0, one_shot, sizeof(one_shot), 0, 0, 0, 0);
+    results[1] = prg32_audio_register_sample(1, ramp, sizeof(ramp), 72,
+                                             PRG32_AUDIO_SAMPLE_LOOP, 4, 16);
+    results[2] = prg32_audio_register_sample(2, ramp, sizeof(ramp), 60,
+                                             PRG32_AUDIO_SAMPLE_LOOP, 4, 17);
+    results[3] = prg32_audio_register_sample(2, ramp, sizeof(ramp), 60,
+                                             PRG32_AUDIO_SAMPLE_LOOP, 8, 8);
+    results[4] = prg32_audio_register_sample(2, ramp, 0, 60, 0, 0, 0);
+    results[5] = prg32_audio_register_sample(PRG32_AUDIO_MAX_SAMPLES, ramp,
+                                             sizeof(ramp), 60, 0, 0, 0);
+    results[6] = prg32_audio_register_instrument(2, &pcm);
+    if (log) {
+        fprintf(g_log, "sample_edges register: one-shot %d, loop 4..16 %d, loop end past "
+                "length %d, empty loop %d, length 0 %d, id 64 %d, instrument %d\n",
+                results[0], results[1], results[2], results[3], results[4],
+                results[5], results[6]);
+    }
+    int a = prg32_audio_play_sample(0, 255, 65535);
+    int b = prg32_audio_play_sample(1, 255, 0);
+    int c = prg32_audio_play_sample_pan(1, 128, 300, -64);
+    int d = prg32_audio_play_sample_pan(1, 128, 300, 127); /* clamped to 63 */
+    prg32_audio_note_on(5, 2, 12, 0);
+    prg32_audio_note_on(6, 2, 127, 255);
+    if (log) {
+        fprintf(g_log, "sample_edges play_sample channels %d %d %d %d; voice 5 volume %u "
+                "pan %d; voice 3 pan %d\n", a, b, c, d, g_prg32_audio.voices[5].volume,
+                g_prg32_audio.voices[5].pan, g_prg32_audio.voices[3].pan);
+    }
+    render(out, mode, 1);
+    if (log) {
+        log_voices("sample_edges after 20 ms");
+    }
+    render(out, mode, 9);
+    prg32_audio_note_off(5); /* PCM: stops at once, no release */
+    render(out, mode, 5);
+    if (log) {
+        log_voices("sample_edges after note_off(5)");
+    }
+    fclose(out);
+}
+
+static void put_u16(uint8_t *at, uint16_t value) { memcpy(at, &value, sizeof(value)); }
+static void put_u32(uint8_t *at, uint32_t value) { memcpy(at, &value, sizeof(value)); }
+
+/* prg32_audio_load_block() on copies of a real AUD0 block with one field
+ * damaged at a time, each after the intact block was loaded. A block refused
+ * by the header checks leaves the assets loaded before it; one refused while
+ * its tracks are copied leaves only the default instruments. */
+static void scenario_block_validation(const char *name, const uint8_t *block,
+                                      size_t size) {
+    const prg32_audio_block_header_t *header = (const prg32_audio_block_header_t *)block;
+    uint8_t *copy = malloc(size);
+    if (!copy) {
+        exit(2);
+    }
+    static const char *const cases[] = {
+        "intact", "shorter than header", "magic", "version 2", "header_size 39",
+        "block_size past the data", "65 samples", "33 instruments", "17 tracks",
+        "instruments past the end", "events after data", "data past the end",
+        "track events past the section", "sample data past the end",
+    };
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        memcpy(copy, block, size);
+        size_t length = size;
+        bool applicable = true;
+        switch (i) {
+        case 1: length = sizeof(prg32_audio_block_header_t) - 1u; break;
+        case 2: copy[0] = 'X'; break;
+        case 3: put_u16(copy + 4, 2); break;
+        case 4: put_u16(copy + 6, 39); break;
+        case 5: put_u32(copy + 36, (uint32_t)size + 1u); break;
+        case 6: put_u16(copy + 8, PRG32_AUDIO_MAX_SAMPLES + 1u); break;
+        case 7: put_u16(copy + 10, PRG32_AUDIO_MAX_INSTRUMENTS + 1u); break;
+        case 8: put_u16(copy + 12, PRG32_AUDIO_MAX_TRACKS + 1u); break;
+        case 9:
+            applicable = header->instrument_count > 0;
+            put_u32(copy + 20, header->block_size - 4u);
+            break;
+        case 10: put_u32(copy + 28, header->data_offset + 4u); break;
+        case 11: put_u32(copy + 32, header->block_size + 4u); break;
+        case 12:
+            applicable = header->track_count > 0;
+            if (applicable) {
+                put_u32(copy + header->tracks_offset + 4u, 0x7fffffffu);
+            }
+            break;
+        case 13:
+            applicable = header->sample_count > 0;
+            if (applicable) {
+                put_u32(copy + header->samples_offset, header->block_size);
+            }
+            break;
+        default: break;
+        }
+        if (!applicable) {
+            fprintf(g_log, "aud0 %s %s: not applicable\n", name, cases[i]);
+            continue;
+        }
+        int result = prg32_audio_load_block(copy, length);
+        fprintf(g_log, "aud0 %s %s: %d, instrument 0 %d, instrument 1 %d, track 0 %d\n",
+                name, cases[i], result, g_prg32_audio.instruments[0].present ? 1 : 0,
+                g_prg32_audio.instruments[1].present ? 1 : 0,
+                g_prg32_audio.tracks[0].present ? 1 : 0);
+    }
+    free(copy);
+}
+
+/* ---- Logical audio clock across cadences --------------------------------- */
+
+#define CLOCK_MAX_EVENTS 4096u
+#define CLOCK_SECONDS 10u
+/* An event may run up to one buffer before it is due, in either cadence; one
+ * QEMU buffer (20 ms) plus 1 ms of whole-millisecond rounding. */
+#define CLOCK_TOLERANCE_US 21000u
+
+typedef struct {
+    const char *name;
+    uint32_t sample_rate;
+    size_t frames;       /* per buffer */
+    uint32_t legacy_ms;  /* nonzero: model of the old ESP32-C6 task */
+    uint64_t event_us[CLOCK_MAX_EVENTS];
+    uint32_t events;     /* events run before the first JUMP back */
+    uint64_t frames_total;
+    uint64_t clock_ms;
+    unsigned buffers;
+} clock_run_t;
+
+/* Plays track 0 of the block for CLOCK_SECONDS of rendered audio in one
+ * cadence and records, for every event, the audio time (in microseconds) at
+ * the start of the buffer in which it ran. The legacy model steps the tracker
+ * and timed notes by `legacy_ms` per buffer, the whole milliseconds the old
+ * ESP32-C6 task counted for a buffer, and keeps no remainder. */
+static void clock_run(const char *dir, clock_run_t *run, const char *block_name,
+                      const uint8_t *block, size_t size) {
+    static int16_t buffer[PRG32_AUDIO_MIX_FRAMES * 2];
+    FILE *out = NULL;
+    if (!run->legacy_ms && strcmp(run->name, "qemu") != 0) {
+        char name[256];
+        snprintf(name, sizeof(name), "%s_%s_cadence", block_name, run->name);
+        out = open_out(dir, name, "mono");
+    }
+    engine_start_rate(PRG32_AUDIO_MODE_MONO, run->sample_rate);
+    if (prg32_audio_load_block(block, size) != 0) {
+        fprintf(stderr, "AUD0 block %s rejected\n", block_name);
+        exit(3);
+    }
+    prg32_audio_play_track(0);
+    uint64_t total_frames = (uint64_t)CLOCK_SECONDS * run->sample_rate;
+    bool jumped = false;
+    while (run->frames_total < total_frames) {
+        uint32_t before = g_prg32_audio.tracker.event_index;
+        uint64_t start_us = run->frames_total * 1000000u / run->sample_rate;
+        if (run->legacy_ms) {
+            prg32_audio_tracker_step(run->legacy_ms);
+            prg32_audio_voices_step(run->legacy_ms);
+            prg32_audio_mix_mono(buffer, run->frames);
+            run->clock_ms += run->legacy_ms;
+        } else {
+            /* The milliseconds this render added, from the remainder before and
+             * after: frames x 1000 + before = elapsed x rate + after. */
+            uint64_t before_rest = g_prg32_audio.clock_remainder;
+            prg32_audio_render(buffer, run->frames);
+            uint64_t after_rest = g_prg32_audio.clock_remainder;
+            if (after_rest >= run->sample_rate) {
+                fail("the clock remainder is not below the sample rate");
+            }
+            run->clock_ms += ((uint64_t)run->frames * 1000u + before_rest - after_rest) /
+                             run->sample_rate;
+            uint64_t expected_ms =
+                (run->frames_total + run->frames) * 1000u / run->sample_rate;
+            if (run->clock_ms != expected_ms) {
+                fail("the logical audio clock lost or gained time");
+            }
+            if (out) {
+                write_pcm(out, buffer, run->frames);
+            }
+        }
+        uint32_t after = g_prg32_audio.tracker.event_index;
+        if (after < before) {
+            jumped = true;
+        }
+        for (uint32_t i = before; !jumped && i < after && i < CLOCK_MAX_EVENTS; ++i) {
+            run->event_us[i] = start_us;
+            run->events = i + 1u;
+        }
+        run->frames_total += run->frames;
+        run->buffers++;
+    }
+    if (out) {
+        fclose(out);
+    }
+}
+
+static void scenario_clock(const char *dir, const char *block_name,
+                           const uint8_t *block, size_t size) {
+    static clock_run_t runs[] = {
+        {.name = "qemu", .sample_rate = 22050, .frames = 441},
+        {.name = "c6", .sample_rate = 22050, .frames = 128},
+        {.name = "p4", .sample_rate = 16000, .frames = 128},
+        {.name = "legacy_c6_model", .sample_rate = 22050, .frames = 128, .legacy_ms = 5},
+    };
+    FILE *text = open_text(dir, "audio_clock.txt");
+    fprintf(text, "track 0 of %s, %u s of rendered audio per cadence\n",
+            block_name, CLOCK_SECONDS);
+    for (size_t r = 0; r < sizeof(runs) / sizeof(runs[0]); ++r) {
+        clock_run(dir, &runs[r], block_name, block, size);
+        fprintf(text, "%s: %u Hz, %u frames per buffer, %s: %u buffers, %llu frames, "
+                "%llu ms, %u events\n", runs[r].name, runs[r].sample_rate,
+                (unsigned)runs[r].frames,
+                runs[r].legacy_ms ? "tracker stepped 5 ms per buffer (no clock)"
+                                  : "logical clock",
+                runs[r].buffers, (unsigned long long)runs[r].frames_total,
+                (unsigned long long)runs[r].clock_ms, runs[r].events);
+    }
+    const clock_run_t *ref = &runs[0];
+    for (size_t r = 1; r < 3; ++r) {
+        uint64_t worst = 0;
+        uint32_t common = runs[r].events < ref->events ? runs[r].events : ref->events;
+        if (common == 0) {
+            fail("no tracker event ran");
+        }
+        for (uint32_t i = 0; i < common; ++i) {
+            uint64_t a = runs[r].event_us[i];
+            uint64_t b = ref->event_us[i];
+            uint64_t diff = a > b ? a - b : b - a;
+            if (diff > worst) {
+                worst = diff;
+            }
+        }
+        if (worst > CLOCK_TOLERANCE_US) {
+            fail("an event ran more than one QEMU buffer away from the reference");
+        }
+        fprintf(text, "%s against qemu: %u common events, largest difference %llu us\n",
+                runs[r].name, common, (unsigned long long)worst);
+    }
+    fprintf(text, "event: qemu ms, c6 ms, p4 ms, legacy_c6_model ms\n");
+    for (uint32_t i = 0; i < ref->events; i += 100u) {
+        fprintf(text, "%u:", i);
+        for (size_t r = 0; r < 4; ++r) {
+            if (i < runs[r].events) {
+                fprintf(text, " %llu.%03llu", (unsigned long long)(runs[r].event_us[i] / 1000u),
+                        (unsigned long long)(runs[r].event_us[i] % 1000u));
+            } else {
+                fprintf(text, " -");
+            }
+        }
+        fprintf(text, "\n");
+    }
+    const clock_run_t *legacy = &runs[3];
+    uint32_t last = legacy->events ? legacy->events - 1u : 0u;
+    if (legacy->events && last < ref->events && ref->event_us[last] > 0) {
+        fprintf(text, "legacy_c6_model: event %u at %llu ms of audio against %llu ms on the "
+                "logical clock: the track takes %llu/1000 of its time\n", last,
+                (unsigned long long)(legacy->event_us[last] / 1000u),
+                (unsigned long long)(ref->event_us[last] / 1000u),
+                (unsigned long long)(legacy->event_us[last] * 1000u / ref->event_us[last]));
+    }
+    fclose(text);
+}
+
 int main(int argc, char **argv) {
     if (argc < 2 || (argc % 2) != 0) {
         fprintf(stderr, "usage: %s <out_dir> [<name> <block>]...\n", argv[0]);
         return 1;
     }
     const char *dir = argv[1];
+    g_log = open_text(dir, "audio_engine.txt");
     scenario_default_notes(dir, PRG32_AUDIO_MODE_MONO, "mono");
     scenario_default_notes(dir, PRG32_AUDIO_MODE_STEREO, "stereo");
     scenario_samples(dir, PRG32_AUDIO_MODE_MONO, "mono");
     scenario_samples(dir, PRG32_AUDIO_MODE_STEREO, "stereo");
+    scenario_synth(dir, PRG32_AUDIO_MODE_MONO, "mono");
+    scenario_synth(dir, PRG32_AUDIO_MODE_STEREO, "stereo");
+    scenario_voices(dir, PRG32_AUDIO_MODE_MONO, "mono");
+    scenario_voices(dir, PRG32_AUDIO_MODE_STEREO, "stereo");
+    scenario_tracker(dir, PRG32_AUDIO_MODE_MONO, "mono");
+    scenario_tracker(dir, PRG32_AUDIO_MODE_STEREO, "stereo");
+    scenario_sample_edges(dir, PRG32_AUDIO_MODE_MONO, "mono");
+    scenario_sample_edges(dir, PRG32_AUDIO_MODE_STEREO, "stereo");
     for (int i = 2; i + 1 < argc; i += 2) {
         size_t size = 0;
         uint8_t *block = read_file(argv[i + 1], &size);
         scenario_block(dir, argv[i], block, size, PRG32_AUDIO_MODE_MONO, "mono");
         scenario_block(dir, argv[i], block, size, PRG32_AUDIO_MODE_STEREO, "stereo");
+        scenario_block_validation(argv[i], block, size);
+        if (i == 2) {
+            scenario_clock(dir, argv[i], block, size);
+        }
         free(block);
     }
+    fclose(g_log);
     return 0;
 }

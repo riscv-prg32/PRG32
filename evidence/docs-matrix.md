@@ -301,3 +301,21 @@ file reviewed; unchanged files say why.
 | `docs/hardware/memory.md` | Unchanged: no RAM added on the boards (the layer's row buffer is in the QEMU driver only; the QEMU panel memory is outside SRAM) | — | `pcb1` size ([checks](phase-c-inc1-2026-12-04/checks.txt)) | No memory layout change |
 | `docs/software/abi.md`, `docs/software/api.md` | Unchanged: no ABI entry; screenshots stay 320x240 logical | COMP-01 | `python3 -m prg32 abi check` | Cartridge contract unchanged |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-04: Phase D increment 1 (audio engine inventory, logical audio clock)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | New: per-target rates and buffers, the logical audio clock and the C6 tempo change, every fixed-point step, voice and tracker rules, `AUD0` validation, eight legacy findings, what is not done | AUD-01, DOC-01 | `python3 tests/golden/golden.py` (71 vectors), sanitizer run ([checks](phase-d-inc1-2026-12-04/checks.txt)) | The plan asks for the inventory and the arithmetic to be specified before the common engine |
+| `docs/software/audio_track_internals.md` | The audio task loop through `prg32_audio_render()` and the clock, no timer; old C6 behaviour noted | AUD-01 | Review against `audio.c` | Described the removed `esp_timer` stepping |
+| `docs/software/audio_polyphony.md` | `play_sample` returns 0 (steals channel 0) when every channel is busy, -1 only for a missing sample | AUD-01, COMP-01 | `audio_engine.txt` (voices scenario) | Said -1 when no channel is free, which the engine never did |
+| `docs/tools/audio.md` | Default voices 8 (profiles), Kconfig default 6; tracker ticks on the logical clock | AUD-01 | `profiles/sdkconfig.defaults*`, golden clock trace | Table said 6; tempo now the same on every target |
+| `docs/software/golden_vectors.md` | Audio harness row: render step, inventory scenarios, the two traces, clock cadences and checks; "Not covered" audio timing bullet replaced | QA-01 | `python3 tests/golden/golden.py` | Harness grew |
+| `docs/roadmap/README.md` | Phase D row started; finding 2 resolved; Phase D progress section with what is not done | DOC-01, AUD-01 | Review | Status |
+| `docs/repository_structure.md` | `audio_mixer.c` clock and render step, new doc, golden harness note | DOC-01 | Review | Required after every change |
+| `docs/usage/qemu.md` | Unchanged: the audio frame clock still renders 20 ms buffers; QEMU PCM is unchanged | — | 59 earlier vectors unchanged, QEMU smoke | No QEMU behaviour changed |
+| `docs/hardware/audio.md`, `docs/usage/esp32p4.md` | Unchanged: no wiring, codec, or rate change; the P4 still runs at 16 kHz | — | Review | Hardware path untouched |
+| `docs/software/audio_note_internals.md` | Unchanged: note and instrument rules are as described; the reference links the details | — | Review | Still accurate |
+| `docs/software/abi.md`, `docs/software/api.md` | Unchanged: no ABI entry or public header change | COMP-01 | `python3 -m prg32 abi check` | Cartridge contract unchanged |
+| `docs/learn/labs/lab_04_sound.md` | Unchanged: uses notes and tracks whose API did not change; on a board the music now plays at its written tempo | — | Review | No step or checkpoint changes |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

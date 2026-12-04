@@ -1,0 +1,15 @@
+[INFO] no ESP32-C6 connected on a native USB port (needed only for uploads)
+.usage: python3 -m unittest esp32c6 upload CARTRIDGE [options]
+python3 -m unittest esp32c6 upload: error: argument --port: not allowed with argument --url
+[OK] '/var/folders/ss/j_zzs_ds7v1gbjw0bhbdj6940000gn/T/tmpmebqct3v/game.prg32' uploaded over USB to cart2 (usb, stored)
+Ran 280 tests in 14.774s
+OK (skipped=1)
+[STEP] Running QEMU smoke test
+[INFO] no ESP32-C6 connected on a native USB port (needed only for uploads)
+/Users/raffaelemontella/devel/riscv-prg32/PRG32/components/prg32_audio/audio_i2s.c:16:12: warning: 'audio_i2s_fail_err' defined but not used [-Wunused-function]
+/Users/raffaelemontella/devel/riscv-prg32/PRG32/components/prg32/prg32_led.c:57:13: warning: 'led_release' defined but not used [-Wunused-function]
+/Users/raffaelemontella/devel/riscv-prg32/PRG32/components/prg32/prg32_led.c:30:12: warning: 'pin_conflicts' defined but not used [-Wunused-function]
+[OK] qemu-upload-run (pong in cart0)
+[OK] qemu-frames-advance
+[OK] smoke-test-complete
+=== SMOKE TEST PASSED ===

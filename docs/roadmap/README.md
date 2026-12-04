@@ -29,7 +29,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | A | Regression harness, HAL extraction | Done for ESP32-C6 and QEMU: [increments 1 to 6](#phase-a-progress); [exit record](#phase-a-exit) |
 | B | ESP32-P4 bring-up | Exit criterion met, task list open: [progress](#phase-b-progress) (board, build, native execution, Wi-Fi join with HTTP API and Store, ES8311 sound, Ethernet PHY, [completion checks](#phase-b-completion-checks)); backlight switch, Wi-Fi scores and multiplayer, Ethernet link, DSI, C6 firmware open |
 | C | Graphics backends, scaling, PPA/DMA | Started: [increment 1](#phase-c-progress), the software reference for scaling, letterbox, and rotation, used by the QEMU panel; DSI, PPA, P4 display parts open |
-| D | Portable audio engine, codec, MOD | Not started; ES8311 output works on the P4 since Phase B |
+| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; the common engine, resampling, MOD, and board listening open |
 | E | USB and BLE HID input | Started: USB HID game controllers on the P4; one joypad checked button by button on the board, others host-tested ([USB game controllers](../hardware/usb_gamepad.md)); keyboards, mice, hubs, BLE open |
 | F | Save/load ABI and `.prg32sav` | In progress: [increments 1 and 2](#phase-f-progress) done (ESP32-C6 and QEMU) |
 | G | SDK, Construction Kit, Qt, iOS, Store integration | Not started |
@@ -146,6 +146,8 @@ Recorded at commit `3ff460a` on `development-c6`; raw data in
    QEMU steps exactly 20 ms per 441-frame buffer. Music tempo can therefore
    differ between the two targets; the size of the effect has not been
    measured. The deterministic logical audio clock belongs to Phase D.
+   **Resolved in Phase D increment 1:** every target steps by the frames it
+   renders; the host model put the old C6 tempo at 86%.
 3. (Increment 2) The two display backends do not draw the same image.
    ESP32-C6 stores an 8-bit indexed game framebuffer, so RGB565 colours off
    the palette are quantized and palette edits recolour pixels already drawn;
@@ -462,6 +464,37 @@ verified panel timing: BLOCKED); PPA and its A/B counters (needs a scaled P4
 panel); vsync and buffer ownership (the QEMU panel copy waits for its own
 completion; a DSI frame buffer will need them); a P4 display check. Physical
 rotation of an ILI9341 stays MADCTL.
+
+## Phase D Progress
+
+**Increment 1 (2026-12-04)**, evidence in
+[`evidence/phase-d-inc1-2026-12-04/`](../../evidence/phase-d-inc1-2026-12-04/checks.txt):
+
+- Inventory of the legacy engine as a specification,
+  [audio engine reference](../software/audio_engine.md): per-target rates and
+  buffers, every fixed-point step (PCM conversion, Q10 pitch, Q16 phase, the
+  noise LFSR and its seed, envelope timing, filter, gains, pan law, saturation,
+  rounding), voice and tracker rules, `AUD0` validation, and eight findings
+  kept as they are (silent voice stealing and drops among them).
+- [Logical audio clock](../software/audio_engine.md#logical-audio-clock):
+  `prg32_audio_render()` in `audio_mixer.c` advances engine time by the frames
+  rendered, with the remainder carried, then steps and mixes; the QEMU task and
+  the I2S task both call it. The ESP32-C6 and ESP32-P4 now play tracks and
+  timed notes at the authored tempo (before: sub-millisecond rest dropped per
+  buffer, about 86% tempo on the C6). QEMU's PCM is unchanged.
+- Golden vectors 71, from 59 (none of the 59 changed): synth, voices,
+  tracker, and sample-edge scenarios in mono and stereo; `audio_engine.txt`
+  with call results and damaged `AUD0` fields; the Bach track in the C6 and P4
+  cadences with `audio_clock.txt`, checked against QEMU (largest event
+  difference 19.0 ms and 16.0 ms; limit one QEMU buffer). The harness is clean
+  under AddressSanitizer and UBSan after the PCM conversion became a multiply.
+
+**Not done in this increment:** the common engine (16-bit PCM,
+interpolation, buses, sample-accurate scheduling, handles, queue-full
+behaviour), one logical sample rate with resampling (the P4 still renders at
+16 kHz, finding 7 of the reference), underrun counters, MOD (licence not
+chosen), WAV import, the Qt and iOS engines, and listening to or timing the
+new tempo on a board.
 
 ## Phase F Progress
 

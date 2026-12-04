@@ -1,0 +1,71 @@
+synth register_instrument(1, 0x83e0) = 0
+synth register_instrument(2, 0x8e21) = 0
+synth register_instrument(3, 0x870a) = 0
+synth register_instrument(4, 0x893a) = 0
+synth register_instrument(5, 0x82a3) = 0
+synth register_instrument(6, 0x8c20) = 0
+synth register_instrument(32, tri) = -1
+synth register_instrument(7, sample 64) = -1
+synth after release in attack and zero release voices active: 0 1 1 1 1 1 0 1
+synth 1.2 s after note_off voices active: 0 0 0 0 0 0 0 0
+voices play_sample #0 -> channel 0
+voices play_sample #1 -> channel 1
+voices play_sample #2 -> channel 2
+voices play_sample #3 -> channel 3
+voices play_sample #4 -> channel 4
+voices play_sample #5 -> channel 5
+voices play_sample #6 -> channel 6
+voices play_sample #7 -> channel 7
+voices play_sample #8 -> channel 0
+voices after stop_channel(3): play_sample -> channel 3
+voices play_sample(unregistered 5) -> -1
+voices note_on(8) dropped, note(2, unregistered 9) voices active: 0 0 1 0 0 0 0 0
+voices 200 ms later voices active: 0 0 0 0 0 0 0 0
+tracker register_track(0, 12 events) = 0, (4, 0 events) = -1, (16) = -1
+tracker play_track(5), play_track(16): active 0
+tracker 400 ms: active 1 index 7 tempo 200 volume[1] 180 pan[1] -64
+tracker 800 ms: active 1 index 9 tempo 30 volume[1] 180 pan[1] -64
+tracker 1200 ms: active 1 index 10 tempo 255 volume[1] 180 pan[1] -64
+tracker 1600 ms: active 1 index 6 tempo 255 volume[1] 180 pan[1] -64
+tracker 2000 ms: active 1 index 9 tempo 30 volume[1] 200 pan[1] 0
+tracker 2400 ms: active 1 index 9 tempo 30 volume[1] 200 pan[1] 0
+tracker 2800 ms: active 1 index 6 tempo 255 volume[1] 200 pan[1] 0
+tracker 3200 ms: active 1 index 9 tempo 30 volume[1] 200 pan[1] 0
+tracker 3600 ms: active 1 index 9 tempo 30 volume[1] 200 pan[1] 0
+tracker 4000 ms: active 1 index 6 tempo 255 volume[1] 200 pan[1] 0
+tracker jump to itself, 3 buffers: active 1 index 0
+tracker jump past the end: active 0 index 2
+tracker END: active 0 index 2
+tracker END voices active: 1 0 0 0 0 0 0 0
+sample_edges register: one-shot 0, loop 4..16 0, loop end past length -1, empty loop -1, length 0 -1, id 64 -1, instrument 0
+sample_edges play_sample channels 0 1 2 3; voice 5 volume 100 pan 20; voice 3 pan 63
+sample_edges after 20 ms voices active: 0 1 1 1 0 1 1 0
+sample_edges after note_off(5) voices active: 0 1 1 1 0 0 1 0
+aud0 bachdemo intact: 0, instrument 0 1, instrument 1 1, track 0 1
+aud0 bachdemo shorter than header: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 bachdemo magic: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 bachdemo version 2: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 bachdemo header_size 39: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 bachdemo block_size past the data: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 bachdemo 65 samples: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 bachdemo 33 instruments: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 bachdemo 17 tracks: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 bachdemo instruments past the end: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 bachdemo events after data: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 bachdemo data past the end: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 bachdemo track events past the section: -1, instrument 0 1, instrument 1 0, track 0 0
+aud0 bachdemo sample data past the end: not applicable
+aud0 blackjack intact: 0, instrument 0 1, instrument 1 1, track 0 1
+aud0 blackjack shorter than header: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 blackjack magic: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 blackjack version 2: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 blackjack header_size 39: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 blackjack block_size past the data: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 blackjack 65 samples: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 blackjack 33 instruments: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 blackjack 17 tracks: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 blackjack instruments past the end: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 blackjack events after data: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 blackjack data past the end: -1, instrument 0 1, instrument 1 1, track 0 1
+aud0 blackjack track events past the section: -1, instrument 0 1, instrument 1 0, track 0 0
+aud0 blackjack sample data past the end: not applicable

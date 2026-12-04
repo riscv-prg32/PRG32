@@ -1,0 +1,60 @@
+# Phase D increment 1: audio engine inventory and logical audio clock (2026-12-04). Base commit 3ed7ff3 on
+# development, changes uncommitted at the time of these runs; ESP-IDF v5.4; macOS arm64.
+# Request: "Proceed with Phase D"; builds agreed for QEMU and ESP32-C6, pin profile pcb1. The user chose to switch
+# the ESP32-C6/P4 audio task to the sample clock (intended behaviour change: board music at the authored tempo).
+# No board was flashed; no cartridge slot of any board was written or erased. The ESP32-P4 was not built.
+#
+# Scope: docs/software/audio_engine.md (inventory/specification of the legacy engine), prg32_audio_clock_advance()
+# and prg32_audio_render() in audio_mixer.c used by both audio tasks in audio.c, the PCM conversion written as a
+# multiply (was a left shift of a negative value), and new golden audio scenarios and traces.
+#
+# Command                                                              exit  result
+python3 tests/golden/golden.py (baseline, before any edit)              0   59 vectors, 0 mismatches
+python3 tests/golden/golden.py (harness on prg32_audio_render)          0   59 vectors, 0 mismatches: the QEMU cadence
+                                                                            through the new render step gives the same PCM
+python3 tests/golden/golden.py (before --update)                        1   golden_before_update.txt: the 59 existing
+                                                                            vectors match (also after the `* 256` change);
+                                                                            12 new outputs without a recorded vector
+python3 tests/golden/golden.py --update                                 0   71 vectors; vectors.json compared with the old
+                                                                            file: changed or removed none, added 12
+python3 tests/golden/golden.py                                          0   71 vectors, 0 mismatches
+harness_audio.c and the four engine files with                          0   no report; outputs identical to the recorded
+  -fsanitize=address,undefined -fno-sanitize-recover=undefined (host)       ones. Before the multiply, UBSan reported
+                                                                            "left shift of negative value -14" at
+                                                                            audio_mixer.c (PCM conversion)
+#
+# Logical clock, Bach demo track 0, 10 s of rendered audio (tests/golden/expected/audio_clock.txt):
+#   qemu 22050 Hz x 441: 10000 ms, 339 events | c6 22050 Hz x 128: 10001 ms (220544 frames), 339 events
+#   p4 16000 Hz x 128: 10000 ms, 339 events   | legacy C6 model (5 ms per 128-frame buffer): 8615 ms, 300 events
+#   largest event-time difference against qemu: c6 19047 us, p4 16000 us (limit 21000 us)
+#   legacy model: event 299 at 9914 ms of audio against 8540 ms: the track takes 1160/1000 of its time (tempo 86%).
+#   The legacy figure is a host model of the old stepping (floor of 5.805 ms per buffer), not a board measurement.
+#
+git diff --check                                                        0
+python3 -m compileall -q prg32 tests tools                              0
+python3 -m prg32 doctor                                                 0   no ESP32-C6 on a native USB port (info only)
+PRG32_CONSTRUCTION_KIT=/nonexistent script -q <log> python3 -m prg32 test   0   280 unit tests OK (1 skipped: the Kit
+  </dev/null                                                                parity test, pre-existing since the baseline),
+                                                                            full QEMU ESP32-C3 build, smoke test passed
+                                                                            (prg32_test_excerpt.txt). Build warnings: 3, in
+                                                                            unchanged files (audio_i2s.c, prg32_led.c x2)
+python3 -m prg32 abi check                                              0   no ABI change
+cartridges/devicedemo/tests/check_source.sh                             0
+cartridges/bachdemo/scripts/test.sh                                     0
+cartridges/poing/tests/run.sh                                           0
+cartridges/poingwall/tests/run.sh                                       0
+cc ... blackjack test_rules.c blackjack_rules.c && /tmp/prg32-blackjack-rules   0
+sha256sum --check cartridges/blackjack/SHA256SUMS                       0
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   no Kconfig, profile, or sdkconfig change;
+                                                                            build-esp32c6/ already pcb1. PRG32.bin 0x191a30
+                                                                            bytes (22% of the app partition free); 0
+                                                                            warnings in the log; prg32_cart_exec 0x408023a0
+                                                                            (unchanged); prg32_audio_render and
+                                                                            prg32_audio_clock_advance linked
+git checkout -- dependencies.lock                                       0   rewritten by the QEMU build; restored
+#
+# Not run: the new tempo heard or timed on an ESP32-C6 or ESP32-P4 board; the ESP32-P4 build (not requested; CI
+# builds it); the Qt and iOS engines. AUD-01 stays NOT RUN.
+#
+# Rollback: revert the commit. The legacy wall-clock stepping returns on the boards; the 12 added vectors and
+# the two expected traces go with it; the 59 earlier vectors are unaffected either way.

@@ -49,6 +49,8 @@ TEXT_OUTPUTS = (
     "cart_storage.txt",
     "save_store.txt",
     "save_transfer.txt",
+    "audio_engine.txt",
+    "audio_clock.txt",
 )
 
 # The display backends, each built into its own harness_display with its

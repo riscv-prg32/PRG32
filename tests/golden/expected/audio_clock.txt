@@ -1,0 +1,13 @@
+track 0 of bachdemo, 10 s of rendered audio per cadence
+qemu: 22050 Hz, 441 frames per buffer, logical clock: 500 buffers, 220500 frames, 10000 ms, 339 events
+c6: 22050 Hz, 128 frames per buffer, logical clock: 1723 buffers, 220544 frames, 10001 ms, 339 events
+p4: 16000 Hz, 128 frames per buffer, logical clock: 1250 buffers, 160000 frames, 10000 ms, 339 events
+legacy_c6_model: 22050 Hz, 128 frames per buffer, tracker stepped 5 ms per buffer (no clock): 1723 buffers, 220544 frames, 8615 ms, 300 events
+c6 against qemu: 339 common events, largest difference 19047 us
+p4 against qemu: 339 common events, largest difference 16000 us
+event: qemu ms, c6 ms, p4 ms, legacy_c6_model ms
+0: 0.000 0.000 0.000 0.000
+100: 2660.000 2664.489 2664.000 3094.058
+200: 5500.000 5514.739 5512.000 6402.902
+300: 8720.000 8719.092 8720.000 -
+legacy_c6_model: event 299 at 9914 ms of audio against 8540 ms on the logical clock: the track takes 1160/1000 of its time

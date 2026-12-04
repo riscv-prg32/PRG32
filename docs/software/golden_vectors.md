@@ -14,7 +14,7 @@ with `tests/golden/vectors.json`.
 
 | Harness | Firmware sources | Outputs |
 |---|---|---|
-| `harness_audio.c` | `audio_mixer.c`, `audio_synth.c`, `audio_assets.c`, `audio_tracker.c` | PCM, mono and stereo: default instrument notes with release, PCM samples with pitch and pan, and track 0 of the Bach demo and Blackjack `AUD0` blocks for 10 s |
+| `harness_audio.c` | `audio_mixer.c`, `audio_synth.c`, `audio_assets.c`, `audio_tracker.c` | PCM, mono and stereo, rendered through `prg32_audio_render()`: default instrument notes with release, PCM samples with pitch and pan, and track 0 of the Bach demo and Blackjack `AUD0` blocks for 10 s. Since Phase D increment 1 (2026-12-04), the [engine inventory](audio_engine.md): every synth waveform, filter extremes, and ADSR edge (`synth`); voice allocation, stealing, clipping, dropped and timed notes (`voices`); every tracker command, tempo limits, `JUMP` to itself and past the end, `END` (`tracker`); one-shot and looped samples, pitch 0 and 65535, pan clamping, a PCM instrument's defaults (`sample_edges`); `audio_engine.txt` with the results and voice states of those calls and 13 cases of a damaged `AUD0` field per demo block. The [logical audio clock](audio_engine.md#logical-audio-clock): the Bach track for 10 s in the ESP32-C6 (128 frames, 22050 Hz) and ESP32-P4 (128 frames, 16000 Hz) cadences (`*_cadence_mono.pcm`) and `audio_clock.txt` with event times against QEMU and a model of the pre-Phase D ESP32-C6 stepping. The harness stops (exit 4) if the clock gains or loses a millisecond or an event runs more than 21 ms from the QEMU cadence |
 | `harness_gfx.c` | `prg32_sprite.c`, `prg32_tile.c` | 320x200 RGB565 frames: tile grid, dual playfield with scroll, parallax, and camera, every sprite path with clipping |
 | `harness_display.c` | `prg32_framebuffer.c` with each panel driver (`prg32_display_qemu_rgb.c`, `prg32_display_ili9341.c`), `prg32_gfx_common.c`, `prg32_present.c`, `prg32_sprite.c`, `prg32_tile.c` | Whole 320x240 panel read back after `prg32_gfx_present()` for five scenes per backend: RGB565 primitives and text with clipping, indexed drawing with palette edits, status bands, a fullscreen request, sprites and tiles through the backend's own paths; plus the default palette as text in `tests/golden/expected/`. Since the common framebuffer (2026-12-03) both builds give byte-identical frames and palettes. A third build, `qemu_rgb_800x600` (Phase C, 2026-12-04), is the QEMU driver with an 800x600 panel, integer scaling, and a `0x0841` letterbox: `golden.py` fails unless its logical frames and palette equal the other two, and its panel memory is recorded (`*_panel.rgb565`); the 320x240 QEMU build checks that its panel memory equals the logical frame |
 | `harness_present.c` | `prg32_present.c`, `prg32_framebuffer.c`, `prg32_gfx_common.c` | The [presentation layer](display_presentation.md): a console scene (palette extremes, all system colours, both bands, edge pixels) laid onto 13 panels (identity, integer 2x with and without letterbox, aspect-fit, stretch, rotations 90, 180, 270, a smaller panel, odd sizes, 10x10), each panel image recorded; an odd 7x5 image on 5 odd panels in every mode and rotation; `present_layouts.txt` in `tests/golden/expected/`. The harness stops (exit 4) if the identity layout differs from the logical image, small dirty rectangles differ from one whole blit or write outside their mapped rectangle, a panel pixel is not the letterbox or the nearest-neighbour logical pixel, or an invalid configuration is accepted |
@@ -75,8 +75,11 @@ regression.
   calibration (bands, scores, multiplayer, Store, system, Wi-Fi), and the
   real flash driver (timing, wear, power loss). Those users were moved
   call for call (Phase A increment 6) and checked on a board instead.
-- ESP32-C6 audio timing: its audio task steps the tracker by elapsed
-  wall-clock milliseconds, not by 20 ms buffers (see the roadmap findings).
+- Audio output devices: the I2S writes, the ES8311 codec, and the QEMU audio
+  player. Board audio timing is covered only as a cadence (frames per buffer
+  and rate) on the [logical audio clock](audio_engine.md#logical-audio-clock),
+  which every target shares since Phase D increment 1; before it the
+  ESP32-C6 task stepped by wall-clock milliseconds.
 
 ## ABI Freeze
 

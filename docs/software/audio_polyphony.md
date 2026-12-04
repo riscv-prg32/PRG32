@@ -34,7 +34,7 @@ To use the advanced API, you must have instruments registered. The engine provid
 
 ### PCM Sample Playback
 *   `int prg32_audio_play_sample(uint16_t sample_id, uint8_t volume, uint16_t pitch);`
-    *   **Description:** Automatically finds a free channel and plays a raw PCM sample. Returns the allocated channel ID (or -1 if no channels are free).
+    *   **Description:** Automatically finds a free channel and plays a raw PCM sample. Returns the allocated channel ID, or -1 if the sample is not registered. When every channel is busy it takes channel 0 and returns 0, cutting whatever played there ([voice rules](audio_engine.md#voices-and-calls)).
 *   `int prg32_audio_play_sample_pan(uint16_t sample_id, uint8_t volume, uint16_t pitch, int8_t pan);`
     *   **Description:** Same as above, but allows you to specify stereo panning.
 

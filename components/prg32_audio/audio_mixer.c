@@ -309,7 +309,13 @@ static int32_t mix_voice_sample(prg32_audio_voice_t *voice, uint8_t channel) {
     voice->position_fp = index << PRG32_AUDIO_FP_SHIFT;
   }
 
-  int32_t pcm = ((int32_t)sample->data[index] - 128) << 8;
+  /* Unsigned 8-bit to signed 16-bit. A multiply, not `<< 8`: shifting a
+   * negative value left is undefined in C, and the host engines (PRG32-QT,
+   * PRG32-iOS) compile this with optimizing compilers. Same values on every
+   * target (golden vectors unchanged). The `>>` below are arithmetic shifts on
+   * every supported compiler; docs/software/audio_engine.md specifies them as
+   * division rounded toward minus infinity. */
+  int32_t pcm = ((int32_t)sample->data[index] - 128) * 256;
   // Apply volumes sequentially. We use bit-shifts (>> 8, effectively dividing by 256)
   // instead of division to maximize performance on the microcontroller.
   // Doing this in steps prevents the 32-bit overflow that happens if we multiply all gains first.
@@ -372,4 +378,30 @@ void prg32_audio_mix_stereo(int16_t *buffer, size_t frames) {
     buffer[frame * 2u + 1u] = clamp16(right);
   }
   prg32_audio_unlock();
+}
+
+/* The logical audio clock. Only the audio task calls it (through
+ * prg32_audio_render), so it needs no lock. 64-bit intermediate: frames x 1000
+ * cannot overflow for any buffer size. */
+uint32_t prg32_audio_clock_advance(size_t frames) {
+  uint32_t rate = g_prg32_audio.config.sample_rate;
+  if (rate == 0) {
+    return 0;
+  }
+  uint64_t scaled = (uint64_t)frames * 1000u + g_prg32_audio.clock_remainder;
+  g_prg32_audio.clock_remainder = (uint32_t)(scaled % rate);
+  return (uint32_t)(scaled / rate);
+}
+
+/* Time first, then sound: the events due within this buffer's time start at
+ * its first frame, as the QEMU task has always done (441 frames = 20 ms). */
+void prg32_audio_render(int16_t *buffer, size_t frames) {
+  uint32_t elapsed_ms = prg32_audio_clock_advance(frames);
+  prg32_audio_tracker_step(elapsed_ms);
+  prg32_audio_voices_step(elapsed_ms);
+  if (g_prg32_audio.config.mode == PRG32_AUDIO_MODE_STEREO) {
+    prg32_audio_mix_stereo(buffer, frames);
+  } else {
+    prg32_audio_mix_mono(buffer, frames);
+  }
 }

@@ -1,7 +1,6 @@
 #include "audio_internal.h"
 #include "prg32_audio_frame_clock.h"
 #include "esp_log.h"
-#include "esp_timer.h"
 #include <stdbool.h>
 #include <string.h>
 
@@ -42,15 +41,10 @@ static uint32_t buffer_ms(void) {
                     g_prg32_audio.config.sample_rate);
 }
 
-/* Advance the engine by one buffer, mix it and send it to the host (QEMU UART1). */
+/* Advance the engine by one buffer, mix it and send it to the host (QEMU UART1).
+ * 441 frames at 22050 Hz are exactly 20 ms on the logical audio clock. */
 static void mix_and_send_buffer(int16_t *buffer) {
-  prg32_audio_tracker_step(buffer_ms());
-  prg32_audio_voices_step(buffer_ms());
-  if (prg32_audio_get_mode() == PRG32_AUDIO_MODE_STEREO) {
-    prg32_audio_mix_stereo(buffer, PRG32_AUDIO_MIX_FRAMES);
-  } else {
-    prg32_audio_mix_mono(buffer, PRG32_AUDIO_MIX_FRAMES);
-  }
+  prg32_audio_render(buffer, PRG32_AUDIO_MIX_FRAMES);
   prg32_qemu_audio_write_pcm(buffer, PRG32_AUDIO_MIX_FRAMES,
                              prg32_audio_get_mode());
 }
@@ -194,29 +188,30 @@ static void audio_task(void *arg) {
     }
   }
 #else
-  int64_t last_us = esp_timer_get_time();
+  /* The engine advances by the frames it renders (the logical audio clock),
+   * and the I2S DMA queue paces the loop: a write blocks until the codec has
+   * played a buffer. Until Phase D the tracker was stepped by elapsed
+   * esp_timer milliseconds with the sub-millisecond rest dropped every
+   * buffer (5.8 ms counted as 5 at 22050 Hz), so music ran about 14% slow
+   * here and at another speed than on QEMU. Without I2S nothing paces the
+   * loop, so it sleeps for about one buffer, and at least one tick, so that
+   * it never starves lower-priority tasks; engine time then only roughly
+   * follows real time, which no one can hear. */
+  TickType_t idle_ticks =
+      pdMS_TO_TICKS(PRG32_AUDIO_MIX_FRAMES * 1000u /
+                    g_prg32_audio.config.sample_rate);
+  if (idle_ticks == 0) {
+    idle_ticks = 1;
+  }
 
   while (!g_prg32_audio.task_stop) {
-    int64_t now_us = esp_timer_get_time();
-    uint32_t elapsed_ms = (uint32_t)((now_us - last_us) / 1000);
-    if (elapsed_ms > 0) {
-      last_us = now_us;
-      prg32_audio_tracker_step(elapsed_ms);
-
-      prg32_audio_voices_step(elapsed_ms);
-    }
-
-    if (prg32_audio_get_mode() == PRG32_AUDIO_MODE_STEREO) {
-      prg32_audio_mix_stereo(buffer, PRG32_AUDIO_MIX_FRAMES);
-    } else {
-      prg32_audio_mix_mono(buffer, PRG32_AUDIO_MIX_FRAMES);
-    }
+    prg32_audio_render(buffer, PRG32_AUDIO_MIX_FRAMES);
 
     if (g_prg32_audio.i2s_ready) {
       prg32_audio_i2s_write(buffer, PRG32_AUDIO_MIX_FRAMES,
                             g_prg32_audio.config.mode);
     } else {
-      vTaskDelay(pdMS_TO_TICKS(4));
+      vTaskDelay(idle_ticks);
     }
   }
 #endif
