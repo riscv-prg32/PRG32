@@ -1,0 +1,86 @@
+# Phase D increment 6: music and SFX buses, counted voice losses (ABI 1.10)
+# Date: 2026-12-04. Base commit a829d64 (development); changes uncommitted at the run.
+# Host: macOS (Darwin 25.6.0), ESP-IDF from $HOME/esp-idf, patched source-built
+# Espressif QEMU (PRG32_QEMU, see docs/usage/qemu.md#2-qemu-release).
+#
+# Change: every voice is on the music bus (tracker NOTE_ON and PLAY_SAMPLE) or
+# the SFX bus (cartridge calls; a channel can be moved to music with
+# prg32_audio_set_channel_bus). Bus gain v + (v >> 7) between the channel and
+# master volumes: 256 at 255, an exact identity. Voices stolen (play_sample with
+# every voice busy), overridden (start over a sounding voice of the other bus),
+# and dropped (channel past the voices, unregistered instrument, missing
+# sample) are counted; the legacy allocation is unchanged. Counters, bus volumes
+# and channel buses reset at engine reset and at every cartridge load.
+# ABI 1.10: indices 151-154 prg32_audio_set_bus_volume, _set_channel_bus,
+# _loss_count, _free_voices; feature audio_buses (1 << 11); hash 0x0c8e97ea;
+# 1.9 (0x37657de4) listed as compatible. /api/runtime gains voices_stolen,
+# voices_overridden, notes_dropped.
+# Spec: docs/software/audio_engine.md#buses-and-lost-voices
+#
+# command                                                              exit  result
+python3 tests/golden/golden.py (engine change, before the new scenario)  0   74 vectors, 0 mismatches: legacy PCM unchanged
+python3 tests/golden/golden.py (with the scenario and ABI 1.10)          1   77 vectors, 4 mismatches (golden_before_update.txt):
+                                                                              3 new audio_buses outputs; cart_storage.txt
+diff expected/cart_storage.txt (new trace)                               -   only the ABI hash in the store_slot error line and
+                                                                              the fnv1a of 5 slots whose cartridge headers carry
+                                                                              PRG32_ABI_HASH; same pattern as the save ABI 1.9
+                                                                              change (29d977b)
+python3 tests/golden/golden.py --update; golden.py                       0   77 vectors, 0 mismatches; vectors.json: 3 added,
+                                                                              cart_storage.txt changed, nothing else
+harness_audio (alone)                                                    0   audio_buses.txt (copy here, sha256 172070e1...):
+                                                                              counters after each step, tracker voices on bus 0,
+                                                                              out-of-range arguments ignored, reset by
+                                                                              clear_assets; SFX bus volume 0, 1, 64, 127, 128,
+                                                                              200, 254, 255: 0 of 1764 samples differ from the
+                                                                              reference; synth on the music bus at 255 equal to
+                                                                              SFX, at 0 silent
+harness_audio, ASan + UBSan (-fno-sanitize-recover=all)                  0   no report; 19 outputs byte-identical to the plain build
+mutations (each rebuilt and run, source restored after)                      every one exits 4:
+  bus gain = v (no v >> 7 term)                                          4   "a 16-bit or interpolated sample differs from the reference"
+  stolen voice not counted                                               4   "a lost voice was not counted, or counted wrongly"
+  tracker notes on the SFX bus                                           4   "a tracker voice is not on the music bus"
+  no bus gain on synth voices                                            4   "the music bus does not scale a synth voice"
+  same-bus retrigger counted as overridden                               4   "a lost voice was not counted, or counted wrongly"
+python3 -m prg32 abi gen && python3 -m prg32 abi check                   0   ABI 1.10, 155 entries, hash 0x0c8e97ea
+tests/test_prg32_abi_gen.py                                              0   6 tests; the first 151 entries with minor 9 hash to
+                                                                              0x37657de4 (pure append)
+tests/test_prg32_audio_buses.py                                          0   6 tests (new)
+tests/test_prg32.py                                                      0   58 tests; compatible-hash list gains 0x37657de4
+                                                                              with its prefix check
+python3 -m prg32 test (PRG32_QEMU set, under script for a TTY)           1   first run: 2 unit tests failed (audio_assets.c no
+                                                                              longer built alone; the pinned compatible-hash
+                                                                              list); both fixed, see above
+python3 -m prg32 test (rerun)                                            0   328 tests OK (1 skipped), SMOKE TEST PASSED; QEMU
+                                                                              build warnings: 3, all pre-existing in files this
+                                                                              change does not touch (audio_i2s.c, prg32_led.c)
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                             0   0 warnings; PRG32.bin 0x192810 (+880 bytes from
+                                                                              0x1924a0); prg32_cart_exec 0x408023a0 (unchanged)
+python3 -m prg32 esp32p4 build -s -k (bring-up, not supported)           0   0 warnings; PRG32.bin 0x1857d0 (+880 bytes)
+git checkout -- dependencies.lock                                        0   restored after the builds
+
+# End to end on QEMU (ESP32-C3 machine), through the firmware's ABI table:
+python3 -m prg32 cartridge build busprobe.c --portable ...               0   abi_hash 0x0c8e97ea, required_features 0
+run_probe.py (scratch copy of build-qemu/qemu_flash.bin, slot cart0)     0   upload+run: running=true; the probe keeps its results
+                                                                              in save slot 0, exported over the device protocol:
+                                                                              free 8 at start; play_sample x 9 -> 0..7, 0; free 0
+                                                                              when full; stolen 1, overridden 1, dropped 1;
+                                                                              loss_count(7) 0 (busprobe_qemu_result.txt)
+# No board was flashed; no board cartridge slot or save was written. QEMU wrote
+# only the scratch flash copy.
+
+# Fast checks (ESP-IDF environment)
+git diff --check                                                         0
+python3 -m compileall -q prg32 tests tools                               0
+python3 -m prg32 doctor                                                  0
+cartridges/devicedemo/tests/check_source.sh                              0
+cartridges/bachdemo/scripts/test.sh                                      0
+cartridges/poing/tests/run.sh                                            0
+cartridges/poingwall/tests/run.sh                                        0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules              0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                    0
+
+# NOT RUN: listening on a board (no board run in this increment); PRG32-QT and
+# PRG32-iOS (companion repositories: they must add the buses, the gain, the
+# counters, and ABI entries 151-154).
+# Rollback: revert the increment's commit; ABI 1.10 cartridges then fail the
+# hash check on 1.9 firmware, as any newer-minor cartridge does.

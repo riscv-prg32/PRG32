@@ -20,6 +20,10 @@
  * without new table entries: the ABI hash and minor do not change, and a
  * cartridge that requires it is refused by firmware that lacks it. */
 #define PRG32_FEATURE_AUDIO_PCM16  (1u << 10)
+/* Music and SFX buses and lost-voice counters (Phase D increment 6, ABI 1.10):
+ * prg32_audio_set_bus_volume, prg32_audio_set_channel_bus,
+ * prg32_audio_loss_count, prg32_audio_free_voices. */
+#define PRG32_FEATURE_AUDIO_BUSES  (1u << 11)
 
 typedef struct prg32_abi_table {
     uint32_t magic;

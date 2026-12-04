@@ -118,7 +118,7 @@ Inside this `while` loop, the tracker handles timing and event execution:
 The `execute_event` function acts as a large `switch` statement for the different tracker commands:
 
 - **`PRG32_AUDIO_CMD_NOTE_ON`**:
-  It calls `prg32_audio_note_on(...)`. It uses the event's `arg0` as the channel number. It passes the **channel number as both the channel AND the instrument ID**. It uses `arg1` as the MIDI note.
+  It calls `prg32_audio_note_on_bus(...)`, which is `prg32_audio_note_on` with the voice placed on the music bus ([buses](audio_engine.md#buses-and-lost-voices)). It uses the event's `arg0` as the channel number. It passes the **channel number as both the channel AND the instrument ID**. It uses `arg1` as the MIDI note. `PRG32_AUDIO_CMD_PLAY_SAMPLE` likewise plays its sample on the music bus.
 - **`PRG32_AUDIO_CMD_NOTE_OFF`**:
   It calls `prg32_audio_note_off(event->arg0)`.
 - **`PRG32_AUDIO_CMD_SET_VOLUME`**:
@@ -130,10 +130,10 @@ The `execute_event` function acts as a large `switch` statement for the differen
 
 ## 5. Playing the Note (`prg32_audio_note_on`)
 
-When a `NOTE_ON` event occurs, the execution reaches `prg32_audio_note_on` in `audio_mixer.c`.
+When a `NOTE_ON` event occurs, the execution reaches the same code as `prg32_audio_note_on` in `audio_mixer.c`, with the music bus.
 
 1. It looks up the instrument definition (`g_prg32_audio.instruments[instrument]`). Remember, for tracks, the instrument ID is implicitly the channel number.
-2. If the instrument isn't registered or isn't present, **it silently ignores the note**.
+2. If the instrument isn't registered or isn't present, **it ignores the note** and counts it as dropped (`prg32_audio_loss_count`, since Phase D increment 6).
 3. It converts the requested MIDI note into an internal pitch step value using a ratio lookup table (`note_pitch()`).
 4. It allocates the requested channel (or finds a free voice) in the `g_prg32_audio.voices` array.
 5. It configures the voice:

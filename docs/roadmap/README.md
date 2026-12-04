@@ -29,7 +29,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | A | Regression harness, HAL extraction | Done for ESP32-C6 and QEMU: [increments 1 to 6](#phase-a-progress); [exit record](#phase-a-exit) |
 | B | ESP32-P4 bring-up | Exit criterion met, task list open: [progress](#phase-b-progress) (board, build, native execution, Wi-Fi join with HTTP API and Store, ES8311 sound, Ethernet PHY, [completion checks](#phase-b-completion-checks)); backlight switch, Wi-Fi scores and multiplayer, Ethernet link, DSI, C6 firmware open |
 | C | Graphics backends, scaling, PPA/DMA | Started: [increment 1](#phase-c-progress), the software reference for scaling, letterbox, and rotation, used by the QEMU panel; DSI, PPA, P4 display parts open |
-| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; increment 4: sample-accurate tracker and timed-note events, the same PCM at every buffer size; increment 5: 16-bit samples and interpolation (feature `audio_pcm16`); buses, time-stamped commands, MOD, and board listening open |
+| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; increment 4: sample-accurate tracker and timed-note events, the same PCM at every buffer size; increment 5: 16-bit samples and interpolation (feature `audio_pcm16`); increment 6: music and SFX buses and counted voice losses (ABI 1.10, feature `audio_buses`); time-stamped commands, guaranteed voices, MOD, and board listening open |
 | E | USB and BLE HID input | Started: USB HID game controllers on the P4; one joypad checked button by button on the board, others host-tested ([USB game controllers](../hardware/usb_gamepad.md)); keyboards, mice, hubs, BLE open |
 | F | Save/load ABI and `.prg32sav` | In progress: [increments 1 and 2](#phase-f-progress) done (ESP32-C6 and QEMU) |
 | G | SDK, Construction Kit, Qt, iOS, Store integration | Not started |
@@ -611,6 +611,32 @@ uses one yet); listening on a board (no board available); 16-bit arrays from
 `prg32_audio_convert.py`; buses and voice allocation without silent loss;
 time-stamped cartridge commands; MOD; the Qt and iOS engines (companion
 repositories: they must read the two flags and the feature bit).
+
+**Increment 6 (2026-12-04)**, evidence in
+[`evidence/phase-d-inc6-2026-12-04/`](../../evidence/phase-d-inc6-2026-12-04/checks.txt):
+
+- [Music and SFX buses](../software/audio_engine.md#buses-and-lost-voices):
+  tracker voices play on the music bus, cartridge calls on the SFX bus, and a
+  channel can be moved to the music bus. Each bus has a volume between the
+  channel and master volumes; its gain `v + (v >> 7)` is exactly unity at
+  255, so no existing golden vector changed.
+- Lost voices counted: voices stolen when every voice is busy, sounding
+  voices overridden by the other bus, and notes or samples dropped. The
+  legacy allocation is kept (findings 1 and 2 of the reference). The counts
+  start at 0 for each cartridge and appear in `/api/runtime`.
+- ABI 1.10 (hash `0x0c8e97ea`, feature `PRG32_FEATURE_AUDIO_BUSES`,
+  `1 << 11`): `prg32_audio_set_bus_volume`, `prg32_audio_set_channel_bus`,
+  `prg32_audio_loss_count`, `prg32_audio_free_voices`. ABI 1.9 cartridges
+  stay loadable.
+- Golden: 77 vectors. Three were added (`audio_buses`), and `cart_storage.txt`
+  changed only through the ABI hash in its cartridge headers. Eight bus
+  volumes match a reference frame by frame. Five mutations stop the harness.
+
+**Not done in increment 6:** a guaranteed number of voices per bus (the plan's
+"no silent loss" is met by counting, not by refusing or reserving);
+time-stamped cartridge commands; MOD; listening on a board; a demo cartridge
+that uses the buses; the Qt and iOS engines (they must add the buses, the
+gain, the counters, and the four ABI entries).
 
 ## Phase F Progress
 

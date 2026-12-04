@@ -1,0 +1,22 @@
+power-on: bus volumes 255, every channel on the SFX bus: yes
+power-on: stolen 0, overridden 0, dropped 0, free voices 8
+play_sample x 9 -> channels 0 1 2 3 4 5 6 7 0
+after the ninth play_sample: stolen 1, overridden 0, dropped 0, free voices 0
+after stop_all: stolen 1, overridden 0, dropped 0, free voices 8
+tracker NOTE_ON channel 0 bus 0, PLAY_SAMPLE channel 1 bus 0
+two cartridge notes on the tracker's channel 0: stolen 1, overridden 1, dropped 0, free voices 6
+out-of-range set_channel_bus and set_bus_volume: channel 4 bus 1, bus volumes 255 255, loss_count(3) 0
+music note then SFX note on channel 3: stolen 1, overridden 2, dropped 0, free voices 5
+play_sample(unregistered 5) -> -1
+channel past the voices, two unregistered instruments, a missing sample: stolen 1, overridden 2, dropped 4, free voices 5
+after clear_assets: music bus 255, channel 2 bus 1
+after clear_assets: stolen 0, overridden 0, dropped 0, free voices 8
+SFX bus volume 0: 1764 frames, 0 samples differ from the reference
+SFX bus volume 1: 1764 frames, 0 samples differ from the reference
+SFX bus volume 64: 1764 frames, 0 samples differ from the reference
+SFX bus volume 127: 1764 frames, 0 samples differ from the reference
+SFX bus volume 128: 1764 frames, 0 samples differ from the reference
+SFX bus volume 200: 1764 frames, 0 samples differ from the reference
+SFX bus volume 254: 1764 frames, 0 samples differ from the reference
+SFX bus volume 255: 1764 frames, 0 samples differ from the reference
+synth on the music bus: at 255 0 samples differ from the SFX bus, at 0 0 samples not silent

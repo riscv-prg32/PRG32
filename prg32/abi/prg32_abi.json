@@ -1,8 +1,8 @@
 {
   "name": "prg32-cart-abi",
   "major": 1,
-  "minor": 9,
-  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23"],
+  "minor": 10,
+  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4"],
   "functions": [
     {
       "name": "prg32_ticks_ms",
@@ -1060,6 +1060,34 @@
       "args": ["prg32_save_caps_t *"],
       "feature": "saves",
       "notes": "Fill the slot count, largest save, the application's quota and use, and the free space; return 0 or a negative PRG32_SAVE_ERR_* value."
+    },
+    {
+      "name": "prg32_audio_set_bus_volume",
+      "return": "void",
+      "args": ["uint8_t", "uint8_t"],
+      "feature": "audio_buses",
+      "notes": "Set the volume of bus 0 (music: the tracker) or 1 (SFX: cartridge calls), 0 to 255; 255 is unity."
+    },
+    {
+      "name": "prg32_audio_set_channel_bus",
+      "return": "void",
+      "args": ["uint8_t", "uint8_t"],
+      "feature": "audio_buses",
+      "notes": "Put the notes the cartridge starts on a channel from now on on bus 0 (music) or 1 (SFX, the default)."
+    },
+    {
+      "name": "prg32_audio_loss_count",
+      "return": "uint32_t",
+      "args": ["uint8_t"],
+      "feature": "audio_buses",
+      "notes": "Return how many voices were stolen (0), overridden by the other bus (1), or dropped (2) since the cartridge was loaded."
+    },
+    {
+      "name": "prg32_audio_free_voices",
+      "return": "uint8_t",
+      "args": [],
+      "feature": "audio_buses",
+      "notes": "Return the number of voices not playing, so a cartridge can avoid stealing one."
     }
   ]
 }

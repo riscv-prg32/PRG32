@@ -57,6 +57,8 @@ typedef struct {
     uint32_t loop_start;
     uint32_t loop_end;
     int32_t duration_left_ms;
+    /* PRG32_AUDIO_BUS_MUSIC or PRG32_AUDIO_BUS_SFX (increment 6). */
+    uint8_t bus;
     prg32_audio_synth_voice_t synth_state;
 } prg32_audio_voice_t;
 
@@ -79,6 +81,12 @@ typedef struct {
     uint8_t channel_volume[CONFIG_PRG32_AUDIO_MAX_VOICES];
     int8_t channel_pan[CONFIG_PRG32_AUDIO_MAX_VOICES];
     prg32_audio_voice_t voices[CONFIG_PRG32_AUDIO_MAX_VOICES];
+    /* Buses and lost voices (increment 6): each bus's volume (255 = unity),
+     * the bus of the notes a cartridge starts on each channel, and the
+     * PRG32_AUDIO_LOSS_* counters since the engine reset or cartridge load. */
+    uint8_t bus_volume[PRG32_AUDIO_BUS_COUNT];
+    uint8_t channel_bus[CONFIG_PRG32_AUDIO_MAX_VOICES];
+    uint32_t loss[PRG32_AUDIO_LOSS_KINDS];
     prg32_audio_sample_slot_t samples[PRG32_AUDIO_MAX_SAMPLES];
     prg32_audio_instrument_slot_t instruments[PRG32_AUDIO_MAX_INSTRUMENTS];
     prg32_audio_track_slot_t tracks[PRG32_AUDIO_MAX_TRACKS];
@@ -128,6 +136,15 @@ void prg32_audio_engine_reset(const prg32_audio_config_t *config,
 void prg32_audio_lock(void);
 void prg32_audio_unlock(void);
 void prg32_audio_tracker_step(uint32_t elapsed_ms);
+/* Tracker NOTE_ON and PLAY_SAMPLE (audio_tracker.c): as prg32_audio_note_on
+ * and prg32_audio_play_sample, on the music bus. */
+void prg32_audio_note_on_bus(uint8_t channel, uint8_t instrument, uint8_t note,
+                             uint8_t volume, uint8_t bus);
+int prg32_audio_play_sample_bus(uint16_t sample_id, uint8_t volume,
+                                uint16_t pitch, int8_t pan, uint8_t bus);
+/* The bus and loss settings of power-on: every bus at 255, every channel on
+ * the SFX bus, the loss counters at 0. Call with the lock held. */
+void prg32_audio_reset_buses_locked(void);
 void prg32_audio_voices_step(uint32_t elapsed_ms);
 /* Logical audio clock (Phase D, docs/software/audio_engine.md): engine time is
  * the number of frames rendered, never a wall clock. Returns the whole

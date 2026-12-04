@@ -52,9 +52,18 @@ To use the advanced API, you must have instruments registered. The engine provid
 *   `void prg32_audio_set_channel_volume(uint8_t channel, uint8_t volume);`
 *   `void prg32_audio_set_channel_pan(uint8_t channel, int8_t pan);`
 
+### Music and SFX Buses
+*   `void prg32_audio_set_bus_volume(uint8_t bus, uint8_t volume);`
+    *   **Description:** Sets the volume of `PRG32_AUDIO_BUS_MUSIC` (0, the tracker's voices) or `PRG32_AUDIO_BUS_SFX` (1, the sounds your code starts). 255 is unity, the default.
+*   `void prg32_audio_set_channel_bus(uint8_t channel, uint8_t bus);`
+    *   **Description:** Puts the notes your code starts on `channel` on a bus, for example the channels you play your music on with `prg32_audio_note`.
+*   `uint8_t prg32_audio_free_voices(void);` and `uint32_t prg32_audio_loss_count(uint8_t kind);`
+    *   **Description:** How many voices are free, and how many sounds were stolen, cut by the other bus, or dropped since your cartridge was loaded ([buses and lost voices](audio_engine.md#buses-and-lost-voices)).
+
 Every cartridge starts with a fresh mixer. Loading a cartridge's audio block,
 or clearing the audio assets, stops every voice and the tracker, sets every
-channel volume to 255 and centres every pan. Starting a voice stores its volume
+channel volume to 255 and centres every pan; it also puts every bus back at 255,
+every channel on the SFX bus, and the loss counters at 0. Starting a voice stores its volume
 as the channel volume, and tracker notes play at the channel volume, so without
 this reset the sounds of the setup menu or of the previous cartridge would
 change how the next cartridge's notes sound.
@@ -106,4 +115,7 @@ Because the automated Tracker Engine and your manual C code share the same physi
 Partition your voices explicitly.
 1. When composing your `.json` tracker music, restrict it to using channels `0` through `5`.
 2. When triggering sound effects from your game code, ensure you only call `prg32_audio_note_on` or `prg32_audio_play_sample` targeting channels `6` and `7`.
-3. Avoid the Legacy Buzzer APIs entirely in modern cartridges unless you are building a simple, single-threaded application that doesn't need to run game logic while sound is playing.
+3. While testing, read `prg32_audio_loss_count()` (or `/api/runtime`): a
+   count that grows shows where your music and effects cut each other. Check
+   `prg32_audio_free_voices()` before an effect that may skip.
+4. Avoid the Legacy Buzzer APIs entirely in modern cartridges unless you are building a simple, single-threaded application that doesn't need to run game logic while sound is playing.

@@ -109,10 +109,27 @@ class AbiGeneratorTests(unittest.TestCase):
              "prg32_save_size", "prg32_save_delete", "prg32_save_info",
              "prg32_save_caps"],
         )
-        self.assertEqual((abi["major"], abi["minor"]), (1, 9))
+        self.assertEqual(abi["major"], 1)
+        self.assertGreaterEqual(abi["minor"], 9)
         self.assertTrue(all(fn["feature"] == "saves" for fn in abi["functions"][144:151]))
         # ABI 1.8 cartridges declare 0x71b93e23, the unchanged 144-entry prefix.
         self.assertIn("0x71b93e23", abi["compatible_hashes"])
+
+    def test_audio_bus_functions_are_appended_as_abi_1_10(self) -> None:
+        """Phase D increment 6. The first 151 entries with minor 9 are ABI 1.9
+        exactly, so its cartridges (0x37657de4) stay loadable."""
+        abi = load_abi(ABI_JSON)
+        names = [fn["name"] for fn in abi["functions"]]
+        self.assertEqual(
+            names[151:155],
+            ["prg32_audio_set_bus_volume", "prg32_audio_set_channel_bus",
+             "prg32_audio_loss_count", "prg32_audio_free_voices"],
+        )
+        self.assertEqual((abi["major"], abi["minor"]), (1, 10))
+        self.assertTrue(all(fn["feature"] == "audio_buses" for fn in abi["functions"][151:155]))
+        prefix = dict(abi, minor=9, functions=abi["functions"][:151])
+        self.assertEqual(abi_hash(prefix), 0x37657DE4)
+        self.assertIn("0x37657de4", abi["compatible_hashes"])
 
 
 if __name__ == "__main__":

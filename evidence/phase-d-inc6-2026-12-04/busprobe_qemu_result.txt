@@ -1,0 +1,1 @@
+magic 36535542 free_at_start 8 channels [0, 1, 2, 3, 4, 5, 6, 7, 0] free_when_full 0 stolen 1 overridden 1 dropped 1 loss_count(7) 0

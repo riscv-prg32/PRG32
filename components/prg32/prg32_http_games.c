@@ -94,7 +94,7 @@ static esp_err_t send_api_index(httpd_req_t *req) {
 }
 
 static esp_err_t send_runtime(httpd_req_t *req) {
-    char json[1152];
+    char json[1280];
     prg32_cart_info_t info;
     prg32_audio_stats_t audio;
     prg32_audio_get_stats(&audio);
@@ -141,7 +141,10 @@ static esp_err_t send_runtime(httpd_req_t *req) {
                            "\"output_rate\":%lu,"
                            "\"engine_frames\":%llu,"
                            "\"output_buffers\":%lu,"
-                           "\"underruns\":%lu"
+                           "\"underruns\":%lu,"
+                           "\"voices_stolen\":%lu,"
+                           "\"voices_overridden\":%lu,"
+                           "\"notes_dropped\":%lu"
                            "}"
                            "}",
                            PRG32_FIRMWARE_VERSION,
@@ -170,7 +173,10 @@ static esp_err_t send_runtime(httpd_req_t *req) {
                            (unsigned long)audio.output_rate,
                            (unsigned long long)audio.engine_frames,
                            (unsigned long)audio.output_buffers,
-                           (unsigned long)audio.underruns);
+                           (unsigned long)audio.underruns,
+                           (unsigned long)audio.voices_stolen,
+                           (unsigned long)audio.voices_overridden,
+                           (unsigned long)audio.notes_dropped);
     if (written < 0 || (size_t)written >= sizeof(json)) {
         httpd_resp_send_err(req, 500, "runtime json too large");
         return ESP_FAIL;

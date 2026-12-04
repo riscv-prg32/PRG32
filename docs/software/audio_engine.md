@@ -9,9 +9,10 @@ legacy engine as it is, plus the changes Phase D made so far: the
 with an [output stage](#output-stage) that resamples and counts underruns
 (increment 2), its [anti-aliasing filter](#anti-aliasing-filter)
 (increment 3), [sample-accurate events](#logical-audio-clock)
-(increment 4), and
+(increment 4),
 [16-bit samples and interpolation](#16-bit-samples-and-interpolation)
-(increment 5).
+(increment 5), and [buses and lost voices](#buses-and-lost-voices)
+(increment 6).
 
 For how to use the API, read [audio polyphony](audio_polyphony.md),
 [notes and instruments](audio_note_internals.md), and the
@@ -301,8 +302,14 @@ Per voice and frame:
 pcm = sample or synth output (signed 16-bit)
 pcm = (pcm x voice_volume) >> 8
 pcm = (pcm x channel_volume) >> 8
+pcm = (pcm x bus_gain) >> 8           the voice's bus; 256 at bus volume 255
 pcm = (pcm x master_volume) >> 9      one bit of headroom
 ```
+
+The bus gain (increment 6) is `v + (v >> 7)` for bus volume `v`: 0 for 0, 256
+for 255. At the default 255 the step is an exact identity, so a cartridge that
+never sets a bus volume sounds as before
+([buses and lost voices](#buses-and-lost-voices)).
 
 Mono sums the voices in 32 bits and saturates the sum to 16 bits once. Stereo
 adds `pcm x left_gain / 255` and `pcm x right_gain / 255` to each side, then
@@ -324,6 +331,61 @@ ignores pan.
 | `prg32_audio_note(..., duration_ms)` | `note_on`, then a timer on the channel counted on the logical clock; at zero, as `note_off` |
 | `stop_channel`, `stop_all` | Stop at once, no release |
 | Unregistered instrument | The note is ignored |
+| Bus of a voice | Tracker `NOTE_ON` and `PLAY_SAMPLE`: music. `play_sample`: SFX. `note_on`, `note`: the channel's bus, SFX unless `prg32_audio_set_channel_bus` changed it |
+| Lost voices | Counted, never refused: see [buses and lost voices](#buses-and-lost-voices) |
+
+## Buses and Lost Voices
+
+Added in Phase D increment 6 (2026-12-04), ABI 1.10 with the feature bit
+`PRG32_FEATURE_AUDIO_BUSES` (`1 << 11`). The plan asks for music and SFX
+buses and for no silent loss of voices. The legacy voice rules above stay as
+they are, because cartridges depend on them (COMP-01): what changed is that
+every loss is now counted, and a cartridge can ask before it plays.
+
+**Buses.** Every voice belongs to one of two buses, which sit between the
+channel volume and the master volume in the [mixing](#mixing) chain:
+
+| Bus | Number | Voices on it |
+|---|---:|---|
+| `PRG32_AUDIO_BUS_MUSIC` | 0 | Notes and samples the tracker starts; cartridge notes on a channel moved to it |
+| `PRG32_AUDIO_BUS_SFX` | 1 | Everything else a cartridge starts: `play_sample`, and `note_on`/`note` on channels left on it (all, by default) |
+
+| Call | Effect |
+|---|---|
+| `prg32_audio_set_bus_volume(bus, volume)` | Bus volume 0..255 (255 is unity); a bus number of 2 or more does nothing |
+| `prg32_audio_set_channel_bus(channel, bus)` | The bus of the notes the cartridge starts on `channel` from now on; a voice already playing keeps its bus. Out-of-range arguments do nothing |
+| `prg32_audio_loss_count(kind)` | The counter of one kind below; 0 for an unknown kind |
+| `prg32_audio_free_voices()` | Voices not playing, 0..voice count, so a cartridge can skip or delay a sound rather than steal |
+
+A cartridge that plays its music with `prg32_audio_note` or
+`prg32_audio_notes` can move those channels to the music bus, and then turn
+music and effects up and down separately.
+
+**Lost voices.** A start that cuts another sound, or does not happen, adds one
+to a counter:
+
+| Kind | Number | Counted when |
+|---|---:|---|
+| `PRG32_AUDIO_LOSS_STOLEN` | 0 | `play_sample` found every voice busy and took voice 0 ([finding 1](#findings-in-the-legacy-engine)) |
+| `PRG32_AUDIO_LOSS_OVERRIDDEN` | 1 | A start on a channel whose voice was still sounding on the other bus: a tracker note cutting an effect, or a cartridge note cutting the music |
+| `PRG32_AUDIO_LOSS_DROPPED` | 2 | A note or sample that did not start: a channel at or past the voice count, an unregistered instrument, a missing sample ([finding 2](#findings-in-the-legacy-engine)) |
+
+A new note on a channel whose voice is on the same bus is how a melody plays,
+not a loss, and is not counted. Voices in their release count as sounding.
+Bus volumes, channel buses, and the counters return to their power-on values
+(255, SFX, 0) when the engine resets and whenever a cartridge loads, so a
+cartridge reads its own counts. The firmware's `/api/runtime` shows them as
+`voices_stolen`, `voices_overridden`, and `notes_dropped`
+([HTTP API](api.md)).
+
+The golden harness checks every counter, the bus of tracker voices, the
+out-of-range arguments, and the reset (`audio_buses.txt`). It checks eight bus
+volumes, every frame, against a reference with the gain above, and a synth
+voice on the music bus at 255 (equal to the SFX bus) and at 0 (silent). It
+renders a track and effects while both bus volumes change (`audio_buses_*.pcm`).
+Five mutations stop it: a gain without the `v >> 7` term, a steal not counted,
+tracker notes on the SFX bus, no bus gain on synth voices, and a same-bus
+retrigger counted. Every legacy vector is unchanged.
 
 ## Tracker
 
@@ -358,8 +420,12 @@ change will be a visible, documented decision.
 
 1. **Silent voice stealing.** `play_sample` with every voice busy takes voice
    0, whatever it plays. The plan requires no silent loss of baseline voices.
+   **Counted since increment 6** (`PRG32_AUDIO_LOSS_STOLEN`); the voice
+   taken is still voice 0.
 2. **Silent drops.** A note on a channel at or past the voice count, or on an
-   unregistered instrument, does nothing and reports nothing.
+   unregistered instrument, does nothing and reports nothing. **Counted
+   since increment 6** (`PRG32_AUDIO_LOSS_DROPPED`); the call still returns
+   nothing.
 3. **`prg32_audio_note` with an unregistered instrument** still sets the
    timer on its channel, so the note already playing there stops when the
    timer ends.
@@ -381,9 +447,12 @@ change will be a visible, documented decision.
 
 ## Not Done Yet
 
-The rest of Phase D: the common engine (music and SFX buses, time-stamped cartridge commands, resource handles and
-queue-full behaviour; the engine's own events are sample-accurate since
-increment 4, and 16-bit samples and interpolation exist since increment 5), external I2S stereo on the boards, MOD playback (licence to be
+The rest of Phase D: the common engine (time-stamped cartridge commands,
+resource handles and queue-full behaviour, a voice allocation that keeps a
+guaranteed number of voices per bus; the engine's own events are
+sample-accurate since increment 4, 16-bit samples and interpolation exist
+since increment 5, and buses with counted voice losses since increment 6),
+external I2S stereo on the boards, MOD playback (licence to be
 chosen), and the host engines (PRG32-QT, PRG32-iOS). The SDK's
 [WAV import](../tools/audio.md#wav-import) is done (increment 3).
 Status: [roadmap](../roadmap/README.md#phase-d-progress).

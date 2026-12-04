@@ -190,6 +190,31 @@ void prg32_audio_set_master_volume(uint8_t volume);
 void prg32_audio_set_channel_volume(uint8_t channel, uint8_t volume);
 void prg32_audio_set_channel_pan(uint8_t channel, int8_t pan);
 
+/* Music and SFX buses and lost voices (Phase D increment 6, feature
+ * PRG32_FEATURE_AUDIO_BUSES; docs/software/audio_engine.md#buses-and-lost-voices).
+ * Voices the tracker starts play on the music bus; voices a cartridge starts
+ * play on the bus of their channel (SFX unless prg32_audio_set_channel_bus
+ * moved it), and play_sample always on the SFX bus. A bus volume of 255 is
+ * unity, so a cartridge that never sets one sounds as before. */
+#define PRG32_AUDIO_BUS_MUSIC 0u
+#define PRG32_AUDIO_BUS_SFX   1u
+#define PRG32_AUDIO_BUS_COUNT 2u
+
+/* Kinds for prg32_audio_loss_count: a voice taken from another sound because
+ * every voice was busy (play_sample takes voice 0); a sounding voice cut by a
+ * start from the other bus on its channel; a requested note or sample that
+ * did not start (channel past the voices, unregistered instrument, missing
+ * sample). */
+#define PRG32_AUDIO_LOSS_STOLEN     0u
+#define PRG32_AUDIO_LOSS_OVERRIDDEN 1u
+#define PRG32_AUDIO_LOSS_DROPPED    2u
+#define PRG32_AUDIO_LOSS_KINDS      3u
+
+void prg32_audio_set_bus_volume(uint8_t bus, uint8_t volume);
+void prg32_audio_set_channel_bus(uint8_t channel, uint8_t bus);
+uint32_t prg32_audio_loss_count(uint8_t kind);
+uint8_t prg32_audio_free_voices(void);
+
 void prg32_audio_mix_mono(int16_t *buffer, size_t frames);
 void prg32_audio_mix_stereo(int16_t *buffer, size_t frames);
 uint8_t prg32_audio_pan_left_gain(int8_t pan);

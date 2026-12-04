@@ -109,10 +109,28 @@ int prg32_audio_register_track(uint16_t track_id,
     return 0;
 }
 
+/* Power-on bus settings (Phase D increment 6): every bus at unity, every
+ * channel on the SFX bus, no lost voices. Here, beside the per-cartridge reset
+ * that calls it, so that this file still builds on its own
+ * (tests/test_prg32_audio_block.py); prg32_audio_engine_reset calls it too. */
+void prg32_audio_reset_buses_locked(void) {
+    for (uint8_t b = 0; b < PRG32_AUDIO_BUS_COUNT; ++b) {
+        g_prg32_audio.bus_volume[b] = 255;
+    }
+    for (uint8_t i = 0; i < CONFIG_PRG32_AUDIO_MAX_VOICES; ++i) {
+        g_prg32_audio.channel_bus[i] = PRG32_AUDIO_BUS_SFX;
+    }
+    for (uint8_t k = 0; k < PRG32_AUDIO_LOSS_KINDS; ++k) {
+        g_prg32_audio.loss[k] = 0;
+    }
+}
+
 /* A cartridge starts with a silent mixer at full channel volume and centre pan,
  * as after power-on: whatever played before (the setup menu, another cartridge)
  * must not change how its notes sound. A started voice records its volume as the
- * channel volume, and tracker notes use the channel volume. */
+ * channel volume, and tracker notes use the channel volume. Bus volumes,
+ * channel buses, and loss counters start again too, so the counters a
+ * cartridge reads are its own. */
 static void reset_playback_locked(void) {
     for (uint8_t i = 0; i < CONFIG_PRG32_AUDIO_MAX_VOICES; ++i) {
         g_prg32_audio.voices[i].active = false;
@@ -120,6 +138,7 @@ static void reset_playback_locked(void) {
         g_prg32_audio.channel_pan[i] = PRG32_AUDIO_PAN_CENTER;
     }
     g_prg32_audio.tracker.active = false;
+    prg32_audio_reset_buses_locked();
 }
 
 void prg32_audio_clear_assets(void) {

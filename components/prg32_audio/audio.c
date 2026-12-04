@@ -383,6 +383,9 @@ void prg32_audio_get_stats(prg32_audio_stats_t *stats) {
                                                  : CONFIG_PRG32_AUDIO_SAMPLE_RATE;
   stats->running = g_prg32_audio.initialized && g_prg32_audio.i2s_ready;
   stats->engine_frames = g_prg32_audio.rendered_frames;
+  stats->voices_stolen = g_prg32_audio.loss[PRG32_AUDIO_LOSS_STOLEN];
+  stats->voices_overridden = g_prg32_audio.loss[PRG32_AUDIO_LOSS_OVERRIDDEN];
+  stats->notes_dropped = g_prg32_audio.loss[PRG32_AUDIO_LOSS_DROPPED];
 #if !PRG32_QEMU_AUDIO_REDIRECT
   prg32_audio_i2s_counters(&stats->output_buffers, &stats->underruns);
 #endif

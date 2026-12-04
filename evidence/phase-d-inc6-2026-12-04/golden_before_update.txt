@@ -1,0 +1,5 @@
+audio_buses.txt: new output without a recorded vector
+audio_buses_mono.pcm: new output without a recorded vector
+audio_buses_stereo.pcm: new output without a recorded vector
+cart_storage.txt: expected {'sha256': '6327dc8e6f638b33ed7cade8e2484e002872f3bb4807acfecb782db87b8fa128', 'bytes': 24292}, got {'sha256': 'bd649c43d833ae25de5391099633592cd663eb28049149bd5acf18c26f0fe214', 'bytes': 24292}
+77 vectors, 4 mismatches

@@ -708,6 +708,13 @@ Useful calls:
 - `prg32_audio_note_on_pan(...)`: start a note with a stereo pan override.
 - `prg32_audio_note_off(channel)`: stop PCM immediately or release a synth note.
 - `prg32_audio_play_track(track_id)`: start tracker event playback.
+- `prg32_audio_set_bus_volume(bus, volume)`: volume of the music bus (0, the
+  tracker) or the SFX bus (1, cartridge calls); 255 is unity.
+- `prg32_audio_set_channel_bus(channel, bus)`: the bus of the notes the
+  cartridge starts on a channel.
+- `prg32_audio_loss_count(kind)`, `prg32_audio_free_voices()`: voices stolen,
+  overridden, or dropped since the cartridge was loaded, and the free voices
+  ([buses and lost voices](audio_engine.md#buses-and-lost-voices), ABI 1.10).
 
 Pitch `1024` means natural sample speed. Volumes use `0..255`. Pan uses
 `-64..+63`; mono mode accepts pan calls but outputs mono.

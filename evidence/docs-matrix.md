@@ -389,6 +389,22 @@ file reviewed; unchanged files say why.
 | `docs/software/audio_polyphony.md`, `docs/software/audio_note_internals.md`, `docs/tools/audio.md` | Unchanged: no API or asset change; they do not describe the step order | — | Review | Still accurate |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
 
+## 2026-12-04: Phase D increment 6 (music and SFX buses, lost voices)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | New Buses and Lost Voices section (buses, calls, loss kinds, reset, checks); bus gain in the mixing chain; two rows in the voice rules; findings 1 and 2 counted; intro and not-done list | AUD-01, DOC-01 | Golden harness trace, reference, and mutations ([evidence](phase-d-inc6-2026-12-04/checks.txt)) | New engine behaviour |
+| `docs/software/abi.md` | ABI minor 10: indices 151 to 154, feature `audio_buses` (bit 11), hash, 1.9 compatible | COMP-02 | `python3 -m prg32 abi check`, `tests/test_prg32_abi_gen.py` | ABI grew |
+| `docs/software/audio_polyphony.md` | Music and SFX buses calls; the reset; reading the counters when partitioning voices | DOC-01 | Review | User guide for the new calls |
+| `docs/software/framework_manual.md` | The four new audio calls | DOC-01 | `tests/test_prg32_audio_buses.py` | API reach |
+| `docs/software/api.md` | `/api/runtime` example and the three loss fields | DOC-01 | `tests/test_prg32_audio_buses.py` | Diagnostics grew |
+| `docs/software/golden_vectors.md` | Audio harness row: `audio_buses` vectors and exit conditions | QA-01 | `python3 tests/golden/golden.py` (77 vectors) | Harness grew |
+| `docs/roadmap/README.md` | Phase D row and increment 6 progress, not done | DOC-01 | Review | Status |
+| `docs/repository_structure.md` | `tests/test_prg32_audio_buses.py`; buses in `audio_mixer.c` | DOC-01 | Review | Required after every change |
+| `docs/software/audio_track_internals.md` | Tracker `NOTE_ON` and `PLAY_SAMPLE` play on the music bus; an unregistered instrument is counted as dropped | AUD-01, DOC-01 | Golden `audio_buses.txt` | Call path changed |
+| `docs/tools/audio.md`, `docs/software/audio_note_internals.md` | Unchanged: the AUDIO block format and note timing did not change | — | Review | Still accurate |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
 ## 2026-12-04: Phase D increment 5 (16-bit samples and interpolation)
 
 | File | Change | Requirement | Validation | Rationale |

@@ -1002,7 +1002,8 @@ static int64_t floor_div(int64_t a, int64_t b) {
  * mixer: the value of sample i (8-bit: (u - 128) x 256; 16-bit: two
  * little-endian bytes), then, with interpolation, y = a + floor((b - a) x
  * floor(frac / 2) / 32768), b being sample i + 1, loop_start past the end of
- * the loop, or a past the end of a one-shot sample; then the three gains. */
+ * the loop, or a past the end of a one-shot sample; then the gains: voice,
+ * channel, bus (256, an identity, at the default bus volume), and master. */
 static int32_t reference_value(const uint8_t *data, bool pcm16, uint32_t i) {
     if (pcm16) {
         return (int16_t)(uint16_t)(data[i * 2] | (data[i * 2 + 1] << 8));
@@ -1013,7 +1014,7 @@ static int32_t reference_value(const uint8_t *data, bool pcm16, uint32_t i) {
 static uint64_t reference_voice(const uint8_t *data, uint32_t length, bool pcm16,
                                 bool interpolate, bool loop, uint32_t loop_start,
                                 uint32_t loop_end, uint16_t pitch, uint8_t master,
-                                const int16_t *got, size_t frames) {
+                                int64_t bus_gain, const int16_t *got, size_t frames) {
     uint64_t step = ((uint64_t)pitch << 16) / 1024u;
     uint64_t pos = 0;
     bool active = true;
@@ -1040,6 +1041,7 @@ static uint64_t reference_voice(const uint8_t *data, uint32_t length, bool pcm16
                 }
                 y = floor_div(y * 255, 256);
                 y = floor_div(y * 255, 256);
+                y = floor_div(y * bus_gain, 256);
                 y = floor_div(y * master, 512);
                 pos += step;
                 if (loop) {
@@ -1078,7 +1080,7 @@ static void pcm16_check(FILE *text, const char *label, uint16_t id, const uint8_
         data, length, (flags & PRG32_AUDIO_SAMPLE_PCM16) != 0,
         (flags & PRG32_AUDIO_SAMPLE_INTERPOLATE) != 0,
         (flags & PRG32_AUDIO_SAMPLE_LOOP) != 0, loop_start, loop_end, pitch,
-        g_prg32_audio.master_volume, got, PRG32_AUDIO_MIX_FRAMES * 10);
+        g_prg32_audio.master_volume, 256, got, PRG32_AUDIO_MIX_FRAMES * 10);
     fprintf(text, "%s: pitch %u, %u frames, %llu samples differ from the reference\n",
             label, pitch, PRG32_AUDIO_MIX_FRAMES * 10, (unsigned long long)differ);
     if (differ != 0) {
@@ -1171,6 +1173,225 @@ static void scenario_pcm16_checks(const char *dir) {
     fclose(text);
 }
 
+/* ---- Buses and lost voices (Phase D increment 6) ------------------------ */
+
+static void buses_expect(FILE *text, const char *label, uint32_t stolen,
+                         uint32_t overridden, uint32_t dropped) {
+    uint32_t got[3] = {
+        prg32_audio_loss_count(PRG32_AUDIO_LOSS_STOLEN),
+        prg32_audio_loss_count(PRG32_AUDIO_LOSS_OVERRIDDEN),
+        prg32_audio_loss_count(PRG32_AUDIO_LOSS_DROPPED),
+    };
+    fprintf(text, "%s: stolen %u, overridden %u, dropped %u, free voices %u\n", label,
+            (unsigned)got[0], (unsigned)got[1], (unsigned)got[2],
+            (unsigned)prg32_audio_free_voices());
+    if (got[0] != stolen || got[1] != overridden || got[2] != dropped) {
+        fail("a lost voice was not counted, or counted wrongly");
+    }
+}
+
+/* The bus gain against the reference: one looped 16-bit voice alone, mono,
+ * every frame, with the reference's gain v + floor(v / 128). */
+static void buses_gain_check(FILE *text, uint8_t volume) {
+    static int16_t got[PRG32_AUDIO_MIX_FRAMES * 4];
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    prg32_audio_register_sample(0, g_pcm16_data, 64, 60,
+                                PRG32_AUDIO_SAMPLE_PCM16 | PRG32_AUDIO_SAMPLE_LOOP, 0, 64);
+    prg32_audio_set_bus_volume(PRG32_AUDIO_BUS_SFX, volume);
+    prg32_audio_set_bus_volume(PRG32_AUDIO_BUS_MUSIC, 0); /* must not touch SFX */
+    prg32_audio_play_sample(0, 255, 1536);
+    for (int b = 0; b < 4; ++b) {
+        prg32_audio_render(&got[b * PRG32_AUDIO_MIX_FRAMES], PRG32_AUDIO_MIX_FRAMES);
+    }
+    uint64_t differ = reference_voice(g_pcm16_data, 64, true, false, true, 0, 64, 1536,
+                                      g_prg32_audio.master_volume,
+                                      (int64_t)volume + volume / 128, got,
+                                      PRG32_AUDIO_MIX_FRAMES * 4);
+    fprintf(text, "SFX bus volume %u: %u frames, %llu samples differ from the reference\n",
+            volume, PRG32_AUDIO_MIX_FRAMES * 4, (unsigned long long)differ);
+    if (differ != 0) {
+        fail("the bus gain differs from the reference");
+    }
+}
+
+/* A synth note rendered on the music bus at volume 255 equals the same note
+ * on the SFX bus (unity), and at volume 0 is silent. */
+static void buses_synth_check(FILE *text) {
+    static int16_t sfx[PRG32_AUDIO_MIX_FRAMES * 4];
+    static int16_t music[PRG32_AUDIO_MIX_FRAMES * 4];
+    const prg32_instrument_desc_t saw = {PRG32_AUDIO_SYNTH_SAW(8, 3), 200, 0, 2, 10, 200, 30};
+    int16_t *outs[3] = {sfx, music, music};
+    uint8_t volumes[3] = {255, 255, 0};
+    uint64_t differ = 0;
+    uint64_t loud = 0;
+    for (int run = 0; run < 3; ++run) {
+        engine_start(PRG32_AUDIO_MODE_MONO);
+        prg32_audio_register_instrument(3, &saw);
+        if (run > 0) {
+            prg32_audio_set_channel_bus(2, PRG32_AUDIO_BUS_MUSIC);
+            prg32_audio_set_bus_volume(PRG32_AUDIO_BUS_MUSIC, volumes[run]);
+        }
+        prg32_audio_note_on(2, 3, 57, 220);
+        for (int b = 0; b < 4; ++b) {
+            prg32_audio_render(&outs[run][b * PRG32_AUDIO_MIX_FRAMES], PRG32_AUDIO_MIX_FRAMES);
+        }
+        for (size_t k = 0; k < PRG32_AUDIO_MIX_FRAMES * 4u; ++k) {
+            if (run == 1 && music[k] != sfx[k]) {
+                differ++;
+            }
+            if (run == 2 && music[k] != 0) {
+                loud++;
+            }
+        }
+    }
+    fprintf(text, "synth on the music bus: at 255 %llu samples differ from the SFX bus, "
+            "at 0 %llu samples not silent\n", (unsigned long long)differ,
+            (unsigned long long)loud);
+    if (differ != 0 || loud != 0) {
+        fail("the music bus does not scale a synth voice");
+    }
+}
+
+/* Music from the tracker and SFX from cartridge calls, then the two bus
+ * volumes changed while both play. */
+static void scenario_buses(const char *dir, prg32_audio_mode_t mode, const char *mode_name) {
+    static const prg32_audio_event_t music[] = {
+        {0, PRG32_AUDIO_CMD_SET_TEMPO, 180, 0},
+        {0, PRG32_AUDIO_CMD_NOTE_ON, 1, 60},
+        {0, PRG32_AUDIO_CMD_NOTE_ON, 2, 64},
+        {2, PRG32_AUDIO_CMD_NOTE_ON, 1, 67},
+        {2, PRG32_AUDIO_CMD_NOTE_ON, 2, 72},
+        {2, PRG32_AUDIO_CMD_JUMP, 1, 0},
+    };
+    const prg32_instrument_desc_t square = {PRG32_AUDIO_SYNTH_PULSE(8, 12, 0), 160, -20, 1, 20, 160, 20};
+    const prg32_instrument_desc_t tri = {PRG32_AUDIO_SYNTH_TRI(14, 0), 200, 20, 1, 10, 220, 20};
+    FILE *out = open_out(dir, "buses", mode_name);
+    engine_start(mode);
+    prg32_audio_register_instrument(1, &square);
+    prg32_audio_register_instrument(2, &tri);
+    prg32_audio_register_sample(0, g_pcm16_data, 64, 60,
+                                PRG32_AUDIO_SAMPLE_PCM16 | PRG32_AUDIO_SAMPLE_LOOP, 0, 64);
+    prg32_audio_register_track(0, music, sizeof(music) / sizeof(music[0]));
+    prg32_audio_play_track(0);
+    prg32_audio_play_sample_pan(0, 180, 2048, -30);
+    render(out, mode, 10);
+    prg32_audio_set_bus_volume(PRG32_AUDIO_BUS_MUSIC, 96);
+    render(out, mode, 10);
+    prg32_audio_set_bus_volume(PRG32_AUDIO_BUS_SFX, 40);
+    prg32_audio_set_bus_volume(PRG32_AUDIO_BUS_MUSIC, 255);
+    render(out, mode, 10);
+    prg32_audio_set_bus_volume(PRG32_AUDIO_BUS_SFX, 0);
+    render(out, mode, 10);
+    prg32_audio_stop_track();
+    prg32_audio_stop_all();
+    fclose(out);
+}
+
+static void scenario_buses_checks(const char *dir) {
+    FILE *text = open_text(dir, "audio_buses.txt");
+    scenario_buses(dir, PRG32_AUDIO_MODE_MONO, "mono");
+    scenario_buses(dir, PRG32_AUDIO_MODE_STEREO, "stereo");
+
+    /* Power-on settings. */
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    int defaults = g_prg32_audio.bus_volume[PRG32_AUDIO_BUS_MUSIC] == 255 &&
+                   g_prg32_audio.bus_volume[PRG32_AUDIO_BUS_SFX] == 255;
+    for (uint8_t ch = 0; ch < CONFIG_PRG32_AUDIO_MAX_VOICES; ++ch) {
+        defaults = defaults && g_prg32_audio.channel_bus[ch] == PRG32_AUDIO_BUS_SFX;
+    }
+    fprintf(text, "power-on: bus volumes 255, every channel on the SFX bus: %s\n",
+            defaults ? "yes" : "no");
+    if (!defaults) {
+        fail("the buses do not start at unity on the SFX bus");
+    }
+    buses_expect(text, "power-on", 0, 0, 0);
+
+    /* Finding 1: nine samples on eight voices; the ninth takes voice 0. */
+    int channels[9];
+    for (int i = 0; i < 9; ++i) {
+        channels[i] = prg32_audio_play_sample(62, 200, PRG32_AUDIO_PITCH_BASE);
+    }
+    fprintf(text, "play_sample x 9 -> channels %d %d %d %d %d %d %d %d %d\n", channels[0],
+            channels[1], channels[2], channels[3], channels[4], channels[5], channels[6],
+            channels[7], channels[8]);
+    if (channels[7] != 7 || channels[8] != 0) {
+        fail("play_sample no longer takes voice 0 when every voice is busy");
+    }
+    buses_expect(text, "after the ninth play_sample", 1, 0, 0);
+    prg32_audio_stop_all();
+    buses_expect(text, "after stop_all", 1, 0, 0);
+
+    /* The tracker's voices are on the music bus; a cartridge note on their
+     * channel overrides one, a second cartridge note on it does not. */
+    static const prg32_audio_event_t one_note[] = {
+        {0, PRG32_AUDIO_CMD_NOTE_ON, 0, 60},
+        {0, PRG32_AUDIO_CMD_PLAY_SAMPLE, 62, 100},
+        {8, PRG32_AUDIO_CMD_END, 0, 0},
+    };
+    prg32_audio_register_track(0, one_note, 3);
+    prg32_audio_play_track(0);
+    int16_t scratch[PRG32_AUDIO_MIX_FRAMES];
+    prg32_audio_render(scratch, PRG32_AUDIO_MIX_FRAMES);
+    fprintf(text, "tracker NOTE_ON channel 0 bus %u, PLAY_SAMPLE channel 1 bus %u\n",
+            g_prg32_audio.voices[0].bus, g_prg32_audio.voices[1].bus);
+    if (g_prg32_audio.voices[0].bus != PRG32_AUDIO_BUS_MUSIC ||
+        g_prg32_audio.voices[1].bus != PRG32_AUDIO_BUS_MUSIC) {
+        fail("a tracker voice is not on the music bus");
+    }
+    prg32_audio_stop_track();
+    prg32_audio_note_on(0, PRG32_DEFAULT_INSTRUMENT_ID, 64, 200);
+    prg32_audio_note_on(0, PRG32_DEFAULT_INSTRUMENT_ID, 67, 200);
+    buses_expect(text, "two cartridge notes on the tracker's channel 0", 1, 1, 0);
+
+    /* A channel moved to the music bus: its notes no longer override music,
+     * and an SFX note then overrides it. Out-of-range arguments do nothing. */
+    prg32_audio_set_channel_bus(3, PRG32_AUDIO_BUS_MUSIC);
+    prg32_audio_note_on(3, PRG32_DEFAULT_INSTRUMENT_ID, 60, 200);
+    prg32_audio_set_channel_bus(3, PRG32_AUDIO_BUS_SFX);
+    prg32_audio_note_on(3, PRG32_DEFAULT_INSTRUMENT_ID, 62, 200);
+    prg32_audio_set_channel_bus(CONFIG_PRG32_AUDIO_MAX_VOICES, PRG32_AUDIO_BUS_MUSIC);
+    prg32_audio_set_channel_bus(4, PRG32_AUDIO_BUS_COUNT);
+    prg32_audio_set_bus_volume(PRG32_AUDIO_BUS_COUNT, 0);
+    fprintf(text, "out-of-range set_channel_bus and set_bus_volume: channel 4 bus %u, "
+            "bus volumes %u %u, loss_count(3) %u\n", g_prg32_audio.channel_bus[4],
+            g_prg32_audio.bus_volume[0], g_prg32_audio.bus_volume[1],
+            (unsigned)prg32_audio_loss_count(PRG32_AUDIO_LOSS_KINDS));
+    if (g_prg32_audio.channel_bus[4] != PRG32_AUDIO_BUS_SFX ||
+        g_prg32_audio.bus_volume[0] != 255 || g_prg32_audio.bus_volume[1] != 255 ||
+        prg32_audio_loss_count(PRG32_AUDIO_LOSS_KINDS) != 0) {
+        fail("an out-of-range bus argument changed the engine");
+    }
+    buses_expect(text, "music note then SFX note on channel 3", 1, 2, 0);
+
+    /* Finding 2 and 3: drops, now counted. */
+    prg32_audio_note_on(CONFIG_PRG32_AUDIO_MAX_VOICES, PRG32_DEFAULT_INSTRUMENT_ID, 60, 200);
+    prg32_audio_note_on(5, 9, 60, 200);
+    int missing = prg32_audio_play_sample(5, 200, PRG32_AUDIO_PITCH_BASE);
+    prg32_audio_note(6, 9, 60, 200, 100);
+    fprintf(text, "play_sample(unregistered 5) -> %d\n", missing);
+    buses_expect(text, "channel past the voices, two unregistered instruments, "
+                 "a missing sample", 1, 2, 4);
+
+    /* A cartridge load starts the buses and counters again. */
+    prg32_audio_set_bus_volume(PRG32_AUDIO_BUS_MUSIC, 10);
+    prg32_audio_set_channel_bus(2, PRG32_AUDIO_BUS_MUSIC);
+    prg32_audio_clear_assets();
+    fprintf(text, "after clear_assets: music bus %u, channel 2 bus %u\n",
+            g_prg32_audio.bus_volume[PRG32_AUDIO_BUS_MUSIC], g_prg32_audio.channel_bus[2]);
+    if (g_prg32_audio.bus_volume[PRG32_AUDIO_BUS_MUSIC] != 255 ||
+        g_prg32_audio.channel_bus[2] != PRG32_AUDIO_BUS_SFX) {
+        fail("a cartridge load keeps the previous cartridge's buses");
+    }
+    buses_expect(text, "after clear_assets", 0, 0, 0);
+
+    static const uint8_t volumes[] = {0, 1, 64, 127, 128, 200, 254, 255};
+    for (size_t i = 0; i < sizeof(volumes); ++i) {
+        buses_gain_check(text, volumes[i]);
+    }
+    buses_synth_check(text);
+    fclose(text);
+}
+
 int main(int argc, char **argv) {
     if (argc < 2 || (argc % 2) != 0) {
         fprintf(stderr, "usage: %s <out_dir> [<name> <block>]...\n", argv[0]);
@@ -1192,6 +1413,7 @@ int main(int argc, char **argv) {
     scenario_sample_edges(dir, PRG32_AUDIO_MODE_STEREO, "stereo");
     pcm16_fill();
     scenario_pcm16_checks(dir);
+    scenario_buses_checks(dir);
     for (int i = 2; i + 1 < argc; i += 2) {
         size_t size = 0;
         uint8_t *block = read_file(argv[i + 1], &size);

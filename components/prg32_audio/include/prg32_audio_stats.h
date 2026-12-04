@@ -27,6 +27,13 @@ typedef struct {
      * was queued in time, counted from the first buffer written (0 on QEMU,
      * which has no DMA). Each one is heard as a repeated fragment or a buzz. */
     uint32_t underruns;
+    /* Lost voices since the running cartridge was loaded (Phase D increment 6,
+     * the PRG32_AUDIO_LOSS_* counters of prg32_audio.h): voices taken because
+     * every voice was busy, sounding voices cut by the other bus, and notes or
+     * samples that did not start. */
+    uint32_t voices_stolen;
+    uint32_t voices_overridden;
+    uint32_t notes_dropped;
 } prg32_audio_stats_t;
 
 void prg32_audio_get_stats(prg32_audio_stats_t *stats);

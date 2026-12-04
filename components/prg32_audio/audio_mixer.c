@@ -34,6 +34,59 @@ void prg32_audio_engine_reset(const prg32_audio_config_t *config,
     g_prg32_audio.channel_volume[i] = 255;
     g_prg32_audio.channel_pan[i] = PRG32_AUDIO_PAN_CENTER;
   }
+  prg32_audio_reset_buses_locked();
+}
+
+/* ---- Buses and lost voices (Phase D increment 6) ------------------------- */
+
+void prg32_audio_set_bus_volume(uint8_t bus, uint8_t volume) {
+  if (bus >= PRG32_AUDIO_BUS_COUNT) {
+    return;
+  }
+  prg32_audio_lock();
+  g_prg32_audio.bus_volume[bus] = volume;
+  prg32_audio_unlock();
+}
+
+/* The bus of the notes a cartridge starts on `channel` from now on; a voice
+ * already playing keeps its bus. */
+void prg32_audio_set_channel_bus(uint8_t channel, uint8_t bus) {
+  if (channel >= CONFIG_PRG32_AUDIO_MAX_VOICES || bus >= PRG32_AUDIO_BUS_COUNT) {
+    return;
+  }
+  prg32_audio_lock();
+  g_prg32_audio.channel_bus[channel] = bus;
+  prg32_audio_unlock();
+}
+
+uint32_t prg32_audio_loss_count(uint8_t kind) {
+  if (kind >= PRG32_AUDIO_LOSS_KINDS) {
+    return 0;
+  }
+  prg32_audio_lock();
+  uint32_t count = g_prg32_audio.loss[kind];
+  prg32_audio_unlock();
+  return count;
+}
+
+uint8_t prg32_audio_free_voices(void) {
+  uint8_t free_voices = 0;
+  prg32_audio_lock();
+  for (uint8_t i = 0; i < g_prg32_audio.max_voices; ++i) {
+    if (!g_prg32_audio.voices[i].active) {
+      free_voices++;
+    }
+  }
+  prg32_audio_unlock();
+  return free_voices;
+}
+
+/* A bus volume 0..255 as a gain 0..256: v + (v >> 7). 255 gives 256, and
+ * (pcm x 256) >> 8 is pcm exactly, so at the default volume the bus changes no
+ * sample (the legacy golden vectors are unchanged); 0 is silence. */
+static int32_t bus_gain(uint8_t bus) {
+  uint32_t volume = g_prg32_audio.bus_volume[bus < PRG32_AUDIO_BUS_COUNT ? bus : 0];
+  return (int32_t)(volume + (volume >> 7));
 }
 
 /* Moved unchanged from audio.c (Phase A engine/platform split). */
@@ -113,23 +166,38 @@ static uint32_t pitch_to_step(uint16_t pitch) {
   return ((uint32_t)pitch << PRG32_AUDIO_FP_SHIFT) / PRG32_AUDIO_PITCH_BASE;
 }
 
-static int alloc_voice(void) {
+/* First inactive voice; when every voice is busy, voice 0 (finding 1 of the
+ * engine reference, kept for existing cartridges), and `*stolen` is set so
+ * that the loss is counted. */
+static int alloc_voice(bool *stolen) {
   for (uint8_t i = 0; i < g_prg32_audio.max_voices; ++i) {
     if (!g_prg32_audio.voices[i].active) {
       return i;
     }
   }
-  return g_prg32_audio.max_voices > 0 ? 0 : -1;
+  if (g_prg32_audio.max_voices == 0) {
+    return -1;
+  }
+  *stolen = true;
+  return 0;
 }
 
+/* Start a voice on `channel`, or on a free one when `channel` is -1. Call
+ * with the lock held. Every start that does not happen counts as dropped, and
+ * a start that cuts a sounding voice as stolen (no free voice) or overridden
+ * (that voice belongs to the other bus); restarting a voice of the same bus
+ * on its channel is how a melody plays, not a loss. */
 static int start_voice(int channel, uint16_t sample_id, uint8_t volume,
                        uint16_t pitch, int8_t pan,
                        const prg32_instrument_desc_t *instrument,
-                       uint8_t note) {
+                       uint8_t note, uint8_t bus) {
   bool synth = instrument && PRG32_AUDIO_IS_SYNTH_ID(sample_id);
-  if (!g_prg32_audio.initialized ||
-      (!synth && (sample_id >= PRG32_AUDIO_MAX_SAMPLES ||
-                  !g_prg32_audio.samples[sample_id].present))) {
+  if (!g_prg32_audio.initialized) {
+    return -1;
+  }
+  if (!synth && (sample_id >= PRG32_AUDIO_MAX_SAMPLES ||
+                 !g_prg32_audio.samples[sample_id].present)) {
+    g_prg32_audio.loss[PRG32_AUDIO_LOSS_DROPPED]++;
     return -1;
   }
   if (pan < PRG32_AUDIO_PAN_LEFT) {
@@ -139,14 +207,22 @@ static int start_voice(int channel, uint16_t sample_id, uint8_t volume,
     pan = PRG32_AUDIO_PAN_RIGHT;
   }
 
-  int chosen = channel >= 0 ? channel : alloc_voice();
+  bool stolen = false;
+  int chosen = channel >= 0 ? channel : alloc_voice(&stolen);
   if (chosen < 0 || chosen >= g_prg32_audio.max_voices) {
+    g_prg32_audio.loss[PRG32_AUDIO_LOSS_DROPPED]++;
     return -1;
   }
 
   prg32_audio_voice_t *voice = &g_prg32_audio.voices[chosen];
+  if (stolen) {
+    g_prg32_audio.loss[PRG32_AUDIO_LOSS_STOLEN]++;
+  } else if (voice->active && voice->bus != bus) {
+    g_prg32_audio.loss[PRG32_AUDIO_LOSS_OVERRIDDEN]++;
+  }
   memset(voice, 0, sizeof(*voice));
   voice->active = true;
+  voice->bus = bus;
   voice->sample_id = sample_id;
   voice->volume = volume;
   voice->pan = pan;
@@ -201,8 +277,14 @@ int prg32_audio_play_sample(uint16_t sample_id, uint8_t volume,
 
 int prg32_audio_play_sample_pan(uint16_t sample_id, uint8_t volume,
                                 uint16_t pitch, int8_t pan) {
+  return prg32_audio_play_sample_bus(sample_id, volume, pitch, pan,
+                                     PRG32_AUDIO_BUS_SFX);
+}
+
+int prg32_audio_play_sample_bus(uint16_t sample_id, uint8_t volume,
+                                uint16_t pitch, int8_t pan, uint8_t bus) {
   prg32_audio_lock();
-  int channel = start_voice(-1, sample_id, volume, pitch, pan, NULL, 60);
+  int channel = start_voice(-1, sample_id, volume, pitch, pan, NULL, 60, bus);
   prg32_audio_unlock();
   return channel;
 }
@@ -233,10 +315,38 @@ void prg32_audio_note_on(uint8_t channel, uint8_t instrument, uint8_t note,
   prg32_audio_note_on_pan(channel, instrument, note, volume, pan);
 }
 
+/* A note a cartridge starts plays on its channel's bus. */
+static uint8_t cartridge_bus(uint8_t channel) {
+  return channel < CONFIG_PRG32_AUDIO_MAX_VOICES ? g_prg32_audio.channel_bus[channel]
+                                                 : PRG32_AUDIO_BUS_SFX;
+}
+
+static void note_on_pan_bus(uint8_t channel, uint8_t instrument, uint8_t note,
+                            uint8_t volume, int8_t pan, uint8_t bus);
+
 void prg32_audio_note_on_pan(uint8_t channel, uint8_t instrument, uint8_t note,
                              uint8_t volume, int8_t pan) {
+  note_on_pan_bus(channel, instrument, note, volume, pan, cartridge_bus(channel));
+}
+
+void prg32_audio_note_on_bus(uint8_t channel, uint8_t instrument, uint8_t note,
+                             uint8_t volume, uint8_t bus) {
+  int8_t pan = PRG32_AUDIO_PAN_CENTER;
+  if (channel < CONFIG_PRG32_AUDIO_MAX_VOICES) {
+    pan = g_prg32_audio.channel_pan[channel];
+  }
+  note_on_pan_bus(channel, instrument, note, volume, pan, bus);
+}
+
+static void note_on_pan_bus(uint8_t channel, uint8_t instrument, uint8_t note,
+                            uint8_t volume, int8_t pan, uint8_t bus) {
   if (instrument >= PRG32_AUDIO_MAX_INSTRUMENTS ||
       !g_prg32_audio.instruments[instrument].present) {
+    prg32_audio_lock();
+    if (g_prg32_audio.initialized) {
+      g_prg32_audio.loss[PRG32_AUDIO_LOSS_DROPPED]++;
+    }
+    prg32_audio_unlock();
     return;
   }
   prg32_audio_instrument_slot_t *inst = &g_prg32_audio.instruments[instrument];
@@ -253,7 +363,7 @@ void prg32_audio_note_on_pan(uint8_t channel, uint8_t instrument, uint8_t note,
   }
   prg32_audio_lock();
   start_voice(channel, sample_id, final_volume, note_pitch(note, base_note),
-              final_pan, &inst->desc, note);
+              final_pan, &inst->desc, note, bus);
   prg32_audio_unlock();
 }
 
@@ -355,6 +465,7 @@ static int32_t mix_voice_sample(prg32_audio_voice_t *voice, uint8_t channel) {
         voice, g_prg32_audio.config.sample_rate);
     pcm = (pcm * voice->volume) >> 8;
     pcm = (pcm * g_prg32_audio.channel_volume[channel]) >> 8;
+    pcm = (pcm * bus_gain(voice->bus)) >> 8;
     return (pcm * g_prg32_audio.master_volume) >> 9;
   }
   prg32_audio_sample_slot_t *sample = &g_prg32_audio.samples[voice->sample_id];
@@ -381,6 +492,9 @@ static int32_t mix_voice_sample(prg32_audio_voice_t *voice, uint8_t channel) {
   // Doing this in steps prevents the 32-bit overflow that happens if we multiply all gains first.
   pcm = (pcm * voice->volume) >> 8;
   pcm = (pcm * g_prg32_audio.channel_volume[channel]) >> 8;
+  // The voice's bus (increment 6): a gain of 256, an exact identity, at the
+  // default bus volume 255.
+  pcm = (pcm * bus_gain(voice->bus)) >> 8;
   // Shift by 9 instead of 8 to add 50% headroom (6dB).
   // This prevents harsh clipping/grating when multiple voices play together.
   pcm = (pcm * g_prg32_audio.master_volume) >> 9;

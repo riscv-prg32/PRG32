@@ -189,10 +189,17 @@ Typical response fields:
     "output_rate": 22050,
     "engine_frames": 1984896,
     "output_buffers": 15507,
-    "underruns": 0
+    "underruns": 0,
+    "voices_stolen": 0,
+    "voices_overridden": 0,
+    "notes_dropped": 0
   }
 }
 ```
+
+The last three `audio` fields count the running cartridge's
+[lost voices](audio_engine.md#buses-and-lost-voices) since it was loaded
+(Phase D increment 6).
 
 Expected behavior:
 
