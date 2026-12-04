@@ -62,7 +62,7 @@ confirm.
 | GPIO6 | CS | Display Chip Select (active-low) |
 | GPIO3 | DC | Data / Command Select |
 | GPIO2 | RST / RESET | Hardware Reset (active-low) |
-| GPIO1 | BL / LED, through a switch from 3V3 | Backlight control; see below |
+| GPIO1 | BL / LED | Backlight; wired directly for now, which flickers (see below) |
 
 The SPI clock is the 27 MHz of the ESP32-C6 profiles. The P4's default SPI
 clock source, the 40 MHz crystal, allows at most 20 MHz, so the firmware takes
@@ -83,8 +83,11 @@ common ILI9341 modules the LED pin is the high side of the backlight, so the
 switch sits between 3V3 and the LED pin (for example a P-channel MOSFET or a
 PNP transistor). If the switch turns the backlight on when GPIO1 is low, set
 `CONFIG_PRG32_LCD_BACKLIGHT_ACTIVE_LEVEL=0`. Without the switch, wire the LED
-pin to 3V3 and set `CONFIG_PRG32_PIN_LCD_BL=-1` (always on). The switched
-wiring has not been tried on the bring-up board yet.
+pin to 3V3 and set `CONFIG_PRG32_PIN_LCD_BL=-1` (always on).
+
+**Current bring-up wiring (2026-12-04):** the LED pin is wired directly to
+GPIO1, without the switch, so the flicker described above is expected; the
+switched wiring has not been tried yet.
 
 ### Controls: Analog Joystick & Buttons
 

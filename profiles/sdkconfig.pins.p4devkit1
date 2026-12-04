@@ -16,8 +16,9 @@ CONFIG_PRG32_PIN_LCD_DC=3
 CONFIG_PRG32_PIN_LCD_RST=2
 # Backlight switch on GPIO1. Powering the LED pin from a P4 GPIO (GPIO26 or
 # GPIO1) made the panel flicker, while the LED on 3V3 was steady (2026-12-04),
-# so the LED takes 3V3 through a switch that GPIO1 controls
-# (docs/hardware/profiles/p4devkit1.md#display-ili9341-spi-tft).
+# so the LED should take 3V3 through a switch that GPIO1 controls
+# (docs/hardware/profiles/p4devkit1.md#display-ili9341-spi-tft). The bring-up
+# board has the LED wired directly to GPIO1 for now, and flickers.
 CONFIG_PRG32_PIN_LCD_BL=1
 # The same clock as the ESP32-C6 profiles. The firmware takes the P4's SPI
 # clock from the system PLL (prg32_port.h): from the default 40 MHz crystal

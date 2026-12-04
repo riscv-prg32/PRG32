@@ -26,7 +26,7 @@ Checked on the bring-up board on 2026-12-03
 | Repeated hot replacement | Works: 25 uploads and runs in a row, no reset |
 | Malformed cartridges | Refused (bad CRC, truncated, bad magic, empty), and the device keeps answering |
 | Cartridge saves | Work: saved slots survive a hard reset |
-| ILI9341 display | Works at 27 MHz from the system PLL: picture confirmed by a person on 2026-12-03; the flicker seen next to an ESP32-C6 came from powering the backlight from a GPIO: it takes 3V3 through a switch on GPIO1 ([profile](../hardware/profiles/p4devkit1.md#display-ili9341-spi-tft)) |
+| ILI9341 display | Works at 27 MHz from the system PLL: picture confirmed by a person on 2026-12-03; the flicker seen next to an ESP32-C6 came from powering the backlight from a GPIO: it should take 3V3 through a switch on GPIO1; the bring-up board drives it from GPIO1 directly for now and flickers ([profile](../hardware/profiles/p4devkit1.md#display-ili9341-spi-tft)) |
 | ES8311 audio | Works: 16 kHz, MCLK 4.096 MHz from the audio PLL; a person confirmed clean `bachdemo` sound on 2026-12-03, after the crystal-derived clock had given noise and distortion ([audio](../hardware/audio.md#esp32-p4-es8311-codec-bring-up)) |
 | Joystick and buttons | Initialize and read at boot; not yet exercised by hand |
 | Legacy absolute-import cartridges | Do not run: they are bound to the ESP32-C6 window address `0x408023a0` |
