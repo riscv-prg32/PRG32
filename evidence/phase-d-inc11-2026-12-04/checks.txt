@@ -1,0 +1,104 @@
+# Phase D increment 11: the ESP32-P4's ES8311 at 48 kHz, a configurable P4 audio-task core, CPU counters
+# Date: 2026-12-04. Base commit cbd2923 (development); changes uncommitted at the run.
+# Request: "Proceed with Phase D increment 11"; scope chosen by the user: "P4 at 48 kHz" (the plan's
+# proposed 48 kHz physical output on the P4 through the existing resampler, the ES8311 clocking checked
+# on the board, a configurable P4 audio-task core, measured for underruns and CPU).
+# Host: macOS (Darwin 25.6.0), ESP-IDF v5.4 from $HOME/esp-idf, patched source-built
+# Espressif QEMU (PRG32_QEMU, see docs/usage/qemu.md#2-qemu-release). The ESP32-P4 is in bring-up,
+# not a supported target.
+#
+# Change: profiles/sdkconfig.defaults.esp32p4 sets CONFIG_PRG32_AUDIO_SAMPLE_RATE=48000 (was 16000) and
+# CONFIG_PRG32_AUDIO_TASK_CORE_1=y; the Kconfig rate range is 8000..48000 (was ..44100). New Kconfig
+# choice PRG32_AUDIO_TASK_CORE_CHOICE (any, 0, 1; default 1; hidden when FREERTOS_UNICORE) giving
+# CONFIG_PRG32_AUDIO_TASK_CORE (-1 on single-core chips); audio.c creates the task with
+# xTaskCreatePinnedToCore (tskNO_AFFINITY for -1). audio_i2s.c sizes the DMA queue to
+# ceil(4 x rate / 22050) buffers of 128 frames, at least 4 (4 at <= 22050 Hz, 9 at 48000 Hz = 24.0 ms).
+# audio.c times prg32_audio_render_output() per buffer (render_us, 32-bit, wraps; render_max_us);
+# prg32_audio_stats_t and /api/runtime gain render_us, render_max_us, task_core (json buffer 1280 ->
+# 1536). Engine and resampler code unchanged. Cartridge ABI 1.13, hash 0x22f1daae, unchanged.
+# Spec: docs/software/audio_engine.md#output-stage and #audio-task-core
+#
+# command                                                              exit  result
+python3 tests/golden/golden.py (two output runs added, before --update)  1   92 vectors, 2 mismatches (golden_before_update.txt):
+                                                                              audio_bachdemo_p4_48000_mono.pcm new; audio_clock.txt
+                                                                              (two lines added, p4_48000 and out48000). Every other
+                                                                              vector unchanged
+python3 tests/golden/golden.py --update; golden.py                       0   92 vectors, 0 mismatches. audio_clock.txt: "p4_48000:
+                                                                              mono at 48000 Hz, no filter, 10 s: 480000 output frames
+                                                                              from 220544 engine frames in 1723 blocks, peak 20901, 0
+                                                                              samples differ from the reference resampler"; out48000
+                                                                              stereo 2 s: 96000 frames, 0 differ
+python3 golden_sanitized.py (all harnesses, ASan + UBSan,                0   92 outputs, 0 mismatches, no report
+  -fno-sanitize-recover=all)
+tests/test_prg32_audio_p4_rate.py                                        0   10 tests (new)
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test (PRG32_QEMU    0   377 tests OK (1 skipped), SMOKE TEST PASSED; QEMU
+  set, under script for a TTY; full QEMU build: Kconfig changed)              build warnings: 3, all pre-existing (audio_i2s.c,
+                                                                              prg32_led.c)
+python3 -m prg32 esp32c6 build -p pcb1 (full: Kconfig changed)           0   0 warnings; PRG32.bin 0x1945f0;
+                                                                              CONFIG_PRG32_AUDIO_SAMPLE_RATE=22050,
+                                                                              CONFIG_PRG32_AUDIO_TASK_CORE=-1 (one core)
+python3 -m prg32 esp32p4 build (full; bring-up, not supported)           0   0 warnings; PRG32.bin 0x1876b0; rate 48000,
+                                                                              CONFIG_PRG32_AUDIO_TASK_CORE_1=y, TASK_CORE=1
+build-esp32p4/sdkconfig switched to CORE_0, prg32 esp32p4 build -s -k    0   for the core 0 comparison only; then the core 1
+  (then the core 1 sdkconfig copied back and built -s -k again)               sdkconfig back, 0 warnings, the same 0x1876b0 bytes
+git checkout -- dependencies.lock                                        0   after every build and flash
+#
+# ES8311 clocking: the espressif/es8311 component's coefficient table has a {12288000, 48000} row;
+# audio_i2s.c starts the codec (prg32_audio_es8311_start, MCLK = 256 x 48000 = 12.288 MHz from the
+# APLL) and returns an error if it refuses, so /api/runtime "running": true with output_rate 48000
+# means the codec accepted it. The rate actually played is measured below against the host clock.
+#
+# Board runs: rate_probe.py (this folder), the voices_probe cartridge of increment 8 rebuilt with
+#   python3 tools/prg32audio_pack.py evidence/phase-d-inc8-2026-12-04/voices_probe.json --out voices_probe.aud
+#   python3 -m prg32 cartridge build evidence/phase-d-inc8-2026-12-04/voices_probe.c --portable
+#       --required-feature audio_voices --audio-block voices_probe.aud --name voices-probe
+#       --entry-prefix voices_probe   (sha256 1f584f04...)
+# Three 20 s windows between two /api/runtime reads: idle (no cartridge), stress (every voice on a
+# filtered pulse note), load (stress plus a host thread fetching /api/screenshot.bmp back to back).
+ESP32-P4 (bring-up), core 1: prg32 esp32p4 flash --port, then           0   output_rate 48000, task_core 1, voices 32. Idle: 47997
+  rate_probe.py --protocol --http --slot cart4                                output frames per host second (bounds 47928-48066),
+  (rate_probe_p4_core1_result.txt)                                            22043 engine frames/s, 7.59 % of a core, 0 underruns.
+                                                                              Stress: 47883 (bounds 47660-48108), 58.82 %, 1572 us a
+                                                                              buffer, 0 underruns. Load: 57.73 %, longest buffer
+                                                                              since boot 4156 us, 0 underruns; save deleted
+ESP32-P4 (bring-up), core 0 (comparison build)                           0   task_core 0. Idle 6.59 %; stress 47998 output frames/s
+  (rate_probe_p4_core0_result.txt)                                            (bounds 47928-48069), 59.12 %; load 62.04 %; longest
+                                                                              buffer 8106 us; 0 underruns; save deleted
+ESP32-C6 pcb1: idf.py ... -p <C6 UART port> flash, then                  0   output_rate 22050, task_core -1, voices 8. Idle 22034
+  rate_probe.py --http --slot cart7 (rate_probe_c6_result.txt)                frames/s, 2.95 %; stress 34.96 %, 2089 us a buffer;
+                                                                              load 38.76 %, longest buffer 6355 us; underruns +0
+                                                                              (24 since boot, the open boot item)
+#   render_us is wall time, so it includes preemption on the task's core: on core 0 the task shares
+#   its core with the main task and the network tasks and its worst buffer was about twice as long.
+#   Every worst buffer exceeds one buffer's time (2667 us at 48 kHz, 5805 us at 22050 Hz) but stays
+#   within the DMA queue (24.0 ms on the P4, 23.2 ms on the C6), so no underrun was counted. Rates
+#   in the load windows have wide bounds because /api/runtime replies took up to 2.2 s under load.
+#
+# Slots and saves: before the runs, fresh backups with esptool of the C6's 0x2f0000-0x3b0000 (cart7,
+# scores, saves) and the P4's 0x290000-0x3b0000 (cart4-cart7, scores, saves). The probe wrote cart7
+# (C6) and cart4 (P4, twice: the core 1 and core 0 runs) and a save on each (deleted on the P4 by
+# the probe). Afterwards each board's whole region was written back from its backup and read back:
+# both equal their backups byte for byte. No other slot was written or erased. Both boards run the
+# new firmware (the P4 the core 1 build, checked: output_rate 48000, task_core 1).
+#
+# NOT RUN: listening to the P4 at 48 kHz (needs a person; 16 kHz was confirmed clean on 2026-12-03);
+# an image-rejection filter above the engine rate (linear interpolation's sinc^2 response leaves the
+# first image of a 5 kHz tone about 21 dB down, of a 1 kHz tone about 53 dB, computed); the old
+# 4-buffer queue at 48 kHz (10.7 ms; both measured worst buffers also fit in it, so these runs do not
+# show that 9 are needed); the MAX98357A option on the P4 at 48 kHz; PRG32-QT and PRG32-iOS
+# (companion repositories, not affected: they run at their own output rates through their own engines).
+# Rollback: revert the increment's commit; the P4 then runs at 16 kHz with no core affinity.
+
+# Fast checks (ESP-IDF environment, PRG32_CONSTRUCTION_KIT=/nonexistent), after the documentation
+git diff --check                                                         0
+python3 -m compileall -q prg32 tests tools                               0
+python3 -m prg32 doctor                                                  0
+python3 -m prg32 test --unit-only                                        0   377 tests OK (1 skipped)
+python3 -m prg32 abi check                                               0
+python3 tests/golden/golden.py                                           0   92 vectors, 0 mismatches
+cartridges/devicedemo/tests/check_source.sh                              0
+cartridges/bachdemo/scripts/test.sh                                      0
+cartridges/poing/tests/run.sh                                            0
+cartridges/poingwall/tests/run.sh                                        0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules              0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                    0

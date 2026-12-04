@@ -17,6 +17,12 @@
 #define CONFIG_PRG32_AUDIO_SAMPLE_RATE 22050
 #endif
 
+/* The core the audio task is pinned to; -1 is no affinity, the only value on
+ * single-core chips (Kconfig PRG32_AUDIO_TASK_CORE_CHOICE). */
+#ifndef CONFIG_PRG32_AUDIO_TASK_CORE
+#define CONFIG_PRG32_AUDIO_TASK_CORE -1
+#endif
+
 #ifndef CONFIG_PRG32_AUDIO_MAX_VOICES
 #define CONFIG_PRG32_AUDIO_MAX_VOICES 6
 #endif

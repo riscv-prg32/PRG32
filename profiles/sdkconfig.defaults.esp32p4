@@ -30,5 +30,10 @@ CONFIG_ESP_HOSTED_SDIO_RX_Q_SIZE=5
 # 32 voices (Phase D increment 8, docs/software/audio_engine.md#voices-and-reserves):
 # AUD0 tracks keep their first 8 channels; the rest are the cartridge's.
 CONFIG_PRG32_AUDIO_MAX_VOICES=32
-# The ES8311 path: 16 kHz, 16-bit Philips I2S, MCLK = 256 x fs.
-CONFIG_PRG32_AUDIO_SAMPLE_RATE=16000
+# The ES8311 path: 48 kHz, 16-bit Philips I2S, MCLK = 256 x fs = 12.288 MHz from
+# the audio PLL (Phase D increment 11; 16 kHz before). The engine mixes at 22050 Hz
+# and the output stage resamples (docs/software/audio_engine.md#output-stage).
+CONFIG_PRG32_AUDIO_SAMPLE_RATE=48000
+# The audio task on core 1, away from the main task (core 0), which runs the
+# cartridge (docs/software/audio_engine.md#audio-task-core).
+CONFIG_PRG32_AUDIO_TASK_CORE_1=y

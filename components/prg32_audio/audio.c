@@ -2,6 +2,7 @@
 #include "prg32_audio_frame_clock.h"
 #include "prg32_audio_stats.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include <stdbool.h>
 #include <string.h>
 
@@ -139,6 +140,16 @@ void prg32_audio_wait_ms(uint32_t ms) {
   vTaskDelay(pdMS_TO_TICKS(ms));
 }
 
+#if !PRG32_QEMU_AUDIO_REDIRECT
+/* CPU time of the audio task (Phase D increment 11, prg32_audio_stats.h):
+ * microseconds spent rendering output buffers, the I2S wait left out, and the
+ * longest single buffer. 32-bit so that another core reads each value whole;
+ * g_render_us wraps every 71.6 minutes, and readers take differences modulo
+ * 2^32. Outside g_prg32_audio because prg32_audio_init clears that state. */
+static volatile uint32_t g_render_us;
+static volatile uint32_t g_render_max_us;
+#endif
+
 /* Given by the audio task just before it deletes itself. Created once and never
  * freed, because prg32_audio_shutdown() clears g_prg32_audio after taking it. */
 static SemaphoreHandle_t task_exited_;
@@ -211,7 +222,13 @@ static void audio_task(void *arg) {
    * PRG32_AUDIO_ENGINE_RATE and the output stage resamples when the codec
    * runs at another rate (the ESP32-P4's ES8311 at 16 kHz). */
   while (!g_prg32_audio.task_stop) {
+    int64_t render_start = esp_timer_get_time();
     prg32_audio_render_output(buffer, PRG32_AUDIO_MIX_FRAMES);
+    uint32_t render_us = (uint32_t)(esp_timer_get_time() - render_start);
+    g_render_us = g_render_us + render_us;
+    if (render_us > g_render_max_us) {
+      g_render_max_us = render_us;
+    }
 
     if (g_prg32_audio.i2s_ready) {
       prg32_audio_i2s_write(buffer, PRG32_AUDIO_MIX_FRAMES,
@@ -328,8 +345,15 @@ bool prg32_audio_init(const prg32_audio_config_t *config) {
   }
 #endif
   int priority = tskIDLE_PRIORITY + 6;
-  xTaskCreate(audio_task, "prg32_audio", 4096, NULL, priority,
-              &g_prg32_audio.task);
+  /* On a two-core chip (the ESP32-P4) the task is pinned to
+   * CONFIG_PRG32_AUDIO_TASK_CORE, core 1 by default, away from the main task
+   * on core 0 that runs the cartridge; -1, the only value on single-core
+   * chips, leaves it free (docs/software/audio_engine.md#audio-task-core). */
+  const BaseType_t core = CONFIG_PRG32_AUDIO_TASK_CORE < 0
+                              ? tskNO_AFFINITY
+                              : (BaseType_t)CONFIG_PRG32_AUDIO_TASK_CORE;
+  xTaskCreatePinnedToCore(audio_task, "prg32_audio", 4096, NULL, priority,
+                          &g_prg32_audio.task, core);
   return g_prg32_audio.i2s_ready;
 #endif
 }
@@ -393,8 +417,11 @@ void prg32_audio_get_stats(prg32_audio_stats_t *stats) {
   uint32_t position = prg32_audio_mod_position();
   stats->mod_position =
       position == PRG32_AUDIO_MOD_STOPPED ? -1 : (int32_t)position;
+  stats->task_core = CONFIG_PRG32_AUDIO_TASK_CORE;
 #if !PRG32_QEMU_AUDIO_REDIRECT
   prg32_audio_i2s_counters(&stats->output_buffers, &stats->underruns);
+  stats->render_us = g_render_us;
+  stats->render_max_us = g_render_max_us;
 #endif
 }
 

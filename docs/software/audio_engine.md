@@ -37,7 +37,7 @@ platform part: the audio task, the lock, and the output (I2S, or QEMU's UART);
 |---|---:|---:|---:|---:|---:|---|
 | ESP32-C3 QEMU (reference) | 22050 Hz | 22050 Hz | 8 | 441 | 20 ms | UART to the host player |
 | ESP32-C6, every profile | 22050 Hz | 22050 Hz | 8 | 128 | 5.805 ms | I2S to MAX98357A |
-| ESP32-P4 (bring-up) | 22050 Hz | 16000 Hz (resampled) | 8 | 128 | 8 ms | I2S to the ES8311 codec |
+| ESP32-P4 (bring-up) | 22050 Hz | 48000 Hz (resampled) | 32 | 128 | 2.667 ms | I2S to the ES8311 codec |
 
 The engine rate is `PRG32_AUDIO_ENGINE_RATE` (22050 Hz, in
 `include/prg32_audio_stats.h`), the same on every target. The output rate is
@@ -152,7 +152,8 @@ rate:
 - **Output rate equal to the engine rate** (QEMU, the ESP32-C6): the call is
   `prg32_audio_render()` itself. The PCM is the same as before, sample for
   sample.
-- **Other output rates** (the ESP32-P4's ES8311 at 16 kHz): the engine
+- **Other output rates** (the ESP32-P4's ES8311 at 48 kHz since increment 11,
+  16 kHz before): the engine
   renders blocks of `PRG32_AUDIO_ENGINE_BLOCK_FRAMES` (128) frames as the
   resampler needs them, the same blocks as the ESP32-C6's buffers, so tracker
   events and timed notes fall on the same engine frames on both boards. Output
@@ -169,6 +170,28 @@ The position is kept as an exact fraction (`phase = r`), so it never drifts.
 `x` is the engine stream after the [anti-aliasing filter](#anti-aliasing-filter).
 A mode change (`prg32_audio_set_mode`) restarts the resampler from a fresh
 engine block, with the filter's history cleared.
+
+**48 kHz on the ESP32-P4 (increment 11, 2026-12-04).** The P4 profile sets
+`CONFIG_PRG32_AUDIO_SAMPLE_RATE=48000` (Kconfig range 8000 to 48000). Above the
+engine rate the resampler only interpolates, with no filter: each output frame
+lies between two engine frames, about 2.18 output frames per engine frame. The
+interpolation's response is `sinc^2(f / 22050)`, so the first image of an
+engine tone at `f`, at `22050 - f`, is attenuated against the tone by about
+53 dB at 1 kHz, 40 dB at 2 kHz, 21 dB at 5 kHz, and 10 dB at 8 kHz (computed
+from that response, not measured at the speaker); the tone itself loses
+0.06, 0.24, 1.5, and 3.9 dB. The golden harness records the output stage at
+48 kHz (`p4_48000`, mono, 10 s) beside the old 16 kHz vector (`p4_cadence`) and
+checks every sample at 48 kHz mono and stereo and at 44.1 kHz against the
+reference resampler. At 48 kHz MCLK is 256 x fs = 12.288 MHz from the audio
+PLL ([ES8311 clock](../hardware/audio.md#esp32-p4-es8311-codec-bring-up)).
+
+**DMA queue.** A buffer is always 128 frames, so at 48 kHz it lasts 2.667 ms
+instead of 8 ms at 16 kHz. `audio_i2s.c` sizes the I2S DMA queue to hold at
+least the time of four buffers at the engine rate (23.2 ms, the ESP32-C6's
+queue): `ceil(4 x rate / 22050)` buffers, at least 4. That is 4 at 22050 Hz and
+below (the C6 and every rate up to the engine rate are unchanged), 8 at
+44100 Hz, and 9 at 48000 Hz (24.0 ms, 4608 bytes of DMA memory). Four buffers
+at 48 kHz would last only 10.7 ms.
 
 ### Anti-Aliasing Filter
 
@@ -217,6 +240,46 @@ heard as a repeated fragment or a buzz. Counting starts with the first buffer
 written. QEMU has no DMA, so it reports 0 for both I2S counters. The board's
 `/api/runtime` shows them in its `audio` object ([API](api.md)), and the boot
 capability line ends with `engine=22050`.
+
+**CPU (increment 11).** The stats also report `render_us`, the microseconds the
+audio task spent in `prg32_audio_render_output()` since boot (the wait for I2S
+left out), and `render_max_us`, its longest single buffer. `render_us` is 32-bit
+so that another core reads it whole; it wraps every 71.6 minutes, so a reader
+takes the difference of two reads modulo 2^32 and divides it by the time
+between them: the task's share of one core. QEMU reports 0 for both.
+
+### Audio Task Core
+
+Increment 11 (2026-12-04). One audio task runs on every target, at priority
+`tskIDLE_PRIORITY + 6` with a 4 KB stack (`audio.c`). On a chip with two cores
+it is pinned to the core chosen by the Kconfig choice
+`PRG32_AUDIO_TASK_CORE_CHOICE` in `components/prg32_audio/Kconfig` (menu
+PRG32 Audio, "Audio task core"): any core, core 0, or core 1, the default.
+The ESP32-P4 profile states core 1 (`CONFIG_PRG32_AUDIO_TASK_CORE_1=y`): the
+main task, which runs the cartridge's frames, is on core 0
+(`CONFIG_ESP_MAIN_TASK_AFFINITY_CPU0`). The choice is hidden on single-core
+chips (`CONFIG_FREERTOS_UNICORE`, the ESP32-C6 and the QEMU ESP32-C3), where
+`CONFIG_PRG32_AUDIO_TASK_CORE` is -1 and the task is created with
+`tskNO_AFFINITY` as before. `/api/runtime` reports the value as `task_core`.
+
+`render_us` is wall time, so it includes the time the task was preempted on its
+core. Measured on 2026-12-04 over 20 s windows
+([evidence](../../evidence/phase-d-inc11-2026-12-04/checks.txt)), with increment 8's
+voices probe keeping every voice on a filtered pulse note, and the same again
+while a host fetched `/api/screenshot.bmp` back to back:
+
+| Board | Output | Task core | Idle | Every voice | Longest buffer | Underruns |
+|---|---|---|---:|---:|---:|---:|
+| ESP32-P4 (bring-up) | 48000 Hz, 32 voices | 1 | 7.6 % | 58.8 % (57.7 % with HTTP load) | 4.2 ms | 0 |
+| ESP32-P4 (bring-up) | 48000 Hz, 32 voices | 0 | 6.6 % | 59.1 % (62.0 % with HTTP load) | 8.1 ms | 0 |
+| ESP32-C6 `pcb1` | 22050 Hz, 8 voices | none (one core) | 3.0 % | 35.0 % (38.8 % with HTTP load) | 6.4 ms | 0 |
+
+The percentages are shares of one core. The share hardly depends on the core;
+the longest buffer does: on core 0 the task shares its core with the main task
+and the network tasks, and its worst buffer was twice as long as on core 1.
+Both worst buffers stay within the P4's 24 ms DMA queue, which is why no
+underrun was counted; a single buffer's limit is 2.667 ms at 48 kHz, so the
+queue, not each buffer, is what absorbs them.
 
 ## Numbers
 

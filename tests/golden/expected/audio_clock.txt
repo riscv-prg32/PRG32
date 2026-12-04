@@ -16,6 +16,8 @@ event: engine ms (every cadence), legacy_c6_model ms
 legacy_c6_model: event 299 at 9914 ms of audio against 8544 ms on the logical clock: the track takes 1160/1000 of its time
 output stage: engine at 22050 Hz in 128-frame blocks, resampled; 128 output frames per buffer
 p4_cadence: mono at 16000 Hz, low-pass filtered, 10 s: 160000 output frames from 220544 engine frames in 1723 blocks, peak 20898, 0 samples differ from the reference resampler
+p4_48000: mono at 48000 Hz, no filter, 10 s: 480000 output frames from 220544 engine frames in 1723 blocks, peak 20901, 0 samples differ from the reference resampler
+out48000: stereo at 48000 Hz, no filter, 2 s: 96000 output frames from 44160 engine frames in 345 blocks, peak 14943, 0 samples differ from the reference resampler
 out16000: stereo at 16000 Hz, low-pass filtered, 2 s: 32000 output frames from 44160 engine frames in 345 blocks, peak 14939, 0 samples differ from the reference resampler
 out8000: mono at 8000 Hz, low-pass filtered, 2 s: 16000 output frames from 44160 engine frames in 345 blocks, peak 18788, 0 samples differ from the reference resampler
 out12000: stereo at 12000 Hz, low-pass filtered, 2 s: 23936 output frames from 44032 engine frames in 344 blocks, peak 14929, 0 samples differ from the reference resampler

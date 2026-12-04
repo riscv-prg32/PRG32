@@ -23,7 +23,7 @@ The PRG32 system runs a dedicated FreeRTOS task named `audio_task` (defined in `
 
 In every iteration of this loop it fills one output buffer with
 `prg32_audio_render_output()`. At the engine rate (QEMU, the ESP32-C6) that is
-`prg32_audio_render()` itself; on the ESP32-P4, whose codec runs at 16 kHz,
+`prg32_audio_render()` itself; on the ESP32-P4, whose codec runs at 48 kHz,
 the [output stage](audio_engine.md#output-stage) calls `prg32_audio_render()`
 for 128-frame engine blocks and resamples them. `prg32_audio_render()`
 repeats these steps until the buffer is full:

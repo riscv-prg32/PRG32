@@ -20,14 +20,14 @@ Checked on the bring-up board on 2026-12-03 and 2026-12-04
 
 | Area | State |
 |---|---|
-| Boot, serial console, capability line | Works: `target=esp32p4 cores=2 display=ili9341 ... exec=0x4ff40000+131072 ... rate=16000` |
+| Boot, serial console, capability line | Works: `target=esp32p4 cores=2 display=ili9341 ... exec=0x4ff40000+131072 ... rate=48000` |
 | Device protocol over UART0 (USB-UART bridge) | Works: HELLO, upload, run, key, save commands |
 | Native execution of portable cartridges | Works: `poing`, `devicedemo`, `bachdemo`, `blackjack`, `performancetest`, `save_data`, all built for the ESP32-C6. The same `poing` file also runs on an ESP32-C6 `pcb1` board with firmware built from the same source ([same source](../software/platform_port.md#one-source-for-every-target)) |
 | Repeated hot replacement | Works: 25 uploads and runs in a row, no reset |
 | Malformed cartridges | Refused (bad CRC, truncated, bad magic, empty), and the device keeps answering |
 | Cartridge saves | Work: saved slots survive a hard reset |
 | ILI9341 display | Works at 27 MHz from the system PLL: picture confirmed by a person on 2026-12-03; the flicker seen next to an ESP32-C6 came from powering the backlight from a GPIO: it should take 3V3 through a switch on GPIO1; the bring-up board drives it from GPIO1 directly for now and flickers ([profile](../hardware/profiles/p4devkit1.md#display-ili9341-spi-tft)) |
-| ES8311 audio | Works: 16 kHz, MCLK 4.096 MHz from the audio PLL; a person confirmed clean `bachdemo` sound on 2026-12-03, after the crystal-derived clock had given noise and distortion ([audio](../hardware/audio.md#esp32-p4-es8311-codec-bring-up)) |
+| ES8311 audio | Works at 48 kHz since Phase D increment 11: MCLK 12.288 MHz from the audio PLL, 47997 output frames per host second measured over 20 s, 0 underruns with 32 voices and HTTP load ([evidence](../../evidence/phase-d-inc11-2026-12-04/checks.txt)); not yet listened to at 48 kHz. At 16 kHz (MCLK 4.096 MHz) a person confirmed clean `bachdemo` sound on 2026-12-03, after the crystal-derived clock had given noise and distortion ([audio](../hardware/audio.md#esp32-p4-es8311-codec-bring-up)) |
 | Joystick and buttons | Initialize and read at boot; not yet exercised by hand |
 | Legacy absolute-import cartridges | Do not run: they are bound to the ESP32-C6 window address `0x408023a0` |
 | Wi-Fi through the ESP32-C6 companion | Works for scanning: the P4 drives the C6 over SDIO (ESP-Hosted), and **SETUP > WIFI SETUP** lists the networks ([below](#wi-fi-through-the-esp32-c6), [evidence](../../evidence/p4-wifi-hosted-2026-12-03/checks.txt)). On 2026-12-04 the board joined its stored network at boot, served the HTTP API, and browsed and installed a cartridge from the Store ([evidence](../../evidence/p4-wifi-join-2026-12-04/checks.txt)). Scores, multiplayer, and the SoftAP upload page have not been tried on the board yet |
@@ -105,8 +105,9 @@ state.
   coherent by data-cache write-back and instruction-cache invalidate
   ([platform primitives](../software/platform_port.md)).
 - **Display clock**: 27 MHz SPI, as on the ESP32-C6, from the system PLL (the crystal source stops at 20 MHz).
-- **Audio**: ES8311 codec at 16 kHz by default, clocked from the audio PLL, fed by the engine's 22050 Hz
-  output resampled to 16 kHz ([output stage](../software/audio_engine.md#output-stage)); the MAX98357A on the header is
+- **Audio**: ES8311 codec at 48 kHz by default (16 kHz before Phase D increment 11), clocked from the audio PLL,
+  fed by the engine's 22050 Hz output resampled to 48 kHz ([output stage](../software/audio_engine.md#output-stage));
+  the audio task runs on core 1 ([audio task core](../software/audio_engine.md#audio-task-core)); the MAX98357A on the header is
   a menuconfig option ([profile](../hardware/profiles/p4devkit1.md)). The P4 build mixes 32 voices, the C6 and
   QEMU 8 ([voices and reserves](../software/audio_engine.md#voices-and-reserves)).
 - **Wi-Fi through a companion chip**: the radio is the DEV-KIT's ESP32-C6,

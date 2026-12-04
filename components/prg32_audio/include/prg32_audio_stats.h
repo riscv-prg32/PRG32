@@ -45,6 +45,15 @@ typedef struct {
     /* MOD playback (increment 9): (order << 8) | row of the playing module,
      * -1 when none plays. */
     int32_t mod_position;
+    /* CPU (increment 11): microseconds the audio task spent rendering output
+     * buffers since boot, the wait for I2S left out (wraps every 71.6 minutes:
+     * take differences modulo 2^32), and the longest single buffer; its share
+     * of a core is the difference over the elapsed time. 0 on QEMU, whose
+     * task renders for the host's player. */
+    uint32_t render_us;
+    uint32_t render_max_us;
+    /* The core the audio task is pinned to, -1 for none (single-core chips). */
+    int32_t task_core;
 } prg32_audio_stats_t;
 
 void prg32_audio_get_stats(prg32_audio_stats_t *stats);

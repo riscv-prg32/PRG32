@@ -197,7 +197,10 @@ Typical response fields:
     "scheduled_refused": 0,
     "voices": 8,
     "reserve_refused": 0,
-    "mod_position": -1
+    "mod_position": -1,
+    "render_us": 968036,
+    "render_max_us": 1953,
+    "task_core": -1
   }
 }
 ```
@@ -211,6 +214,12 @@ by a full queue (increment 7). `voices` is the firmware's voice count (8, or
 the other bus's [reserve](audio_engine.md#voices-and-reserves) (increment 8).
 `mod_position` is `order x 256 + row` of the playing
 [MOD](audio_engine.md#mod-playback), or -1 when none plays (increment 9).
+`render_us` is the time in microseconds the audio task spent rendering output
+buffers since boot (32-bit, it wraps every 71.6 minutes: take the difference of
+two reads modulo 2^32 over the time between them for its share of a core),
+`render_max_us` its longest single buffer, and `task_core` the core it is pinned
+to, -1 on single-core chips ([audio task core](audio_engine.md#audio-task-core),
+increment 11). QEMU reports 0 for both times.
 
 Expected behavior:
 

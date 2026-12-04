@@ -44,7 +44,7 @@ confirm.
 - **Input Type**: Analog 2-axis joystick on ADC1 (GPIO21 = channel 5, GPIO22 = channel 6); its push switch (GPIO23) reads as A
 - **Action Buttons**: A, B, C, D, normally open to GND with internal pull-ups; no START/SELECT button
 - **Bumper Buttons**: None (`CONFIG_PRG32_ENABLE_LR_BUTTONS=n`)
-- **Audio**: Onboard ES8311 codec and speaker amplifier (default); external MAX98357A on the header as an option; 16 kHz, 16-bit Philips I2S, mono duplicated into both slots; the engine mixes at 22050 Hz and resamples to 16 kHz ([output stage](../../software/audio_engine.md#output-stage))
+- **Audio**: Onboard ES8311 codec and speaker amplifier (default); external MAX98357A on the header as an option; 48 kHz (16 kHz before Phase D increment 11), 16-bit Philips I2S, mono duplicated into both slots; the engine mixes at 22050 Hz and resamples to 48 kHz ([output stage](../../software/audio_engine.md#output-stage)); the audio task runs on core 1 ([audio task core](../../software/audio_engine.md#audio-task-core))
 - **RGB LED**: None (`CONFIG_PRG32_PIN_RGB_LED=-1`, `CONFIG_PRG32_PIN_SHARED_RGB_LED=-1`)
 - **Configuration Profile**: `profiles/sdkconfig.pins.p4devkit1`, with `profiles/sdkconfig.defaults.esp32p4`
 
@@ -122,7 +122,7 @@ amplifier.
 |---|---|---|
 | GPIO7 | I2C SDA | Codec control (address 0x18), 100 kHz |
 | GPIO8 | I2C SCL | Codec control |
-| GPIO13 | MCLK | Master clock, 256 x sample rate (4.096 MHz at 16 kHz) |
+| GPIO13 | MCLK | Master clock, 256 x sample rate (12.288 MHz at 48 kHz) |
 | GPIO12 | BCLK / SCLK | I2S bit clock |
 | GPIO10 | WS / LRCK | I2S word select |
 | GPIO9 | DSDIN | I2S data to the codec |
@@ -260,7 +260,7 @@ profile; this board has no START button, so it turns the check off.
 `profiles/sdkconfig.defaults.esp32p4` holds the chip settings: 16 MB flash,
 the UART console, the ILI9341 driver, no streamed upload over HTTP
 (`CONFIG_PRG32_GAME_UPLOAD_ENABLE` off: there is no network), the offline
-multiplayer stub, and the 16 kHz sample rate. The ES8311 output is the
+multiplayer stub, the 48 kHz sample rate, and the audio task on core 1. The ES8311 output is the
 Kconfig default on the ESP32-P4 (`components/prg32_audio/Kconfig`).
 
 ## Software & Build Selection

@@ -836,9 +836,15 @@ static void output_mode_switch(FILE *text, const uint8_t *block, size_t size) {
 static void scenario_output(const char *dir, FILE *text, const char *block_name,
                             const uint8_t *block, size_t size) {
     static const output_run_t runs[] = {
-        /* The ESP32-P4's ES8311 rate; recorded as the p4 vector. */
+        /* The ESP32-P4's ES8311 rate until increment 10; recorded. */
         {.name = "p4_cadence", .output_rate = 16000, .mode = PRG32_AUDIO_MODE_MONO,
          .seconds = 10, .record = true},
+        /* The ESP32-P4's ES8311 rate since increment 11, upsampled with no
+         * filter; recorded. */
+        {.name = "p4_48000", .output_rate = 48000, .mode = PRG32_AUDIO_MODE_MONO,
+         .seconds = 10, .record = true},
+        {.name = "out48000", .output_rate = 48000, .mode = PRG32_AUDIO_MODE_STEREO,
+         .seconds = 2},
         {.name = "out16000", .output_rate = 16000, .mode = PRG32_AUDIO_MODE_STEREO,
          .seconds = 2},
         {.name = "out8000", .output_rate = 8000, .mode = PRG32_AUDIO_MODE_MONO,

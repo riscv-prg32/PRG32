@@ -94,7 +94,9 @@ static esp_err_t send_api_index(httpd_req_t *req) {
 }
 
 static esp_err_t send_runtime(httpd_req_t *req) {
-    char json[1280];
+    /* 1536 since increment 11's CPU fields: with every number at its widest
+     * the reply exceeded 1280 bytes (the HTTP task has an 8 KB stack). */
+    char json[1536];
     prg32_cart_info_t info;
     prg32_audio_stats_t audio;
     prg32_audio_get_stats(&audio);
@@ -149,7 +151,10 @@ static esp_err_t send_runtime(httpd_req_t *req) {
                            "\"scheduled_refused\":%lu,"
                            "\"voices\":%lu,"
                            "\"reserve_refused\":%lu,"
-                           "\"mod_position\":%ld"
+                           "\"mod_position\":%ld,"
+                           "\"render_us\":%lu,"
+                           "\"render_max_us\":%lu,"
+                           "\"task_core\":%ld"
                            "}"
                            "}",
                            PRG32_FIRMWARE_VERSION,
@@ -186,7 +191,10 @@ static esp_err_t send_runtime(httpd_req_t *req) {
                            (unsigned long)audio.scheduled_refused,
                            (unsigned long)audio.voices,
                            (unsigned long)audio.reserve_refused,
-                           (long)audio.mod_position);
+                           (long)audio.mod_position,
+                           (unsigned long)audio.render_us,
+                           (unsigned long)audio.render_max_us,
+                           (long)audio.task_core);
     if (written < 0 || (size_t)written >= sizeof(json)) {
         httpd_resp_send_err(req, 500, "runtime json too large");
         return ESP_FAIL;

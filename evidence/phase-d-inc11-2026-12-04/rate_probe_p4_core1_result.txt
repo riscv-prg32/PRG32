@@ -1,0 +1,12 @@
+idle: cart - loaded False; output_rate 48000 task_core 1 voices 32
+  20.03 s: engine frames per host second 22043 (bounds 22012-22075); output buffers 7512, 47997 output frames per host second (bounds 47928-48066); requests 24 and 34 ms
+  underruns +0 (total 0); audio task rendering 7.59% of a core, 202 us per buffer, longest buffer since boot 1854 us (a buffer lasts 2667 us)
+upload+run over the protocol: running=True slot=cart4
+stress: cart voices-probe loaded True; output_rate 48000 task_core 1 voices 32
+  20.10 s: engine frames per host second 21999 (bounds 21896-22102); output buffers 7518, 47883 output frames per host second (bounds 47660-48108); requests 156 and 32 ms
+  underruns +0 (total 0); audio task rendering 58.82% of a core, 1572 us per buffer, longest buffer since boot 3945 us (a buffer lasts 2667 us)
+load: cart voices-probe loaded True; output_rate 48000 task_core 1 voices 32
+  21.36 s: engine frames per host second 21228 (bounds 19959-22669); output buffers 7713, 46213 output frames per host second (bounds 43450-49351); requests 2154 and 562 ms
+  underruns +0 (total 0); audio task rendering 57.73% of a core, 1599 us per buffer, longest buffer since boot 4156 us (a buffer lasts 2667 us)
+  screenshots fetched during the load window and around it: 14, failed 0
+save deleted: True

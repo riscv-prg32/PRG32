@@ -12,12 +12,13 @@ config PRG32_AUDIO_SAMPLE_RATE
     int "Audio sample rate"
     depends on PRG32_AUDIO_ENABLED
     default 22050
-    range 8000 44100
+    range 8000 48000
     help
         Physical output sample rate (I2S, or QEMU's audio player). The engine
         always mixes at 22050 Hz (PRG32_AUDIO_ENGINE_RATE); at another output
         rate it resamples at the output, so music and sound effects are the
-        same on every target. 22050 Hz is the classroom default.
+        same on every target. 22050 Hz is the classroom default; the ESP32-P4
+        profile sets 48000 Hz for its ES8311 codec.
 
 choice PRG32_AUDIO_MODE
     prompt "Default audio mode"
@@ -118,6 +119,34 @@ config PRG32_AUDIO_MAX_VOICES
         QEMU, 32 on the ESP32-P4 (profiles/sdkconfig.defaults.esp32p4). AUD0
         tracks play on the first 8 channels whatever the count; the voices
         past 8 are for the cartridge (docs/software/audio_engine.md#voices-and-reserves).
+
+choice PRG32_AUDIO_TASK_CORE_CHOICE
+    prompt "Audio task core"
+    depends on PRG32_AUDIO_ENABLED && !FREERTOS_UNICORE
+    default PRG32_AUDIO_TASK_CORE_1
+    help
+        The CPU core the audio task is pinned to, on chips with two cores
+        (the ESP32-P4). The main task, which runs the cartridge, is on core 0,
+        so core 1 keeps the audio task away from the cartridge's frames. Single
+        core chips (ESP32-C6, the QEMU ESP32-C3) have no choice.
+        See docs/software/audio_engine.md#audio-task-core.
+
+config PRG32_AUDIO_TASK_CORE_ANY
+    bool "Any core (no affinity)"
+
+config PRG32_AUDIO_TASK_CORE_0
+    bool "Core 0 (the main task's core)"
+
+config PRG32_AUDIO_TASK_CORE_1
+    bool "Core 1"
+
+endchoice
+
+config PRG32_AUDIO_TASK_CORE
+    int
+    default 0 if PRG32_AUDIO_TASK_CORE_0
+    default 1 if PRG32_AUDIO_TASK_CORE_1
+    default -1
 
 
 

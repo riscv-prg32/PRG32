@@ -94,7 +94,19 @@ int prg32_audio_i2s_start(const prg32_audio_config_t *config) {
 
     i2s_chan_config_t chan_cfg =
         I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_AUTO, I2S_ROLE_MASTER);
-    chan_cfg.dma_desc_num = 4;
+    /* The DMA queue holds at least as much time as four buffers at the
+     * engine rate (4 x 128 frames at 22050 Hz, 23.2 ms): the audio task may
+     * be kept from running that long without an underrun. A buffer is always
+     * 128 frames, so a faster output rate needs more of them: 4 at 22050 Hz
+     * and below, 8 at 44100 Hz (23.2 ms), 9 at 48000 Hz (24.0 ms), where 4
+     * would last only 10.7 ms. */
+    uint32_t dma_buffers =
+        (4u * config->sample_rate + PRG32_AUDIO_ENGINE_RATE - 1u) /
+        PRG32_AUDIO_ENGINE_RATE;
+    if (dma_buffers < 4u) {
+        dma_buffers = 4u;
+    }
+    chan_cfg.dma_desc_num = dma_buffers;
     chan_cfg.dma_frame_num = PRG32_AUDIO_MIX_FRAMES;
 
     esp_err_t err = i2s_new_channel(&chan_cfg, &g_i2s_tx, NULL);

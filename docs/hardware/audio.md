@@ -127,12 +127,15 @@ I2S goes:
 - `CONFIG_PRG32_AUDIO_MAX98357A` (default everywhere else): plain I2S to a
   MAX98357A, as on the ESP32-C6; on the P4 it skips the codec setup.
 
-The P4's codec runs at 16 kHz (`CONFIG_PRG32_AUDIO_SAMPLE_RATE=16000` in
-`profiles/sdkconfig.defaults.esp32p4`), 16-bit Philips I2S, mono duplicated
-into both slots. Since Phase D increment 2 the mixer runs at 22050 Hz, as on
-the other targets, and the [output stage](../software/audio_engine.md#output-stage)
-low-pass filters and resamples to 16 kHz; before, the whole engine ran at
-16 kHz. The pins of both paths are in the
+The P4's codec runs at 48 kHz (`CONFIG_PRG32_AUDIO_SAMPLE_RATE=48000` in
+`profiles/sdkconfig.defaults.esp32p4`, since Phase D increment 11; 16 kHz
+before), 16-bit Philips I2S, mono duplicated into both slots, with MCLK at
+12.288 MHz (256 x 48 kHz), a rate the `espressif/es8311` component's clock
+table lists. Since Phase D increment 2 the mixer runs at 22050 Hz, as on the
+other targets, and the [output stage](../software/audio_engine.md#output-stage)
+resamples to the codec's rate (up to 48 kHz by interpolation; below the engine
+rate, such as the old 16 kHz, after a low-pass filter); before increment 2 the
+whole engine ran at 16 kHz. The pins of both paths are in the
 [`p4devkit1` profile](profiles/p4devkit1.md).
 
 With the ES8311, on chips that have an audio PLL (the ESP32-P4), I2S takes its
@@ -141,6 +144,8 @@ from MCLK, and 4.096 MHz from the 40 MHz crystal needs a fractional divider
 whose uneven periods were heard as noise and distortion; with the APLL the
 sound was confirmed clean by ear on 2026-12-03
 ([evidence](../../evidence/phase-b-completion-2026-12-03/checks.txt)).
+At 48 kHz the APLL gives 12.288 MHz; the measured output rate on the board is
+in the [increment 11 evidence](../../evidence/phase-d-inc11-2026-12-04/checks.txt).
 
 ### QEMU Emulator Emulation
 

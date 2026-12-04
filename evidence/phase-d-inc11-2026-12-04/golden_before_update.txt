@@ -1,0 +1,3 @@
+audio_bachdemo_p4_48000_mono.pcm: new output without a recorded vector
+audio_clock.txt: expected {'sha256': 'c8a5e664264cc52af4fbd36b7efd57ee79ebc32023a8aaa4cb3cc51ab4a1d7f5', 'bytes': 2261}, got {'sha256': '7aa76b351cf00c20b63820d04568eaca2802c551387dc377f5c5190a304629f9', 'bytes': 2591}
+92 vectors, 2 mismatches

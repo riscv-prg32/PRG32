@@ -510,3 +510,19 @@ file reviewed; unchanged files say why.
 | `docs/software/golden_vectors.md` | Unchanged: the harnesses' coverage did not change; `gfx_sprites.rgb565` re-recorded after the harness fix | QA-01 | `python3 tests/golden/golden.py` (91 vectors, macOS and Linux) | Still accurate |
 | `docs/repository_structure.md` | Unchanged: no file added or moved outside `evidence/` | — | Review | Still accurate |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-04: Phase D increment 11 (ESP32-P4 at 48 kHz, audio task core)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | Target table (P4 48000 Hz, 32 voices, 2.667 ms); 48 kHz paragraph (no filter above the engine rate, image attenuation computed); DMA queue rule; CPU counters; new Audio Task Core section with the board measurements | AUD-01, AUD-03 | `tests/test_prg32_audio_p4_rate.py`, `golden.py` (92 vectors), board probes | Engine reference |
+| `docs/hardware/audio.md` | ES8311 at 48 kHz, MCLK 12.288 MHz; link to the measured rate | AUD-03 | P4 probe | Hardware statement |
+| `docs/hardware/profiles/p4devkit1.md` | Audio line, MCLK row (12.288 MHz), profile settings (48 kHz, core 1) | AUD-03 | P4 build and probe | Profile statement |
+| `docs/usage/esp32p4.md` | Capability line `rate=48000`; ES8311 row with the measured rate, not yet listened to at 48 kHz; audio bullet (bring-up, nothing called supported) | P4-01, AUD-03 | P4 probe | Bring-up status |
+| `docs/software/api.md` | `/api/runtime` fields `render_us`, `render_max_us`, `task_core` | AUD-03 | `tests/test_prg32_audio_p4_rate.py`, board reads | API reference |
+| `docs/software/audio_track_internals.md` | P4 codec rate 48 kHz | DOC-01 | Review | Still accurate |
+| `docs/software/golden_vectors.md` | `*_p4_48000_mono.pcm` and the 48 kHz stereo check | QA-01 | `python3 tests/golden/golden.py` | Harness grew |
+| `docs/roadmap/README.md` | Phase D row and increment 11 progress, not done | DOC-01 | Review | Status |
+| `docs/repository_structure.md` | Output stage rate, DMA queue and core pinning in `prg32_audio/`; P4 defaults; `tests/test_prg32_audio_p4_rate.py`; harness note | DOC-01 | Review | Required after every change |
+| `docs/roadmap/unified_platform_plan.md` | Unchanged: the plan text is the requirement; its status lives in the roadmap | — | Review | Governing plan |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
