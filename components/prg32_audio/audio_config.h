@@ -53,6 +53,15 @@
 #define PRG32_AUDIO_MIX_FRAMES 128
 #endif
 
+/* PRG32_AUDIO_ENGINE_RATE, the engine's one logical sample rate. */
+#include "prg32_audio_stats.h"
+
+/* Engine block of the output stage: when it resamples, the engine renders
+ * blocks of this many frames whatever the output buffer, the same on every
+ * board, so tracker events fall on the same engine frames (the ESP32-C6's
+ * 128-frame buffer). */
+#define PRG32_AUDIO_ENGINE_BLOCK_FRAMES 128u
+
 #define PRG32_AUDIO_FP_SHIFT 16
 #define PRG32_AUDIO_PITCH_BASE 1024u
 

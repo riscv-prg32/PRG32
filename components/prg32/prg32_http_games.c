@@ -1,5 +1,6 @@
 #include "prg32.h"
 #include "prg32_config.h"
+#include "prg32_audio_stats.h"
 
 #if PRG32_WIFI_ENABLE
 
@@ -93,8 +94,10 @@ static esp_err_t send_api_index(httpd_req_t *req) {
 }
 
 static esp_err_t send_runtime(httpd_req_t *req) {
-    char json[896];
+    char json[1152];
     prg32_cart_info_t info;
+    prg32_audio_stats_t audio;
+    prg32_audio_get_stats(&audio);
     bool have_cart = prg32_cart_get_info(&info) == 0;
     bool qemu =
 #if CONFIG_PRG32_DISPLAY_QEMU_RGB
@@ -131,6 +134,14 @@ static esp_err_t send_runtime(httpd_req_t *req) {
                            "\"diag\":{"
                            "\"frame_count\":%lu,"
                            "\"input_state\":%lu"
+                           "},"
+                           "\"audio\":{"
+                           "\"running\":%s,"
+                           "\"engine_rate\":%lu,"
+                           "\"output_rate\":%lu,"
+                           "\"engine_frames\":%llu,"
+                           "\"output_buffers\":%lu,"
+                           "\"underruns\":%lu"
                            "}"
                            "}",
                            PRG32_FIRMWARE_VERSION,
@@ -153,7 +164,13 @@ static esp_err_t send_runtime(httpd_req_t *req) {
                            have_cart && info.audio ? "true" : "false",
                            (unsigned long)(have_cart ? info.generation : 0),
                            (unsigned long)prg32_diag_frame_count(),
-                           (unsigned long)prg32_diag_input_state());
+                           (unsigned long)prg32_diag_input_state(),
+                           audio.running ? "true" : "false",
+                           (unsigned long)audio.engine_rate,
+                           (unsigned long)audio.output_rate,
+                           (unsigned long long)audio.engine_frames,
+                           (unsigned long)audio.output_buffers,
+                           (unsigned long)audio.underruns);
     if (written < 0 || (size_t)written >= sizeof(json)) {
         httpd_resp_send_err(req, 500, "runtime json too large");
         return ESP_FAIL;

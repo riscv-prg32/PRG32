@@ -14,11 +14,13 @@
  * interleaved left/right for stereo), and two text traces:
  * audio_engine.txt (results and state of the legacy engine calls the PCM
  * scenarios make, and AUD0 blocks with damaged fields) and audio_clock.txt
- * (the first block's track under the QEMU, ESP32-C6, and ESP32-P4 buffer
- * sizes and rates, and under a model of the pre-Phase D ESP32-C6 stepping).
+ * (the first block's track under the QEMU and the board buffer sizes, under a
+ * model of the pre-Phase D ESP32-C6 stepping, and through the output stage
+ * at the ESP32-P4's 16 kHz and other output rates).
  * tests/golden/golden.py hashes the files. Exits 4 when the logical clock
- * loses time or an event runs more than one QEMU buffer away from the
- * reference cadence. */
+ * loses time, an event runs more than one QEMU buffer away from the
+ * reference cadence, or the output stage differs by one sample from the
+ * reference resampler below. */
 #include "audio_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -580,12 +582,202 @@ static void clock_run(const char *dir, clock_run_t *run, const char *block_name,
     }
 }
 
+/* ---- Output stage: one engine rate, resampled at the output ----------- */
+
+/* The reference resampler, written from the specification rather than from
+ * the firmware's incremental code: output frame k of channel c is
+ *   n = floor(k x in / out), r = (k x in) mod out, w = floor(r x 65536 / out)
+ *   y = x[n] + floor((x[n + 1] - x[n]) x w / 65536)
+ * where x is the engine stream at the engine rate. */
+static int16_t reference_output(const int16_t *x, size_t channels, uint64_t k,
+                                size_t c, uint32_t in, uint32_t out) {
+    uint64_t n = k * in / out;
+    uint64_t r = k * in % out;
+    int64_t w = (int64_t)((r << 16) / out);
+    int64_t a = x[n * channels + c];
+    int64_t b = x[(n + 1u) * channels + c];
+    int64_t d = (b - a) * w;
+    /* Floor division by 65536, written without relying on `>>` of a
+     * negative value. */
+    int64_t q = d >= 0 ? d / 65536 : -((-d + 65535) / 65536);
+    return (int16_t)(a + q);
+}
+
+typedef struct {
+    const char *name;
+    uint32_t output_rate;
+    prg32_audio_mode_t mode;
+    uint32_t seconds;
+    bool record;            /* write the output as a vector */
+} output_run_t;
+
+/* Plays track 0 through prg32_audio_render_output() at an output rate, 128
+ * output frames per buffer as on the boards, and checks every output sample
+ * against the reference resampler applied to the engine stream rendered in
+ * 128-frame blocks (the ESP32-C6 cadence). */
+static void output_run(const char *dir, FILE *text, const output_run_t *run,
+                       const char *block_name, const uint8_t *block, size_t size) {
+    const size_t block_frames = PRG32_AUDIO_ENGINE_BLOCK_FRAMES;
+    size_t channels = run->mode == PRG32_AUDIO_MODE_STEREO ? 2u : 1u;
+    uint64_t out_frames = (uint64_t)run->seconds * run->output_rate;
+    out_frames -= out_frames % block_frames;
+    uint64_t engine_needed = out_frames * PRG32_AUDIO_ENGINE_RATE / run->output_rate + 2u;
+    uint64_t engine_frames = engine_needed + block_frames - engine_needed % block_frames;
+
+    /* The engine stream, in the board's 128-frame blocks. */
+    int16_t *x = malloc((size_t)engine_frames * channels * sizeof(int16_t));
+    if (!x) {
+        fail("out of memory");
+    }
+    engine_start_rate(run->mode, PRG32_AUDIO_ENGINE_RATE);
+    if (prg32_audio_load_block(block, size) != 0) {
+        fail("AUD0 block rejected");
+    }
+    prg32_audio_play_track(0);
+    for (uint64_t f = 0; f < engine_frames; f += block_frames) {
+        prg32_audio_render(&x[f * channels], block_frames);
+    }
+
+    /* The same track through the output stage. */
+    engine_start_rate(run->mode, run->output_rate);
+    if (g_prg32_audio.config.sample_rate != PRG32_AUDIO_ENGINE_RATE ||
+        g_prg32_audio.output_rate != run->output_rate) {
+        fail("the engine does not run at the engine rate");
+    }
+    if (prg32_audio_load_block(block, size) != 0) {
+        fail("AUD0 block rejected");
+    }
+    prg32_audio_play_track(0);
+    FILE *out = NULL;
+    if (run->record) {
+        char name[256];
+        snprintf(name, sizeof(name), "%s_%s", block_name, run->name);
+        out = open_out(dir, name, channels == 2u ? "stereo" : "mono");
+    }
+    static int16_t buffer[PRG32_AUDIO_MIX_FRAMES * 2];
+    uint64_t mismatches = 0;
+    int32_t peak = 0;
+    for (uint64_t k0 = 0; k0 < out_frames; k0 += block_frames) {
+        prg32_audio_render_output(buffer, block_frames);
+        if (out) {
+            write_pcm(out, buffer, block_frames * channels);
+        }
+        for (size_t i = 0; i < block_frames; ++i) {
+            for (size_t c = 0; c < channels; ++c) {
+                int16_t want = reference_output(x, channels, k0 + i, c,
+                                                PRG32_AUDIO_ENGINE_RATE,
+                                                run->output_rate);
+                int16_t got = buffer[i * channels + c];
+                if (got != want) {
+                    mismatches++;
+                }
+                int32_t v = got < 0 ? -(int32_t)got : got;
+                if (v > peak) {
+                    peak = v;
+                }
+            }
+        }
+    }
+    if (out) {
+        fclose(out);
+    }
+    if (mismatches) {
+        fprintf(stderr, "%s: %llu samples differ from the reference resampler\n",
+                run->name, (unsigned long long)mismatches);
+        fail("the output stage differs from the reference resampler");
+    }
+    /* The engine ran in whole 128-frame blocks, at most two blocks ahead of
+     * the last output position (one block of lookahead, one partly used). */
+    uint64_t rendered = g_prg32_audio.rendered_frames;
+    uint64_t last_position = (out_frames - 1u) * PRG32_AUDIO_ENGINE_RATE / run->output_rate;
+    if (rendered % block_frames != 0 || rendered < last_position + 2u ||
+        rendered > last_position + 2u + 2u * block_frames) {
+        fail("the output stage rendered the wrong number of engine frames");
+    }
+    fprintf(text, "%s: %s at %u Hz, %u s: %llu output frames from %llu engine frames "
+            "in %llu blocks, peak %d, 0 samples differ from the reference resampler\n",
+            run->name, channels == 2u ? "stereo" : "mono", run->output_rate,
+            run->seconds, (unsigned long long)out_frames, (unsigned long long)rendered,
+            (unsigned long long)(rendered / block_frames), (int)peak);
+    free(x);
+}
+
+/* A mode change while resampling: the resampler restarts from a fresh engine
+ * block with the new layout, and its output stays within the 16-bit range of
+ * what the engine produced (checked by AddressSanitizer for the buffers). */
+static void output_mode_switch(FILE *text, const uint8_t *block, size_t size) {
+    static int16_t buffer[PRG32_AUDIO_MIX_FRAMES * 2];
+    engine_start_rate(PRG32_AUDIO_MODE_MONO, 16000);
+    if (prg32_audio_load_block(block, size) != 0) {
+        fail("AUD0 block rejected");
+    }
+    prg32_audio_play_track(0);
+    for (int i = 0; i < 20; ++i) {
+        prg32_audio_render_output(buffer, PRG32_AUDIO_MIX_FRAMES);
+    }
+    uint64_t before = g_prg32_audio.rendered_frames;
+    g_prg32_audio.config.mode = PRG32_AUDIO_MODE_STEREO;
+    prg32_audio_render_output(buffer, PRG32_AUDIO_MIX_FRAMES);
+    if (g_prg32_audio.resampler.channels != 2u) {
+        fail("the resampler did not restart after the mode change");
+    }
+    fprintf(text, "mode change mono -> stereo at 16000 Hz: resampler restarted, "
+            "%llu engine frames rendered by the next output buffer\n",
+            (unsigned long long)(g_prg32_audio.rendered_frames - before));
+}
+
+static void scenario_output(const char *dir, FILE *text, const char *block_name,
+                            const uint8_t *block, size_t size) {
+    static const output_run_t runs[] = {
+        /* The ESP32-P4's ES8311 rate; recorded as the p4 vector. */
+        {.name = "p4_cadence", .output_rate = 16000, .mode = PRG32_AUDIO_MODE_MONO,
+         .seconds = 10, .record = true},
+        {.name = "out16000", .output_rate = 16000, .mode = PRG32_AUDIO_MODE_STEREO,
+         .seconds = 2},
+        {.name = "out8000", .output_rate = 8000, .mode = PRG32_AUDIO_MODE_MONO,
+         .seconds = 2},
+        {.name = "out44100", .output_rate = 44100, .mode = PRG32_AUDIO_MODE_STEREO,
+         .seconds = 2},
+    };
+    fprintf(text, "output stage: engine at %u Hz in %u-frame blocks, resampled; "
+            "128 output frames per buffer\n",
+            PRG32_AUDIO_ENGINE_RATE, (unsigned)PRG32_AUDIO_ENGINE_BLOCK_FRAMES);
+    for (size_t r = 0; r < sizeof(runs) / sizeof(runs[0]); ++r) {
+        output_run(dir, text, &runs[r], block_name, block, size);
+    }
+
+    /* At the engine rate the output stage is the engine itself. */
+    static int16_t a[PRG32_AUDIO_MIX_FRAMES], b[PRG32_AUDIO_MIX_FRAMES];
+    prg32_audio_state_t *saved = malloc(sizeof(*saved));
+    if (!saved) {
+        fail("out of memory");
+    }
+    engine_start_rate(PRG32_AUDIO_MODE_MONO, PRG32_AUDIO_ENGINE_RATE);
+    if (prg32_audio_load_block(block, size) != 0) {
+        fail("AUD0 block rejected");
+    }
+    prg32_audio_play_track(0);
+    for (int i = 0; i < 200; ++i) {
+        *saved = g_prg32_audio;
+        prg32_audio_render(a, PRG32_AUDIO_MIX_FRAMES);
+        g_prg32_audio = *saved;
+        prg32_audio_render_output(b, PRG32_AUDIO_MIX_FRAMES);
+        if (memcmp(a, b, sizeof(a)) != 0) {
+            fail("the output stage changed the PCM at the engine rate");
+        }
+    }
+    free(saved);
+    fprintf(text, "22050 Hz output: identical to the engine for 200 buffers\n");
+    output_mode_switch(text, block, size);
+}
+
 static void scenario_clock(const char *dir, const char *block_name,
                            const uint8_t *block, size_t size) {
     static clock_run_t runs[] = {
         {.name = "qemu", .sample_rate = 22050, .frames = 441},
+        /* The engine on both boards: 128-frame blocks at the engine rate. The
+         * ESP32-P4 then resamples them (scenario_output). */
         {.name = "c6", .sample_rate = 22050, .frames = 128},
-        {.name = "p4", .sample_rate = 16000, .frames = 128},
         {.name = "legacy_c6_model", .sample_rate = 22050, .frames = 128, .legacy_ms = 5},
     };
     FILE *text = open_text(dir, "audio_clock.txt");
@@ -602,7 +794,7 @@ static void scenario_clock(const char *dir, const char *block_name,
                 (unsigned long long)runs[r].clock_ms, runs[r].events);
     }
     const clock_run_t *ref = &runs[0];
-    for (size_t r = 1; r < 3; ++r) {
+    for (size_t r = 1; r < 2; ++r) {
         uint64_t worst = 0;
         uint32_t common = runs[r].events < ref->events ? runs[r].events : ref->events;
         if (common == 0) {
@@ -622,10 +814,10 @@ static void scenario_clock(const char *dir, const char *block_name,
         fprintf(text, "%s against qemu: %u common events, largest difference %llu us\n",
                 runs[r].name, common, (unsigned long long)worst);
     }
-    fprintf(text, "event: qemu ms, c6 ms, p4 ms, legacy_c6_model ms\n");
+    fprintf(text, "event: qemu ms, c6 and p4 engine ms, legacy_c6_model ms\n");
     for (uint32_t i = 0; i < ref->events; i += 100u) {
         fprintf(text, "%u:", i);
-        for (size_t r = 0; r < 4; ++r) {
+        for (size_t r = 0; r < 3; ++r) {
             if (i < runs[r].events) {
                 fprintf(text, " %llu.%03llu", (unsigned long long)(runs[r].event_us[i] / 1000u),
                         (unsigned long long)(runs[r].event_us[i] % 1000u));
@@ -635,7 +827,7 @@ static void scenario_clock(const char *dir, const char *block_name,
         }
         fprintf(text, "\n");
     }
-    const clock_run_t *legacy = &runs[3];
+    const clock_run_t *legacy = &runs[2];
     uint32_t last = legacy->events ? legacy->events - 1u : 0u;
     if (legacy->events && last < ref->events && ref->event_us[last] > 0) {
         fprintf(text, "legacy_c6_model: event %u at %llu ms of audio against %llu ms on the "
@@ -644,6 +836,7 @@ static void scenario_clock(const char *dir, const char *block_name,
                 (unsigned long long)(ref->event_us[last] / 1000u),
                 (unsigned long long)(legacy->event_us[last] * 1000u / ref->event_us[last]));
     }
+    scenario_output(dir, text, block_name, block, size);
     fclose(text);
 }
 

@@ -20,7 +20,7 @@
       "bytes": 441000
     },
     "audio_bachdemo_p4_cadence_mono.pcm": {
-      "sha256": "e261838b6000f76169b7dce52d7577f707bf7a780fb61245a13c8a600671b854",
+      "sha256": "3b46c4594ceea17469368bf10655372c63e4dc63014e924bdb58ab4e5aceeaf9",
       "bytes": 320000
     },
     "audio_bachdemo_stereo.pcm": {
@@ -36,8 +36,8 @@
       "bytes": 882000
     },
     "audio_clock.txt": {
-      "sha256": "f43bf23b97ef9e8c76b8f48d1ff0a567f95941903b37b19bf7729803c58ff689",
-      "bytes": 949
+      "sha256": "d8fdc620df423561440aa16ed21105c29f7eafa94bfd9194ea86d0acf53d010b",
+      "bytes": 1634
     },
     "audio_default_notes_mono.pcm": {
       "sha256": "bfcbf0268b442cfca7908c756c5f40717344a9d1e9e510b2217669527ad23605",

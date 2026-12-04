@@ -14,7 +14,10 @@ config PRG32_AUDIO_SAMPLE_RATE
     default 22050
     range 8000 44100
     help
-        Mixer and I2S output sample rate. 22050 Hz is the classroom default.
+        Physical output sample rate (I2S, or QEMU's audio player). The engine
+        always mixes at 22050 Hz (PRG32_AUDIO_ENGINE_RATE); at another output
+        rate it resamples at the output, so music and sound effects are the
+        same on every target. 22050 Hz is the classroom default.
 
 choice PRG32_AUDIO_MODE
     prompt "Default audio mode"

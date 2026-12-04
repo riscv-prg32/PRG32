@@ -145,6 +145,7 @@ typedef struct {
     uint8_t audio_stereo;
     uint8_t audio_max_voices;
     uint32_t audio_sample_rate;    /* Hz, physical output */
+    uint32_t audio_engine_rate;    /* Hz, the engine's logical rate (resampled to the output) */
 } prg32_port_caps_t;
 
 void prg32_port_get_caps(prg32_port_caps_t *caps);

@@ -332,3 +332,20 @@ file reviewed; unchanged files say why.
 | `docs/software/cartridges.md`, `docs/software/abi.md` | Unchanged: the loader's order of release and map is internal; no ABI or user-visible change except that the panic is gone | COMP-01 | `python3 -m prg32 abi check` | No contract change |
 | `docs/software/multiplayer_protocol.md` | Unchanged: already records the QEMU emulator freeze the smoke stall matches | — | GDB on a stopped instance | Linked from the roadmap instead of repeated |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-04: Phase D increment 2 (one engine rate, output stage, underrun counters)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | Engine and output rate per target; new Output Stage section (formula, block size, no anti-aliasing filter, counters); finding 7 resolved; not-done list | AUD-01, AUD-03, DOC-01 | `python3 tests/golden/golden.py`, reference resampler ([checks](phase-d-inc2-2026-12-04/checks.txt)) | Specifies the new arithmetic before host engines copy it |
+| `docs/software/audio_track_internals.md` | The task fills buffers through `prg32_audio_render_output()`; 128-frame engine blocks on both boards | AUD-01 | Review against `audio.c` | Loop changed |
+| `docs/software/golden_vectors.md` | Audio harness row: board cadence, output stage vector and checks | QA-01 | `python3 tests/golden/golden.py` (71 vectors) | Harness grew |
+| `docs/software/api.md` | `/api/runtime` `audio` object | AUD-03 | Build of `pcb1` and the P4 (field compiled, not read on a board) | New response fields |
+| `docs/software/platform_port.md` | Capability line ends with `engine=22050`; `rate` is the output rate | DOC-01 | Builds | Line changed |
+| `docs/hardware/audio.md`, `docs/hardware/profiles/p4devkit1.md`, `docs/usage/esp32p4.md` | P4: engine at 22050 Hz resampled to the codec's 16 kHz | AUD-01, DOC-01 | P4 build, golden P4 vector | The P4 no longer mixes at 16 kHz; still described as bring-up |
+| `docs/tools/audio.md` | Sample rate row: the engine rate on every target | AUD-01 | Review | Clarity |
+| `docs/roadmap/README.md` | Phase D row and increment 2 progress with what is not done | DOC-01, AUD-01 | Review | Status |
+| `docs/repository_structure.md` | `audio_mixer.c` output stage, `audio_i2s.c` counters, `prg32_audio_stats.h`, harness note | DOC-01 | Review | Required after every change |
+| `docs/software/abi.md`, `docs/software/audio_polyphony.md` | Unchanged: no ABI entry; `prg32_audio_init()` keeps its signature (its `sample_rate` now selects the output rate) | COMP-01 | `python3 -m prg32 abi check` | Cartridge contract unchanged |
+| `docs/usage/qemu.md` | Unchanged: QEMU output rate equals the engine rate; PCM unchanged | — | Every other audio vector unchanged | No QEMU behaviour changed |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

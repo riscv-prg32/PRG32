@@ -46,7 +46,7 @@ Mono mode is the classroom baseline:
 
 | Feature | Value |
 |---|---|
-| Sample rate | 22050 Hz |
+| Sample rate | 22050 Hz (the engine rate on every target; a board with another codec rate resamples at the output) |
 | Source samples | unsigned 8-bit PCM mono |
 | Internal mixer | signed 16-bit PCM |
 | Default voices | 8 (set by every profile; Kconfig default 6) |

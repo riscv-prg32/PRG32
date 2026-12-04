@@ -85,6 +85,25 @@ typedef struct {
     /* Logical audio clock: frames x 1000 not yet counted as a whole
      * millisecond (always < config.sample_rate). See prg32_audio_render(). */
     uint32_t clock_remainder;
+    /* Engine frames rendered since the reset (prg32_audio_render). */
+    uint64_t rendered_frames;
+    /* Output stage (Phase D increment 2): the physical output rate, and the
+     * resampler from PRG32_AUDIO_ENGINE_RATE to it. config.sample_rate is
+     * always PRG32_AUDIO_ENGINE_RATE after a reset. */
+    uint32_t output_rate;
+    struct {
+        /* Output position between `current` and `next`, in 1/output_rate
+         * engine frames: 0 <= phase < output_rate. */
+        uint32_t phase;
+        /* Channels of the frames held here; 0 = not started (or the mode
+         * changed): the next output frame starts from a fresh block. */
+        uint8_t channels;
+        uint16_t block_pos;
+        uint16_t block_len;
+        int16_t current[2];
+        int16_t next[2];
+        int16_t block[PRG32_AUDIO_ENGINE_BLOCK_FRAMES * 2];
+    } resampler;
     SemaphoreHandle_t lock;
     TaskHandle_t task;
 } prg32_audio_state_t;
@@ -112,6 +131,12 @@ uint32_t prg32_audio_clock_advance(size_t frames);
  * `frames`, step the tracker and the timed notes by that time, then mix
  * `frames` frames (interleaved left/right in stereo mode) into `buffer`. */
 void prg32_audio_render(int16_t *buffer, size_t frames);
+/* One buffer at the physical output rate (output_rate): `frames` frames,
+ * interleaved in stereo. At the engine rate it is prg32_audio_render() itself;
+ * otherwise the engine renders blocks of PRG32_AUDIO_ENGINE_BLOCK_FRAMES
+ * frames, the same blocks on every board, and output frame k is the linear interpolation
+ * of the engine frames around position k x engine_rate / output_rate. */
+void prg32_audio_render_output(int16_t *buffer, size_t frames);
 /* Wait between prg32_audio_notes notes (audio.c: rendered under the audio frame clock). */
 void prg32_audio_wait_ms(uint32_t ms);
 void prg32_audio_synth_start(prg32_audio_voice_t *voice,
@@ -136,5 +161,7 @@ void prg32_audio_i2s_stop(void);
 int prg32_audio_i2s_write(const int16_t *samples,
                           size_t frames,
                           prg32_audio_mode_t mode);
+/* Buffers written and underruns since prg32_audio_i2s_start (audio_i2s.c). */
+void prg32_audio_i2s_counters(uint32_t *buffers, uint32_t *underruns);
 
 #endif

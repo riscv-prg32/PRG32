@@ -44,7 +44,7 @@ confirm.
 - **Input Type**: Analog 2-axis joystick on ADC1 (GPIO21 = channel 5, GPIO22 = channel 6); its push switch (GPIO23) reads as A
 - **Action Buttons**: A, B, C, D, normally open to GND with internal pull-ups; no START/SELECT button
 - **Bumper Buttons**: None (`CONFIG_PRG32_ENABLE_LR_BUTTONS=n`)
-- **Audio**: Onboard ES8311 codec and speaker amplifier (default); external MAX98357A on the header as an option; 16 kHz, 16-bit Philips I2S, mono duplicated into both slots
+- **Audio**: Onboard ES8311 codec and speaker amplifier (default); external MAX98357A on the header as an option; 16 kHz, 16-bit Philips I2S, mono duplicated into both slots; the engine mixes at 22050 Hz and resamples to 16 kHz ([output stage](../../software/audio_engine.md#output-stage))
 - **RGB LED**: None (`CONFIG_PRG32_PIN_RGB_LED=-1`, `CONFIG_PRG32_PIN_SHARED_RGB_LED=-1`)
 - **Configuration Profile**: `profiles/sdkconfig.pins.p4devkit1`, with `profiles/sdkconfig.defaults.esp32p4`
 

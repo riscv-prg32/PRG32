@@ -4,8 +4,10 @@ This page specifies what the PRG32 audio engine computes, number by number,
 so that every target and host engine can produce the same sound from the same
 cartridge. It is the Phase D inventory of the
 [unified platform plan](../roadmap/unified_platform_plan.md) (AUD-01): the
-legacy engine as it is, plus the one change Phase D made so far, the
-[logical audio clock](#logical-audio-clock).
+legacy engine as it is, plus the changes Phase D made so far: the
+[logical audio clock](#logical-audio-clock) (increment 1) and one engine rate
+with an [output stage](#output-stage) that resamples and counts underruns
+(increment 2).
 
 For how to use the API, read [audio polyphony](audio_polyphony.md),
 [notes and instruments](audio_note_internals.md), and the
@@ -20,18 +22,23 @@ conditionals: `audio_mixer.c` (voices, mixing, clock, render step),
 `audio_synth.c` (oscillators, envelope, filter), `audio_tracker.c`, and
 `audio_assets.c` (registration, `AUD0` loading, the default instrument). The
 host golden harness compiles these four files unchanged. `audio.c` is the
-platform part: the audio task, the lock, and the output (I2S, or QEMU's UART).
+platform part: the audio task, the lock, and the output (I2S, or QEMU's UART);
+`audio_i2s.c` also counts the output buffers and underruns.
 
-| Target | Sample rate | Voices | Frames per buffer | Buffer time | Output |
-|---|---:|---:|---:|---:|---|
-| ESP32-C3 QEMU (reference) | 22050 Hz | 8 | 441 | 20 ms | UART to the host player |
-| ESP32-C6, every profile | 22050 Hz | 8 | 128 | 5.805 ms | I2S to MAX98357A |
-| ESP32-P4 (bring-up) | 16000 Hz | 8 | 128 | 8 ms | I2S to the ES8311 codec |
+| Target | Engine rate | Output rate | Voices | Output frames per buffer | Buffer time | Output |
+|---|---:|---:|---:|---:|---:|---|
+| ESP32-C3 QEMU (reference) | 22050 Hz | 22050 Hz | 8 | 441 | 20 ms | UART to the host player |
+| ESP32-C6, every profile | 22050 Hz | 22050 Hz | 8 | 128 | 5.805 ms | I2S to MAX98357A |
+| ESP32-P4 (bring-up) | 22050 Hz | 16000 Hz (resampled) | 8 | 128 | 8 ms | I2S to the ES8311 codec |
 
-The rates and voice counts come from `profiles/sdkconfig.defaults*`
-(`CONFIG_PRG32_AUDIO_SAMPLE_RATE`, `CONFIG_PRG32_AUDIO_MAX_VOICES`); the
+The engine rate is `PRG32_AUDIO_ENGINE_RATE` (22050 Hz, in
+`include/prg32_audio_stats.h`), the same on every target. The output rate is
+`CONFIG_PRG32_AUDIO_SAMPLE_RATE` and the voice count
+`CONFIG_PRG32_AUDIO_MAX_VOICES`, both from `profiles/sdkconfig.defaults*`; the
 Kconfig default of 6 voices applies only to a build without the profiles. The
-buffer size is `PRG32_AUDIO_MIX_FRAMES` in `audio_config.h`.
+output buffer size is `PRG32_AUDIO_MIX_FRAMES` in `audio_config.h`. A
+`sample_rate` passed to `prg32_audio_init()` selects the output rate too; the
+engine still runs at 22050 Hz.
 
 ## Logical Audio Clock
 
@@ -78,6 +85,50 @@ listened to the output for this check.
 QEMU's [audio frame clock](../usage/qemu.md#qemu-audio-uart-redirection), which
 lets a cartridge's frames decide when buffers are rendered, works on top of
 this step and is unchanged.
+
+## Output Stage
+
+Phase D increment 2 (2026-12-04). The engine renders at one logical rate,
+22050 Hz, on every target. Every audio task writes the buffers of
+`prg32_audio_render_output(buffer, frames)`, `frames` frames at the output
+rate:
+
+- **Output rate equal to the engine rate** (QEMU, the ESP32-C6): the call is
+  `prg32_audio_render()` itself. The PCM is the same as before, sample for
+  sample.
+- **Other output rates** (the ESP32-P4's ES8311 at 16 kHz): the engine
+  renders blocks of `PRG32_AUDIO_ENGINE_BLOCK_FRAMES` (128) frames as the
+  resampler needs them, the same blocks as the ESP32-C6's buffers, so tracker
+  events and timed notes fall on the same engine frames on both boards. Output
+  frame `k` of each channel is a linear interpolation between engine frames:
+
+```text
+n = floor(k x 22050 / out)        r = (k x 22050) mod out
+w = floor(r x 65536 / out)        Q16 weight, 0 <= w < 65536
+y = x[n] + ((x[n+1] - x[n]) x w >> 16)     64-bit product; >> rounds down
+```
+
+The position is kept as an exact fraction (`phase = r`), so it never drifts.
+`y` lies between two engine samples and needs no clamp. A mode change
+(`prg32_audio_set_mode`) restarts the resampler from a fresh engine block.
+There is no anti-aliasing filter: engine content above half the output rate
+(8 kHz at 16 kHz) folds back into the audible band. A filter is open work.
+
+Before increment 2 the ESP32-P4 ran the whole engine at 16 kHz, so envelope
+times, synth pitch steps, and filter response were computed for another rate
+than on the other targets (finding 7 below), and its tracker events fell on
+other buffers.
+
+**Counters.** `prg32_audio_get_stats()` (`include/prg32_audio_stats.h`, for the
+firmware only, not in the cartridge ABI) reports the engine and output rates,
+the engine frames rendered since `prg32_audio_init()`, the buffers written to
+I2S, and the underruns. An underrun is counted when the I2S DMA finishes a
+buffer while every other DMA buffer is already waiting to be refilled: the
+audio task did not write in time and the DMA plays an old buffer again,
+heard as a repeated fragment or a buzz. Counting starts with the first buffer
+written. QEMU has no DMA, so it reports 0 for both I2S counters. The board's
+`/api/runtime` shows them in its `audio` object ([API](api.md)), and the boot
+capability line ends with `engine=22050`.
 
 ## Numbers
 
@@ -200,10 +251,12 @@ change will be a visible, documented decision.
 5. **Pan 0 cannot force centre** on an instrument whose default pan is not 0.
 6. **Tempo in whole milliseconds.** Tempos that do not divide 15000 are
    slightly fast (130 BPM: 115 ms ticks instead of 115.38).
-7. **Sound depends on the sample rate.** Envelope times, synth pitch, and
+7. **Sound depended on the sample rate.** Envelope times, synth pitch, and
    filter response are computed per sample rate, so the ESP32-P4 at 16 kHz
-   renders other PCM than the 22.05 kHz targets, with the same event timing.
-   One logical rate with resampling at the output is planned.
+   rendered other PCM than the 22.05 kHz targets. **Resolved in increment
+   2:** the engine runs at 22050 Hz everywhere and the
+   [output stage](#output-stage) resamples. The engine still computes per
+   rate, so a future change of the engine rate would change the sound.
 8. **Undefined shift.** The PCM conversion was written `(s - 128) << 8`,
    undefined in C for negative values (UBSan reports it). Rewritten as a
    multiply in increment 1; the PCM is unchanged.
@@ -212,7 +265,7 @@ change will be a visible, documented decision.
 
 The rest of Phase D: the common engine (signed 8/16-bit PCM, interpolation,
 music and SFX buses, sample-accurate scheduling, resource handles and
-queue-full behaviour), one logical sample rate with a resampler, underrun
-counters, external I2S stereo on the boards, MOD playback (licence to be
+queue-full behaviour), an anti-aliasing filter in the output stage, external
+I2S stereo on the boards, MOD playback (licence to be
 chosen), WAV import in the SDK, and the host engines (PRG32-QT, PRG32-iOS).
 Status: [roadmap](../roadmap/README.md#phase-d-progress).

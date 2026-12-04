@@ -127,9 +127,11 @@ I2S goes:
 - `CONFIG_PRG32_AUDIO_MAX98357A` (default everywhere else): plain I2S to a
   MAX98357A, as on the ESP32-C6; on the P4 it skips the codec setup.
 
-The P4 runs the mixer at 16 kHz (`CONFIG_PRG32_AUDIO_SAMPLE_RATE=16000` in
+The P4's codec runs at 16 kHz (`CONFIG_PRG32_AUDIO_SAMPLE_RATE=16000` in
 `profiles/sdkconfig.defaults.esp32p4`), 16-bit Philips I2S, mono duplicated
-into both slots. The pins of both paths are in the
+into both slots. Since Phase D increment 2 the mixer runs at 22050 Hz, as on
+the other targets, and the [output stage](../software/audio_engine.md#output-stage)
+resamples to 16 kHz; before, the whole engine ran at 16 kHz. The pins of both paths are in the
 [`p4devkit1` profile](profiles/p4devkit1.md).
 
 With the ES8311, on chips that have an audio PLL (the ESP32-P4), I2S takes its

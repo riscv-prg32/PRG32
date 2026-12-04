@@ -21,7 +21,11 @@ At this point, **no audio has been generated yet**. The tracker has simply been 
 
 The PRG32 system runs a dedicated FreeRTOS task named `audio_task` (defined in `audio.c`). This task loops continuously as long as the system is running.
 
-In every iteration of this loop it calls `prg32_audio_render()`, which:
+In every iteration of this loop it fills one output buffer with
+`prg32_audio_render_output()`. At the engine rate (QEMU, the ESP32-C6) that is
+`prg32_audio_render()` itself; on the ESP32-P4, whose codec runs at 16 kHz,
+the [output stage](audio_engine.md#output-stage) calls `prg32_audio_render()`
+for 128-frame engine blocks and resamples them. `prg32_audio_render()`:
 1. Advances the [logical audio clock](audio_engine.md#logical-audio-clock) by
    the buffer's frames and turns them into elapsed milliseconds (`elapsed_ms`),
    keeping the sub-millisecond rest for the next buffer.
@@ -33,8 +37,8 @@ Then the task writes the buffer to the I2S peripheral, which blocks until the
 codec has room and so paces the loop, or to QEMU's virtual audio output.
 
 No timer is read: engine time is the audio rendered, 20 ms per 441-frame
-buffer on QEMU and 5.805 ms per 128-frame buffer on the ESP32-C6, so music
-plays at the same tempo on every target. Until Phase D the ESP32-C6 task read
+buffer on QEMU and 5.805 ms per 128-frame engine block on the ESP32-C6 and
+the ESP32-P4, so music plays at the same tempo on every target. Until Phase D the ESP32-C6 task read
 `esp_timer` and dropped the sub-millisecond rest of every buffer, which made
 music about 14% slow there. On QEMU, while a cartridge runs, its frames decide
 when the buffers are rendered. See the

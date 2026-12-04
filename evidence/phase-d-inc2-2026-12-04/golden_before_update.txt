@@ -1,0 +1,3 @@
+audio_bachdemo_p4_cadence_mono.pcm: expected {'sha256': 'e261838b6000f76169b7dce52d7577f707bf7a780fb61245a13c8a600671b854', 'bytes': 320000}, got {'sha256': '3b46c4594ceea17469368bf10655372c63e4dc63014e924bdb58ab4e5aceeaf9', 'bytes': 320000}
+audio_clock.txt: expected {'sha256': 'f43bf23b97ef9e8c76b8f48d1ff0a567f95941903b37b19bf7729803c58ff689', 'bytes': 949}, got {'sha256': 'd8fdc620df423561440aa16ed21105c29f7eafa94bfd9194ea86d0acf53d010b', 'bytes': 1634}
+71 vectors, 2 mismatches

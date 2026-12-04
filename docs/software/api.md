@@ -182,6 +182,14 @@ Typical response fields:
   "diag": {
     "frame_count": 1294,
     "input_state": 0
+  },
+  "audio": {
+    "running": true,
+    "engine_rate": 22050,
+    "output_rate": 22050,
+    "engine_frames": 1984896,
+    "output_buffers": 15507,
+    "underruns": 0
   }
 }
 ```
@@ -198,6 +206,11 @@ Expected behavior:
 - `cart_loaded` is `false` when no cartridge is active.
 - `qemu` is `true` for QEMU RGB builds and `false` for physical ESP32-C6
   builds.
+- `audio` (since Phase D increment 2) reports the engine and output sample
+  rates, the engine frames rendered since the audio started, and, on a board,
+  the buffers written to I2S and the underruns (DMA buffers played again
+  because the audio task was late); QEMU reports 0 for the last two. See the
+  [output stage](audio_engine.md#output-stage).
 
 Main use cases:
 

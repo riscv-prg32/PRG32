@@ -1,0 +1,36 @@
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* The one logical sample rate of the engine (Phase D increment 2): mixing,
+ * synthesis, envelopes, and the logical audio clock run at this rate on every
+ * target. CONFIG_PRG32_AUDIO_SAMPLE_RATE is the physical output rate; when it
+ * differs, the output stage resamples (docs/software/audio_engine.md#output-stage). */
+#define PRG32_AUDIO_ENGINE_RATE 22050u
+
+/*
+ * Audio output counters for the firmware's diagnostics (/api/runtime). Not part
+ * of the cartridge ABI. See docs/software/audio_engine.md#output-stage.
+ */
+typedef struct {
+    uint32_t engine_rate;     /* logical rate the engine renders at */
+    uint32_t output_rate;     /* physical rate (I2S, or QEMU's player) */
+    bool running;             /* the audio task feeds an output */
+    uint64_t engine_frames;   /* engine frames rendered since prg32_audio_init */
+    uint32_t output_buffers;  /* buffers handed to I2S since it started (0 on QEMU) */
+    /* DMA buffers the I2S peripheral had to play again because no new buffer
+     * was queued in time, counted from the first buffer written (0 on QEMU,
+     * which has no DMA). Each one is heard as a repeated fragment or a buzz. */
+    uint32_t underruns;
+} prg32_audio_stats_t;
+
+void prg32_audio_get_stats(prg32_audio_stats_t *stats);
+
+#ifdef __cplusplus
+}
+#endif

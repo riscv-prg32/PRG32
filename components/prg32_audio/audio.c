@@ -1,5 +1,6 @@
 #include "audio_internal.h"
 #include "prg32_audio_frame_clock.h"
+#include "prg32_audio_stats.h"
 #include "esp_log.h"
 #include <stdbool.h>
 #include <string.h>
@@ -42,9 +43,11 @@ static uint32_t buffer_ms(void) {
 }
 
 /* Advance the engine by one buffer, mix it and send it to the host (QEMU UART1).
- * 441 frames at 22050 Hz are exactly 20 ms on the logical audio clock. */
+ * 441 frames at 22050 Hz are exactly 20 ms on the logical audio clock. QEMU's
+ * output rate is the engine rate, so the output stage passes the buffer
+ * through unchanged. */
 static void mix_and_send_buffer(int16_t *buffer) {
-  prg32_audio_render(buffer, PRG32_AUDIO_MIX_FRAMES);
+  prg32_audio_render_output(buffer, PRG32_AUDIO_MIX_FRAMES);
   prg32_qemu_audio_write_pcm(buffer, PRG32_AUDIO_MIX_FRAMES,
                              prg32_audio_get_mode());
 }
@@ -199,13 +202,16 @@ static void audio_task(void *arg) {
    * follows real time, which no one can hear. */
   TickType_t idle_ticks =
       pdMS_TO_TICKS(PRG32_AUDIO_MIX_FRAMES * 1000u /
-                    g_prg32_audio.config.sample_rate);
+                    g_prg32_audio.output_rate);
   if (idle_ticks == 0) {
     idle_ticks = 1;
   }
 
+  /* One buffer at the output rate: the engine renders at
+   * PRG32_AUDIO_ENGINE_RATE and the output stage resamples when the codec
+   * runs at another rate (the ESP32-P4's ES8311 at 16 kHz). */
   while (!g_prg32_audio.task_stop) {
-    prg32_audio_render(buffer, PRG32_AUDIO_MIX_FRAMES);
+    prg32_audio_render_output(buffer, PRG32_AUDIO_MIX_FRAMES);
 
     if (g_prg32_audio.i2s_ready) {
       prg32_audio_i2s_write(buffer, PRG32_AUDIO_MIX_FRAMES,
@@ -366,6 +372,21 @@ void prg32_audio_set_mode(prg32_audio_mode_t mode) {
 }
 
 int prg32_audio_is_ready(void) { return g_prg32_audio.initialized ? 1 : 0; }
+
+void prg32_audio_get_stats(prg32_audio_stats_t *stats) {
+  if (!stats) {
+    return;
+  }
+  memset(stats, 0, sizeof(*stats));
+  stats->engine_rate = PRG32_AUDIO_ENGINE_RATE;
+  stats->output_rate = g_prg32_audio.initialized ? g_prg32_audio.output_rate
+                                                 : CONFIG_PRG32_AUDIO_SAMPLE_RATE;
+  stats->running = g_prg32_audio.initialized && g_prg32_audio.i2s_ready;
+  stats->engine_frames = g_prg32_audio.rendered_frames;
+#if !PRG32_QEMU_AUDIO_REDIRECT
+  prg32_audio_i2s_counters(&stats->output_buffers, &stats->underruns);
+#endif
+}
 
 /* The master, channel volume, and channel pan setters live in audio_mixer.c
  * with the rest of the platform-independent engine. */

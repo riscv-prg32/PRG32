@@ -29,7 +29,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | A | Regression harness, HAL extraction | Done for ESP32-C6 and QEMU: [increments 1 to 6](#phase-a-progress); [exit record](#phase-a-exit) |
 | B | ESP32-P4 bring-up | Exit criterion met, task list open: [progress](#phase-b-progress) (board, build, native execution, Wi-Fi join with HTTP API and Store, ES8311 sound, Ethernet PHY, [completion checks](#phase-b-completion-checks)); backlight switch, Wi-Fi scores and multiplayer, Ethernet link, DSI, C6 firmware open |
 | C | Graphics backends, scaling, PPA/DMA | Started: [increment 1](#phase-c-progress), the software reference for scaling, letterbox, and rotation, used by the QEMU panel; DSI, PPA, P4 display parts open |
-| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; the common engine, resampling, MOD, and board listening open |
+| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; the common engine, MOD, and board listening open |
 | E | USB and BLE HID input | Started: USB HID game controllers on the P4; one joypad checked button by button on the board, others host-tested ([USB game controllers](../hardware/usb_gamepad.md)); keyboards, mice, hubs, BLE open |
 | F | Save/load ABI and `.prg32sav` | In progress: [increments 1 and 2](#phase-f-progress) done (ESP32-C6 and QEMU) |
 | G | SDK, Construction Kit, Qt, iOS, Store integration | Not started |
@@ -512,6 +512,31 @@ chosen), WAV import, the Qt and iOS engines, and listening to the boards.
   delivering the yield interrupt, the freeze described under
   [multiplayer](../software/multiplayer_protocol.md). Rerun it before blaming a
   change.
+
+**Increment 2 (2026-12-04)**, evidence in
+[`evidence/phase-d-inc2-2026-12-04/`](../../evidence/phase-d-inc2-2026-12-04/checks.txt):
+
+- One engine rate: the engine mixes at 22050 Hz on every target
+  (`PRG32_AUDIO_ENGINE_RATE`); `CONFIG_PRG32_AUDIO_SAMPLE_RATE` is now the
+  physical output rate. The
+  [output stage](../software/audio_engine.md#output-stage)
+  `prg32_audio_render_output()` passes the engine through where the rates are
+  equal (QEMU, ESP32-C6: PCM unchanged) and otherwise resamples 128-frame
+  engine blocks by linear interpolation at exact rational positions (the
+  ESP32-P4's ES8311 at 16 kHz). Finding 7 of the reference is resolved: the P4
+  renders the same engine PCM as the C6.
+- Counters: `prg32_audio_get_stats()` with the engine frames rendered, the
+  I2S buffers written, and DMA underruns (I2S queue-overflow callback), shown
+  in `/api/runtime` as `audio`; the boot capability line ends with
+  `engine=22050`.
+- Golden: the P4 vector is now the output stage at 16 kHz; every output sample
+  at 16 kHz mono and stereo, 8 kHz, and 44.1 kHz equals a reference resampler
+  written from the formula; 71 vectors, only the P4 vector and
+  `audio_clock.txt` changed.
+
+**Not done in increment 2:** an anti-aliasing filter (content above 8 kHz folds
+back at 16 kHz), listening to the P4 output, and reading the underrun counters
+on a board while it plays: the firmware was built for both boards, not flashed.
 
 ## Phase F Progress
 

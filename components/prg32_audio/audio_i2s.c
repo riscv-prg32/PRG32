@@ -2,11 +2,45 @@
 #include "driver/gpio.h"
 #include "driver/i2s_std.h"
 #include "esp_err.h"
+#include "esp_attr.h"
 #include "soc/soc_caps.h"
+#include <stdbool.h>
 #include <stdio.h>
 
 static i2s_chan_handle_t g_i2s_tx;
 static char g_i2s_error[64] = "not started";
+
+/* Output counters (prg32_audio_stats.h). The I2S driver keeps a queue of the
+ * DMA buffers that have been played and may be refilled. When that queue is
+ * already full as the DMA finishes another buffer, no buffer was refilled in
+ * time and the DMA plays an old one again: an underrun. Before the first
+ * write every buffer is free, so counting starts with it. */
+static volatile uint32_t g_underruns;
+static volatile uint32_t g_buffers_written;
+static volatile bool g_counting;
+
+#if CONFIG_PRG32_AUDIO_ENABLED && !CONFIG_PRG32_DISPLAY_QEMU_RGB
+static bool IRAM_ATTR audio_i2s_on_underrun(i2s_chan_handle_t handle,
+                                            i2s_event_data_t *event,
+                                            void *user_ctx) {
+    (void)handle;
+    (void)event;
+    (void)user_ctx;
+    if (g_counting) {
+        g_underruns = g_underruns + 1u;
+    }
+    return false;
+}
+#endif
+
+void prg32_audio_i2s_counters(uint32_t *buffers, uint32_t *underruns) {
+    if (buffers) {
+        *buffers = g_buffers_written;
+    }
+    if (underruns) {
+        *underruns = g_underruns;
+    }
+}
 
 static int audio_i2s_fail(const char *reason) {
     snprintf(g_i2s_error, sizeof(g_i2s_error), "%s", reason);
@@ -68,6 +102,18 @@ int prg32_audio_i2s_start(const prg32_audio_config_t *config) {
         g_i2s_tx = NULL;
         return audio_i2s_fail_err("I2S channel", err);
     }
+    g_counting = false;
+    g_underruns = 0;
+    g_buffers_written = 0;
+    const i2s_event_callbacks_t callbacks = {
+        .on_send_q_ovf = audio_i2s_on_underrun,
+    };
+    err = i2s_channel_register_event_callback(g_i2s_tx, &callbacks, NULL);
+    if (err != ESP_OK) {
+        i2s_del_channel(g_i2s_tx);
+        g_i2s_tx = NULL;
+        return audio_i2s_fail_err("I2S callbacks", err);
+    }
 
 #if CONFIG_PRG32_AUDIO_ES8311
     /* The ES8311 needs a master clock; MAX98357A boards do not. */
@@ -126,6 +172,7 @@ int prg32_audio_i2s_start(const prg32_audio_config_t *config) {
 }
 
 void prg32_audio_i2s_stop(void) {
+    g_counting = false;
     if (g_i2s_tx) {
 #if CONFIG_PRG32_AUDIO_ES8311
         prg32_audio_es8311_stop();
@@ -162,5 +209,10 @@ int prg32_audio_i2s_write(const int16_t *samples,
                                       bytes,
                                       &written,
                                       portMAX_DELAY);
-    return err == ESP_OK && written == bytes ? 0 : -1;
+    if (err == ESP_OK && written == bytes) {
+        g_buffers_written = g_buffers_written + 1u;
+        g_counting = true;
+        return 0;
+    }
+    return -1;
 }

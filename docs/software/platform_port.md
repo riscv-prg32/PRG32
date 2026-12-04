@@ -53,7 +53,10 @@ and on the ESP32-P4 `p4devkit1` bring-up board
 I (2339) prg32_port: target=esp32p4 cores=2 display=ili9341 game=320x200 exec=0x4ff40000+131072 slots=8 audio=mono voices=8 rate=16000
 ```
 
-A window that fails `prg32_port_exec_check()` adds ` NOT-EXECUTABLE` after
+`rate` is the physical output rate. Since Phase D increment 2 the line ends
+with `engine=22050`, the engine's one logical rate
+([output stage](audio_engine.md#output-stage)); the lines above were recorded
+before. A window that fails `prg32_port_exec_check()` adds ` NOT-EXECUTABLE` after
 its size. FreeRTOS tasks, queues, and mutexes are the operating system of
 every firmware target (ESP32-C6, ESP32-C3 QEMU, and the ESP32-P4 in bring-up), so
 firmware code keeps using them directly; the lock above exists because a

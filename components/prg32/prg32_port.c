@@ -2,6 +2,7 @@
  * prg32_port.h. */
 #include "prg32_port.h"
 #include "prg32.h"
+#include "prg32_audio_stats.h"
 #include "sdkconfig.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -189,6 +190,7 @@ void prg32_port_get_caps(prg32_port_caps_t *caps) {
     caps->audio_enabled = 1;
     caps->audio_max_voices = CONFIG_PRG32_AUDIO_MAX_VOICES;
     caps->audio_sample_rate = CONFIG_PRG32_AUDIO_SAMPLE_RATE;
+    caps->audio_engine_rate = PRG32_AUDIO_ENGINE_RATE;
 #if defined(CONFIG_PRG32_AUDIO_MODE_STEREO) && CONFIG_PRG32_AUDIO_MODE_STEREO
     caps->audio_stereo = 1;
 #else
@@ -199,6 +201,7 @@ void prg32_port_get_caps(prg32_port_caps_t *caps) {
     caps->audio_stereo = 0;
     caps->audio_max_voices = 0;
     caps->audio_sample_rate = 0;
+    caps->audio_engine_rate = 0;
 #endif
 }
 
@@ -207,12 +210,13 @@ void prg32_port_log_caps(void) {
     prg32_port_get_caps(&caps);
     ESP_LOGI(TAG,
              "target=%s cores=%u display=%s game=%ux%u exec=0x%08lx+%lu%s slots=%u "
-             "audio=%s voices=%u rate=%lu",
+             "audio=%s voices=%u rate=%lu engine=%lu",
              caps.target, (unsigned)caps.cpu_cores, caps.display,
              (unsigned)caps.game_w, (unsigned)caps.game_h,
              (unsigned long)caps.exec_base, (unsigned long)caps.exec_size,
              caps.exec_ok ? "" : " NOT-EXECUTABLE",
              (unsigned)caps.cart_slots,
              caps.audio_enabled ? (caps.audio_stereo ? "stereo" : "mono") : "off",
-             (unsigned)caps.audio_max_voices, (unsigned long)caps.audio_sample_rate);
+             (unsigned)caps.audio_max_voices, (unsigned long)caps.audio_sample_rate,
+             (unsigned long)caps.audio_engine_rate);
 }

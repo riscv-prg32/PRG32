@@ -1,0 +1,76 @@
+# Phase D increment 2: one engine rate, output stage, underrun counters (2026-12-04). Base commit e0cd03a on
+# development, changes uncommitted at the time of these runs; ESP-IDF v5.4; macOS arm64.
+# Request: "Proceed with Phase D implementation"; builds agreed earlier in the session for QEMU and ESP32-C6, pin
+# profile pcb1. The ESP32-P4 (bring-up, not supported) was built too, because its audio path changed.
+# No board was flashed; no cartridge slot of any board was written or erased.
+#
+# Scope: PRG32_AUDIO_ENGINE_RATE (22050 Hz) on every target, CONFIG_PRG32_AUDIO_SAMPLE_RATE now the output rate;
+# prg32_audio_render_output() in audio_mixer.c (pass-through at the engine rate, otherwise linear interpolation of
+# 128-frame engine blocks at exact rational positions); I2S buffer and underrun counters in audio_i2s.c
+# (on_send_q_ovf); prg32_audio_get_stats() in include/prg32_audio_stats.h (firmware only, not in the ABI); an
+# `audio` object in /api/runtime; `engine=` at the end of the boot capability line; golden output-stage checks.
+#
+# Command                                                              exit  result
+python3 tests/golden/golden.py (before --update)                        1   golden_before_update.txt: 2 mismatches,
+                                                                            audio_bachdemo_p4_cadence_mono.pcm (now the
+                                                                            output stage at 16 kHz) and audio_clock.txt
+                                                                            (P4 cadence row replaced by the output stage);
+                                                                            every other vector matches, so QEMU and
+                                                                            ESP32-C6 PCM is unchanged
+python3 tests/golden/golden.py --update                                 0   71 vectors; vectors.json compared with the old
+                                                                            file: changed the 2 above, removed and added none
+python3 tests/golden/golden.py                                          0   71 vectors, 0 mismatches
+harness_audio.c and the four engine files with                          0   no report; output stage equal to the reference
+  -fsanitize=address,undefined -fno-sanitize-recover=undefined (host)       resampler at every rate
+harness with a mutated output stage (weight + 1)                        4   "p4_cadence: 2695 samples differ from the
+                                                                            reference resampler": the check detects a
+                                                                            one-step weighting error
+#
+# Output stage, Bach demo track 0 (tests/golden/expected/audio_clock.txt):
+#   p4_cadence  mono   16000 Hz 10 s: 160000 output frames from 220544 engine frames (1723 blocks, the same blocks as
+#                                     the ESP32-C6 cadence), 0 samples differ from the reference resampler
+#   out16000    stereo 16000 Hz  2 s: 0 samples differ | out8000 mono 8000 Hz 2 s: 0 differ
+#   out44100    stereo 44100 Hz  2 s: 0 samples differ | 22050 Hz output identical to the engine for 200 buffers
+#   mode change mono -> stereo at 16000 Hz: the resampler restarts from a fresh engine block
+#
+git diff --check                                                        0
+python3 -m compileall -q prg32 tests tools                              0
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test --unit-only   0   280 tests OK (1 skipped, the Kit parity test).
+                                                                            Without the variable that test fails against
+                                                                            the Construction Kit checkout on this machine
+                                                                            (its generated C differs; unrelated to audio)
+PRG32_CONSTRUCTION_KIT=/nonexistent script -q <log> python3 -m prg32 test   1   280 unit tests OK (1 skipped); full QEMU
+  </dev/null                                                                ESP32-C3 build, the same 3 warnings in unchanged
+                                                                            code (audio_i2s.c audio_i2s_fail_err, unused in
+                                                                            the QEMU build; prg32_led.c x2); smoke test:
+                                                                            HELLO OK, then "did not answer protocol request
+                                                                            7", the pre-existing QEMU stall
+                                                                            (../phase-d-inc1-2026-12-04/board_checks.txt)
+smoke-like loop on this QEMU build (boot, HELLO, upload pong with      -   3 of 6 passed; 1 "did not answer protocol
+  run), 6 runs                                                              request 7", 2 no HELLO within 60 s. Base
+                                                                            3ed7ff3 (before Phase D) failed 3 of 6 of the
+                                                                            same loop, so the rate is unchanged; six runs
+                                                                            cannot show a small change either way.
+                                                                            Boot console: "... audio=mono voices=8
+                                                                            rate=22050 engine=22050"
+python3 -m prg32 doctor                                                 0
+python3 -m prg32 abi check                                              0   no ABI change
+cartridges/devicedemo/tests/check_source.sh                             0
+cartridges/bachdemo/scripts/test.sh                                     0
+cartridges/poing/tests/run.sh                                           0
+cartridges/poingwall/tests/run.sh                                       0
+cc ... blackjack test_rules.c blackjack_rules.c && /tmp/prg32-blackjack-rules   0
+sha256sum --check cartridges/blackjack/SHA256SUMS                       0   (shasum -a 256 on macOS)
+python3 -m prg32 esp32c6 build -p pcb1                                  0   full build (Kconfig help changed); 0 warnings;
+                                                                            PRG32.bin 0x192000 bytes (21% of the app
+                                                                            partition free; +1488 bytes);
+                                                                            prg32_cart_exec 0x408023a0 (unchanged)
+python3 -m prg32 esp32p4 build                                          0   full build; 0 warnings; PRG32.bin 0x184fc0
+                                                                            bytes (24% free); prg32_cart_exec 0x4ff40000
+git checkout -- dependencies.lock                                       0   rewritten by the builds; restored
+#
+# Not run: flashing either board, reading the underrun counters or /api/runtime on a board, listening to the
+# P4's resampled output (no anti-aliasing filter: content above 8 kHz folds back), the Qt and iOS engines.
+#
+# Rollback: revert the commit. The P4 mixes at 16 kHz again; QEMU and the ESP32-C6 are unaffected either way; the
+# P4 vector and audio_clock.txt go back to their increment 1 values.

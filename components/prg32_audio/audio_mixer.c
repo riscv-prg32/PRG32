@@ -5,6 +5,11 @@ void prg32_audio_engine_reset(const prg32_audio_config_t *config,
                               uint8_t master_volume) {
   memset(&g_prg32_audio, 0, sizeof(g_prg32_audio));
   g_prg32_audio.config = *config;
+  /* The configured rate is the physical output; the engine always runs at the
+   * one logical rate. */
+  g_prg32_audio.output_rate =
+      config->sample_rate ? config->sample_rate : PRG32_AUDIO_ENGINE_RATE;
+  g_prg32_audio.config.sample_rate = PRG32_AUDIO_ENGINE_RATE;
   g_prg32_audio.master_volume = master_volume;
   g_prg32_audio.max_voices = config->max_voices;
   g_prg32_audio.tracker.tempo_bpm = 120;
@@ -397,11 +402,80 @@ uint32_t prg32_audio_clock_advance(size_t frames) {
  * its first frame, as the QEMU task has always done (441 frames = 20 ms). */
 void prg32_audio_render(int16_t *buffer, size_t frames) {
   uint32_t elapsed_ms = prg32_audio_clock_advance(frames);
+  g_prg32_audio.rendered_frames += frames;
   prg32_audio_tracker_step(elapsed_ms);
   prg32_audio_voices_step(elapsed_ms);
   if (g_prg32_audio.config.mode == PRG32_AUDIO_MODE_STEREO) {
     prg32_audio_mix_stereo(buffer, frames);
   } else {
     prg32_audio_mix_mono(buffer, frames);
+  }
+}
+
+/* ---- Output stage (Phase D increment 2) ---------------------------------- */
+
+/* Next engine frame for the resampler: the engine renders a whole block of
+ * PRG32_AUDIO_ENGINE_BLOCK_FRAMES frames when the last one is used up, so the
+ * engine sees the same buffers, and the same event timing, at every output
+ * rate and output buffer size. */
+static void resampler_pull(int16_t frame[2], uint8_t channels) {
+  if (g_prg32_audio.resampler.block_pos >= g_prg32_audio.resampler.block_len) {
+    prg32_audio_render(g_prg32_audio.resampler.block,
+                       PRG32_AUDIO_ENGINE_BLOCK_FRAMES);
+    g_prg32_audio.resampler.block_pos = 0;
+    g_prg32_audio.resampler.block_len = PRG32_AUDIO_ENGINE_BLOCK_FRAMES;
+  }
+  const int16_t *src =
+      &g_prg32_audio.resampler.block[g_prg32_audio.resampler.block_pos * channels];
+  frame[0] = src[0];
+  frame[1] = channels == 2u ? src[1] : src[0];
+  g_prg32_audio.resampler.block_pos++;
+}
+
+/* Linear interpolation with exact rational positions: output frame k lies at
+ * engine position k x in / out. `phase` is that position's fraction in
+ * 1/out units, so no error accumulates; the weight is phase x 65536 / out
+ * (Q16, rounded down), and the result is current + ((next - current) x
+ * weight >> 16), the shift rounding toward minus infinity. No anti-aliasing
+ * filter: engine content above half the output rate folds back. */
+void prg32_audio_render_output(int16_t *buffer, size_t frames) {
+  uint32_t in_rate = g_prg32_audio.config.sample_rate;
+  uint32_t out_rate = g_prg32_audio.output_rate;
+  if (!buffer || frames == 0) {
+    return;
+  }
+  if (out_rate == 0 || out_rate == in_rate) {
+    prg32_audio_render(buffer, frames);
+    return;
+  }
+  uint8_t channels =
+      g_prg32_audio.config.mode == PRG32_AUDIO_MODE_STEREO ? 2u : 1u;
+  if (g_prg32_audio.resampler.channels != channels) {
+    /* First buffer, or the mode changed: start again from a fresh block (the
+     * frames left in the old block were laid out for the other mode). */
+    g_prg32_audio.resampler.channels = channels;
+    g_prg32_audio.resampler.phase = 0;
+    g_prg32_audio.resampler.block_pos = 0;
+    g_prg32_audio.resampler.block_len = 0;
+    resampler_pull(g_prg32_audio.resampler.current, channels);
+    resampler_pull(g_prg32_audio.resampler.next, channels);
+  }
+  for (size_t k = 0; k < frames; ++k) {
+    int64_t weight =
+        ((int64_t)g_prg32_audio.resampler.phase << 16) / out_rate;
+    for (uint8_t c = 0; c < channels; ++c) {
+      int64_t a = g_prg32_audio.resampler.current[c];
+      int64_t b = g_prg32_audio.resampler.next[c];
+      /* |b - a| < 2^16 and weight < 2^16: the product fits easily in 64 bits,
+       * and the result lies between a and b, so it needs no clamp. */
+      buffer[k * channels + c] = (int16_t)(a + (((b - a) * weight) >> 16));
+    }
+    g_prg32_audio.resampler.phase += in_rate;
+    while (g_prg32_audio.resampler.phase >= out_rate) {
+      g_prg32_audio.resampler.phase -= out_rate;
+      g_prg32_audio.resampler.current[0] = g_prg32_audio.resampler.next[0];
+      g_prg32_audio.resampler.current[1] = g_prg32_audio.resampler.next[1];
+      resampler_pull(g_prg32_audio.resampler.next, channels);
+    }
   }
 }
