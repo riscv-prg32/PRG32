@@ -276,10 +276,13 @@ static void read_row(void) {
     case 0xe:
       switch (ex) {
       case 0x1:
-        ch->period = (uint16_t)(ch->period < MOD_PERIOD_MIN + ey ? MOD_PERIOD_MIN : ch->period - ey);
+        /* Unsigned throughout: the test keeps the difference >= 0. */
+        ch->period = (uint16_t)(ch->period < MOD_PERIOD_MIN + ey ? MOD_PERIOD_MIN
+                                                                 : (uint32_t)ch->period - ey);
         break;
       case 0x2:
-        ch->period = (uint16_t)(ch->period + ey > MOD_PERIOD_MAX ? MOD_PERIOD_MAX : ch->period + ey);
+        ch->period = (uint16_t)(ch->period + ey > MOD_PERIOD_MAX ? MOD_PERIOD_MAX
+                                                                 : (uint32_t)ch->period + ey);
         break;
       case 0x6:
         if (ey == 0) {
@@ -348,13 +351,16 @@ static void tick_effects(void) {
       }
       break;
     case 0x1:
-      ch->period = (uint16_t)(ch->period < MOD_PERIOD_MIN + ch->param ? MOD_PERIOD_MIN
-                                                                      : ch->period - ch->param);
+      /* Unsigned throughout: the test keeps the difference >= 0. */
+      ch->period = (uint16_t)(ch->period < MOD_PERIOD_MIN + ch->param
+                                  ? MOD_PERIOD_MIN
+                                  : (uint32_t)ch->period - ch->param);
       out = ch->period;
       break;
     case 0x2:
-      ch->period = (uint16_t)(ch->period + ch->param > MOD_PERIOD_MAX ? MOD_PERIOD_MAX
-                                                                      : ch->period + ch->param);
+      ch->period = (uint16_t)(ch->period + ch->param > MOD_PERIOD_MAX
+                                  ? MOD_PERIOD_MAX
+                                  : (uint32_t)ch->period + ch->param);
       out = ch->period;
       break;
     case 0x3:

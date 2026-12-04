@@ -151,7 +151,10 @@ static void scene_sprites(const char *dir) {
     prg32_sprite_draw_16x16(20, 4, s16);
     prg32_sprite_draw_24x24(310, 190, s24);
     prg32_sprite_draw_frame(50, 10, 10, 6, frames, 1, 0xf81f);
-    prg32_sprite_draw_frame(-4, 60, 10, 6, frames, 5, 0xf81f);
+    /* Frame 2, the last of the three: frame 5 read past `frames` (found by
+     * GCC on Linux and AddressSanitizer), so the vector held whatever followed
+     * the array on the machine that recorded it. */
+    prg32_sprite_draw_frame(-4, 60, 10, 6, frames, 2, 0xf81f);
     prg32_anim_sprite_t anim;
     prg32_sprite_anim_init(&anim, frames, 10, 6, 3, 100, 0xf81f);
     prg32_sprite_anim_update(&anim, 0);

@@ -51,6 +51,15 @@ names GPIOs of one chip, so `esp32p4 build -p pcb1` and
 `esp32c6 build -p p4devkit1` are refused, and a refused build leaves
 `build-esp32p4/` as it was.
 
+The P4 build needs `idf-component-manager` 2.4 or later. Older versions, such
+as 2.1.2 in the `espressif/idf:v5.4.1` image, stop with
+`Environment variable "CONFIG" is not set`: esp_wifi_remote allows any
+esp_hosted from 2.11 on, and the `$CONFIG{...}` rules of esp_hosted 3.1.0 are
+read while the dependencies are solved, even though PRG32 keeps esp_hosted
+below 3.0. Upgrade it in ESP-IDF's environment, as the CI job does:
+`python3 -m pip install "idf-component-manager>=2.4,<3"`
+([troubleshooting](troubleshooting.md#toolchain-and-environment-issues)).
+
 ## Find the Port and Flash
 
 The DEV-KIT's USB-UART bridge (WCH CH343) carries UART0: the console, the

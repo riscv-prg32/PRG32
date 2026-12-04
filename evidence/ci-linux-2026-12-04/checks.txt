@@ -1,0 +1,78 @@
+# CI on Linux: the host smoke test and the ESP32-P4 build (bring-up) jobs
+# Date: 2026-12-04. Base commit 0e5522c (development); changes uncommitted at the run.
+# Request: "check CI/CD", then "Fix, use Docker".
+# Host: macOS (Darwin 25.6.0) with Docker Desktop 28.5.2 (Linux arm64 containers; GitHub's runners
+# are x86_64, with the same GCC and glibc behaviour for these checks).
+#
+# Before: every "CI and cartridge packages" run on development failed since 2026-12-02 ("Document
+# Phase A increment 1"; the last success was "Adopt the unified platform plan and freeze the
+# baseline"). Run 47422883921 (0e5522c): ESP-IDF firmware build, QEMU build and cartridge checks
+# passed; Host smoke test and ESP32-P4 build (bring-up) failed.
+#
+# command                                                              exit  result
+gh run view 47422883921 / 47417612936 / 47330343503 --log-failed            host smoke: test_golden_vectors, harness_audio:
+                                                                              audio_mod.c:279 and :352 -Werror=sign-compare (since
+                                                                              Phase D inc. 9); earlier runs: harness_cart,
+                                                                              prg32_cart.c:580 implicit strnlen. P4: CMake
+                                                                              'Environment variable "CONFIG" is not set' while
+                                                                              solving dependencies
+docker run python:3.11 (GCC 14.2.0, glibc) ci_smoke_test on a clone of   1   reproduced: the two sign-compare errors
+  0e5522c (host1.log)
+# Fixes, one at a time, golden.py rerun in the container after each:
+#   audio_mod.c: the 1xx/2xx and E1x/E2x slides computed unsigned ((uint32_t)period -/+ step); the
+#     test before each subtraction keeps it >= 0, so the result is unchanged
+#   prg32_cart.c: strnlen (POSIX, hidden by -std=c11) replaced by a bounded loop, as
+#     prg32_multiplayer_wire.c already does
+#   tests/golden/harness_save.c: label buffer 16 -> 32 bytes (-Werror=format-truncation)
+#   tests/golden/harness_gfx.c: then gfx_sprites.rgb565 differed between Linux and macOS (36 pixels
+#     at x 0..5, y 60..65). The scene drew frame 5 of a 3-frame strip, reading past `frames`;
+#     AddressSanitizer reports a global-buffer-overflow at harness_gfx.c:154. Now frame 2, the last.
+cc -fsanitize=address,undefined harness_gfx.c ... (macOS)                1   before the fix: global-buffer-overflow, READ of size 2
+                                                                              in prg32_sprite_draw_frame from harness_gfx.c:154
+same, after the fix                                                      0   no report
+golden.py with CFLAGS + -fsanitize=address,undefined (every harness)      0   91 outputs, no report; only gfx_sprites.rgb565 differs
+                                                                              from the vectors
+python3 tests/golden/golden.py (macOS, before --update)                  1   91 vectors, 1 mismatch: gfx_sprites.rgb565
+                                                                              (golden_before_update.txt); every audio, display,
+                                                                              input, cartridge and save vector unchanged
+python3 tests/golden/golden.py --update; golden.py (macOS)               0   91 vectors, 0 mismatches; gfx_sprites.rgb565
+                                                                              0b2fcc2f... -> 845b546b...
+docker run python:3.11: golden.py                                        0   91 vectors, 0 mismatches (Linux equals macOS)
+docker run python:3.11: CI's host smoke steps (pip install pytest        0   367 tests OK (5 skipped); prg32 abi check OK
+  pyserial; ci_smoke_test; prg32 abi check) on a fresh clone with the
+  changes applied (host2.log)
+docker run espressif/idf:v5.4.1: prg32 esp32p4 build -p p4devkit1 on a   1   reproduced: idf-component-manager 2.1.2, 'Environment
+  clean clone (p4_1.log)                                                      variable "CONFIG" is not set'
+#   The registry shows esp_hosted 3.1.0 with "$CONFIG{...}" rules (2.x and 3.0.x have none).
+#   esp_wifi_remote 1.6.5 depends on esp_hosted >=2.11, so the solver reads 3.1.0's manifest although
+#   components/prg32/idf_component.yml keeps esp_hosted >=2.12,<3.0; 2.1.2 cannot parse it. The local
+#   manager (2.4.11) can.
+same, after python3 -m pip install "idf-component-manager>=2.4,<3"      0   manager 2.5.3; esp_hosted 2.13.1 (as in the local
+  (the CI step added to the P4 job; p4_2.log)                                 builds); PRG32.bin 0x189360; Project build complete
+#
+# Not run here: the C6, QEMU and cartridge jobs (they pass on GitHub); an x86_64 container (the
+# runners' architecture). GitHub Actions itself runs at the push.
+# Boards: none touched; no slot written.
+
+# Fast checks (ESP-IDF environment, PRG32_CONSTRUCTION_KIT=/nonexistent), after the documentation
+git diff --check                                                         0   (after removing a blank line at the end of
+                                                                              docs-matrix.md that the first run reported)
+python3 -m compileall -q prg32 tests tools                               0
+python3 -m prg32 doctor                                                  0
+python3 -m prg32 test --unit-only                                        0   367 tests OK (1 skipped)
+python3 -m prg32 abi check                                               0
+python3 tests/golden/golden.py                                           0   91 vectors, 0 mismatches
+cartridges/devicedemo/tests/check_source.sh                              0
+cartridges/bachdemo/scripts/test.sh                                      0
+cartridges/poing/tests/run.sh                                            0
+cartridges/poingwall/tests/run.sh                                        0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules              0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                    0
+.github/workflows/ci.yml parsed with yaml.safe_load                      0
+
+# Firmware builds (audio_mod.c and prg32_cart.c changed; no Kconfig/profile change)
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test (PRG32_QEMU    0   367 tests OK (1 skipped), SMOKE TEST PASSED; QEMU
+  set, under script for a TTY)                                                build warnings: 3, all pre-existing
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                             0   0 warnings
+python3 -m prg32 esp32p4 build -s -k (bring-up, not supported)           0   0 warnings
+git checkout -- dependencies.lock                                        0   after the builds

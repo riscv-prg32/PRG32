@@ -83,10 +83,16 @@ jobs:
       - name: Configure Git workspace
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
+      # The image's idf-component-manager (2.1.2) cannot read the
+      # "$CONFIG{...}" rules of esp_hosted 3.1.0, which the solver reads
+      # through esp_wifi_remote even though the manifest keeps esp_hosted
+      # below 3.0, and stops with 'Environment variable "CONFIG" is not set'.
+      # 2.4 and later read them (docs/usage/esp32p4.md#build).
       - name: Build ESP32-P4 firmware (p4devkit1)
         shell: bash
         run: |
           . "$IDF_PATH/export.sh"
+          python3 -m pip install "idf-component-manager>=2.4,<3"
           python3 -m prg32 esp32p4 build -p p4devkit1
 
   cartridge-build:

@@ -709,7 +709,9 @@ static void list_saves(void) {
         if (r != 0) {
             out("  entry %lu -> %d", (unsigned long)i, r);
         } else {
-            char label[16];
+            /* "entry " and up to 20 digits of an unsigned long, as GCC's
+             * -Wformat-truncation counts them. */
+            char label[32];
             snprintf(label, sizeof(label), "entry %lu", (unsigned long)i);
             print_entry(label, &e);
         }

@@ -577,7 +577,12 @@ static void set_app_id_locked(const image_reader_t *r, size_t trailer_offset) {
         }
     }
     /* No usable metadata: the header name, which a rebuild keeps. */
-    size_t name_len = strnlen(g_header.name, sizeof(g_header.name));
+    /* strnlen is POSIX, not C11; this file also builds on a computer
+     * (tests/golden/harness_cart.c), as in prg32_multiplayer_wire.c. */
+    size_t name_len = 0;
+    while (name_len < sizeof(g_header.name) && g_header.name[name_len] != '\0') {
+        ++name_len;
+    }
     memcpy(g_app_id, "name:", 5);
     memcpy(g_app_id + 5, g_header.name, name_len);
     g_app_id[5 + name_len] = '\0';

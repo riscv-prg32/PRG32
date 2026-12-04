@@ -499,3 +499,14 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/unified_platform_plan.md` | Unchanged: the plan text is the requirement; its status lives in the roadmap | — | Review | Governing plan |
 | `docs/usage/esp32p4.md` | Unchanged: nothing P4-specific (bring-up, nothing called supported) | — | P4 board probe | Still accurate |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-04: CI on Linux (host smoke test and ESP32-P4 build jobs)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/usage/troubleshooting.md` | Two entries: golden vectors failing only on GitHub Actions (GCC/glibc checks, undefined behaviour, the Docker command); the P4 `CONFIG` error | QA-01, DOC-01 | [checks](ci-linux-2026-12-04/checks.txt) | Failure seen in CI |
+| `docs/usage/esp32p4.md` | Build: `idf-component-manager` 2.4 or later, why, and the upgrade command | P4-01, DOC-01 | `espressif/idf:v5.4.1` container build | P4 build requirement |
+| `.github/workflows/ci.yml` | P4 job upgrades `idf-component-manager` before building, with the reason | QA-01 | Container build | CI fix |
+| `docs/software/golden_vectors.md` | Unchanged: the harnesses' coverage did not change; `gfx_sprites.rgb565` re-recorded after the harness fix | QA-01 | `python3 tests/golden/golden.py` (91 vectors, macOS and Linux) | Still accurate |
+| `docs/repository_structure.md` | Unchanged: no file added or moved outside `evidence/` | — | Review | Still accurate |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

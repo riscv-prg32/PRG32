@@ -15,6 +15,11 @@ Here are common issues and solutions when working with the PRG32 framework.
   ```bash
   docker run --rm -v "$PWD:/project" -w /project espressif/idf:v5.4.1 cartridges/poingwall/tests/run.sh
   ```
+- **The host smoke test fails on GitHub Actions in `test_golden_vectors`, but passes on your computer**: the golden harnesses compile firmware sources with `-std=c11 -Werror` on Linux GCC and glibc, which report what macOS Clang does not: a POSIX function such as `strnlen` that `-std=c11` hides (write a bounded loop, as `prg32_cart.c` does), `-Wsign-compare` on a `?:` mixing signed and unsigned operands, and `-Wformat-truncation`. A vector that differs only on Linux points at undefined behaviour, such as a read past an array: run the harnesses under AddressSanitizer. To run the job with CI's compiler and C library:
+  ```bash
+  docker run --rm -v "$PWD:/w" -w /w python:3.11 bash -c 'git config --global --add safe.directory /w; pip install -q pytest pyserial; python3 -m prg32.esp32c6.ci_smoke_test'
+  ```
+- **The ESP32-P4 build stops with `Environment variable "CONFIG" is not set`**: `idf-component-manager` is older than 2.4; see [ESP32-P4: Build](esp32p4.md#build).
 
 ## Hardware and Flashing Issues
 
