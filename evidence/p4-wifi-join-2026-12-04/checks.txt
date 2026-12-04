@@ -1,0 +1,39 @@
+# ESP32-P4 Wi-Fi join and services through the DEV-KIT's ESP32-C6 (ESP-Hosted)
+# Date: 2026-12-04. Commit dbcfe92 on development-c6 (clean tree), firmware v1.8.1-18-gdbcfe92.
+# Request: "Test the WiFi Join". Network names and addresses are left out of this record.
+#
+# --- Build and boot -------------------------------------------------------------------------------------------------
+python3 -m prg32 esp32p4 build                                          0   no warnings; image version v1.8.1-18-gdbcfe92
+python3 -m prg32 esp32p4 flash --port PORT                              0   slots kept
+console after reset (30 s)                                              -   transport: Identified slave [esp32c6];
+                                                                            version mismatch Host 2.13.0 > Co-proc 0.0.0
+                                                                            (factory C6 firmware, unchanged);
+                                                                            Wi-Fi scan found 5 networks;
+                                                                            stored network found (channel 9, RSSI -52);
+                                                                            STA connecting (BSSID pinned);
+                                                                            "Wi-Fi connected ip=<address>" about 4 s later
+# The network stored on the board was set by the user with `prg32 esp32c6 wifi-set` (password at a hidden prompt),
+# after the failed attempt recorded in phase-b-completion-2026-12-03; the join here is the boot join of that
+# stored network. A new `wifi-set` was not run in this check.
+#
+# --- Services over the link (from the computer, same network) --------------------------------------------------------
+curl http://<P4>/api/runtime                                            200 433 B; firmware_version v1.8.1-18-gdbcfe92
+curl http://<P4>/api/games                                              200
+curl http://<P4>/api/memory                                             200
+curl http://<P4>/api/screenshot.bmp                                     200 230,454 B: the PRG32 SETUP screen with the
+                                                                            address and network shown
+# Store, driven with remote keys (prg32 esp32p4 key ...) and checked by screenshot:
+SETUP > BROWSE STORE                                                    -   catalog over Wi-Fi: 5 pages
+Audio Pan Test > slot cart7 > download                                  -   INSTALLED, "in slot cart7", START/SELECT MAIN MENU,
+                                                                            A RUN NOW, B BACK
+key START                                                               -   PRG32 SETUP main menu (the INSTALLED change of
+                                                                            78832d6, now checked on a device)
+# Seen on the way: the first rows of the setup screen overlap slightly (SSID and DEFAULT lines). Not changed.
+#
+# NOT RUN: a fresh `wifi-set` join, scores upload, multiplayer over Wi-Fi, the SoftAP upload page.
+#
+# --- Cartridge slots written ---------------------------------------------------------------------------------------
+# ESP32-P4: cart7 now holds audiotest (Audio Pan Test 1.0.0 from the Store); its earlier content was not recorded.
+# The P4 slots read afterwards: cart0 cockroaches, cart1 OutBun-napoli97, cart2 FairWind-napoli97,
+# cart3 FairWind-napoli97, cart7 audiotest. cart0 to cart2 differ from this session's earlier notes (cart1 poing,
+# cart2 bachdemo): they changed outside this check. ESP32-C6: nothing written.

@@ -30,7 +30,7 @@ Checked on the bring-up board on 2026-12-03
 | ES8311 audio | Works: 16 kHz, MCLK 4.096 MHz from the audio PLL; a person confirmed clean `bachdemo` sound on 2026-12-03, after the crystal-derived clock had given noise and distortion ([audio](../hardware/audio.md#esp32-p4-es8311-codec-bring-up)) |
 | Joystick and buttons | Initialize and read at boot; not yet exercised by hand |
 | Legacy absolute-import cartridges | Do not run: they are bound to the ESP32-C6 window address `0x408023a0` |
-| Wi-Fi through the ESP32-C6 companion | Works for scanning: the P4 drives the C6 over SDIO (ESP-Hosted), and **SETUP > WIFI SETUP** lists the networks ([below](#wi-fi-through-the-esp32-c6), [evidence](../../evidence/p4-wifi-hosted-2026-12-03/checks.txt)). Joining a network, the SoftAP upload page, the Store, scores, and multiplayer build and start on the same path but have not been tried on the board yet |
+| Wi-Fi through the ESP32-C6 companion | Works for scanning: the P4 drives the C6 over SDIO (ESP-Hosted), and **SETUP > WIFI SETUP** lists the networks ([below](#wi-fi-through-the-esp32-c6), [evidence](../../evidence/p4-wifi-hosted-2026-12-03/checks.txt)). On 2026-12-04 the board joined its stored network at boot, served the HTTP API, and browsed and installed a cartridge from the Store ([evidence](../../evidence/p4-wifi-join-2026-12-04/checks.txt)). Scores, multiplayer, and the SoftAP upload page have not been tried on the board yet |
 | Ethernet | The IP101 PHY answers and the driver starts at boot ([Ethernet](network.md#ethernet)); no cable was connected, so link, DHCP, and services are not tried |
 | PSRAM | 32 MB, passes ESP-IDF's memory test in a separate probe; not enabled in PRG32 |
 | MIPI-DSI panel, USB HID, microSD | Not started |

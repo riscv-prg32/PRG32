@@ -27,7 +27,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 |---|---|---|
 | Baseline freeze | Inventory, builds, tests, hashes | Done: [`baseline.json`](../../evidence/baseline.json) |
 | A | Regression harness, HAL extraction | Done for ESP32-C6 and QEMU: [increments 1 to 6](#phase-a-progress); [exit record](#phase-a-exit) |
-| B | ESP32-P4 bring-up | Exit criterion met, task list open: [progress](#phase-b-progress) (board, build, native execution, Wi-Fi scan, Ethernet PHY, [completion checks](#phase-b-completion-checks)); Wi-Fi join and services, Ethernet link, DSI, C6 firmware open |
+| B | ESP32-P4 bring-up | Exit criterion met, task list open: [progress](#phase-b-progress) (board, build, native execution, Wi-Fi scan, Ethernet PHY, [completion checks](#phase-b-completion-checks)); Wi-Fi scores and multiplayer, Ethernet link, DSI, C6 firmware open |
 | C | Graphics backends, scaling, PPA/DMA | Not started (P4 parts blocked) |
 | D | Portable audio engine, codec, MOD | Not started (codec blocked) |
 | E | USB and BLE HID input | Not started (P4 parts blocked) |
@@ -409,7 +409,7 @@ regressions pass. The task list is not finished:
 | Relocation bounds | No relocation: cartridges are position-independent; header, sizes, and entry offsets are bounds-checked, and each call checks the entry pointer |
 | Multicore | Cartridges run only in the main task (CPU0); every entry call holds the cartridge lock that a replacement takes on any core; the cache sync invalidates both cores' instruction caches |
 | Quiesce before release | Replacement waits for the running call (lock), leaves the perf suite and multiplayer; audio assets, display DMA, and input never point into the execution window |
-| ESP-Hosted Wi-Fi | Scans; joining failed on the first try, so Store, scores, multiplayer over Wi-Fi NOT RUN |
+| ESP-Hosted Wi-Fi | Scans; joins a stored network at boot; HTTP API and Store browse and install work ([evidence](../../evidence/p4-wifi-join-2026-12-04/checks.txt)); scores, multiplayer, SoftAP page NOT RUN |
 | Ethernet | `prg32_ethernet.c`: PHY answers, driver starts; no cable, so link and services NOT RUN |
 | Dependencies and C6 firmware | `esp_hosted` and `esp_wifi_remote` pinned by range and lock; the C6 keeps factory firmware 0.0.0 (update postponed) |
 | CI | `esp-idf-p4-build` job added |
@@ -428,8 +428,8 @@ regressions pass. The task list is not finished:
     was steady. The profile uses GPIO1 through a switch from 3V3, not yet
     tried ([evidence](../../evidence/p4-display-flicker-2026-12-04/checks.txt)).
 
-**Next increments:** try the switched backlight on GPIO1; join a
-network and run the Store, scores, and multiplayer over the C6; a C6
+**Next increments:** try the switched backlight on GPIO1; run scores
+and multiplayer over the C6; a C6
 coprocessor firmware matching the host version; an Ethernet link with a cable;
 a P4 controller golden trace; an `esp32p4` architecture string coordinated with CartridgeStore
 ([Store rules](../agents/cartridge_store_consistency.md)).

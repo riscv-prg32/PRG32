@@ -25,6 +25,7 @@ file is committed by hand with the change it supports.
 | [`docs-matrix.md`](docs-matrix.md) | Every documentation file reviewed, what changed, and why unchanged files stayed |
 | [`phase-b-completion-2026-12-03/`](phase-b-completion-2026-12-03/) | Phase B task-list checks: the PSRAM and Ethernet PHY probe app and its boot excerpt (no MAC), the P4 boot with Ethernet (network names removed), loader checks, display and sound by a person, the Store INSTALLED keys, P4 CI job, C6 and QEMU regressions, slots written, what stays open |
 | [`p4-display-flicker-2026-12-04/`](p4-display-flicker-2026-12-04/) | ESP32-P4 display flicker: SPI clock from the system PLL and its frame timings, the same game on both boards, the elimination tests, the backlight finding, regressions, slots written |
+| [`p4-wifi-join-2026-12-04/`](p4-wifi-join-2026-12-04/) | ESP32-P4 Wi-Fi through the companion C6: boot join of the stored network, HTTP API, Store browse and install with the INSTALLED keys, slots written (names and addresses left out) |
 
 Rules:
 

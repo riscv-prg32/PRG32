@@ -235,6 +235,14 @@ file reviewed; unchanged files say why.
 | `docs/hardware/ili9341.md` | P4 clock source sentence | DOC-01 | Review | The 20 MHz limit no longer applies |
 | `docs/roadmap/README.md` | Finding 13, completion table, next increments | P4-01 | Review | Phase B record |
 
+## 2026-12-04: ESP32-P4 Wi-Fi join, backlight wiring note
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/usage/esp32p4.md` | Wi-Fi row: join, HTTP API, Store work; display row notes the direct GPIO1 backlight | P4-01, NET-01 | Board ([checks](p4-wifi-join-2026-12-04/checks.txt)) | Status table |
+| `docs/hardware/profiles/p4devkit1.md` | Current bring-up wiring: LED directly on GPIO1, flicker expected | P4-01 | The user's wiring | Profile records the real wiring |
+| `docs/roadmap/README.md` | Completion table and next increments for Wi-Fi | NET-01 | Review | Phase B record |
+
 ## Reviewed and unchanged
 
 | File | Rationale |
