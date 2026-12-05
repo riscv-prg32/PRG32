@@ -600,3 +600,15 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase D row and increment 15 progress, not-done list | AUD-01, AUD-02 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | `audio_selftest.c`, `prg32_audio_selftest.h`, `prg32_audio_selftest_report.c/.h`, `audio_selftest_esp32c6.py`, `test_prg32_audio_selftest.py` | DOC-01 | Review | Structure stays current |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-05: Phase D increment 16 (every audio PCM vector in the board self-test, ABI unchanged)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | Board PCM Self-Test: the scenario table, the data the firmware embeds, the increment 16 results; Not Done Yet | AUD-01, AUD-02 | `tests/golden/golden.py` (103 vectors), `board_cadence_check.py`, target runs | The specification the self-test follows |
+| `docs/software/usb_protocol.md`, `docs/software/api.md` | Output count (35, 37 on the P4) and the two new errors | AUD-01 | `tests/test_prg32_audio_selftest.py`, target runs | Hosts know what to expect |
+| `docs/software/golden_vectors.md` | Every audio PCM vector from `audio_selftest.c`; `--write-selftest-data` | AUD-01 | `golden.py` | The harness description stays current |
+| `components/prg32_audio/selftest/README.md` | New: the four data files, their vectors, how to refresh them | AUD-01 | `tests/test_prg32_audio_selftest.py` | The copies stay tied to their vectors |
+| `docs/roadmap/README.md` | Phase D row and increment 16 progress, not-done list | AUD-01, AUD-02 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `audio_selftest_data.c`, `selftest/`, the wider self-test and its tests | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

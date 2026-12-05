@@ -1,17 +1,20 @@
-"""The audio self-test (Phase D increment 15): the firmware renders the golden
-scenarios and a host compares their SHA-256 with tests/golden/vectors.json.
+"""The audio self-test (Phase D increments 15 and 16): the firmware renders the
+golden scenarios and a host compares their SHA-256 with tests/golden/vectors.json.
 
 Checks the host comparison, that every output the firmware names has a
-golden vector, that the harness and the firmware build the same scenario
-file, the scenarios' fixed 441-frame buffer, the firmware's run (the audio
-task parked, the lock kept, the state restored), and the HTTP endpoint, the
-device protocol message, the HELLO capability, the SDK call, and the CLI
-command on the three targets. The PCM itself is checked by
-tests/golden/golden.py. See docs/software/audio_engine.md#board-pcm-self-test.
+golden vector and the scenario and output counts match the table, that the
+harness writes every audio PCM vector through the scenario file the firmware
+builds, the scenarios' fixed 441-frame buffer, the firmware's data copies
+against their vectors, the firmware's run (the audio task parked, the lock
+kept, the state restored), and the HTTP endpoint, the device protocol
+message, the HELLO capability, the SDK call, and the CLI command on the three
+targets. The PCM itself is checked by tests/golden/golden.py. See
+docs/software/audio_engine.md#board-pcm-self-test.
 """
 from __future__ import annotations
 
 from pathlib import Path
+import hashlib
 import re
 import sys
 import unittest
@@ -28,11 +31,36 @@ def read(relative: str) -> str:
     return (ROOT / relative).read_text(encoding="utf-8")
 
 
-def scenario_names() -> list[str]:
+def scenario_table() -> list[tuple[str, str, bool]]:
+    """(name, modes, only on a 32-voice build) for each row of k_scenarios."""
     source = read("components/prg32_audio/audio_selftest.c")
     table = source[source.index("k_scenarios[PRG32_AUDIO_SELFTEST_SCENARIOS]"):]
     table = table[:table.index("};")]
-    return re.findall(r'\{"([a-z_]+)", scenario_[a-z_]+\}', table)
+    rows = []
+    only32 = False
+    for line in table.splitlines():
+        if line.startswith("#if CONFIG_PRG32_AUDIO_MAX_VOICES >= 32"):
+            only32 = True
+        elif line.startswith("#endif"):
+            only32 = False
+        row = re.search(r'\{"([a-z0-9_]+)", scenario_[a-z0-9_]+, (MODE_[A-Z]+), (?:true|false)\}',
+                        line)
+        if row:
+            rows.append((row.group(1), row.group(2), only32))
+    return rows
+
+
+def outputs(rows) -> list[str]:
+    names = []
+    for name, modes, _ in rows:
+        for mode in ("mono", "stereo"):
+            if modes == "MODE_BOTH" or modes == f"MODE_{mode.upper()}":
+                names.append(f"audio_{name}_{mode}.pcm")
+    return names
+
+
+def scenario_names() -> list[str]:
+    return [name for name, _, _ in scenario_table()]
 
 
 class CompareTest(unittest.TestCase):
@@ -59,21 +87,29 @@ class CompareTest(unittest.TestCase):
 
 class ScenarioTest(unittest.TestCase):
     def test_every_output_has_a_golden_vector(self) -> None:
-        names = scenario_names()
+        rows = scenario_table()
         header = read("components/prg32_audio/include/prg32_audio_selftest.h")
-        count = int(re.search(r"PRG32_AUDIO_SELFTEST_SCENARIOS (\d+)u", header).group(1))
-        self.assertEqual(len(names), count)
+        scenarios = [int(n) for n in re.findall(r"PRG32_AUDIO_SELFTEST_SCENARIOS (\d+)u", header)]
+        counts = [int(n) for n in re.findall(r"PRG32_AUDIO_SELFTEST_OUTPUTS (\d+)u", header)]
+        # First the 32-voice build (the ESP32-P4), then the others.
+        self.assertEqual(scenarios, [len(rows), len([r for r in rows if not r[2]])])
+        self.assertEqual(counts, [len(outputs(rows)), len(outputs([r for r in rows if not r[2]]))])
         vectors = load_vectors()
-        for name in names:
-            for mode in ("mono", "stereo"):
-                self.assertIn(f"audio_{name}_{mode}.pcm", vectors)
+        for name in outputs(rows):
+            self.assertIn(name, vectors)
+        # Every audio PCM vector is a self-test output.
+        pcm = {name for name in vectors if name.startswith("audio_") and name.endswith(".pcm")}
+        self.assertEqual(pcm, set(outputs(rows)))
 
     def test_harness_and_firmware_build_the_same_file(self) -> None:
         self.assertIn('AUDIO / "audio_selftest.c"', read("tests/golden/golden.py"))
         self.assertIn('"audio_selftest.c"', read("components/prg32_audio/CMakeLists.txt"))
         harness = read("tests/golden/harness_audio.c")
-        self.assertIn("prg32_audio_selftest_render(&sink)", harness)
-        for name in scenario_names():
+        self.assertIn("prg32_audio_selftest_render_one(&sink, &g_selftest_data", harness)
+        # The harness opens a PCM file only in the self-test sink, so every
+        # audio PCM vector comes from audio_selftest.c.
+        self.assertEqual(harness.count("open_out("), 2)
+        for name in ("default_notes", "samples", "synth", "voices", "tracker", "sample_edges"):
             self.assertNotIn(f"static void scenario_{name}(", harness)
 
     def test_scenarios_keep_the_golden_buffer(self) -> None:
@@ -85,6 +121,19 @@ class ScenarioTest(unittest.TestCase):
                       read("components/prg32_audio/include/prg32_audio_selftest.h"))
         self.assertNotIn("freertos", source.lower().replace("no freertos", ""))
 
+    def test_firmware_data_equals_the_vectors(self) -> None:
+        vectors = load_vectors()
+        sys.path.insert(0, str(ROOT / "tests" / "golden"))
+        import golden
+        cmake = read("components/prg32_audio/CMakeLists.txt")
+        data_c = read("components/prg32_audio/audio_selftest_data.c")
+        for vector, copy in golden.SELFTEST_DATA.items():
+            path = ROOT / "components" / "prg32_audio" / "selftest" / copy
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertEqual(digest, vectors[vector]["sha256"], copy)
+            self.assertIn(f'"selftest/{copy}"', cmake)
+            self.assertIn(f"_binary_{copy.replace('.', '_')}_start", data_c)
+
 
 class FirmwareTest(unittest.TestCase):
     def test_run_parks_the_task_and_restores_the_state(self) -> None:
@@ -93,7 +142,7 @@ class FirmwareTest(unittest.TestCase):
         park = run.index("s_park = true")
         take = run.index("xSemaphoreTake(s_lock, portMAX_DELAY)")
         save = run.index("memcpy(saved, &g_prg32_audio")
-        render = run.index("prg32_audio_selftest_render(sink)")
+        render = run.index("prg32_audio_selftest_render(sink, prg32_audio_selftest_builtin_data())")
         restore = run.index("memcpy(&g_prg32_audio, saved")
         give = run.index("xSemaphoreGive(s_lock)")
         self.assertLess(park, take)

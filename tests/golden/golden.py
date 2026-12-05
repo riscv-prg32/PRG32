@@ -8,9 +8,15 @@ of the unified platform plan (docs/roadmap/unified_platform_plan.md).
 
     python3 tests/golden/golden.py            # compare, exit 1 on a mismatch
     python3 tests/golden/golden.py --update   # record new vectors (review the diff!)
+    python3 tests/golden/golden.py --write-selftest-data   # refresh the firmware's copies
 
 Update the vectors only for an intended, documented behaviour change, never
 to make a refactoring pass.
+
+The firmware's audio self-test plays four golden outputs it cannot build
+itself (Phase D increment 16): `--write-selftest-data` copies them into
+components/prg32_audio/selftest/, where tests/test_prg32_audio_selftest.py
+checks them against the recorded vectors.
 """
 
 from __future__ import annotations
@@ -35,6 +41,16 @@ AUDIO = ROOT / "components" / "prg32_audio"
 AUDIO_BLOCK_SOURCES = {
     "bachdemo": ROOT / "cartridges" / "bachdemo" / "assets" / "audio.json",
     "blackjack": ROOT / "cartridges" / "blackjack" / "audio.json",
+}
+
+# The golden outputs the firmware's audio self-test plays (Phase D increment
+# 16): output name -> its copy in components/prg32_audio/selftest/.
+SELFTEST_DATA_DIR = AUDIO / "selftest"
+SELFTEST_DATA = {
+    "aud0_bachdemo.bin": "bachdemo.aud0",
+    "aud0_blackjack.bin": "blackjack.aud0",
+    "audio_mod_demo.mod": "mod_demo.mod",
+    "audio_mod8_song.mod": "mod8_song.mod",
 }
 
 # Text outputs are also kept in expected/ so that a change shows as a diff.
@@ -370,10 +386,13 @@ def digest(files: dict[str, Path]) -> dict[str, dict[str, object]]:
     }
 
 
-def compute() -> tuple[dict[str, dict[str, object]], dict[str, str]]:
+def compute(selftest_data: bool = False) -> tuple[dict[str, dict[str, object]], dict[str, str]]:
     with tempfile.TemporaryDirectory() as tmp:
         files = run_harnesses(Path(tmp))
         texts = {name: files[name].read_text(encoding="utf-8") for name in TEXT_OUTPUTS}
+        if selftest_data:
+            for name, copy in SELFTEST_DATA.items():
+                shutil.copyfile(files[name], SELFTEST_DATA_DIR / copy)
         return digest(files), texts
 
 
@@ -426,8 +445,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--update", action="store_true",
                         help="record the current outputs as the golden vectors")
+    parser.add_argument("--write-selftest-data", action="store_true",
+                        help="copy the outputs the firmware's audio self-test plays into "
+                             "components/prg32_audio/selftest/")
     args = parser.parse_args(argv)
-    actual, texts = compute()
+    actual, texts = compute(args.write_selftest_data)
+    if args.write_selftest_data:
+        print(f"wrote {len(SELFTEST_DATA)} files in {SELFTEST_DATA_DIR.relative_to(ROOT)}")
     if args.update:
         update(actual, texts)
         print(f"recorded {len(actual)} vectors in {VECTORS.relative_to(ROOT)}")

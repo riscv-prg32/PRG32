@@ -1,7 +1,11 @@
 /* Golden audio vectors: renders the real firmware audio engine on a host.
  *
  * Compiled with components/prg32_audio/{audio_mixer,audio_mod,audio_schedule,
- * audio_synth,audio_assets,audio_tracker}.c and the stub headers in tests/golden/stubs/. Every scenario
+ * audio_synth,audio_assets,audio_tracker,audio_selftest}.c and the stub headers
+ * in tests/golden/stubs/. The PCM of every vector comes from the self-test
+ * scenarios in audio_selftest.c, which the firmware also renders and hashes
+ * on a board (Phase D increments 15 and 16); this file keeps the checks
+ * around them and the text traces. Every scenario
  * calls prg32_audio_render(), the step every audio task runs (QEMU's
  * mix_and_send_buffer() and the I2S loop in components/prg32_audio/audio.c):
  * mix the buffer, stopping at each millisecond boundary while a track or a
@@ -73,17 +77,6 @@ static void write_pcm(FILE *out, const int16_t *buffer, size_t samples) {
     }
 }
 
-/* One QEMU buffer after another through prg32_audio_render(), the step every
- * audio task runs: 441 frames, which the logical clock counts as 20 ms. */
-static void render(FILE *out, prg32_audio_mode_t mode, unsigned buffers) {
-    static int16_t buffer[PRG32_AUDIO_MIX_FRAMES * 2];
-    size_t channels = mode == PRG32_AUDIO_MODE_STEREO ? 2u : 1u;
-    for (unsigned i = 0; i < buffers; ++i) {
-        prg32_audio_render(buffer, PRG32_AUDIO_MIX_FRAMES);
-        write_pcm(out, buffer, PRG32_AUDIO_MIX_FRAMES * channels);
-    }
-}
-
 static FILE *open_out(const char *dir, const char *name, const char *mode_name) {
     char path[1024];
     snprintf(path, sizeof(path), "%s/audio_%s_%s.pcm", dir, name, mode_name);
@@ -114,21 +107,6 @@ static uint8_t *read_file(const char *path, size_t *size) {
     return data;
 }
 
-/* An AUD0 block loaded as the cartridge loader does, then track 0 for 10 s. */
-static void scenario_block(const char *dir, const char *name, const uint8_t *block,
-                           size_t size, prg32_audio_mode_t mode,
-                           const char *mode_name) {
-    FILE *out = open_out(dir, name, mode_name);
-    engine_start(mode);
-    if (prg32_audio_load_block(block, size) != 0) {
-        fprintf(stderr, "AUD0 block %s rejected\n", name);
-        exit(3);
-    }
-    prg32_audio_play_track(0);
-    render(out, mode, 500);
-    fclose(out);
-}
-
 static void fail(const char *message) {
     fprintf(stderr, "audio harness check failed: %s\n", message);
     exit(4);
@@ -143,6 +121,128 @@ static FILE *open_text(const char *dir, const char *name) {
         exit(2);
     }
     return out;
+}
+
+/* ---- The self-test scenarios (Phase D increments 15 and 16) -------------- */
+
+/* The PCM of every vector scenario comes from components/prg32_audio/
+ * audio_selftest.c, which the firmware also renders and hashes on a board
+ * (prg32_audio_selftest.h). This harness writes each output to its golden
+ * file and keeps its own checks around it: the same scenario at other buffer
+ * sizes, energy, end positions, and the state it leaves. */
+
+/* The data the self-test plays: this harness's AUD0 blocks (argv) and the
+ * MOD songs it builds. */
+static prg32_audio_selftest_data_t g_selftest_data;
+
+typedef struct {
+    const char *dir;   /* write audio_<name>_<mode>.pcm here, or NULL */
+    FILE *out;
+    FILE *text;        /* the scenario's trace lines, or NULL */
+    int16_t *pcm;      /* every sample, kept for the caller */
+    size_t samples;
+    size_t capacity;
+} selftest_files_t;
+
+static void selftest_begin(void *ctx, const char *name, prg32_audio_mode_t mode) {
+    selftest_files_t *files = ctx;
+    if (files->dir) {
+        files->out = open_out(files->dir, name,
+                              mode == PRG32_AUDIO_MODE_STEREO ? "stereo" : "mono");
+    }
+}
+
+static void selftest_pcm(void *ctx, const int16_t *samples, size_t count) {
+    selftest_files_t *files = ctx;
+    if (files->out) {
+        write_pcm(files->out, samples, count);
+    }
+    if (files->samples + count > files->capacity) {
+        size_t capacity = files->capacity ? files->capacity * 2u : 65536u;
+        while (capacity < files->samples + count) {
+            capacity *= 2u;
+        }
+        int16_t *grown = realloc(files->pcm, capacity * sizeof(int16_t));
+        if (!grown) {
+            fail("out of memory");
+        }
+        files->pcm = grown;
+        files->capacity = capacity;
+    }
+    memcpy(&files->pcm[files->samples], samples, count * sizeof(int16_t));
+    files->samples += count;
+}
+
+static void selftest_end(void *ctx) {
+    selftest_files_t *files = ctx;
+    if (files->out) {
+        fclose(files->out);
+        files->out = NULL;
+    }
+}
+
+static void selftest_log(void *ctx, const char *text) {
+    selftest_files_t *files = ctx;
+    if (files->text) {
+        fputs(text, files->text);
+    }
+}
+
+/* Render self-test scenario `name` in `mode`, calling prg32_audio_render()
+ * with at most `piece` frames: written to `dir` when it is not NULL, its
+ * trace to `text` when that is not NULL. Returns every sample (the caller
+ * frees it) and their count in *samples. Leaves the engine in the
+ * scenario's final state. */
+static int16_t *selftest_output(const char *dir, FILE *text, const char *name,
+                                prg32_audio_mode_t mode, uint32_t piece, size_t *samples) {
+    int index = prg32_audio_selftest_find(name);
+    if (index < 0) {
+        fail("no self-test scenario of that name");
+    }
+    selftest_files_t files = {dir, NULL, text, NULL, 0, 0};
+    const prg32_audio_selftest_sink_t sink = {
+        &files, selftest_begin, selftest_pcm, selftest_end, selftest_log,
+    };
+    int rc = prg32_audio_selftest_render_one(&sink, &g_selftest_data, (unsigned)index, mode,
+                                             piece);
+    if (rc != PRG32_AUDIO_SELFTEST_OK) {
+        fprintf(stderr, "self-test scenario %s: result %d\n", name, rc);
+        fail("a self-test scenario failed (-5: an engine call returned another result)");
+    }
+    if (samples) {
+        *samples = files.samples;
+    }
+    return files.pcm;
+}
+
+/* A self-test scenario written to its golden file at the vector cadence. */
+static void selftest_vector(const char *dir, FILE *text, const char *name,
+                            prg32_audio_mode_t mode) {
+    free(selftest_output(dir, text, name, mode, PRG32_AUDIO_SELFTEST_FRAMES, NULL));
+}
+
+/* Render scenario `name` at 128-, 97- and 1-frame buffers and compare each
+ * with `reference`, its 441-frame PCM; `label` and `mode_name` start the
+ * text lines. */
+static void selftest_pieces(FILE *text, const char *name, prg32_audio_mode_t mode,
+                            const char *label, const char *mode_name,
+                            const int16_t *reference, size_t samples, const char *failure) {
+    static const uint32_t pieces[] = {128, 97, 1};
+    for (size_t p = 0; p < sizeof(pieces) / sizeof(pieces[0]); ++p) {
+        size_t count = 0;
+        int16_t *other = selftest_output(NULL, NULL, name, mode, pieces[p], &count);
+        uint64_t differ = count == samples ? 0u : (uint64_t)samples;
+        for (size_t i = 0; count == samples && i < samples; ++i) {
+            differ += reference[i] != other[i];
+        }
+        free(other);
+        fprintf(text, "%s%s%s, %u-frame buffers: %llu samples differ from 441-frame buffers\n",
+                label, label[0] ? " " : "", mode_name, (unsigned)pieces[p],
+                (unsigned long long)differ);
+        if (differ != 0) {
+            fail(failure);
+        }
+    }
 }
 
 static void log_voices(const char *label) {
@@ -249,15 +349,9 @@ typedef struct {
  * legacy model steps the tracker and timed notes by `legacy_ms` per buffer
  * before mixing it, the whole milliseconds the old ESP32-C6 task counted for
  * a buffer, and keeps no remainder. */
-static void clock_run(const char *dir, clock_run_t *run, const char *block_name,
+static void clock_run(clock_run_t *run, const char *block_name,
                       const uint8_t *block, size_t size) {
     static int16_t buffer[PRG32_AUDIO_MIX_FRAMES * 2];
-    FILE *out = NULL;
-    if (!run->legacy_ms && strcmp(run->name, "c6") == 0) {
-        char name[256];
-        snprintf(name, sizeof(name), "%s_%s_cadence", block_name, run->name);
-        out = open_out(dir, name, "mono");
-    }
     engine_start_rate(PRG32_AUDIO_MODE_MONO, run->sample_rate);
     if (prg32_audio_load_block(block, size) != 0) {
         fprintf(stderr, "AUD0 block %s rejected\n", block_name);
@@ -297,9 +391,6 @@ static void clock_run(const char *dir, clock_run_t *run, const char *block_name,
                 fail("the logical audio clock lost or gained time");
             }
             memcpy(&run->pcm[run->frames_total], buffer, run->frames * sizeof(int16_t));
-            if (out) {
-                write_pcm(out, buffer, run->frames);
-            }
             acts_on = run->frames_total + run->frames;
         }
         uint32_t after = g_prg32_audio.tracker.event_index;
@@ -312,9 +403,6 @@ static void clock_run(const char *dir, clock_run_t *run, const char *block_name,
         }
         run->frames_total += run->frames;
         run->buffers++;
-    }
-    if (out) {
-        fclose(out);
     }
 }
 
@@ -423,15 +511,14 @@ typedef struct {
     uint32_t output_rate;
     prg32_audio_mode_t mode;
     uint32_t seconds;
-    bool record;            /* write the output as a vector */
 } output_run_t;
 
 /* Plays track 0 through prg32_audio_render_output() at an output rate, 128
  * output frames per buffer as on the boards, and checks every output sample
  * against the reference resampler applied to the engine stream rendered in
  * 128-frame blocks (the ESP32-C6 cadence). */
-static void output_run(const char *dir, FILE *text, const output_run_t *run,
-                       const char *block_name, const uint8_t *block, size_t size) {
+static void output_run(FILE *text, const output_run_t *run, const uint8_t *block,
+                       size_t size) {
     const size_t block_frames = PRG32_AUDIO_ENGINE_BLOCK_FRAMES;
     size_t channels = run->mode == PRG32_AUDIO_MODE_STEREO ? 2u : 1u;
     uint64_t out_frames = (uint64_t)run->seconds * run->output_rate;
@@ -473,20 +560,11 @@ static void output_run(const char *dir, FILE *text, const output_run_t *run,
         fail("AUD0 block rejected");
     }
     prg32_audio_play_track(0);
-    FILE *out = NULL;
-    if (run->record) {
-        char name[256];
-        snprintf(name, sizeof(name), "%s_%s", block_name, run->name);
-        out = open_out(dir, name, channels == 2u ? "stereo" : "mono");
-    }
     static int16_t buffer[PRG32_AUDIO_MIX_FRAMES * 2];
     uint64_t mismatches = 0;
     int32_t peak = 0;
     for (uint64_t k0 = 0; k0 < out_frames; k0 += block_frames) {
         prg32_audio_render_output(buffer, block_frames);
-        if (out) {
-            write_pcm(out, buffer, block_frames * channels);
-        }
         for (size_t i = 0; i < block_frames; ++i) {
             for (size_t c = 0; c < channels; ++c) {
                 int16_t want = reference_output(x, channels, k0 + i, c,
@@ -502,9 +580,6 @@ static void output_run(const char *dir, FILE *text, const output_run_t *run,
                 }
             }
         }
-    }
-    if (out) {
-        fclose(out);
     }
     if (mismatches) {
         fprintf(stderr, "%s: %llu samples differ from the reference resampler\n",
@@ -552,16 +627,18 @@ static void output_mode_switch(FILE *text, const uint8_t *block, size_t size) {
             (unsigned long long)(g_prg32_audio.rendered_frames - before));
 }
 
-static void scenario_output(const char *dir, FILE *text, const char *block_name,
-                            const uint8_t *block, size_t size) {
+/* The output stage at the boards' rates and others, each checked against the
+ * reference resampler. The two ESP32-P4 rates are also self-test scenarios
+ * ("bachdemo_p4_cadence", "bachdemo_p4_48000"), whose PCM is the vector. */
+static void scenario_output(FILE *text, const uint8_t *block, size_t size) {
     static const output_run_t runs[] = {
-        /* The ESP32-P4's ES8311 rate until increment 10; recorded. */
+        /* The ESP32-P4's ES8311 rate until increment 10. */
         {.name = "p4_cadence", .output_rate = 16000, .mode = PRG32_AUDIO_MODE_MONO,
-         .seconds = 10, .record = true},
+         .seconds = 10},
         /* The ESP32-P4's ES8311 rate since increment 11, upsampled with no
-         * filter; recorded. */
+         * filter. */
         {.name = "p4_48000", .output_rate = 48000, .mode = PRG32_AUDIO_MODE_MONO,
-         .seconds = 10, .record = true},
+         .seconds = 10},
         {.name = "out48000", .output_rate = 48000, .mode = PRG32_AUDIO_MODE_STEREO,
          .seconds = 2},
         {.name = "out16000", .output_rate = 16000, .mode = PRG32_AUDIO_MODE_STEREO,
@@ -577,7 +654,7 @@ static void scenario_output(const char *dir, FILE *text, const char *block_name,
             "128 output frames per buffer\n",
             PRG32_AUDIO_ENGINE_RATE, (unsigned)PRG32_AUDIO_ENGINE_BLOCK_FRAMES);
     for (size_t r = 0; r < sizeof(runs) / sizeof(runs[0]); ++r) {
-        output_run(dir, text, &runs[r], block_name, block, size);
+        output_run(text, &runs[r], block, size);
     }
 
     /* At the engine rate the output stage is the engine itself. */
@@ -624,7 +701,7 @@ static void scenario_clock(const char *dir, const char *block_name,
     fprintf(text, "track 0 of %s, %u s of rendered audio per cadence\n",
             block_name, CLOCK_SECONDS);
     for (size_t r = 0; r < RUNS; ++r) {
-        clock_run(dir, &runs[r], block_name, block, size);
+        clock_run(&runs[r], block_name, block, size);
         fprintf(text, "%s: %u Hz, %u frames per buffer, %s: %u buffers, %llu frames, "
                 "%llu ms, %u events\n", runs[r].name, runs[r].sample_rate,
                 (unsigned)runs[r].frames,
@@ -699,28 +776,15 @@ static void scenario_clock(const char *dir, const char *block_name,
         free(runs[r].pcm);
         runs[r].pcm = NULL;
     }
-    scenario_output(dir, text, block_name, block, size);
+    scenario_output(text, block, size);
     fclose(text);
 }
 
 /* ---- 16-bit samples and interpolation (Phase D increment 5) ------------- */
 
-/* 64 signed 16-bit samples, little-endian: a ramp that reaches both limits. */
-static uint8_t g_pcm16_data[64 * 2];
-
-static void pcm16_fill(void) {
-    for (int i = 0; i < 64; ++i) {
-        int32_t v = i < 32 ? -32768 + i * 2114 : 32767 - (i - 32) * 2114;
-        if (i == 0) {
-            v = -32768;
-        } else if (i == 32) {
-            v = 32767;
-        }
-        uint16_t raw = (uint16_t)(int16_t)v;
-        g_pcm16_data[i * 2] = (uint8_t)(raw & 0xff);
-        g_pcm16_data[i * 2 + 1] = (uint8_t)(raw >> 8);
-    }
-}
+/* The self-test's 64-sample 16-bit ramp (prg32_audio_selftest_pcm16_ramp()),
+ * set in main(). */
+static const uint8_t *g_pcm16_data;
 
 static int64_t floor_div(int64_t a, int64_t b) {
     int64_t q = a / b;
@@ -842,41 +906,13 @@ static int pcm16_block(uint32_t length, uint8_t flags) {
     return prg32_audio_load_block(block, sizeof(block));
 }
 
-static void scenario_pcm16(const char *dir, FILE *text, prg32_audio_mode_t mode,
-                           const char *mode_name) {
-    static const uint8_t ramp8[16] = {
-        128, 144, 160, 176, 192, 208, 224, 240, 255, 224, 192, 160, 128, 96, 64, 32,
-    };
-    const uint8_t pcm16 = PRG32_AUDIO_SAMPLE_PCM16;
-    const uint8_t interp = PRG32_AUDIO_SAMPLE_INTERPOLATE;
-    const uint8_t loop = PRG32_AUDIO_SAMPLE_LOOP;
-    FILE *out = open_out(dir, "pcm16", mode_name);
-    engine_start(mode);
-    int r0 = prg32_audio_register_sample(0, g_pcm16_data, 64, 60, pcm16, 0, 0);
-    int r1 = prg32_audio_register_sample(1, g_pcm16_data, 64, 60, pcm16 | interp | loop, 8, 64);
-    int r2 = prg32_audio_register_sample(2, ramp8, sizeof(ramp8), 60, interp | loop, 4, 16);
-    int r3 = prg32_audio_register_sample(3, g_pcm16_data, 64, 60, pcm16 | interp, 0, 0);
-    if (mode == PRG32_AUDIO_MODE_MONO) {
-        fprintf(text, "register: 16-bit %d, 16-bit looped interpolated %d, 8-bit looped "
-                "interpolated %d, 16-bit one-shot interpolated %d\n", r0, r1, r2, r3);
-    }
-    prg32_audio_play_sample(0, 255, PRG32_AUDIO_PITCH_BASE);
-    prg32_audio_play_sample_pan(1, 200, 1536, -40);
-    prg32_audio_play_sample_pan(2, 180, 700, 50);
-    prg32_audio_play_sample(3, 255, 300);
-    render(out, mode, 20);
-    prg32_audio_stop_all();
-    render(out, mode, 2);
-    fclose(out);
-}
-
 static void scenario_pcm16_checks(const char *dir) {
     static const uint8_t ramp8[16] = {
         128, 144, 160, 176, 192, 208, 224, 240, 255, 224, 192, 160, 128, 96, 64, 32,
     };
     FILE *text = open_text(dir, "audio_pcm16.txt");
-    scenario_pcm16(dir, text, PRG32_AUDIO_MODE_MONO, "mono");
-    scenario_pcm16(dir, text, PRG32_AUDIO_MODE_STEREO, "stereo");
+    selftest_vector(dir, text, "pcm16", PRG32_AUDIO_MODE_MONO);
+    selftest_vector(dir, text, "pcm16", PRG32_AUDIO_MODE_STEREO);
     const uint8_t pcm16 = PRG32_AUDIO_SAMPLE_PCM16;
     const uint8_t interp = PRG32_AUDIO_SAMPLE_INTERPOLATE;
     const uint8_t loop = PRG32_AUDIO_SAMPLE_LOOP;
@@ -984,45 +1020,10 @@ static void buses_synth_check(FILE *text) {
     }
 }
 
-/* Music from the tracker and SFX from cartridge calls, then the two bus
- * volumes changed while both play. */
-static void scenario_buses(const char *dir, prg32_audio_mode_t mode, const char *mode_name) {
-    static const prg32_audio_event_t music[] = {
-        {0, PRG32_AUDIO_CMD_SET_TEMPO, 180, 0},
-        {0, PRG32_AUDIO_CMD_NOTE_ON, 1, 60},
-        {0, PRG32_AUDIO_CMD_NOTE_ON, 2, 64},
-        {2, PRG32_AUDIO_CMD_NOTE_ON, 1, 67},
-        {2, PRG32_AUDIO_CMD_NOTE_ON, 2, 72},
-        {2, PRG32_AUDIO_CMD_JUMP, 1, 0},
-    };
-    const prg32_instrument_desc_t square = {PRG32_AUDIO_SYNTH_PULSE(8, 12, 0), 160, -20, 1, 20, 160, 20};
-    const prg32_instrument_desc_t tri = {PRG32_AUDIO_SYNTH_TRI(14, 0), 200, 20, 1, 10, 220, 20};
-    FILE *out = open_out(dir, "buses", mode_name);
-    engine_start(mode);
-    prg32_audio_register_instrument(1, &square);
-    prg32_audio_register_instrument(2, &tri);
-    prg32_audio_register_sample(0, g_pcm16_data, 64, 60,
-                                PRG32_AUDIO_SAMPLE_PCM16 | PRG32_AUDIO_SAMPLE_LOOP, 0, 64);
-    prg32_audio_register_track(0, music, sizeof(music) / sizeof(music[0]));
-    prg32_audio_play_track(0);
-    prg32_audio_play_sample_pan(0, 180, 2048, -30);
-    render(out, mode, 10);
-    prg32_audio_set_bus_volume(PRG32_AUDIO_BUS_MUSIC, 96);
-    render(out, mode, 10);
-    prg32_audio_set_bus_volume(PRG32_AUDIO_BUS_SFX, 40);
-    prg32_audio_set_bus_volume(PRG32_AUDIO_BUS_MUSIC, 255);
-    render(out, mode, 10);
-    prg32_audio_set_bus_volume(PRG32_AUDIO_BUS_SFX, 0);
-    render(out, mode, 10);
-    prg32_audio_stop_track();
-    prg32_audio_stop_all();
-    fclose(out);
-}
-
 static void scenario_buses_checks(const char *dir) {
     FILE *text = open_text(dir, "audio_buses.txt");
-    scenario_buses(dir, PRG32_AUDIO_MODE_MONO, "mono");
-    scenario_buses(dir, PRG32_AUDIO_MODE_STEREO, "stereo");
+    selftest_vector(dir, NULL, "buses", PRG32_AUDIO_MODE_MONO);
+    selftest_vector(dir, NULL, "buses", PRG32_AUDIO_MODE_STEREO);
 
     /* Power-on settings. */
     engine_start(PRG32_AUDIO_MODE_MONO);
@@ -1173,72 +1174,22 @@ static void schedule_expect(FILE *text, const char *label, uint32_t late, uint32
     }
 }
 
-/* A pattern of 24 calls queued 300 frames in: notes with and without a
- * duration, a note off, samples with pan, two calls in the same millisecond
- * on one channel, and calls queued out of time order. */
-static void schedule_pattern(void) {
-    uint32_t t = prg32_audio_clock_ms();
-    static const prg32_instrument_desc_t pluck = {
-        PRG32_AUDIO_SYNTH_PULSE(6, 11, 1), 190, -10, 1, 30, 120, 25,
-    };
-    prg32_audio_register_instrument(1, &pluck);
-    prg32_audio_register_sample(0, g_pcm16_data, 64, 60,
-                                PRG32_AUDIO_SAMPLE_PCM16 | PRG32_AUDIO_SAMPLE_LOOP, 0, 64);
-    static const uint8_t melody[8] = {60, 64, 67, 72, 71, 67, 64, 62};
-    for (uint32_t i = 0; i < 8; ++i) {
-        prg32_audio_note_at(t + 7u + i * 113u, 1, 1, melody[i], 200, 90);
-    }
-    for (uint32_t i = 0; i < 6; ++i) {
-        prg32_audio_play_sample_at(t + 50u + i * 151u, 0, 150, (uint16_t)(1024u + i * 256u),
-                                   (int8_t)(i * 20 - 50));
-    }
-    prg32_audio_note_at(t + 400u, 2, PRG32_DEFAULT_INSTRUMENT_ID, 48, 220, 0);
-    prg32_audio_note_off_at(t + 777u, 2);
-    prg32_audio_note_at(t + 333u, 3, 1, 55, 180, 0);   /* same ms, same channel: */
-    prg32_audio_note_at(t + 333u, 3, 1, 79, 180, 200); /* the later call wins */
-    prg32_audio_note_at(t + 900u, 4, 1, 84, 160, 50);  /* queued before ... */
-    prg32_audio_note_at(t + 600u, 4, 1, 36, 160, 50);  /* ... an earlier one */
-    prg32_audio_play_sample_at(t + 1u, 0, 120, 2048, 0);
-    prg32_audio_note_at(t + 1u, 5, 1, 66, 150, 30);
-    prg32_audio_note_at(t + 1200u, 6, 9, 60, 200, 0);  /* unregistered: dropped */
-    prg32_audio_note_at(t + 1300u, 1, 1, 60, 200, 300);
-}
-
-static void scenario_schedule(const char *dir, FILE *text, prg32_audio_mode_t mode,
+/* The pattern of 24 scheduled calls (self-test scenario "schedule"), the
+ * same PCM at every buffer size. */
+static void schedule_pcm(const char *dir, FILE *text, prg32_audio_mode_t mode,
                               const char *mode_name) {
-    static int16_t reference[2 * PRG32_AUDIO_ENGINE_RATE * 2];
-    static int16_t other[2 * PRG32_AUDIO_ENGINE_RATE * 2];
-    static const size_t pieces[] = {441, 128, 97, 1};
-    size_t channels = mode == PRG32_AUDIO_MODE_STEREO ? 2u : 1u;
-    size_t frames = 2u * PRG32_AUDIO_ENGINE_RATE;
-    for (size_t p = 0; p < sizeof(pieces) / sizeof(pieces[0]); ++p) {
-        int16_t *out = p == 0 ? reference : other;
-        engine_start(mode);
-        render_frames(out, 300, pieces[p]);
-        schedule_pattern();
-        render_frames(&out[300 * channels], frames - 300, pieces[p]);
-        if (p == 0) {
-            FILE *pcm = open_out(dir, "schedule", mode_name);
-            write_pcm(pcm, reference, frames * channels);
-            fclose(pcm);
-            continue;
-        }
-        uint64_t differ = 0;
-        for (size_t i = 0; i < frames * channels; ++i) {
-            differ += reference[i] != other[i];
-        }
-        fprintf(text, "%s, %zu-frame buffers: %llu samples differ from 441-frame buffers\n",
-                mode_name, pieces[p], (unsigned long long)differ);
-        if (differ != 0) {
-            fail("a scheduled call depends on the buffer size");
-        }
-    }
+    size_t samples = 0;
+    int16_t *reference = selftest_output(dir, NULL, "schedule", mode,
+                                         PRG32_AUDIO_SELFTEST_FRAMES, &samples);
+    selftest_pieces(text, "schedule", mode, "", mode_name, reference, samples,
+                    "a scheduled call depends on the buffer size");
+    free(reference);
 }
 
 static void scenario_schedule_checks(const char *dir) {
     FILE *text = open_text(dir, "audio_schedule.txt");
-    scenario_schedule(dir, text, PRG32_AUDIO_MODE_MONO, "mono");
-    scenario_schedule(dir, text, PRG32_AUDIO_MODE_STEREO, "stereo");
+    schedule_pcm(dir, text, PRG32_AUDIO_MODE_MONO, "mono");
+    schedule_pcm(dir, text, PRG32_AUDIO_MODE_STEREO, "stereo");
 
     /* Every call acts from the first frame of its millisecond, queued at any
      * point inside a millisecond. */
@@ -1475,45 +1426,10 @@ static uint32_t reserve_random(FILE *text, uint32_t steps) {
     return steps;
 }
 
-/* Music on a track, effects from the cartridge with two voices reserved. */
-static void scenario_reserve_pcm(const char *dir, prg32_audio_mode_t mode, const char *mode_name) {
-    static const prg32_audio_event_t music[] = {
-        {0, PRG32_AUDIO_CMD_SET_TEMPO, 200, 0},
-        {0, PRG32_AUDIO_CMD_NOTE_ON, 0, 48},
-        {0, PRG32_AUDIO_CMD_NOTE_ON, 1, 55},
-        {0, PRG32_AUDIO_CMD_NOTE_ON, 2, 60},
-        {0, PRG32_AUDIO_CMD_NOTE_ON, 3, 64},
-        {0, PRG32_AUDIO_CMD_NOTE_ON, 4, 67},
-        {0, PRG32_AUDIO_CMD_NOTE_ON, 5, 72},
-        {0, PRG32_AUDIO_CMD_NOTE_ON, 6, 76},
-        {0, PRG32_AUDIO_CMD_NOTE_ON, 7, 79},
-        {2, PRG32_AUDIO_CMD_NOTE_OFF, 1, 0},
-        {2, PRG32_AUDIO_CMD_JUMP, 1, 0},
-    };
-    FILE *out = open_out(dir, "reserve", mode_name);
-    engine_start(mode);
-    for (uint8_t i = 1; i < 8; ++i) {
-        prg32_audio_register_instrument(i, &g_prg32_audio.instruments[PRG32_DEFAULT_INSTRUMENT_ID].desc);
-    }
-    prg32_audio_register_sample(0, g_pcm16_data, 64, 60,
-                                PRG32_AUDIO_SAMPLE_PCM16 | PRG32_AUDIO_SAMPLE_LOOP, 0, 64);
-    prg32_audio_register_track(0, music, sizeof(music) / sizeof(music[0]));
-    prg32_audio_reserve_voices(PRG32_AUDIO_BUS_SFX, 2);
-    prg32_audio_play_track(0);
-    render(out, mode, 5);
-    prg32_audio_play_sample_pan(0, 200, 2048, -40);
-    render(out, mode, 5);
-    prg32_audio_play_sample_pan(0, 200, 3072, 40);
-    render(out, mode, 10);
-    prg32_audio_stop_track();
-    prg32_audio_stop_all();
-    fclose(out);
-}
-
 static void scenario_reserve_checks(const char *dir) {
     FILE *text = open_text(dir, "audio_reserve.txt");
-    scenario_reserve_pcm(dir, PRG32_AUDIO_MODE_MONO, "mono");
-    scenario_reserve_pcm(dir, PRG32_AUDIO_MODE_STEREO, "stereo");
+    selftest_vector(dir, NULL, "reserve", PRG32_AUDIO_MODE_MONO);
+    selftest_vector(dir, NULL, "reserve", PRG32_AUDIO_MODE_STEREO);
 
     /* The calls. */
     engine_start(PRG32_AUDIO_MODE_MONO);
@@ -1668,19 +1584,10 @@ static void scenario_voices32(const char *dir, const uint8_t *block, size_t bloc
         fail("the tracker used a channel past 8");
     }
 
-    /* 32 voices at once: four detuned chords of 8, mono and stereo. */
-    static const char *const names[] = {"mono", "stereo"};
-    for (int m = 0; m < 2; ++m) {
-        prg32_audio_mode_t mode = m ? PRG32_AUDIO_MODE_STEREO : PRG32_AUDIO_MODE_MONO;
-        FILE *out = open_out(dir, "voices32", names[m]);
-        engine_start(mode);
-        for (uint8_t v = 0; v < 32; ++v) {
-            prg32_audio_set_channel_pan(v, (int8_t)((int)v * 4 - 64));
-            prg32_audio_note_on(v, PRG32_DEFAULT_INSTRUMENT_ID, (uint8_t)(36 + (v % 8) * 5 + v / 8), 40);
-        }
-        render(out, mode, 10);
-        fclose(out);
-    }
+    /* 32 voices at once: four detuned chords of 8, mono and stereo
+     * (self-test scenario "voices32"). */
+    selftest_vector(dir, NULL, "voices32", PRG32_AUDIO_MODE_MONO);
+    selftest_vector(dir, NULL, "voices32", PRG32_AUDIO_MODE_STEREO);
 
     /* An AUD0 track plays the same on 32 voices as on 8. */
     int16_t *eight = calloc(441u * 200u, sizeof(int16_t));
@@ -2491,80 +2398,65 @@ static void demo_module(modb_t *m) {
     modb_cell(m, 0, 32, 3, 4, k_mod_period[MOD_C2 + roots[2]], 0xf, 0x8c);
 }
 
-static void mod_render_song(int16_t *out, const modb_t *m, size_t frames, size_t piece,
-                            prg32_audio_mode_t mode) {
-    engine_start(mode);
-    expect_int(prg32_audio_mod_play(m->data, m->size, 0), 0, "demo song");
-    render_frames(out, frames, piece);
-}
-
-/* A song module rendered for 12 s at buffers of 441, 128, 97 and 1 frames:
- * the 441-frame PCM is the vector audio_<pcm>_<mode>.pcm, and in mono the
- * module itself is written to `mod_file`. `label` starts its text lines. */
+/* A song module (self-test scenario `pcm`, which plays the module in
+ * g_selftest_data's slot `id`) rendered for 12 s at buffers of 441, 128, 97
+ * and 1 frames: the 441-frame PCM is the vector audio_<pcm>_<mode>.pcm, and
+ * in mono the module itself is written to `mod_file`. `label` starts its
+ * text lines. */
 static void mod_song_render(const char *dir, FILE *text, prg32_audio_mode_t mode,
                             const char *mode_name, void (*build)(modb_t *),
-                            const char *label, const char *pcm, const char *mod_file) {
+                            const char *label, const char *pcm,
+                            prg32_audio_selftest_data_id_t id, const char *mod_file) {
     static modb_t m;
-    static int16_t reference[12u * PRG32_AUDIO_ENGINE_RATE * 2u];
-    static int16_t other[12u * PRG32_AUDIO_ENGINE_RATE * 2u];
-    static const size_t pieces[] = {441, 128, 97, 1};
     build(&m);
+    g_selftest_data.blobs[id] = (prg32_audio_selftest_blob_t){m.data, m.size};
     size_t channels = mode == PRG32_AUDIO_MODE_STEREO ? 2u : 1u;
     size_t frames = 12u * PRG32_AUDIO_ENGINE_RATE;
-    for (size_t p = 0; p < sizeof(pieces) / sizeof(pieces[0]); ++p) {
-        int16_t *out = p == 0 ? reference : other;
-        mod_render_song(out, &m, frames, pieces[p], mode);
-        if (p == 0) {
-            uint64_t energy = 0;
-            size_t last = 0;
-            for (size_t i = 0; i < frames * channels; ++i) {
-                energy += (uint64_t)((int64_t)reference[i] * reference[i]) >> 8;
-                if (reference[i] != 0) {
-                    last = i / channels;
-                }
-            }
-            fprintf(text, "%s %s: %u bytes, energy %llu, last sound at frame %zu, %s\n",
-                    label, mode_name, (unsigned)m.size, (unsigned long long)energy, last,
-                    prg32_audio_mod_position() == PRG32_AUDIO_MOD_STOPPED ? "ended" : "playing");
-            if (energy == 0 || prg32_audio_mod_position() != PRG32_AUDIO_MOD_STOPPED ||
-                last + 1u >= frames) {
-                fail("the demo MOD did not play to its end within the render");
-            }
-            FILE *pcm_out = open_out(dir, pcm, mode_name);
-            write_pcm(pcm_out, reference, frames * channels);
-            fclose(pcm_out);
-            if (mode == PRG32_AUDIO_MODE_MONO) {
-                /* The module itself, to compare by ear in another player,
-                 * and the engine millisecond at which it ends, which the
-                 * board probe measures (evidence/phase-d-inc9-2026-12-04). */
-                char path[1024];
-                snprintf(path, sizeof(path), "%s/%s", dir, mod_file);
-                FILE *mod = fopen(path, "wb");
-                if (!mod || fwrite(m.data, 1, m.size, mod) != m.size) {
-                    fail("cannot write the demo module");
-                }
-                fclose(mod);
-                engine_start(mode);
-                prg32_audio_mod_play(m.data, m.size, 0);
-                while (prg32_audio_mod_position() != PRG32_AUDIO_MOD_STOPPED) {
-                    render_frames(NULL, 1, 1);
-                }
-                fprintf(text, "%s ends at engine ms %u (frame %llu)\n", label,
-                        (unsigned)prg32_audio_clock_ms(),
-                        (unsigned long long)g_prg32_audio.rendered_frames);
-            }
-            continue;
-        }
-        uint64_t differ = 0;
-        for (size_t i = 0; i < frames * channels; ++i) {
-            differ += reference[i] != other[i];
-        }
-        fprintf(text, "%s %s, %zu-frame buffers: %llu samples differ from 441-frame buffers\n",
-                label, mode_name, pieces[p], (unsigned long long)differ);
-        if (differ != 0) {
-            fail("the MOD depends on the buffer size");
+    size_t samples = 0;
+    int16_t *reference = selftest_output(dir, NULL, pcm, mode, PRG32_AUDIO_SELFTEST_FRAMES,
+                                         &samples);
+    if (samples != frames * channels) {
+        fail("the demo MOD rendered the wrong number of samples");
+    }
+    uint64_t energy = 0;
+    size_t last = 0;
+    for (size_t i = 0; i < frames * channels; ++i) {
+        energy += (uint64_t)((int64_t)reference[i] * reference[i]) >> 8;
+        if (reference[i] != 0) {
+            last = i / channels;
         }
     }
+    fprintf(text, "%s %s: %u bytes, energy %llu, last sound at frame %zu, %s\n",
+            label, mode_name, (unsigned)m.size, (unsigned long long)energy, last,
+            prg32_audio_mod_position() == PRG32_AUDIO_MOD_STOPPED ? "ended" : "playing");
+    if (energy == 0 || prg32_audio_mod_position() != PRG32_AUDIO_MOD_STOPPED ||
+        last + 1u >= frames) {
+        fail("the demo MOD did not play to its end within the render");
+    }
+    if (mode == PRG32_AUDIO_MODE_MONO) {
+        /* The module itself, to compare by ear in another player and for the
+         * firmware's self-test copy (components/prg32_audio/selftest/), and
+         * the engine millisecond at which it ends, which the board probe
+         * measures (evidence/phase-d-inc9-2026-12-04). */
+        char path[1024];
+        snprintf(path, sizeof(path), "%s/%s", dir, mod_file);
+        FILE *mod = fopen(path, "wb");
+        if (!mod || fwrite(m.data, 1, m.size, mod) != m.size) {
+            fail("cannot write the demo module");
+        }
+        fclose(mod);
+        engine_start(mode);
+        prg32_audio_mod_play(m.data, m.size, 0);
+        while (prg32_audio_mod_position() != PRG32_AUDIO_MOD_STOPPED) {
+            render_frames(NULL, 1, 1);
+        }
+        fprintf(text, "%s ends at engine ms %u (frame %llu)\n", label,
+                (unsigned)prg32_audio_clock_ms(),
+                (unsigned long long)g_prg32_audio.rendered_frames);
+    }
+    selftest_pieces(text, pcm, mode, label, mode_name, reference, samples,
+                    "the MOD depends on the buffer size");
+    free(reference);
 }
 
 /* Damaged modules, each in a heap block of exactly its size so that a
@@ -2646,9 +2538,9 @@ static void scenario_mod_checks(const char *dir) {
     mod_parser_checks(text);
     mod_interaction_checks(text);
     mod_song_render(dir, text, PRG32_AUDIO_MODE_MONO, "mono", demo_module, "demo", "mod",
-                    "audio_mod_demo.mod");
+                    PRG32_AUDIO_SELFTEST_DATA_MOD_DEMO, "audio_mod_demo.mod");
     mod_song_render(dir, text, PRG32_AUDIO_MODE_STEREO, "stereo", demo_module, "demo", "mod",
-                    "audio_mod_demo.mod");
+                    PRG32_AUDIO_SELFTEST_DATA_MOD_DEMO, "audio_mod_demo.mod");
     mod_damage_checks(text);
     fclose(text);
 }
@@ -3069,9 +2961,10 @@ static void scenario_mod_ext_checks(const char *dir) {
     mod_filter_checks(text);
     mod_channel_checks(text);
     mod_song_render(dir, text, PRG32_AUDIO_MODE_MONO, "mono", song8_module, "8-channel song",
-                    "mod8", "audio_mod8_song.mod");
+                    "mod8", PRG32_AUDIO_SELFTEST_DATA_MOD8, "audio_mod8_song.mod");
     mod_song_render(dir, text, PRG32_AUDIO_MODE_STEREO, "stereo", song8_module,
-                    "8-channel song", "mod8", "audio_mod8_song.mod");
+                    "8-channel song", "mod8", PRG32_AUDIO_SELFTEST_DATA_MOD8,
+                    "audio_mod8_song.mod");
     fclose(text);
 #if CONFIG_PRG32_AUDIO_MAX_VOICES >= 32
     scenario_mod32(dir);
@@ -3551,73 +3444,21 @@ static void mix_at_first_frame(FILE *text) {
     }
 }
 
-/* A track and two cartridge notes (a PCM and a synth instrument) under fades,
- * pan sweeps, bus volume changes, and tempo changes, in the per-bus mode: the
- * same PCM at every buffer size. 28 calls, within the queue's 32. */
-static const prg32_audio_event_t k_mix_pattern_track[] = {
-    {0, PRG32_AUDIO_CMD_NOTE_ON, 0, 60},
-    {0, PRG32_AUDIO_CMD_NOTE_ON, 1, 64},
-    {2, PRG32_AUDIO_CMD_SET_VOLUME, 0, 140},
-    {2, PRG32_AUDIO_CMD_NOTE_ON, 0, 67},
-    {2, PRG32_AUDIO_CMD_NOTE_OFF, 1, 0},
-    {2, PRG32_AUDIO_CMD_SET_PAN, 0, 0xd0},
-    {2, PRG32_AUDIO_CMD_JUMP, 0, 0},
-};
-
-static void mix_pattern(void) {
-    static const prg32_instrument_desc_t pluck = {
-        PRG32_AUDIO_SYNTH_PULSE(6, 11, 1), 190, -10, 1, 30, 120, 25,
-    };
-    uint32_t t = prg32_audio_clock_ms();
-    prg32_audio_register_instrument(1, &pluck);
-    prg32_audio_register_track(0, k_mix_pattern_track, 7);
-    expect_int(prg32_audio_set_mix_mode(PRG32_AUDIO_MIX_PER_BUS), 0, "set_mix_mode");
-    prg32_audio_play_track(0);
-    prg32_audio_note_on(4, PRG32_DEFAULT_INSTRUMENT_ID, 72, 180);
-    /* A synth effect: its SFX mix (150) is not the shared one (255). */
-    prg32_audio_note_on(5, 1, 76, 150);
-    for (uint32_t i = 0; i < 10; ++i) {
-        prg32_audio_set_channel_volume_at(t + 30u + i * 97u, 4, (uint8_t)(250u - i * 22u));
-        prg32_audio_set_channel_pan_at(t + 45u + i * 101u, 4, (int8_t)(-60 + (int)i * 13));
-    }
-    for (uint32_t i = 0; i < 6; ++i) {
-        prg32_audio_set_bus_volume_at(t + 100u + i * 211u, (uint8_t)(i & 1u),
-                                      (uint8_t)(255u - i * 37u));
-    }
-    prg32_audio_set_tempo_at(t + 400u, 180);
-    prg32_audio_set_tempo_at(t + 900u, 90);
-}
-
+/* A track and two cartridge notes under scheduled fades, pan sweeps, bus
+ * volume and tempo changes in the per-bus mode (self-test scenario
+ * "mix_schedule"): the same PCM at every buffer size. */
 static void mix_schedule_pcm(const char *dir, FILE *text, prg32_audio_mode_t mode,
                              const char *mode_name) {
-    static int16_t reference[2 * PRG32_AUDIO_ENGINE_RATE * 2];
-    static int16_t other[2 * PRG32_AUDIO_ENGINE_RATE * 2];
-    static const size_t pieces[] = {441, 128, 97, 1};
-    size_t channels = mode == PRG32_AUDIO_MODE_STEREO ? 2u : 1u;
-    size_t frames = 2u * PRG32_AUDIO_ENGINE_RATE;
-    for (size_t p = 0; p < sizeof(pieces) / sizeof(pieces[0]); ++p) {
-        int16_t *out = p == 0 ? reference : other;
-        engine_start(mode);
-        render_frames(out, 300, pieces[p]);
-        mix_pattern();
-        render_frames(&out[300 * channels], frames - 300, pieces[p]);
-        if (p == 0) {
-            FILE *pcm = open_out(dir, "mix_schedule", mode_name);
-            write_pcm(pcm, reference, frames * channels);
-            fclose(pcm);
-            fprintf(text, "%s pattern: tempo %u, bus volumes %u %u, channel 4 mix %u/%d at "
-                    "the end\n", mode_name, g_prg32_audio.tracker.tempo_bpm,
-                    g_prg32_audio.bus_volume[0], g_prg32_audio.bus_volume[1],
-                    g_prg32_audio.sfx_channel_volume[4], g_prg32_audio.sfx_channel_pan[4]);
-            continue;
-        }
-        uint64_t differ = pcm_differ(reference, other, frames * channels);
-        fprintf(text, "%s, %zu-frame buffers: %llu samples differ from 441-frame buffers\n",
-                mode_name, pieces[p], (unsigned long long)differ);
-        if (differ != 0) {
-            fail("a scheduled mix call depends on the buffer size");
-        }
-    }
+    size_t samples = 0;
+    int16_t *reference = selftest_output(dir, NULL, "mix_schedule", mode,
+                                         PRG32_AUDIO_SELFTEST_FRAMES, &samples);
+    fprintf(text, "%s pattern: tempo %u, bus volumes %u %u, channel 4 mix %u/%d at "
+            "the end\n", mode_name, g_prg32_audio.tracker.tempo_bpm,
+            g_prg32_audio.bus_volume[0], g_prg32_audio.bus_volume[1],
+            g_prg32_audio.sfx_channel_volume[4], g_prg32_audio.sfx_channel_pan[4]);
+    selftest_pieces(text, "mix_schedule", mode, "", mode_name, reference, samples,
+                    "a scheduled mix call depends on the buffer size");
+    free(reference);
 }
 
 /* A tempo change scheduled between two tracker ticks: the reference steps
@@ -4146,49 +3987,6 @@ static void handle_unload(FILE *text) {
     }
 }
 
-/* PCM of handle calls between buffers, over a track on the music bus. */
-static void handle_pcm(const char *dir, FILE *text, prg32_audio_mode_t mode,
-                       const char *mode_name) {
-    static int16_t out[MIX_FRAMES * 2];
-    size_t channels = mode == PRG32_AUDIO_MODE_STEREO ? 2u : 1u;
-    static const prg32_instrument_desc_t pluck = {
-        PRG32_AUDIO_SYNTH_PULSE(6, 11, 1), 190, -10, 1, 30, 120, 25,
-    };
-    engine_start(mode);
-    prg32_audio_register_instrument(1, &pluck); /* the track's channel 1 */
-    prg32_audio_register_instrument(5, &k_handle_pad);
-    prg32_audio_register_track(0, k_mix_pattern_track, 7);
-    prg32_audio_play_track(0);
-    render_frames(out, 441, 441);
-    int h1 = prg32_audio_play_sample_handle(62, 180, 1024, -40);
-    int h2 = prg32_audio_note_handle(5, 5, 72, 160, 600);
-    int h3 = prg32_audio_play_sample_handle(62, 120, 1536, 40);
-    int results = 0;
-    for (size_t k = 1; k < MIX_FRAMES / 441u; ++k) {
-        switch (k) {
-        case 5: results += prg32_audio_voice_set_volume(h1, 60); break;
-        case 8: results += prg32_audio_voice_set_pan(h1, 50); break;
-        case 10: results += prg32_audio_voice_set_pitch(h3, 768); break;
-        case 15: results += prg32_audio_voice_release(h2); break;
-        case 20: results += prg32_audio_voice_stop(h3); break;
-        case 25: results += prg32_audio_voice_set_volume(h3, 255); break; /* stale */
-        case 30: results += prg32_audio_voice_set_pan(h1, -64); break;
-        default: break;
-        }
-        render_frames(&out[k * 441u * channels], 441, 441);
-    }
-    FILE *pcm = open_out(dir, "handles", mode_name);
-    write_pcm(pcm, out, MIX_FRAMES * channels);
-    fclose(pcm);
-    fprintf(text, "%s: handles 0x%x 0x%x 0x%x; the seven calls return %d in all (one stale), "
-            "stale %u\n", mode_name, (unsigned)h1, (unsigned)h2, (unsigned)h3, results,
-            (unsigned)prg32_audio_loss_count(PRG32_AUDIO_LOSS_STALE));
-    if (h1 <= 0 || h2 <= 0 || h3 <= 0 || results != -1 ||
-        prg32_audio_loss_count(PRG32_AUDIO_LOSS_STALE) != 1) {
-        fail("the handle pattern's calls returned the wrong results");
-    }
-}
-
 static void scenario_handle_checks(const char *dir) {
     FILE *text = open_text(dir, "audio_handles.txt");
     handle_basics(text);
@@ -4198,52 +3996,37 @@ static void scenario_handle_checks(const char *dir) {
     handle_release_sample(text);
     handle_mod_orders(text);
     handle_unload(text);
-    handle_pcm(dir, text, PRG32_AUDIO_MODE_MONO, "mono");
-    handle_pcm(dir, text, PRG32_AUDIO_MODE_STEREO, "stereo");
+    /* PCM of handle calls between buffers, over a track on the music bus
+     * (self-test scenario "handles", which checks the calls' results). */
+    selftest_vector(dir, text, "handles", PRG32_AUDIO_MODE_MONO);
+    selftest_vector(dir, text, "handles", PRG32_AUDIO_MODE_STEREO);
     fclose(text);
 }
 
-/* ---- Self-test scenarios (Phase D increment 15) -------------------------- */
+/* ---- Legacy self-test scenarios (Phase D increment 15) ------------------- */
 
-/* The six legacy scenarios that need no input file live in
- * components/prg32_audio/audio_selftest.c, so that the firmware renders the
- * same calls on a board and hashes the PCM (prg32_audio_selftest.h). Here they
- * write audio_<name>_<mode>.pcm and their trace lines to audio_engine.txt, as
- * they did when they were written in this file. */
-typedef struct {
-    const char *dir;
-    FILE *out;
-} selftest_files_t;
-
-static void selftest_begin(void *ctx, const char *name, prg32_audio_mode_t mode) {
-    selftest_files_t *files = ctx;
-    files->out = open_out(files->dir, name,
-                          mode == PRG32_AUDIO_MODE_STEREO ? "stereo" : "mono");
-}
-
-static void selftest_pcm(void *ctx, const int16_t *samples, size_t count) {
-    write_pcm(((selftest_files_t *)ctx)->out, samples, count);
-}
-
-static void selftest_end(void *ctx) {
-    selftest_files_t *files = ctx;
-    fclose(files->out);
-    files->out = NULL;
-}
-
-static void selftest_log(void *ctx, const char *text) {
-    (void)ctx;
-    fputs(text, g_log);
-}
-
+/* The six legacy scenarios that need no input file, with their trace lines
+ * in audio_engine.txt, as they were when they were written in this file. */
 static void scenario_selftest(const char *dir) {
-    selftest_files_t files = {dir, NULL};
-    const prg32_audio_selftest_sink_t sink = {
-        &files, selftest_begin, selftest_pcm, selftest_end, selftest_log,
+    static const char *const legacy[] = {
+        "default_notes", "samples", "synth", "voices", "tracker", "sample_edges",
     };
-    if (prg32_audio_selftest_render(&sink) != PRG32_AUDIO_SELFTEST_OK) {
-        fail("the self-test scenarios could not allocate their buffer");
+    for (size_t i = 0; i < sizeof(legacy) / sizeof(legacy[0]); ++i) {
+        selftest_vector(dir, g_log, legacy[i], PRG32_AUDIO_MODE_MONO);
+        selftest_vector(dir, g_log, legacy[i], PRG32_AUDIO_MODE_STEREO);
     }
+}
+
+/* The AUD0 block named `name` on the command line: its self-test data slot. */
+static prg32_audio_selftest_data_id_t block_slot(const char *name) {
+    if (strcmp(name, "bachdemo") == 0) {
+        return PRG32_AUDIO_SELFTEST_DATA_BACHDEMO;
+    }
+    if (strcmp(name, "blackjack") == 0) {
+        return PRG32_AUDIO_SELFTEST_DATA_BLACKJACK;
+    }
+    fprintf(stderr, "unknown AUD0 block %s (expected bachdemo or blackjack)\n", name);
+    exit(1);
 }
 
 int main(int argc, char **argv) {
@@ -4253,8 +4036,17 @@ int main(int argc, char **argv) {
     }
     const char *dir = argv[1];
     g_log = open_text(dir, "audio_engine.txt");
+    g_pcm16_data = prg32_audio_selftest_pcm16_ramp();
+    /* Every AUD0 block first, so the self-test scenarios can play them. */
+    uint8_t *blocks[8] = {0};
+    size_t sizes[8] = {0};
+    for (int i = 2; i + 1 < argc && (i - 2) / 2 < 8; i += 2) {
+        int n = (i - 2) / 2;
+        blocks[n] = read_file(argv[i + 1], &sizes[n]);
+        g_selftest_data.blobs[block_slot(argv[i])] =
+            (prg32_audio_selftest_blob_t){blocks[n], sizes[n]};
+    }
     scenario_selftest(dir);
-    pcm16_fill();
     scenario_pcm16_checks(dir);
     scenario_buses_checks(dir);
     scenario_schedule_checks(dir);
@@ -4264,19 +4056,26 @@ int main(int argc, char **argv) {
     scenario_long_checks(dir);
     scenario_mix_checks(dir);
     scenario_handle_checks(dir);
-    for (int i = 2; i + 1 < argc; i += 2) {
-        size_t size = 0;
-        uint8_t *block = read_file(argv[i + 1], &size);
-        scenario_block(dir, argv[i], block, size, PRG32_AUDIO_MODE_MONO, "mono");
-        scenario_block(dir, argv[i], block, size, PRG32_AUDIO_MODE_STEREO, "stereo");
-        scenario_block_validation(argv[i], block, size);
+    for (int i = 2; i + 1 < argc && (i - 2) / 2 < 8; i += 2) {
+        int n = (i - 2) / 2;
+        /* Track 0 for 10 s: self-test scenarios "bachdemo" and "blackjack". */
+        selftest_vector(dir, NULL, argv[i], PRG32_AUDIO_MODE_MONO);
+        selftest_vector(dir, NULL, argv[i], PRG32_AUDIO_MODE_STEREO);
+        scenario_block_validation(argv[i], blocks[n], sizes[n]);
         if (i == 2) {
-            scenario_clock(dir, argv[i], block, size);
+            scenario_clock(dir, argv[i], blocks[n], sizes[n]);
+            /* The vectors of the boards' cadence and the ESP32-P4's output
+             * stage, which scenario_clock() checks against its references. */
+            selftest_vector(dir, NULL, "bachdemo_c6_cadence", PRG32_AUDIO_MODE_MONO);
+            selftest_vector(dir, NULL, "bachdemo_p4_cadence", PRG32_AUDIO_MODE_MONO);
+            selftest_vector(dir, NULL, "bachdemo_p4_48000", PRG32_AUDIO_MODE_MONO);
 #if CONFIG_PRG32_AUDIO_MAX_VOICES >= 32
-            scenario_voices32(dir, block, size);
+            scenario_voices32(dir, blocks[n], sizes[n]);
 #endif
         }
-        free(block);
+    }
+    for (int n = 0; n < 8; ++n) {
+        free(blocks[n]);
     }
     fclose(g_log);
     return 0;

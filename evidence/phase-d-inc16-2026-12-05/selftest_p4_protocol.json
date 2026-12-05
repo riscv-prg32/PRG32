@@ -1,0 +1,536 @@
+{
+  "reply": {
+    "outputs": [
+      {
+        "file": "audio_default_notes_mono.pcm",
+        "bytes": 35280,
+        "sha256": "bfcbf0268b442cfca7908c756c5f40717344a9d1e9e510b2217669527ad23605",
+        "render_us": 32161
+      },
+      {
+        "file": "audio_default_notes_stereo.pcm",
+        "bytes": 70560,
+        "sha256": "a35093969601b33bad6faac98904aed2fde50cf498128520a8c3cfa846749f2a",
+        "render_us": 37769
+      },
+      {
+        "file": "audio_samples_mono.pcm",
+        "bytes": 19404,
+        "sha256": "31844c1d1a43247ed56d12978afdeffd985c577a4e7e24e53298941a6275323c",
+        "render_us": 22954
+      },
+      {
+        "file": "audio_samples_stereo.pcm",
+        "bytes": 38808,
+        "sha256": "3a1e9dacf65ccc707ae18dff9fb8bf24b87ea6d089ee1da482d8a4a044890443",
+        "render_us": 25150
+      },
+      {
+        "file": "audio_synth_mono.pcm",
+        "bytes": 81144,
+        "sha256": "3155994beabe81f7cfcf1ed490cce2fea5f59b78eaf9495fda2c0d86a3ac0f05",
+        "render_us": 114006
+      },
+      {
+        "file": "audio_synth_stereo.pcm",
+        "bytes": 162288,
+        "sha256": "f6f3112df297c3614e67850bad0b06feabae59c82b67d60c5a11de0583e3de28",
+        "render_us": 128968
+      },
+      {
+        "file": "audio_voices_mono.pcm",
+        "bytes": 17640,
+        "sha256": "f9e99e5b4e2cd3fe63ecf8e539235b8a4c96061762db446be783076ca099c8af",
+        "render_us": 21861
+      },
+      {
+        "file": "audio_voices_stereo.pcm",
+        "bytes": 35280,
+        "sha256": "4fc90b6290f7342c2c892a24a1526460e4d093978a9a4ee0ace827d9dacc5a2d",
+        "render_us": 36051
+      },
+      {
+        "file": "audio_tracker_mono.pcm",
+        "bytes": 196686,
+        "sha256": "9152798be96bb2f1b71d10ee957349943ff14dbcd7c27046339616363a847733",
+        "render_us": 246895
+      },
+      {
+        "file": "audio_tracker_stereo.pcm",
+        "bytes": 393372,
+        "sha256": "5d24198a7e73a66efc0a6c0682c32814be81abe0657b3e8cd052b137f60eb654",
+        "render_us": 270369
+      },
+      {
+        "file": "audio_sample_edges_mono.pcm",
+        "bytes": 13230,
+        "sha256": "bcd5e15a9ab1b782f59767304f9a966490e9013c49c3812dc848134fce826a1b",
+        "render_us": 23186
+      },
+      {
+        "file": "audio_sample_edges_stereo.pcm",
+        "bytes": 26460,
+        "sha256": "d9cd5266c65ac51c0fa8e3767e625bf02dd2ee4c94fa92a64512cc5264affecc",
+        "render_us": 31343
+      },
+      {
+        "file": "audio_pcm16_mono.pcm",
+        "bytes": 19404,
+        "sha256": "411ae47d9a31b3343d0299a41f926c7936a55f6ec3595656b1ec25a63507afc5",
+        "render_us": 18786
+      },
+      {
+        "file": "audio_pcm16_stereo.pcm",
+        "bytes": 38808,
+        "sha256": "41d02cd7d0c6b121e425c21ca3cd8dd848a6d5c8c0a2b710aa018f45b6335eb9",
+        "render_us": 32649
+      },
+      {
+        "file": "audio_buses_mono.pcm",
+        "bytes": 35280,
+        "sha256": "0523d4ebe8a1001be9788de36681b5157d04126e8cfbae995147210f62fc8948",
+        "render_us": 62962
+      },
+      {
+        "file": "audio_buses_stereo.pcm",
+        "bytes": 70560,
+        "sha256": "46e13d26f26998bdc4548589acc2514b4a41200e0431fe7dfd36a288f2842a61",
+        "render_us": 80591
+      },
+      {
+        "file": "audio_schedule_mono.pcm",
+        "bytes": 88200,
+        "sha256": "ea57eeaca0bc9abd5d2feafd30a9eb5973c3121348c3977fb5a01288fab34708",
+        "render_us": 151904
+      },
+      {
+        "file": "audio_schedule_stereo.pcm",
+        "bytes": 176400,
+        "sha256": "a2d87a1522ae9fafe4925e3f1d58e5863e5eca2327592029bf57014f6e7acf1d",
+        "render_us": 188513
+      },
+      {
+        "file": "audio_reserve_mono.pcm",
+        "bytes": 17640,
+        "sha256": "438661b02e8d68a0734e9c3dbc1a29405b2312f4b732fe6e9e0232d3db1bf572",
+        "render_us": 47060
+      },
+      {
+        "file": "audio_reserve_stereo.pcm",
+        "bytes": 35280,
+        "sha256": "21f1d77145a5f54d455409c7de7f0b78b1582f21b757bdd8668bc1ccb9b8f6ea",
+        "render_us": 39933
+      },
+      {
+        "file": "audio_mix_schedule_mono.pcm",
+        "bytes": 88200,
+        "sha256": "246f08e74a0f7ce41ee8f67786311da8b9b8c486dd2ad3a759e15ef38f76627b",
+        "render_us": 157996
+      },
+      {
+        "file": "audio_mix_schedule_stereo.pcm",
+        "bytes": 176400,
+        "sha256": "d952a016a268d1be7b2b432b08b347a591355a944dff577178d3b5fda76be716",
+        "render_us": 188718
+      },
+      {
+        "file": "audio_handles_mono.pcm",
+        "bytes": 44100,
+        "sha256": "56ebec6ede7d17e81d1de4df01589fad1451aa5181107eb262521c3689ce4ece",
+        "render_us": 71265
+      },
+      {
+        "file": "audio_handles_stereo.pcm",
+        "bytes": 88200,
+        "sha256": "f556516b47bee114572bb3214220d9bce4e355d84270a3b45121fc328a57e5d6",
+        "render_us": 82039
+      },
+      {
+        "file": "audio_mod_mono.pcm",
+        "bytes": 529200,
+        "sha256": "8b1c38f846e2aabd2e0b368acb376d2d4056aae97eade8625f1ad94e043e68fc",
+        "render_us": 709563
+      },
+      {
+        "file": "audio_mod_stereo.pcm",
+        "bytes": 1058400,
+        "sha256": "34a6562788431da509b147689374c2b293e11ddf17277184f4dbc53fe2637238",
+        "render_us": 1027935
+      },
+      {
+        "file": "audio_mod8_mono.pcm",
+        "bytes": 529200,
+        "sha256": "203b66b5011db953940c33161a6392c2e7c950a6a5732c455acc0dbddeeaf3ee",
+        "render_us": 1012041
+      },
+      {
+        "file": "audio_mod8_stereo.pcm",
+        "bytes": 1058400,
+        "sha256": "8ec1f944c71ffdccd0ff58ba1aaadc0072e1475503b175e207b8d0b90cda0355",
+        "render_us": 1337949
+      },
+      {
+        "file": "audio_bachdemo_mono.pcm",
+        "bytes": 441000,
+        "sha256": "ab79dbf8be74809b879a7805cf34a8f25cc1bb03de2de3f9661ac9948d2c3b1d",
+        "render_us": 1561157
+      },
+      {
+        "file": "audio_bachdemo_stereo.pcm",
+        "bytes": 882000,
+        "sha256": "0d86668d32060494719f263bb184f77a3571db9e469209553db5381ab1be843e",
+        "render_us": 1867380
+      },
+      {
+        "file": "audio_blackjack_mono.pcm",
+        "bytes": 441000,
+        "sha256": "dbfb96dea579f8c6f14a1384a47202e1b1c9b23de84b022c062bdf13b26a4fed",
+        "render_us": 630187
+      },
+      {
+        "file": "audio_blackjack_stereo.pcm",
+        "bytes": 882000,
+        "sha256": "5d3594f23670dedb47d3da605a8e35bb5d28c6d1051e28373df4568969cb0e08",
+        "render_us": 714890
+      },
+      {
+        "file": "audio_bachdemo_c6_cadence_mono.pcm",
+        "bytes": 441088,
+        "sha256": "77aa6bd9167fcd9173880c4979bcdae98f28dd1a44b10f37bb83c17e385aec9b",
+        "render_us": 2147599
+      },
+      {
+        "file": "audio_bachdemo_p4_cadence_mono.pcm",
+        "bytes": 320000,
+        "sha256": "c544aa614ba16890387a856f5c6c2770d48bece829e99599026cfdb0a6e17a80",
+        "render_us": 3119089
+      },
+      {
+        "file": "audio_bachdemo_p4_48000_mono.pcm",
+        "bytes": 960000,
+        "sha256": "1a62a172ded1eb387d4274751d3f97744faccb6d93f4d10e03cef990e7199f88",
+        "render_us": 2341389
+      },
+      {
+        "file": "audio_voices32_mono.pcm",
+        "bytes": 8820,
+        "sha256": "0119ea02a55314713d58d917bd59144c09fe3cca536c9e9ea90b9eab8225f44d",
+        "render_us": 63296
+      },
+      {
+        "file": "audio_voices32_stereo.pcm",
+        "bytes": 17640,
+        "sha256": "e95af346c026d161581e0e96b909699e87a55344a00f372f60e080f8b4de2e95",
+        "render_us": 88440
+      }
+    ],
+    "ok": true,
+    "run": 1,
+    "target": "esp32p4",
+    "engine_rate": 22050,
+    "voices": 8,
+    "master_volume": 96,
+    "buffer_frames": 441,
+    "count": 37,
+    "render_us": 18738121,
+    "stack_free": 2216
+  },
+  "rows": [
+    {
+      "file": "audio_default_notes_mono.pcm",
+      "bytes": 35280,
+      "sha256": "bfcbf0268b442cfca7908c756c5f40717344a9d1e9e510b2217669527ad23605",
+      "render_us": 32161,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_default_notes_stereo.pcm",
+      "bytes": 70560,
+      "sha256": "a35093969601b33bad6faac98904aed2fde50cf498128520a8c3cfa846749f2a",
+      "render_us": 37769,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_samples_mono.pcm",
+      "bytes": 19404,
+      "sha256": "31844c1d1a43247ed56d12978afdeffd985c577a4e7e24e53298941a6275323c",
+      "render_us": 22954,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_samples_stereo.pcm",
+      "bytes": 38808,
+      "sha256": "3a1e9dacf65ccc707ae18dff9fb8bf24b87ea6d089ee1da482d8a4a044890443",
+      "render_us": 25150,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_synth_mono.pcm",
+      "bytes": 81144,
+      "sha256": "3155994beabe81f7cfcf1ed490cce2fea5f59b78eaf9495fda2c0d86a3ac0f05",
+      "render_us": 114006,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_synth_stereo.pcm",
+      "bytes": 162288,
+      "sha256": "f6f3112df297c3614e67850bad0b06feabae59c82b67d60c5a11de0583e3de28",
+      "render_us": 128968,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_voices_mono.pcm",
+      "bytes": 17640,
+      "sha256": "f9e99e5b4e2cd3fe63ecf8e539235b8a4c96061762db446be783076ca099c8af",
+      "render_us": 21861,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_voices_stereo.pcm",
+      "bytes": 35280,
+      "sha256": "4fc90b6290f7342c2c892a24a1526460e4d093978a9a4ee0ace827d9dacc5a2d",
+      "render_us": 36051,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_tracker_mono.pcm",
+      "bytes": 196686,
+      "sha256": "9152798be96bb2f1b71d10ee957349943ff14dbcd7c27046339616363a847733",
+      "render_us": 246895,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_tracker_stereo.pcm",
+      "bytes": 393372,
+      "sha256": "5d24198a7e73a66efc0a6c0682c32814be81abe0657b3e8cd052b137f60eb654",
+      "render_us": 270369,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_sample_edges_mono.pcm",
+      "bytes": 13230,
+      "sha256": "bcd5e15a9ab1b782f59767304f9a966490e9013c49c3812dc848134fce826a1b",
+      "render_us": 23186,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_sample_edges_stereo.pcm",
+      "bytes": 26460,
+      "sha256": "d9cd5266c65ac51c0fa8e3767e625bf02dd2ee4c94fa92a64512cc5264affecc",
+      "render_us": 31343,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_pcm16_mono.pcm",
+      "bytes": 19404,
+      "sha256": "411ae47d9a31b3343d0299a41f926c7936a55f6ec3595656b1ec25a63507afc5",
+      "render_us": 18786,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_pcm16_stereo.pcm",
+      "bytes": 38808,
+      "sha256": "41d02cd7d0c6b121e425c21ca3cd8dd848a6d5c8c0a2b710aa018f45b6335eb9",
+      "render_us": 32649,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_buses_mono.pcm",
+      "bytes": 35280,
+      "sha256": "0523d4ebe8a1001be9788de36681b5157d04126e8cfbae995147210f62fc8948",
+      "render_us": 62962,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_buses_stereo.pcm",
+      "bytes": 70560,
+      "sha256": "46e13d26f26998bdc4548589acc2514b4a41200e0431fe7dfd36a288f2842a61",
+      "render_us": 80591,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_schedule_mono.pcm",
+      "bytes": 88200,
+      "sha256": "ea57eeaca0bc9abd5d2feafd30a9eb5973c3121348c3977fb5a01288fab34708",
+      "render_us": 151904,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_schedule_stereo.pcm",
+      "bytes": 176400,
+      "sha256": "a2d87a1522ae9fafe4925e3f1d58e5863e5eca2327592029bf57014f6e7acf1d",
+      "render_us": 188513,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_reserve_mono.pcm",
+      "bytes": 17640,
+      "sha256": "438661b02e8d68a0734e9c3dbc1a29405b2312f4b732fe6e9e0232d3db1bf572",
+      "render_us": 47060,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_reserve_stereo.pcm",
+      "bytes": 35280,
+      "sha256": "21f1d77145a5f54d455409c7de7f0b78b1582f21b757bdd8668bc1ccb9b8f6ea",
+      "render_us": 39933,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_mix_schedule_mono.pcm",
+      "bytes": 88200,
+      "sha256": "246f08e74a0f7ce41ee8f67786311da8b9b8c486dd2ad3a759e15ef38f76627b",
+      "render_us": 157996,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_mix_schedule_stereo.pcm",
+      "bytes": 176400,
+      "sha256": "d952a016a268d1be7b2b432b08b347a591355a944dff577178d3b5fda76be716",
+      "render_us": 188718,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_handles_mono.pcm",
+      "bytes": 44100,
+      "sha256": "56ebec6ede7d17e81d1de4df01589fad1451aa5181107eb262521c3689ce4ece",
+      "render_us": 71265,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_handles_stereo.pcm",
+      "bytes": 88200,
+      "sha256": "f556516b47bee114572bb3214220d9bce4e355d84270a3b45121fc328a57e5d6",
+      "render_us": 82039,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_mod_mono.pcm",
+      "bytes": 529200,
+      "sha256": "8b1c38f846e2aabd2e0b368acb376d2d4056aae97eade8625f1ad94e043e68fc",
+      "render_us": 709563,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_mod_stereo.pcm",
+      "bytes": 1058400,
+      "sha256": "34a6562788431da509b147689374c2b293e11ddf17277184f4dbc53fe2637238",
+      "render_us": 1027935,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_mod8_mono.pcm",
+      "bytes": 529200,
+      "sha256": "203b66b5011db953940c33161a6392c2e7c950a6a5732c455acc0dbddeeaf3ee",
+      "render_us": 1012041,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_mod8_stereo.pcm",
+      "bytes": 1058400,
+      "sha256": "8ec1f944c71ffdccd0ff58ba1aaadc0072e1475503b175e207b8d0b90cda0355",
+      "render_us": 1337949,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_bachdemo_mono.pcm",
+      "bytes": 441000,
+      "sha256": "ab79dbf8be74809b879a7805cf34a8f25cc1bb03de2de3f9661ac9948d2c3b1d",
+      "render_us": 1561157,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_bachdemo_stereo.pcm",
+      "bytes": 882000,
+      "sha256": "0d86668d32060494719f263bb184f77a3571db9e469209553db5381ab1be843e",
+      "render_us": 1867380,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_blackjack_mono.pcm",
+      "bytes": 441000,
+      "sha256": "dbfb96dea579f8c6f14a1384a47202e1b1c9b23de84b022c062bdf13b26a4fed",
+      "render_us": 630187,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_blackjack_stereo.pcm",
+      "bytes": 882000,
+      "sha256": "5d3594f23670dedb47d3da605a8e35bb5d28c6d1051e28373df4568969cb0e08",
+      "render_us": 714890,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_bachdemo_c6_cadence_mono.pcm",
+      "bytes": 441088,
+      "sha256": "77aa6bd9167fcd9173880c4979bcdae98f28dd1a44b10f37bb83c17e385aec9b",
+      "render_us": 2147599,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_bachdemo_p4_cadence_mono.pcm",
+      "bytes": 320000,
+      "sha256": "c544aa614ba16890387a856f5c6c2770d48bece829e99599026cfdb0a6e17a80",
+      "render_us": 3119089,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_bachdemo_p4_48000_mono.pcm",
+      "bytes": 960000,
+      "sha256": "1a62a172ded1eb387d4274751d3f97744faccb6d93f4d10e03cef990e7199f88",
+      "render_us": 2341389,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_voices32_mono.pcm",
+      "bytes": 8820,
+      "sha256": "0119ea02a55314713d58d917bd59144c09fe3cca536c9e9ea90b9eab8225f44d",
+      "render_us": 63296,
+      "match": true,
+      "reason": ""
+    },
+    {
+      "file": "audio_voices32_stereo.pcm",
+      "bytes": 17640,
+      "sha256": "e95af346c026d161581e0e96b909699e87a55344a00f372f60e080f8b4de2e95",
+      "render_us": 88440,
+      "match": true,
+      "reason": ""
+    }
+  ]
+}

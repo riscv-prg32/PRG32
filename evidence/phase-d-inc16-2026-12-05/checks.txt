@@ -1,0 +1,76 @@
+# Phase D increment 16: every audio PCM vector in the board self-test (ABI unchanged)
+# Date: 2026-12-05. Base commit ae86fd7 (development); changes uncommitted at the run.
+# Request: "proceed with the next Phase D increment", then the choice "Wider self-test": add
+# self-test scenarios for increments 4-14, the output stage at 16 and 48 kHz, and the Bach and
+# Blackjack AUD0 blocks; run on QEMU, the C6 and the P4.
+# Host: macOS (Darwin 25.6.0), ESP-IDF v5.4 from $HOME/esp-idf, patched source-built Espressif
+# QEMU 9.2.2 (PRG32_QEMU). The ESP32-P4 is in bring-up, not a supported target.
+#
+# Change (docs/software/audio_engine.md#board-pcm-self-test):
+# - components/prg32_audio/audio_selftest.c: 13 more scenarios moved unchanged from
+#   tests/golden/harness_audio.c: pcm16, buses, schedule, reserve, mix_schedule, handles (its
+#   call results checked in the scenario, -5 otherwise), mod, mod8, bachdemo, blackjack,
+#   bachdemo_c6_cadence (128-frame renders), bachdemo_p4_cadence and bachdemo_p4_48000 (output
+#   stage, 128 output frames), voices32 (32-voice builds only). 35 outputs, 37 on the P4.
+#   prg32_audio_selftest_render_one() renders one scenario at 1 to 441 frames per render call;
+#   new results ERR_DATA (-4), ERR_CHECK (-5), ERR_SCENARIO (-6).
+# - Data the scenarios play: prg32_audio_selftest_data_t. The harness passes its AUD0 blocks
+#   and the MOD songs it builds; the firmware embeds copies (components/prg32_audio/selftest/,
+#   EMBED_FILES, audio_selftest_data.c), written by golden.py --write-selftest-data.
+# - tests/golden/harness_audio.c: every audio PCM file is written by the self-test sink
+#   (open_out appears only there); the harness's checks kept (other buffer sizes, energies,
+#   end positions, end state).
+# - prg32_audio_selftest_report.c: messages for -4 and -5. tests/test_prg32_audio_selftest.py
+#   (14 tests): scenario and output counts, every audio PCM vector a self-test output, the
+#   data copies against their vectors.
+#
+# command                                                              exit  result
+python3 tests/golden/golden.py (after the move)                          0   103 vectors, 0 mismatches
+python3 tests/golden/golden.py --write-selftest-data                     0   4 files written; 103 vectors, 0 mismatches
+python3 evidence/phase-d-inc16-2026-12-05/golden_sanitized.py            0   103 outputs under ASan + UBSan, 0 mismatches
+python3 evidence/phase-d-inc16-2026-12-05/board_cadence_check.py         0   PRG32_AUDIO_MIX_FRAMES 128, -O2, the firmware's data
+                                                                             copies: 35 outputs (8 voices) and 37 (32 voices), 0
+                                                                             differ (board_cadence_check.txt)
+python3 tests/test_prg32_audio_selftest.py                               0   14 tests OK
+python3 -m prg32 test (first try, PRG32_QEMU unset)                      1   unit tests OK; smoke test refused the stock QEMU 9.0.0
+PRG32_CONSTRUCTION_KIT=/nonexistent PRG32_QEMU=<patched QEMU 9.2.2>      0   430 tests OK (1 skipped), SMOKE TEST PASSED; 3 build
+  python3 -m prg32 test (full QEMU build)                                    warnings, all pre-existing
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                             0   0 warnings; PRG32.bin 0x19e130 (0x197230 before, +28 KiB)
+python3 -m prg32 esp32p4 build -s -k (bring-up, not supported)           0   0 warnings; PRG32.bin 0x191150 (0x18a1c0 before, +28 KiB)
+git checkout -- dependencies.lock                                        0   after every build and flash
+#
+# Target runs (outputs in this folder; no addresses recorded):
+QEMU: python3 -m prg32 qemu run; python3 -m prg32 qemu audio-selftest    0   35 of 35 equal; 8.3 s; stack_free 2,240 (selftest_qemu.*)
+QEMU: second run                                                         0   35 of 35 equal; run 2; 8.3 s (selftest_qemu_run2.txt)
+C6: idf.py --ccache ... -p <C6 UART port> flash (pcb1)                   0   no cartridge loaded; 25 underruns counted at boot
+C6: python3 -m prg32 esp32c6 audio-selftest --url <board>                0   35 of 35 equal; 39.7 s; stack_free 4,540; longest
+                                                                             output bachdemo_p4_cadence 6.25 s (selftest_c6_http.*)
+C6: /api/runtime over the next 20 s                                      0   underruns 25 -> 25; 22,052 engine frames per host s
+                                                                             (c6_after.txt)
+P4: python3 -m prg32 esp32p4 flash --port <P4 port>                      0   no cartridge loaded; 0 underruns
+P4: python3 -m prg32 esp32p4 audio-selftest --port <P4 port>             0   37 of 37 equal; 18.7 s; stack_free 2,216
+P4: python3 -m prg32 esp32p4 audio-selftest --url <board>                0   37 of 37 equal; 18.8 s; stack_free 4,428 (run 2);
+                                                                             longest output bachdemo_p4_cadence 3.12 s
+P4: /api/runtime over the next 20 s                                      0   underruns 0 -> 0; 22,047 engine frames per host s
+                                                                             (p4_after.txt)
+#
+# Final fast checks: see the end of this file.
+#
+# Final fast checks (AGENTS.md list, after the docs edits, ESP-IDF sourced;
+# PRG32_CONSTRUCTION_KIT=/nonexistent):
+git diff --check                                                         0   clean
+python3 -m compileall -q prg32 tests tools                               0   -
+python3 -m prg32 doctor                                                  0   -
+python3 -m prg32 test --unit-only                                        0   430 tests OK (1 skipped)
+python3 -m prg32 abi check                                               0   -
+devicedemo, bachdemo, poing, poingwall, moddemo checks                   0   all passed
+blackjack rules test, shasum -a 256 --check SHA256SUMS                   0   passed, OK
+python3 tests/golden/golden.py                                           0   103 vectors, 0 mismatches
+#
+# Slots: no board slot or save was written or erased (application flashes only; they keep
+# the slots). The C6's cart2 still holds the increment 14 handle probe.
+# NOT RUN: the device protocol path on a C6 (the pcb1 board's native USB is dead; QEMU and the
+# P4 exercised it); the refusal with a cartridge running (code unchanged since increment 15);
+# the self-test in PRG32-Qt and PRG32-iOS; board stress tests and external I2S stereo.
+# Rollback: revert the change's commit; no ABI, partition or saved-data change. A host on
+# firmware of increment 15 gets 12 outputs, all still equal to their vectors.

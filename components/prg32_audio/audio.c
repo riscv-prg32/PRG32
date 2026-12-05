@@ -463,7 +463,7 @@ int prg32_audio_selftest_run(const prg32_audio_selftest_sink_t *sink) {
   xSemaphoreTake(s_lock, portMAX_DELAY);
   s_selftest_owner = xTaskGetCurrentTaskHandle();
   memcpy(saved, &g_prg32_audio, sizeof(*saved));
-  int result = prg32_audio_selftest_render(sink);
+  int result = prg32_audio_selftest_render(sink, prg32_audio_selftest_builtin_data());
   memcpy(&g_prg32_audio, saved, sizeof(*saved));
   s_selftest_owner = NULL;
   xSemaphoreGive(s_lock);

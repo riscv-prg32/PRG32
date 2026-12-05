@@ -327,14 +327,15 @@ the `audio_selftest` capability first; firmware without it replies
 
 An empty payload, or `{"start":0}`, runs the test. The receiver answers only
 when the run ends, which takes seconds on a board (the console plays silence
-meanwhile): hosts allow 120 s. Twelve outputs do not fit in one 1,024-byte
-frame, so the reply lists the first outputs that fit and `next`:
+meanwhile): hosts allow 120 s. The outputs (35 since Phase D increment 16, 37
+on the 32-voice ESP32-P4 build; 12 in increment 15) do not fit in one
+1,024-byte frame, so the reply lists the first outputs that fit and `next`:
 
 ```json
 {"outputs":[{"file":"audio_default_notes_mono.pcm","bytes":35280,
  "sha256":"<64 hex digits>","render_us":55117}],"ok":true,"run":1,
  "target":"esp32c6","engine_rate":22050,"voices":8,"master_volume":96,
- "buffer_frames":441,"count":12,"render_us":1938008,"stack_free":4528,
+ "buffer_frames":441,"count":35,"render_us":1938008,"stack_free":4528,
  "next":5}
 ```
 
@@ -346,7 +347,9 @@ its size, `render_us` the time of that output; the top-level `render_us` is
 the whole run, and `stack_free` the least stack, in bytes, the receiving task
 had left. Errors: `upload in progress`, `a cartridge is running: stop it
 before the audio self-test`, `audio is not initialized`, `out of memory`,
-`the audio task did not pause`, `no audio self-test result` (a `start`
+`the audio task did not pause`, `the self-test data is missing`, `an engine
+call in the self-test returned an unexpected result` (since increment 16),
+`no audio self-test result` (a `start`
 before any run), `invalid audio self-test request` (a `start` past the
 outputs, or a payload that is not that JSON). The same run is served over
 HTTP, the whole result in one reply, as
@@ -474,6 +477,16 @@ work, was tested over HTTP only. Evidence:
 [`evidence/phase-d-inc15-2026-12-05/`](../../evidence/phase-d-inc15-2026-12-05/checks.txt).
 No cartridge slot was written on a board; in QEMU's flash `cart0` held the
 increment 14 probe for the refusal check.
+
+### 2026-12-05: audio self-test of every audio vector
+
+Phase D increment 16 raised the self-test to 35 outputs (37 on the ESP32-P4)
+with no change to the message: the host read the longer result page by page,
+each page within the 1,024-byte frame. On QEMU (socket) 35 of 35 equal in 8.3 s,
+the protocol task keeping 2,240 bytes of stack; on the ESP32-P4 (bring-up,
+UART port) 37 of 37 in 18.7 s, 2,216 bytes left. Evidence:
+[`evidence/phase-d-inc16-2026-12-05/`](../../evidence/phase-d-inc16-2026-12-05/checks.txt).
+No cartridge slot was written.
 
 ### 2026-12-03: save messages
 

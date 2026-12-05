@@ -14,10 +14,18 @@ idf_component_register(
         "audio_mod.c"
         "audio_schedule.c"
         "audio_selftest.c"
+        "audio_selftest_data.c"
         "audio_synth.c"
         "audio_tracker.c"
         "prg32_qemu_audio.c"
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "."
     PRIV_REQUIRES ${PRG32_AUDIO_PRIV_REQUIRES}
+    # The audio self-test's data (Phase D increment 16): two AUD0 blocks and
+    # two MOD songs, copies of golden outputs (selftest/README.md).
+    EMBED_FILES
+        "selftest/bachdemo.aud0"
+        "selftest/blackjack.aud0"
+        "selftest/mod_demo.mod"
+        "selftest/mod8_song.mod"
 )

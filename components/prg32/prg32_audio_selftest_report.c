@@ -124,6 +124,10 @@ static const char *run_error(int rc) {
         return "out of memory";
     case PRG32_AUDIO_SELFTEST_ERR_BUSY:
         return "the audio task did not pause";
+    case PRG32_AUDIO_SELFTEST_ERR_DATA:
+        return "the self-test data is missing";
+    case PRG32_AUDIO_SELFTEST_ERR_CHECK:
+        return "an engine call in the self-test returned an unexpected result";
     default:
         return "the self-test did not render every output";
     }

@@ -20,7 +20,8 @@ with an [output stage](#output-stage) that resamples and counts underruns
 [voice handles](#voice-handles) with
 [sample lifetime and unload](#sample-lifetime-and-unload) (increment 14),
 and the [board PCM self-test](#board-pcm-self-test) that compares a board's
-engine with the golden vectors (increment 15).
+engine with the golden vectors (increment 15, extended to every audio PCM
+vector in increment 16).
 
 For how to use the API, read [audio polyphony](audio_polyphony.md),
 [notes and instruments](audio_note_internals.md), and the
@@ -1127,19 +1128,42 @@ mean the board's engine, built by the RISC-V compiler with the firmware's
 options, produced the same samples as the host and QEMU. No cartridge ABI
 changes.
 
-**Scenarios.** The six legacy scenarios that need no input file,
-`default_notes`, `samples`, `synth`, `voices`, `tracker` and `sample_edges`,
-moved from the harness to `components/prg32_audio/audio_selftest.c`
-(`prg32_audio_selftest_render()`, [`prg32_audio_selftest.h`](../../components/prg32_audio/include/prg32_audio_selftest.h)).
-The harness and the firmware build that file; the harness writes the PCM to
-the golden files and the trace lines to `audio_engine.txt`, which stayed
-byte for byte the same after the move. Each scenario runs in mono and then in
-stereo, twelve outputs and 16.5 s of audio in all, with the golden reference
-configuration: the engine rate, 8 voices (also on the P4's 32-voice build),
-master volume 96, and calls timed in 441-frame buffers
+**Scenarios.** Every audio PCM vector is a scenario of
+`components/prg32_audio/audio_selftest.c`
+([`prg32_audio_selftest.h`](../../components/prg32_audio/include/prg32_audio_selftest.h)),
+which the harness and the firmware both build. The harness writes each
+output to its golden file and keeps its own checks around it; the trace lines
+go to the same text files as before, and the move changed no vector.
+
+| Scenarios | Since | Outputs |
+|---|---|---|
+| `default_notes`, `samples`, `synth`, `voices`, `tracker`, `sample_edges`: the legacy engine | increment 15 | mono and stereo |
+| `pcm16`, `buses`, `schedule`, `reserve`: 16-bit samples, buses, scheduled calls, reserves | increment 16 | mono and stereo |
+| `mix_schedule`, `handles`: the per-bus mix with scheduled mix calls, voice handles (whose results the scenario checks) | increment 16 | mono and stereo |
+| `mod`, `mod8`: the harness's 4- and 8-channel MOD songs, 12 s | increment 16 | mono and stereo |
+| `bachdemo`, `blackjack`: track 0 of each cartridge's AUD0 block, 10 s | increment 16 | mono and stereo |
+| `bachdemo_c6_cadence`: the Bach track in 128-frame renders, the boards' cadence | increment 16 | mono |
+| `bachdemo_p4_cadence`, `bachdemo_p4_48000`: the Bach track through the output stage at 16 and 48 kHz, 128 output frames at a time | increment 16 | mono |
+| `voices32`: 32 voices at once (32-voice builds only, the ESP32-P4) | increment 16 | mono and stereo |
+
+That is 35 outputs, 37 on the ESP32-P4, and about 148 s of audio (12 outputs and
+16.5 s in increment 15). Every scenario uses the golden reference
+configuration: the engine rate, 8 voices (also on the P4's 32-voice build,
+except `voices32`), master volume 96, and calls timed in 441-frame buffers
 (`PRG32_AUDIO_SELFTEST_FRAMES`), whatever buffer the target's audio task
-uses (128 frames on the boards). A host build configured like the boards
-reproduces the twelve vectors.
+uses (128 frames on the boards); the three cadence scenarios keep the
+boards' 128-frame blocks, as their vectors were recorded.
+`prg32_audio_selftest_render_one()` renders one scenario at another buffer
+size, which the harness uses for its "the same PCM at every buffer size"
+checks. A host build configured like the boards reproduces every vector.
+
+**Data.** The AUD0 and MOD scenarios play bytes the self-test does not build:
+the Bach demo and Blackjack AUD0 blocks and the harness's two MOD songs. The
+harness passes its own; the firmware embeds copies of those golden outputs
+from [`components/prg32_audio/selftest/`](../../components/prg32_audio/selftest/README.md)
+(`audio_selftest_data.c`, about 25 KiB of flash), refreshed by
+`python3 tests/golden/golden.py --write-selftest-data`. A unit test fails
+when a copy differs from its vector.
 
 **Run** (`prg32_audio_selftest_run()`, `audio.c`):
 
@@ -1172,8 +1196,29 @@ Results: [board PCM self-test results](#board-pcm-self-test-results).
 
 ### Board PCM Self-Test Results
 
-On 2026-12-05 every target rendered the twelve outputs equal, size and
-SHA-256, to the golden vectors, with no cartridge loaded:
+Increment 16 (2026-12-05), with no cartridge loaded: every output equal, size
+and SHA-256, to its golden vector.
+
+| Target | Transport | Outputs equal | Run time | Caller stack left |
+|---|---|---|---|---|
+| QEMU (ESP32-C3 machine) | device protocol, socket | 35 of 35, twice | 8.3 s | 2,240 bytes |
+| ESP32-P4 (`p4devkit1`, bring-up) | device protocol, USB-UART | 37 of 37 | 18.7 s | 2,216 bytes |
+| ESP32-P4 (`p4devkit1`, bring-up) | HTTP | 37 of 37 | 18.8 s | 4,428 bytes |
+| ESP32-C6 (`pcb1`) | HTTP | 35 of 35 | 39.7 s | 4,540 bytes |
+
+The longest output on both boards is `bachdemo_p4_cadence` (the 47-tap
+filter of the 16 kHz output stage): 6.25 s on the C6, 3.12 s on the P4. Over
+the 20 s after each board run the engine mixed 22,052 (C6) and 22,047 (P4)
+frames per host second with no new underrun. A host build with the boards'
+128-frame mix buffer and the firmware's data copies reproduced all 35
+outputs (8 voices) and 37 (32 voices). The embedded data and the new
+scenarios added 28 KiB to the C6 image (0x197230 to 0x19e130) and 28 KiB to
+the P4's (0x18a1c0 to 0x191150). Evidence:
+[`evidence/phase-d-inc16-2026-12-05/`](../../evidence/phase-d-inc16-2026-12-05/checks.txt).
+
+Increment 15 (2026-12-05), the six legacy scenarios: every target rendered
+the twelve outputs equal, size and SHA-256, to the golden vectors, with no
+cartridge loaded:
 
 | Target | Transport | Outputs equal | Run time | Caller stack left |
 |---|---|---|---|---|
@@ -1196,10 +1241,8 @@ outputs:
 ## Not Done Yet
 
 The rest of Phase D: stress tests on the boards, external I2S stereo on
-the boards, the host engines (PRG32-QT, PRG32-iOS), and a wider
-[board self-test](#board-pcm-self-test): scenarios for the features of
-increments 4 to 14, the output stage at 16 and 48 kHz, and AUD0 sample
-blocks, which today only the host harness renders. Done in the common
+the boards, and the host engines (PRG32-QT, PRG32-iOS), which should render
+the same [self-test scenarios](#board-pcm-self-test) to show the same hashes. Done in the common
 engine: sample-accurate events (increment 4), 16-bit samples and
 interpolation (increment 5), buses with counted voice losses (increment 6),
 time-stamped cartridge calls with a counted queue (increment 7), 32 voices on
@@ -1208,7 +1251,7 @@ the ESP32-P4 with per-bus reserves (increment 8), 4-channel MOD playback
 `EFx` with 1 to 32 channels and a demo cartridge (increment 12), a mix per bus
 and scheduled volume, pan, bus volume and tempo calls (increment 13), and
 voice handles, sample release and a safe cartridge load and unload
-(increment 14). The board PCM self-test of the six legacy scenarios is done
-(increment 15). The SDK's
+(increment 14). The board PCM self-test is done: the six legacy scenarios
+(increment 15), then every audio PCM vector (increment 16). The SDK's
 [WAV import](../tools/audio.md#wav-import) is done (increment 3).
 Status: [roadmap](../roadmap/README.md#phase-d-progress).
