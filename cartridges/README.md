@@ -14,6 +14,10 @@ Each can be built as a portable package for supported PRG32 targets.
 - [Blackjack](blackjack/README.md) is a complete casino blackjack game with
   solo and multiplayer modes, tested game rules, indexed graphics, persistent
   scores, and procedural audio.
+- [MOD Demo](moddemo/README.md) plays an original 8-channel ProTracker
+  module through the firmware's MOD player, showing panning, glissando,
+  vibrato and tremolo waveforms, finetune and the Amiga filter (source-only;
+  needs firmware with `audio_mod_extended`).
 - [DeviceDemo+](devicedemo/README.md) is a cartridge-level hardware and runtime
   feature showcase covering graphics, input, audio, diagnostics, Wi-Fi, and
   score APIs.

@@ -123,6 +123,9 @@ jobs:
       - name: Check Bach Stereo Showcase
         run: cartridges/bachdemo/scripts/test.sh
 
+      - name: Check MOD Demo
+        run: cartridges/moddemo/scripts/test.sh
+
       - name: Check Poing renderer
         run: cartridges/poing/tests/run.sh
 

@@ -221,7 +221,8 @@ prg32_audio_note(0, PRG32_DEFAULT_INSTRUMENT_ID, 60, 255, 135);
 ## MOD Modules
 
 Since Phase D increment 9 (ABI 1.13) a cartridge can play a 4-channel
-ProTracker module (`.mod`, tag `M.K.`, `M!K!`, `4CHN` or `FLT4`) instead of,
+ProTracker module (`.mod`, tag `M.K.`, `M!K!`, `4CHN` or `FLT4`), and since
+increment 12 one of 1 to 32 channels (`6CHN`, `8CHN`, `16CH`, ...), instead of,
 or next to, its AUD0 tracks. The module is not part of the AUDIO block: embed
 the file in the cartridge as a `static const uint8_t` array (for example the
 output of `xxd -i assets/song.mod`), which stays in memory while it plays,
@@ -229,7 +230,11 @@ and call `prg32_audio_mod_play(song, sizeof(song), PRG32_AUDIO_MOD_LOOP)`.
 Since increment 10 samples of any length play (up to the format's 131070
 bytes); firmware before it refuses samples over 65535 bytes, so a cartridge
 with such a module adds `--required-feature audio_long_samples`
-([long samples](#long-samples)). Use only modules you may
+([long samples](#long-samples)). Modules of other than 4 channels (`6CHN`,
+`8CHN`, `16CH`, ...) and the `E` commands and `8xx` panning that the player
+ignored before increment 12 need `--required-feature audio_mod_extended`;
+[`cartridges/moddemo`](../../cartridges/moddemo/README.md) is an example that
+writes its module from a script. Use only modules you may
 redistribute with the cartridge. The rules the player follows, its effects
 and its errors are in the
 [audio engine reference](../software/audio_engine.md#mod-playback).

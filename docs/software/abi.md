@@ -61,7 +61,8 @@ Compatibility rules:
 
 Feature bits currently cover audio, Wi-Fi, multiplayer, metrics, audio-plus,
 keyboard, tilemap, platformer, sprites, saves, audio-pcm16, audio-buses,
-audio-schedule, audio-voices, audio-mod, and audio-long-samples.
+audio-schedule, audio-voices, audio-mod, audio-long-samples, and
+audio-mod-extended.
 
 `PRG32_FEATURE_AUDIO_PCM16` (`1 << 10`, Phase D increment 5) marks firmware
 that plays 16-bit samples from AUDIO blocks
@@ -77,6 +78,15 @@ so the ABI stays 1.13 with the hash `0x22f1daae`. `cartridge build` requires
 it when an AUDIO block holds such a sample; a cartridge that passes a module
 with a sample over 65535 bytes to `prg32_audio_mod_play` requires it with
 `--required-feature audio_long_samples`.
+
+`PRG32_FEATURE_AUDIO_MOD_EXTENDED` (`1 << 16`, Phase D increment 12) marks
+firmware whose MOD player takes modules of 1 to 32 channels (up to the voice
+count; more return `PRG32_AUDIO_MOD_ERR_CHANNELS`, -5) and plays every `E`
+command and `8xx` panning ([MOD playback](audio_engine.md#mod-playback)). No
+table entry either: the ABI stays 1.13 with the hash `0x22f1daae`. Older
+firmware refuses a module of other than 4 channels and ignores those effects,
+so a cartridge that relies on them is built with `--required-feature
+audio_mod_extended`.
 
 ## Cartridge Package ABI
 

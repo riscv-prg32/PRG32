@@ -1,0 +1,103 @@
+# Phase D increment 12: the full MOD player and a MOD demo cartridge
+# Date: 2026-12-05. Base commit f3330b3 (development); changes uncommitted at the run.
+# Request: "Continue implementing the missing increments of the phase D", then the choice
+# "MOD effects + demo": add the MOD effects still ignored (E0x, E3x-E5x, E7x, E8x, EFx) and
+# modules with more than 4 channels, plus a MOD demo cartridge in cartridges/ to hear it on the
+# boards.
+# Host: macOS (Darwin 25.6.0), ESP-IDF v5.4 from $HOME/esp-idf, patched source-built Espressif
+# QEMU (PRG32_QEMU). The ESP32-P4 is in bring-up, not a supported target.
+#
+# Change (docs/software/audio_engine.md#mod-playback):
+# - audio_mod.c: E0x filter flag; E3x glissando (3xx and 5xy send the highest note, at the
+#   channel's finetune, whose period is at most the channel's); E4x/E7x waveforms (0 sine,
+#   1 ramp down, 2 and 3 square as ProTracker 2; +4 keeps the position on a new note); E5x
+#   channel finetune (the cell's own note included; a sample number restores the sample's);
+#   8xx (xx / 2 - 64) and E8x (as 8xx with xx = x x 17) panning, sent to the voice each tick.
+#   EFx stays read and ignored: it rewrites sample memory, and the player never writes the
+#   cartridge's module. Channel counts from the tag: M.K./M!K!/4CHN/FLT4 4, 1CHN-9CHN,
+#   10CH-32CH and 10CN-32CN, CD81/OKTA/OCTA 8, TDZ1-TDZ3; FLT8 refused (split patterns).
+#   Patterns are 64 x channels x 4 bytes; channel c on voice c, default pans L R R L repeated.
+#   More channels than voices: new PRG32_AUDIO_MOD_ERR_CHANNELS (-5).
+# - audio_mixer.c: the E0x filter, a one-pole low-pass at 3275 Hz on MOD voices
+#   (y += (x - y) x 19881 >> 15 at 22050 Hz); off by default, the state follows the sample
+#   while off, so modules without E00 play exactly as before.
+# - audio_internal.h: PRG32_AUDIO_MOD_MAX_CHANNELS = the build's voice count (8, 32 on the P4).
+# - Feature bit PRG32_FEATURE_AUDIO_MOD_EXTENDED (1 << 16, abi_gen.py, prg32_abi.h, the table's
+#   provided features); no table entry: ABI 1.13, hash 0x22f1daae, unchanged.
+# - cartridges/moddemo: make_song.py writes "Eight Lanes" (8 channels, 4 patterns, orders
+#   0 1 2 3 1 2 3, restart 1, eight computed samples; 13,500 bytes) into src/moddemo_song.h;
+#   moddemo.c plays it looped and names each part's effects; build.sh builds it with
+#   --required-feature audio_mod_extended; scripts/test.sh and tests/test_song.py check it
+#   (added to CI).
+# - Golden harness: modb_t takes any channel count and tag; audio_mod_ext.txt, audio_mod8_*.pcm,
+#   audio_mod8_song.mod, audio_mod32.txt (32-voice build). tests/test_prg32_audio_mod_extended.py.
+#
+# command                                                              exit  result
+python3 tests/golden/golden.py (before recording)                        1   97 vectors, 6 mismatches: audio_mod.txt and 5 new
+                                                                             outputs (golden_before_update.txt)
+diff of audio_mod.txt, old player against new (all outputs compared)     -   only "tag 6CHN: -2" and "tag 8CHN: -2" became -3
+                                                                             (TRUNCATED: a one-pattern 4-channel module is too short
+                                                                             for 6 or 8 channels); the other 91 outputs identical
+                                                                             byte for byte
+python3 tests/golden/golden.py --update, then golden.py                  0   97 vectors, 0 mismatches
+python3 evidence/phase-d-inc12-2026-12-05/golden_sanitized.py            0   97 outputs under ASan + UBSan, 0 mismatches
+python3 evidence/phase-d-inc12-2026-12-05/mutate.py                      0   22 mutations, 22 caught (mutations.txt)
+cartridges/moddemo/scripts/test.sh                                       0   header current, 6 song tests OK, source compiles
+cartridges/moddemo/scripts/build.sh esp32c6 (and qemu)                   0   moddemo-*.prg32, 18,228 bytes, required_features
+                                                                             65536 (audio_mod_extended)
+render_mod.c (host, the firmware engine, 60 s of the song, 8 voices)     0   master 96: peak 17,025 mono / 15,642 stereo, 0 clipped;
+                                                                             master 192: 2 of 1,323,000 mono samples clipped; no voice
+                                                                             stolen, overridden, refused or dropped
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test (PRG32_QEMU,   0   383 tests OK (1 skipped), SMOKE TEST PASSED; 3 build
+  under script for a TTY; full QEMU build)                                   warnings, all pre-existing (prg32_led.c, audio_i2s.c)
+QEMU: moddemo run over the device protocol (cart0 of a fresh flash       0   plays: order 0 row 41 about 5 s in, order 1 row 27 about
+  image), the game area read with pmemsave                                   11 s in, order 4 row 17 about 33 s in (120 ms rows); A
+                                                                             stops (MUSIC VOICES 00, STOPPED), START restarts
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                             0   0 warnings; PRG32.bin 0x194cb0
+python3 -m prg32 esp32p4 build -s -k (bring-up, not supported)           0   0 warnings; PRG32.bin 0x187dd0
+g_prg32_audio (nm -S)                                                    -   5,936 bytes on the C6 and QEMU (5,736 before), 9,032 on
+                                                                             the P4 (7,920 before: 32 channels of MOD state)
+git checkout -- dependencies.lock                                        0   after every build and flash
+#
+# Boards (firmware of this change on both):
+esptool read_flash 0x210000 0x100000 on each board (cart0-cart7,         0   C6: cart0 used, cart1-7 empty; P4: cart0-3, cart6, cart7
+  backups kept outside the repo)                                             used, cart4 and cart5 empty
+idf.py ... -p <C6 UART port> flash (pcb1; app, bootloader, partitions)   0   boots v1.8.1-40-gf3330b3-dirty, 2 cartridges stored,
+                                                                             /api/runtime cart_abi_features 131071 (bit 16 set)
+esptool write_flash 0x230000 moddemo-esp32c6.prg32 (C6 cart1, empty;     0   read back, equal byte for byte. (pcb1 has no device
+  pcb1's native USB cannot carry the device protocol)                        protocol: DOWN is on GPIO13, the USB D+ line)
+POST /api/games/select?slot=cart1 on the C6                              0   MODDemo loaded; mod_position 0.32 then 1.11 five s later
+C6 after a reset, then select cart1; /api/runtime 3 s and 63 s later     -   60.06 engine s: audio task 19.6 % of the core (8 MOD
+                                                                             voices), 0 new underruns (25 counted at boot, before the
+                                                                             cartridge), no voice stolen or overridden; longest buffer
+                                                                             1.76 ms before the select, 10.13 ms within 3 s of it (the
+                                                                             cartridge load), 11.07 ms after 60 s of play; the queue
+                                                                             holds 23.2 ms. render_us is wall time: it includes waits
+                                                                             for the audio lock and preemption by the Wi-Fi and HTTP
+                                                                             tasks on the single core (cause of the 11 ms not isolated)
+python3 -m prg32 esp32p4 flash --port <P4 port>                          0   boots this build, cart_abi_features 131071
+python3 -m prg32 esp32p4 upload moddemo-esp32c6.prg32 --slot cart4       0   uploaded, running: 32 voices, engine 22050 Hz, output
+  --command run                                                              48000 Hz, mod_position advancing, 0 underruns; longest
+                                                                             buffer 20.84 ms, counted during the upload's flash write
+P4 reset (RTS), then esp32p4 run --slot cart4 (no flash write);          0   longest buffer 1.95 ms over 40 s of play (1.95 ms already
+  /api/runtime every 10 s, then 20 s                                         at boot), 0 underruns, audio task 14.7 % of core 1, no
+                                                                             voice stolen or overridden
+#
+# Final fast checks (AGENTS.md list, after the docs edits; PRG32_CONSTRUCTION_KIT=/nonexistent):
+git diff --check                                                         0   clean
+python3 -m compileall -q prg32 tests tools                               0   -
+python3 -m prg32 doctor                                                  0   -
+python3 -m prg32 test --unit-only                                        0   390 tests OK (1 skipped; the 7 of
+                                                                             test_prg32_audio_mod_extended.py included)
+python3 -m prg32 abi check                                               0   ABI 1.13, hash unchanged
+devicedemo, bachdemo, poing, poingwall, moddemo checks                   0   all passed
+blackjack rules test, shasum -a 256 --check SHA256SUMS                   0   passed, OK
+python3 tests/golden/golden.py                                           0   97 vectors, 0 mismatches
+#
+# Slots: C6 cart1 (empty before) and P4 cart4 (empty before) hold the MOD Demo, left there for
+# listening. No other slot or save was written or erased (the app flashes keep the slots).
+# NOT RUN: listening by the user on either board (the C6 pcb1 boards have the open stereo
+# amplifier fault, evidence/listening-2026-12-05); a comparison of the songs in another tracker;
+# EFx; FLT8 modules; the Qt and iOS engines.
+# Rollback: revert the change's commit; firmware before it refuses the MOD Demo
+# (required feature audio_mod_extended).

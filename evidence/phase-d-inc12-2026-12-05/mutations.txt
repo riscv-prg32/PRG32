@@ -1,0 +1,24 @@
+unmutated: passes
+E5x applied after the cell's note: caught: exit 4 audio harness check failed: a MOD effect gave the wrong period or volume
+a sample number keeps E5x's finetune: caught: exit 4 audio harness check failed: a MOD effect gave the wrong period or volume
+glissando rounds to the note below the period: caught: exit 4 audio harness check failed: a MOD effect gave the wrong period or volume
+E3x ignored: caught: exit 4 audio harness check failed: a MOD effect gave the wrong period or volume
+ramp waveform without its second-half fold: caught: exit 4 audio harness check failed: a MOD effect gave the wrong period or volume
+waveform 3 as sine: caught: exit 4 audio harness check failed: a MOD effect gave the wrong period or volume
+E4x +4 ignored on a new note: caught: exit 4 audio harness check failed: a MOD effect gave the wrong period or volume
+tremolo uses the vibrato waveform: caught: exit 4 audio harness check failed: a MOD effect gave the wrong period or volume
+8xx read as 0..127 without the offset: caught: exit 4 audio harness check failed: 8xx or E8x set the wrong pan
+E8x as x x 16: caught: exit 4 audio harness check failed: 8xx or E8x set the wrong pan
+pan not sent to the voice after the start: caught: exit 4 audio harness check failed: 8xx or E8x set the wrong pan
+E0x bit read inverted: caught: exit 4 audio harness check failed: the E0x filter state is wrong
+filter coefficient of 3 kHz: caught: exit 4 audio harness check failed: the E0x filter state is wrong
+filter state not following the sample while off: caught: exit 4 audio harness check failed: the E0x filter state is wrong
+default pan repeats L R every two channels: caught: exit 4 audio harness check failed: the MOD channels are not panned left, right, right, left
+rows read 4 channels wide: caught: audio_mod_ext.txt, audio_mod8_mono.pcm, audio_mod8_stereo.pcm differ
+patterns sized for 4 channels: caught: exit 4 audio harness check failed: a voice or reserve call returned the wrong result
+more channels than voices accepted: caught: exit 4 audio harness check failed: a voice or reserve call returned the wrong result
+nnCH accepts 33: caught: exit 4 audio harness check failed: a voice or reserve call returned the wrong result
+0CHN read as 10 channels: caught: exit 4 audio harness check failed: a voice or reserve call returned the wrong result
+OKTA refused: caught: exit 4 audio harness check failed: a voice or reserve call returned the wrong result
+tick effects only on 4 channels: caught: exit 4 audio harness check failed: a MOD effect gave the wrong period or volume
+22 mutations, 22 caught, 0 survived

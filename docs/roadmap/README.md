@@ -29,7 +29,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | A | Regression harness, HAL extraction | Done for ESP32-C6 and QEMU: [increments 1 to 6](#phase-a-progress); [exit record](#phase-a-exit) |
 | B | ESP32-P4 bring-up | Exit criterion met, task list open: [progress](#phase-b-progress) (board, build, native execution, Wi-Fi join with HTTP API and Store, ES8311 sound, Ethernet PHY, [completion checks](#phase-b-completion-checks)); backlight switch, Wi-Fi scores and multiplayer, Ethernet link, DSI, C6 firmware open |
 | C | Graphics backends, scaling, PPA/DMA | Started: [increment 1](#phase-c-progress), the software reference for scaling, letterbox, and rotation, used by the QEMU panel; DSI, PPA, P4 display parts open |
-| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; increment 4: sample-accurate tracker and timed-note events, the same PCM at every buffer size; increment 5: 16-bit samples and interpolation (feature `audio_pcm16`); increment 6: music and SFX buses and counted voice losses (ABI 1.10, feature `audio_buses`), increments 1 to 6 checked on the C6 `pcb1` and the P4; increment 7: time-stamped cartridge calls at the first frame of their millisecond (ABI 1.11, feature `audio_schedule`); increment 8: 32 voices on the P4 and per-bus voice reserves (ABI 1.12, feature `audio_voices`); increment 9: PRG32's own 4-channel MOD player (ABI 1.13, feature `audio_mod`), run on QEMU, the C6 `pcb1`, and the P4; increment 10: samples of any length, 64-bit voice positions (finding 10, feature `audio_long_samples`, ABI unchanged), run on QEMU, the C6 `pcb1`, and the P4; increment 11: the P4's ES8311 at 48 kHz, a configurable P4 audio-task core (core 1), and audio-task CPU counters, measured on the P4 and the C6; [listening](#phase-d-progress) (2026-12-05): the P4 clean at 48 kHz; a C6 `pcb1` board buzzing from a hardware fault (its samples play clean elsewhere); a second `pcb1` board also plays one speaker only, with a steady hiss |
+| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; increment 4: sample-accurate tracker and timed-note events, the same PCM at every buffer size; increment 5: 16-bit samples and interpolation (feature `audio_pcm16`); increment 6: music and SFX buses and counted voice losses (ABI 1.10, feature `audio_buses`), increments 1 to 6 checked on the C6 `pcb1` and the P4; increment 7: time-stamped cartridge calls at the first frame of their millisecond (ABI 1.11, feature `audio_schedule`); increment 8: 32 voices on the P4 and per-bus voice reserves (ABI 1.12, feature `audio_voices`); increment 9: PRG32's own 4-channel MOD player (ABI 1.13, feature `audio_mod`), run on QEMU, the C6 `pcb1`, and the P4; increment 10: samples of any length, 64-bit voice positions (finding 10, feature `audio_long_samples`, ABI unchanged), run on QEMU, the C6 `pcb1`, and the P4; increment 11: the P4's ES8311 at 48 kHz, a configurable P4 audio-task core (core 1), and audio-task CPU counters, measured on the P4 and the C6; increment 12: every MOD effect but `EFx` and modules of 1 to 32 channels (feature `audio_mod_extended`, ABI unchanged), and the `moddemo` cartridge; [listening](#phase-d-progress) (2026-12-05): the P4 clean at 48 kHz; a C6 `pcb1` board buzzing from a hardware fault (its samples play clean elsewhere); a second `pcb1` board also plays one speaker only, with a steady hiss |
 | E | USB and BLE HID input | Started: USB HID game controllers on the P4; one joypad checked button by button on the board, others host-tested ([USB game controllers](../hardware/usb_gamepad.md)); keyboards, mice, hubs, BLE open |
 | F | Save/load ABI and `.prg32sav` | In progress: [increments 1 and 2](#phase-f-progress) done (ESP32-C6 and QEMU) |
 | G | SDK, Construction Kit, Qt, iOS, Store integration | Not started |
@@ -814,6 +814,35 @@ image-rejection filter above the engine rate (linear interpolation leaves the
 first image of a 5 kHz tone about 21 dB down, computed); a measurement with
 the old 4-buffer queue at 48 kHz (both worst buffers measured also fit in its
 10.7 ms); the MAX98357A option at 48 kHz.
+
+**Increment 12 (2026-12-05)**, evidence in
+[`evidence/phase-d-inc12-2026-12-05/`](../../evidence/phase-d-inc12-2026-12-05/checks.txt):
+
+- [MOD playback](../software/audio_engine.md#mod-playback) completed: `E0x`
+  (the Amiga filter, as a one-pole 3275 Hz low-pass on the module's voices),
+  `E3x` glissando, `E4x` and `E7x` waveforms (sine, ramp, square; +4 keeps the
+  position), `E5x` finetune, `E8x` and `8xx` panning. `EFx` is read and
+  ignored: it rewrites sample memory, and PRG32 never writes the cartridge's
+  module. Modules of 1 to 32 channels (`nCHN`, `nnCH`, `nnCN`, `CD81`,
+  `OKTA`, `OCTA`, `TDZn`), channel `c` on voice `c`, up to the voice count (8
+  on the C6 and QEMU, 32 on the P4); more return the new
+  `PRG32_AUDIO_MOD_ERR_CHANNELS` (-5). `FLT8` is not accepted.
+- Feature bit `PRG32_FEATURE_AUDIO_MOD_EXTENDED` (`1 << 16`) with no table
+  entry: the ABI stays 1.13 (hash `0x22f1daae`).
+- [`cartridges/moddemo`](../../cartridges/moddemo/README.md): "Eight Lanes",
+  an original 8-channel module written by a script (computed samples), with
+  a screen naming the effects of each part; built with `--required-feature
+  audio_mod_extended`.
+- Golden: 97 vectors (5 added: `audio_mod_ext.txt`, the 8-channel song's
+  PCM and module, `audio_mod32.txt` from the 32-voice build); the only earlier
+  vector changed is `audio_mod.txt`, in two lines (`6CHN` and `8CHN` on a
+  4-channel test module now `TRUNCATED` instead of `FORMAT`). Every new effect
+  traced against hand-worked values, the filter frame by frame; ASan and
+  UBSan clean; 22 mutations of the new rules stop the harness.
+
+**Not done in increment 12:** `EFx`; `FLT8` modules; the Amiga's two-pole
+filter response (the one-pole stand-in is softer); the Qt and iOS engines
+(they must add the channels, the effects, and the feature bit).
 
 ## Phase F Progress
 

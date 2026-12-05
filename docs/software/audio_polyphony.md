@@ -76,7 +76,7 @@ To use the advanced API, you must have instruments registered. The engine provid
 
 ### MOD Playback
 *   `int prg32_audio_mod_play(const uint8_t *mod, uint32_t size, uint8_t flags);`
-    *   **Description:** Plays a 4-channel ProTracker module kept in your cartridge on channels 0 to 3 and the music bus; `PRG32_AUDIO_MOD_LOOP` repeats the song. Returns 0, or a negative `PRG32_AUDIO_MOD_ERR_*` value and plays nothing. It replaces a playing track, and `prg32_audio_play_track` replaces it ([MOD playback](audio_engine.md#mod-playback)).
+    *   **Description:** Plays a ProTracker module kept in your cartridge on the music bus, channel c on voice c (4 channels; 1 to 32, up to the voice count, with the `audio_mod_extended` feature of increment 12); `PRG32_AUDIO_MOD_LOOP` repeats the song. Returns 0, or a negative `PRG32_AUDIO_MOD_ERR_*` value and plays nothing. It replaces a playing track, and `prg32_audio_play_track` replaces it ([MOD playback](audio_engine.md#mod-playback)).
 *   `void prg32_audio_mod_stop(void);` and `uint32_t prg32_audio_mod_position(void);`
     *   **Description:** Stop the module; read `(order << 8) | row`, or `PRG32_AUDIO_MOD_STOPPED`.
 

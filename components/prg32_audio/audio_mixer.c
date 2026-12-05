@@ -700,6 +700,19 @@ static int32_t mix_voice_sample(prg32_audio_voice_t *voice, uint8_t channel) {
   int32_t pcm = (sample->desc.flags & PRG32_AUDIO_SAMPLE_INTERPOLATE) != 0u
                     ? interpolated_value(voice, sample, index)
                     : sample_value(sample, index);
+  /* The MOD's E0x filter (increment 12): a one-pole low-pass at 3275 Hz on
+   * the module's voices, y += (x - y) x 19881 / 32768 at the 22050 Hz engine
+   * rate. While it is off the state follows the sample, so turning it on
+   * starts without a step; voices of a module that never turns it on
+   * produce the samples of increment 9 exactly. */
+  if (voice->mod_sample) {
+    if (g_prg32_audio.mod.filter) {
+      voice->mod_lowpass += ((pcm - voice->mod_lowpass) * PRG32_AUDIO_MOD_FILTER_Q15) >> 15;
+      pcm = voice->mod_lowpass;
+    } else {
+      voice->mod_lowpass = pcm;
+    }
+  }
   // Apply volumes sequentially. We use bit-shifts (>> 8, effectively dividing by 256)
   // instead of division to maximize performance on the microcontroller.
   // Doing this in steps prevents the 32-bit overflow that happens if we multiply all gains first.

@@ -2010,13 +2010,16 @@ static void scenario_voices32(const char *dir, const uint8_t *block, size_t bloc
  * from a run of the player. A tick is one prg32_audio_mod_step(20) at the
  * default 125 BPM (20 ms x 125 = 2500 units). */
 
-#define MODB_PATTERNS 4u
-#define MODB_BYTES (1084u + MODB_PATTERNS * 1024u + 8192u)
+/* Room for 8 KiB of patterns (four 4-channel patterns, one of 32 channels)
+ * and 8 KiB of samples. */
+#define MODB_PATTERN_BYTES 8192u
+#define MODB_BYTES (1084u + MODB_PATTERN_BYTES + 8192u)
 
 typedef struct {
     uint8_t data[MODB_BYTES];
     uint32_t size;
     uint8_t next_sample; /* samples are appended in order, 1 first */
+    uint8_t channels;    /* 4, or the tag's count (increment 12) */
 } modb_t;
 
 /* The published ProTracker periods for finetune 0, C-1 to B-3. */
@@ -2058,17 +2061,27 @@ static void put_be16(uint8_t *at, uint16_t value) {
     at[1] = (uint8_t)(value & 0xffu);
 }
 
-static void modb_init(modb_t *m, uint8_t song_length, const uint8_t *orders,
-                      uint8_t pattern_count) {
+/* A module of `channels` channels with the 4-byte `tag`. */
+static void modb_init_tag(modb_t *m, uint8_t song_length, const uint8_t *orders,
+                          uint8_t pattern_count, uint8_t channels, const char *tag) {
+    if ((uint32_t)pattern_count * channels * 256u > MODB_PATTERN_BYTES) {
+        fail("a test module's patterns do not fit");
+    }
     memset(m, 0, sizeof(*m));
     memcpy(m->data, "PRG32 golden module", 19);
     m->data[950] = song_length;
     for (uint8_t i = 0; i < song_length; ++i) {
         m->data[952 + i] = orders[i];
     }
-    memcpy(m->data + 1080, "M.K.", 4);
-    m->size = 1084u + (uint32_t)pattern_count * 1024u;
+    memcpy(m->data + 1080, tag, 4);
+    m->channels = channels;
+    m->size = 1084u + (uint32_t)pattern_count * channels * 256u;
     m->next_sample = 1;
+}
+
+static void modb_init(modb_t *m, uint8_t song_length, const uint8_t *orders,
+                      uint8_t pattern_count) {
+    modb_init_tag(m, song_length, orders, pattern_count, 4, "M.K.");
 }
 
 /* Append sample `number`: `length`, `loop_start` and `loop_length` in bytes
@@ -2093,7 +2106,8 @@ static void modb_sample(modb_t *m, uint8_t number, const uint8_t *bytes, uint16_
 
 static void modb_cell(modb_t *m, uint8_t pattern, uint8_t row, uint8_t ch, uint8_t sample,
                       uint16_t period, uint8_t effect, uint8_t param) {
-    uint8_t *c = m->data + 1084u + pattern * 1024u + row * 16u + ch * 4u;
+    uint32_t row_size = (uint32_t)m->channels * 4u;
+    uint8_t *c = m->data + 1084u + pattern * row_size * 64u + row * row_size + ch * 4u;
     c[0] = (uint8_t)((sample & 0xf0u) | ((period >> 8) & 0x0fu));
     c[1] = (uint8_t)(period & 0xffu);
     c[2] = (uint8_t)(((sample & 0x0fu) << 4) | (effect & 0x0fu));
@@ -2113,7 +2127,7 @@ static void effect_module(modb_t *m) {
 }
 
 static void effect_pattern_clear(modb_t *m) {
-    memset(m->data + 1084, 0, 1024);
+    memset(m->data + 1084, 0, (size_t)m->channels * 256u);
 }
 
 /* What a voice must receive for a period and a 0..64 volume: the 16.16 step
@@ -2510,8 +2524,11 @@ static void mod_parser_checks(FILE *text) {
     static modb_t m;
     const uint8_t order0 = 0;
     struct { const char *tag; int want; } tags[] = {
-        {"M.K.", 0}, {"M!K!", 0}, {"4CHN", 0}, {"FLT4", 0}, {"6CHN", PRG32_AUDIO_MOD_ERR_FORMAT},
-        {"8CHN", PRG32_AUDIO_MOD_ERR_FORMAT}, {"m.k.", PRG32_AUDIO_MOD_ERR_FORMAT},
+        /* 6CHN and 8CHN were refused as FORMAT before increment 12; now this
+         * one-pattern 4-channel module is too short for them. The other
+         * tags are checked in audio_mod_ext.txt. */
+        {"M.K.", 0}, {"M!K!", 0}, {"4CHN", 0}, {"FLT4", 0}, {"6CHN", PRG32_AUDIO_MOD_ERR_TRUNCATED},
+        {"8CHN", PRG32_AUDIO_MOD_ERR_TRUNCATED}, {"m.k.", PRG32_AUDIO_MOD_ERR_FORMAT},
     };
     for (size_t i = 0; i < sizeof(tags) / sizeof(tags[0]); ++i) {
         modb_init(&m, 1, &order0, 1);
@@ -2762,13 +2779,17 @@ static void mod_render_song(int16_t *out, const modb_t *m, size_t frames, size_t
     render_frames(out, frames, piece);
 }
 
-static void scenario_mod_song(const char *dir, FILE *text, prg32_audio_mode_t mode,
-                              const char *mode_name) {
+/* A song module rendered for 12 s at buffers of 441, 128, 97 and 1 frames:
+ * the 441-frame PCM is the vector audio_<pcm>_<mode>.pcm, and in mono the
+ * module itself is written to `mod_file`. `label` starts its text lines. */
+static void mod_song_render(const char *dir, FILE *text, prg32_audio_mode_t mode,
+                            const char *mode_name, void (*build)(modb_t *),
+                            const char *label, const char *pcm, const char *mod_file) {
     static modb_t m;
     static int16_t reference[12u * PRG32_AUDIO_ENGINE_RATE * 2u];
     static int16_t other[12u * PRG32_AUDIO_ENGINE_RATE * 2u];
     static const size_t pieces[] = {441, 128, 97, 1};
-    demo_module(&m);
+    build(&m);
     size_t channels = mode == PRG32_AUDIO_MODE_STEREO ? 2u : 1u;
     size_t frames = 12u * PRG32_AUDIO_ENGINE_RATE;
     for (size_t p = 0; p < sizeof(pieces) / sizeof(pieces[0]); ++p) {
@@ -2783,22 +2804,22 @@ static void scenario_mod_song(const char *dir, FILE *text, prg32_audio_mode_t mo
                     last = i / channels;
                 }
             }
-            fprintf(text, "demo %s: %u bytes, energy %llu, last sound at frame %zu, %s\n",
-                    mode_name, (unsigned)m.size, (unsigned long long)energy, last,
+            fprintf(text, "%s %s: %u bytes, energy %llu, last sound at frame %zu, %s\n",
+                    label, mode_name, (unsigned)m.size, (unsigned long long)energy, last,
                     prg32_audio_mod_position() == PRG32_AUDIO_MOD_STOPPED ? "ended" : "playing");
             if (energy == 0 || prg32_audio_mod_position() != PRG32_AUDIO_MOD_STOPPED ||
                 last + 1u >= frames) {
                 fail("the demo MOD did not play to its end within the render");
             }
-            FILE *pcm = open_out(dir, "mod", mode_name);
-            write_pcm(pcm, reference, frames * channels);
-            fclose(pcm);
+            FILE *pcm_out = open_out(dir, pcm, mode_name);
+            write_pcm(pcm_out, reference, frames * channels);
+            fclose(pcm_out);
             if (mode == PRG32_AUDIO_MODE_MONO) {
                 /* The module itself, to compare by ear in another player,
                  * and the engine millisecond at which it ends, which the
                  * board probe measures (evidence/phase-d-inc9-2026-12-04). */
                 char path[1024];
-                snprintf(path, sizeof(path), "%s/audio_mod_demo.mod", dir);
+                snprintf(path, sizeof(path), "%s/%s", dir, mod_file);
                 FILE *mod = fopen(path, "wb");
                 if (!mod || fwrite(m.data, 1, m.size, mod) != m.size) {
                     fail("cannot write the demo module");
@@ -2809,7 +2830,7 @@ static void scenario_mod_song(const char *dir, FILE *text, prg32_audio_mode_t mo
                 while (prg32_audio_mod_position() != PRG32_AUDIO_MOD_STOPPED) {
                     render_frames(NULL, 1, 1);
                 }
-                fprintf(text, "demo ends at engine ms %u (frame %llu)\n",
+                fprintf(text, "%s ends at engine ms %u (frame %llu)\n", label,
                         (unsigned)prg32_audio_clock_ms(),
                         (unsigned long long)g_prg32_audio.rendered_frames);
             }
@@ -2819,8 +2840,8 @@ static void scenario_mod_song(const char *dir, FILE *text, prg32_audio_mode_t mo
         for (size_t i = 0; i < frames * channels; ++i) {
             differ += reference[i] != other[i];
         }
-        fprintf(text, "demo %s, %zu-frame buffers: %llu samples differ from 441-frame buffers\n",
-                mode_name, pieces[p], (unsigned long long)differ);
+        fprintf(text, "%s %s, %zu-frame buffers: %llu samples differ from 441-frame buffers\n",
+                label, mode_name, pieces[p], (unsigned long long)differ);
         if (differ != 0) {
             fail("the MOD depends on the buffer size");
         }
@@ -2836,7 +2857,7 @@ static void mod_damage_checks(FILE *text) {
     static int16_t scratch[2205];
     demo_module(&m);
     uint32_t patterns_end = 1084u + 2u * 1024u;
-    uint32_t results[5] = {0};
+    uint32_t results[6] = {0};
     for (uint32_t size = 0; size <= m.size; ++size) {
         uint8_t *copy = malloc(size ? size : 1u);
         memcpy(copy, m.data, size);
@@ -2873,8 +2894,10 @@ static void mod_damage_checks(FILE *text) {
         }
         engine_start(trial % 3u ? PRG32_AUDIO_MODE_MONO : PRG32_AUDIO_MODE_STEREO);
         int got = prg32_audio_mod_play(copy, m.size, PRG32_AUDIO_MOD_LOOP);
-        /* PRG32_AUDIO_MOD_ERR_SAMPLE is no longer returned (increment 10). */
-        if (got > 0 || got < PRG32_AUDIO_MOD_ERR_TRUNCATED) {
+        /* PRG32_AUDIO_MOD_ERR_SAMPLE is no longer returned (increment 10);
+         * PRG32_AUDIO_MOD_ERR_CHANNELS needs a tag of over 8 channels. */
+        if (got > 0 || got < PRG32_AUDIO_MOD_ERR_CHANNELS ||
+            got == PRG32_AUDIO_MOD_ERR_SAMPLE) {
             fail("a damaged MOD gave an unknown result");
         }
         results[-got]++;
@@ -2903,10 +2926,437 @@ static void scenario_mod_checks(const char *dir) {
     mod_position_traces(text);
     mod_parser_checks(text);
     mod_interaction_checks(text);
-    scenario_mod_song(dir, text, PRG32_AUDIO_MODE_MONO, "mono");
-    scenario_mod_song(dir, text, PRG32_AUDIO_MODE_STEREO, "stereo");
+    mod_song_render(dir, text, PRG32_AUDIO_MODE_MONO, "mono", demo_module, "demo", "mod",
+                    "audio_mod_demo.mod");
+    mod_song_render(dir, text, PRG32_AUDIO_MODE_STEREO, "stereo", demo_module, "demo", "mod",
+                    "audio_mod_demo.mod");
     mod_damage_checks(text);
     fclose(text);
+}
+
+/* ---- The full MOD player (Phase D increment 12) -------------------------- */
+
+/* Every E command, 8xx panning and modules of 1 to 32 channels. As above, the
+ * expected periods and volumes are worked out by hand from the rules in
+ * docs/software/audio_engine.md#mod-playback; the arithmetic is in the
+ * comments. A tick is one prg32_audio_mod_step(20). */
+
+static uint16_t g_ext_428[24];
+static uint8_t g_ext_64[24];
+
+static void ext_fill(void) {
+    for (uint8_t i = 0; i < 24; ++i) {
+        g_ext_428[i] = 428;
+        g_ext_64[i] = 64;
+    }
+}
+
+static void mod_ext_effect_traces(FILE *text) {
+    static modb_t m;
+    effect_module(&m);
+    const uint16_t c2 = k_mod_period[MOD_C2];     /* 428 */
+    const uint16_t d2 = k_mod_period[MOD_C2 + 2]; /* 381 */
+
+    /* E5x: the cell's own note takes finetune x; a note without a sample
+     * number keeps it; a sample number brings back the sample's (0).
+     * +7: (428 x 62306 + 32768) >> 16 = 407; -8 (E58):
+     * (428 x 69433 + 32768) >> 16 = 453. */
+    effect_pattern_clear(&m);
+    modb_cell(&m, 0, 0, 0, 1, c2, 0xe, 0x57);
+    modb_cell(&m, 0, 1, 0, 0, c2, 0x0, 0x00);
+    modb_cell(&m, 0, 2, 0, 0, c2, 0xe, 0x58);
+    modb_cell(&m, 0, 3, 0, 1, c2, 0x0, 0x00);
+    static const uint16_t e5[] = {407, 407, 407, 407, 407, 407, 407, 407, 407, 407,
+                                  407, 407, 453, 453, 453, 453, 453, 453, 428};
+    mod_trace(text, &m, 0, "E5x finetune", 19, e5, g_ext_64);
+
+    /* E3x: with E31 a tone portamento sends the highest note whose period is
+     * at most the channel's. 3 10 from 428 to 381: periods 412 (sent as
+     * 404), 396 (381), then 381. After E30, 3 10 back to 428 is smooth:
+     * 397, 413, 428. */
+    effect_pattern_clear(&m);
+    modb_cell(&m, 0, 0, 0, 1, c2, 0xe, 0x31);
+    modb_cell(&m, 0, 1, 0, 0, d2, 0x3, 0x10);
+    modb_cell(&m, 0, 2, 0, 0, 0, 0xe, 0x30);
+    modb_cell(&m, 0, 3, 0, 0, c2, 0x3, 0x10);
+    static const uint16_t e3[] = {428, 428, 428, 428, 428, 428, 428, 404, 381, 381, 381,
+                                  381, 381, 381, 381, 381, 381, 381, 381, 397, 413, 428};
+    mod_trace(text, &m, 0, "E3x glissando", 22, e3, g_ext_64);
+
+    /* E41, ramp: magnitude index x 8 in the first half of the cycle and
+     * 255 - index x 8 in the second, index = (pos / 4) mod 32. 4 88: pos
+     * += 32 a tick, delta = magnitude x 8 / 128. Row 1 ticks 1..5: pos 0,
+     * 32, 64, 96 (+0, +4, +8, +12), 128 (255 -> -15); row 2 (4 00) ticks
+     * 1..5: pos 160 (191 -> -11), 192 (127 -> -7), 224 (63 -> -3), 0, 32. */
+    effect_pattern_clear(&m);
+    modb_cell(&m, 0, 0, 0, 1, c2, 0xe, 0x41);
+    modb_cell(&m, 0, 1, 0, 0, 0, 0x4, 0x88);
+    modb_cell(&m, 0, 2, 0, 0, 0, 0x4, 0x00);
+    static const uint16_t e41[] = {428, 428, 428, 428, 428, 428, 428, 428, 432,
+                                   436, 440, 413, 428, 417, 421, 425, 428, 432};
+    mod_trace(text, &m, 0, "E41 ramp vibrato", 18, e41, g_ext_64);
+
+    /* E42, square: +/-255 x 8 / 128 = 15. Row 2 has a new note, which
+     * resets the position to 0. With E46 (square, +4) it keeps position
+     * 160, the second half: -15 at once. */
+    effect_pattern_clear(&m);
+    modb_cell(&m, 0, 0, 0, 1, c2, 0xe, 0x42);
+    modb_cell(&m, 0, 1, 0, 0, 0, 0x4, 0x88);
+    modb_cell(&m, 0, 2, 0, 1, c2, 0x4, 0x00);
+    static const uint16_t e42[] = {428, 428, 428, 428, 428, 428, 428, 443, 443,
+                                   443, 443, 413, 428, 443, 443, 443, 443, 413};
+    mod_trace(text, &m, 0, "E42 square vibrato", 18, e42, g_ext_64);
+    modb_cell(&m, 0, 0, 0, 1, c2, 0xe, 0x46);
+    static const uint16_t e46[] = {428, 428, 428, 428, 428, 428, 428, 443, 443,
+                                   443, 443, 413, 428, 413, 413, 413, 443, 443};
+    mod_trace(text, &m, 0, "E46 square vibrato, position kept", 18, e46, g_ext_64);
+    /* E43 is a square too, as in ProTracker 2. */
+    modb_cell(&m, 0, 0, 0, 1, c2, 0xe, 0x43);
+    mod_trace(text, &m, 0, "E43 square vibrato", 18, e42, g_ext_64);
+
+    /* E71, ramp tremolo on sample 2 (volume 48): 7 84, delta = magnitude x
+     * 4 / 64: +0, +4, +8, +12, then 255 -> -15. */
+    effect_pattern_clear(&m);
+    modb_cell(&m, 0, 0, 0, 2, c2, 0xe, 0x71);
+    modb_cell(&m, 0, 1, 0, 0, 0, 0x7, 0x84);
+    static const uint8_t e71[] = {48, 48, 48, 48, 48, 48, 48, 48, 52, 56, 60, 33};
+    mod_trace(text, &m, 0, "E71 ramp tremolo", 12, g_ext_428, e71);
+
+    /* EFx is read and ignored: the note plays on unchanged (the module is
+     * const memory the player never writes). */
+    effect_pattern_clear(&m);
+    modb_cell(&m, 0, 0, 0, 1, c2, 0xe, 0xf5);
+    modb_cell(&m, 0, 1, 0, 0, 0, 0xe, 0xff);
+    uint8_t before[64];
+    memcpy(before, m.data + m.size - 2048u - 64u * 4u, 64);
+    mod_trace(text, &m, 0, "EFx ignored", 12, g_ext_428, g_ext_64);
+    if (memcmp(before, m.data + m.size - 2048u - 64u * 4u, 64) != 0) {
+        fail("EFx changed sample bytes");
+    }
+
+    /* E0x on a row without a note changes nothing a trace sees. */
+    effect_pattern_clear(&m);
+    modb_cell(&m, 0, 0, 0, 1, c2, 0xe, 0x00);
+    mod_trace(text, &m, 0, "E00 trace", 6, g_ext_428, g_ext_64);
+}
+
+/* 8xx and E8x: 8xx is xx / 2 - 64 (00 -64, 80 0, FF 63); E8x is 8xx with
+ * xx = x x 17 (E88 -> 136 / 2 - 64 = 4, E8F -> 63). The voice and the
+ * channel take the pan on the row's first tick. */
+static void mod_pan_checks(FILE *text) {
+    static modb_t m;
+    effect_module(&m);
+    effect_pattern_clear(&m);
+    const uint16_t c2 = k_mod_period[MOD_C2];
+    modb_cell(&m, 0, 0, 0, 1, c2, 0x8, 0x00);
+    modb_cell(&m, 0, 1, 0, 0, 0, 0x8, 0xff);
+    modb_cell(&m, 0, 2, 0, 0, 0, 0xe, 0x88);
+    modb_cell(&m, 0, 3, 0, 0, 0, 0xe, 0x8f);
+    modb_cell(&m, 0, 4, 0, 0, 0, 0x8, 0x80);
+    static const int8_t want[] = {-64, 63, 4, 63, 0};
+    engine_start(PRG32_AUDIO_MODE_STEREO);
+    expect_int(prg32_audio_mod_play(m.data, m.size, 0), 0, "pan module");
+    fprintf(text, "8xx/E8x pans:");
+    for (uint8_t row = 0; row < 5; ++row) {
+        if (row > 0) {
+            for (uint8_t t = 0; t < 6; ++t) {
+                mod_tick();
+            }
+        }
+        int8_t ch = g_prg32_audio.mod.ch[0].pan;
+        fprintf(text, " %d", ch);
+        if (ch != want[row] || g_prg32_audio.voices[0].pan != want[row] ||
+            g_prg32_audio.channel_pan[0] != want[row]) {
+            fail("8xx or E8x set the wrong pan");
+        }
+    }
+    fprintf(text, "\n");
+
+    /* Full left: nothing on the right for the first 20 ms (row 0). */
+    static int16_t out[441 * 2];
+    engine_start(PRG32_AUDIO_MODE_STEREO);
+    prg32_audio_mod_play(m.data, m.size, 0);
+    render_frames(out, 441, 441);
+    uint32_t left = 0;
+    uint32_t right = 0;
+    for (size_t i = 0; i < 441; ++i) {
+        left += out[i * 2] != 0;
+        right += out[i * 2 + 1] != 0;
+    }
+    fprintf(text, "800 in stereo: %u left samples sound, %u right\n", (unsigned)left,
+            (unsigned)right);
+    if (left == 0 || right != 0) {
+        fail("800 did not put the channel full left");
+    }
+}
+
+/* E0x: E00 turns the one-pole low-pass on for every MOD voice, E01 off. On a
+ * voice playing the square at C-2, frame by frame: with the filter on, the
+ * state y becomes y + ((x - y) x 19881 >> 15) for the sample x the voice
+ * reads; off, y = x. Row 1 (E01, speed 1) starts on frame 441. */
+static void mod_filter_checks(FILE *text) {
+    static modb_t m;
+    effect_module(&m);
+    effect_pattern_clear(&m);
+    modb_cell(&m, 0, 0, 0, 1, k_mod_period[MOD_C2], 0xe, 0x00);
+    modb_cell(&m, 0, 0, 1, 0, 0, 0xf, 0x01);
+    modb_cell(&m, 0, 1, 0, 0, 0, 0xe, 0x01);
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    expect_int(prg32_audio_mod_play(m.data, m.size, 0), 0, "filter module");
+    bool on_at_start = g_prg32_audio.mod.filter;
+    uint64_t switch_frame = first_frame_of_ms(20);
+    uint32_t filtered = 0;
+    uint32_t followed = 0;
+    for (uint64_t f = 0; f < 2u * switch_frame; ++f) {
+        prg32_audio_voice_t *voice = &g_prg32_audio.voices[0];
+        int32_t x = (int32_t)(int8_t)g_mod_square[voice->position_fp >> 16] * 256;
+        int32_t y = voice->mod_lowpass;
+        int32_t want = f < switch_frame ? y + (((x - y) * 19881) >> 15) : x;
+        render_frames(NULL, 1, 1);
+        if (voice->mod_lowpass != want) {
+            fprintf(stderr, "frame %llu: state %d, expected %d\n", (unsigned long long)f,
+                    (int)voice->mod_lowpass, (int)want);
+            fail("the E0x filter state is wrong");
+        }
+        if (f < switch_frame) {
+            filtered += want != x;
+        } else {
+            followed++;
+        }
+    }
+    fprintf(text, "E00 then E01: filter %s at the start, %s after row 1; %u of %llu "
+            "filtered frames differ from the sample, %u frames follow it\n",
+            on_at_start ? "on" : "off", g_prg32_audio.mod.filter ? "on" : "off",
+            (unsigned)filtered, (unsigned long long)switch_frame, (unsigned)followed);
+    if (!on_at_start || g_prg32_audio.mod.filter || filtered == 0) {
+        fail("E00 or E01 did not switch the filter");
+    }
+}
+
+/* The channel count of each tag, and the voices, pans and limits. */
+static void mod_channel_checks(FILE *text) {
+    static modb_t m;
+    const uint8_t order0 = 0;
+    struct { const char *tag; uint8_t channels; int want; } tags[] = {
+        {"1CHN", 1, 0}, {"2CHN", 2, 0}, {"6CHN", 6, 0}, {"8CHN", 8, 0},
+        {"CD81", 8, 0}, {"OKTA", 8, 0}, {"OCTA", 8, 0}, {"TDZ1", 1, 0},
+        {"TDZ3", 3, 0}, {"10CH", 10, PRG32_AUDIO_MOD_ERR_CHANNELS},
+        {"16CN", 16, PRG32_AUDIO_MOD_ERR_CHANNELS}, {"32CH", 32, PRG32_AUDIO_MOD_ERR_CHANNELS},
+        {"0CHN", 4, PRG32_AUDIO_MOD_ERR_FORMAT}, {"09CH", 4, PRG32_AUDIO_MOD_ERR_FORMAT},
+        {"33CH", 4, PRG32_AUDIO_MOD_ERR_FORMAT}, {"TDZ4", 4, PRG32_AUDIO_MOD_ERR_FORMAT},
+        {"FLT8", 8, PRG32_AUDIO_MOD_ERR_FORMAT}, {"8chn", 8, PRG32_AUDIO_MOD_ERR_FORMAT},
+    };
+    for (size_t i = 0; i < sizeof(tags) / sizeof(tags[0]); ++i) {
+        uint8_t n = tags[i].channels;
+        modb_init_tag(&m, 1, &order0, 1, n, tags[i].tag);
+        modb_sample(&m, 1, g_mod_square, 64, 0, 64, 0, 64);
+        for (uint8_t c = 0; c < n; ++c) {
+            modb_cell(&m, 0, 0, c, 1, k_mod_period[MOD_C2 + (c % 12u)], 0x0, 0x00);
+        }
+        engine_start(PRG32_AUDIO_MODE_STEREO);
+        int got = prg32_audio_mod_play(m.data, m.size, 0);
+        fprintf(text, "tag %s (channels %u): %d", tags[i].tag, n, got);
+        expect_int(got, tags[i].want, tags[i].tag);
+        if (got == 0) {
+            fprintf(text, ", music voices %u, pans", prg32_audio_bus_voices(PRG32_AUDIO_BUS_MUSIC));
+            if (g_prg32_audio.mod.channels != n ||
+                prg32_audio_bus_voices(PRG32_AUDIO_BUS_MUSIC) != n) {
+                fail("a MOD did not take one voice a channel");
+            }
+            for (uint8_t c = 0; c < n; ++c) {
+                int8_t want = (c & 3u) == 0 || (c & 3u) == 3 ? -32 : 32;
+                fprintf(text, " %d", g_prg32_audio.voices[c].pan);
+                if (!g_prg32_audio.voices[c].active || g_prg32_audio.voices[c].pan != want) {
+                    fail("a MOD channel is not on its voice, panned L R R L");
+                }
+            }
+            /* One byte short of its patterns. */
+            int short_by_one = prg32_audio_mod_play(m.data, 1084u + n * 256u - 1u, 0);
+            fprintf(text, "; %u bytes: %d", 1084u + n * 256u - 1u, short_by_one);
+            expect_int(short_by_one, PRG32_AUDIO_MOD_ERR_TRUNCATED, "one byte short");
+        }
+        fprintf(text, "\n");
+    }
+
+    /* 8 channels: a note on channel 7 with 1 04 traces as on channel 0;
+     * a Dxx on channel 7 breaks the pattern. */
+    const uint8_t orders2[] = {0, 1};
+    modb_init_tag(&m, 2, orders2, 2, 8, "8CHN");
+    modb_sample(&m, 1, g_mod_square, 64, 0, 64, 0, 64);
+    modb_cell(&m, 0, 0, 7, 1, k_mod_period[MOD_C2], 0x1, 0x04);
+    static const uint16_t p1[] = {428, 424, 420, 416, 412, 408, 408, 408};
+    mod_trace(text, &m, 7, "8 channels, 1xx on channel 7", 8, p1, g_ext_64);
+    modb_cell(&m, 0, 0, 7, 0, 0, 0xd, 0x05);
+    static const uint32_t d05[] = {P(0, 0), P(0, 0), P(0, 0), P(0, 0), P(0, 0), P(1, 5)};
+    mod_positions(text, &m, 0, "8 channels, D05 on channel 7", 6, d05);
+
+    /* Limits: 8 channels on 6 voices is refused, 6 play; 2 channels with 3
+     * voices is refused as before (fewer than 4 voices). Under an SFX
+     * reserve of 6 of 8 voices an 8-channel module keeps 2, and the other
+     * 6 channels count as RESERVED at their notes. */
+    modb_init_tag(&m, 1, &order0, 1, 8, "8CHN");
+    modb_sample(&m, 1, g_mod_square, 64, 0, 64, 0, 64);
+    for (uint8_t c = 0; c < 8; ++c) {
+        modb_cell(&m, 0, 0, c, 1, k_mod_period[MOD_C2], 0x0, 0x00);
+    }
+    g_harness_voices = 6;
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    int on6 = prg32_audio_mod_play(m.data, m.size, 0);
+    g_harness_voices = 3;
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    static modb_t two;
+    modb_init_tag(&two, 1, &order0, 1, 2, "2CHN");
+    int two_on3 = prg32_audio_mod_play(two.data, two.size, 0);
+    g_harness_voices = HARNESS_LEGACY_VOICES;
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    expect_int(prg32_audio_reserve_voices(PRG32_AUDIO_BUS_SFX, 6), 0, "reserve 6");
+    expect_int(prg32_audio_mod_play(m.data, m.size, 0), 0, "8 channels under a reserve");
+    fprintf(text, "8 channels on 6 voices: %d; 2 channels on 3 voices: %d; "
+            "SFX reserve 6: MOD voices %u, reserved %u\n", on6, two_on3,
+            prg32_audio_bus_voices(PRG32_AUDIO_BUS_MUSIC),
+            (unsigned)prg32_audio_loss_count(PRG32_AUDIO_LOSS_RESERVED));
+    expect_int(on6, PRG32_AUDIO_MOD_ERR_CHANNELS, "8 channels on 6 voices");
+    expect_int(two_on3, PRG32_AUDIO_MOD_ERR_ARGS, "2 channels on 3 voices");
+    if (prg32_audio_bus_voices(PRG32_AUDIO_BUS_MUSIC) != 2 ||
+        prg32_audio_loss_count(PRG32_AUDIO_LOSS_RESERVED) != 6) {
+        fail("an 8-channel MOD broke an SFX reserve");
+    }
+    /* mod_stop silences all 8. */
+    prg32_audio_reserve_voices(PRG32_AUDIO_BUS_SFX, 0);
+    prg32_audio_mod_play(m.data, m.size, 0);
+    prg32_audio_mod_stop();
+    expect_int(prg32_audio_bus_voices(PRG32_AUDIO_BUS_MUSIC), 0, "stop 8 channels");
+}
+
+/* The 8-channel song: an original tune over two patterns at speed 4 using
+ * the effects of increment 12 (pans 8xx and E8x, glissando, vibrato and
+ * tremolo waveforms, E5x, the E0x filter in pattern 1) with the earlier
+ * ones. Channels: 0 bass, 1 lead, 2 kick, 3 hat, 4 pad, 5 slides, 6 lead
+ * echo, 7 arpeggio. */
+static void song8_module(modb_t *m) {
+    const uint8_t orders[] = {0, 1};
+    modb_init_tag(m, 2, orders, 2, 8, "8CHN");
+    modb_sample(m, 1, g_mod_square, 64, 0, 40, 0, 64);
+    modb_sample(m, 2, g_mod_saw, 64, 0, 48, 0, 64);
+    modb_sample(m, 3, g_mod_noise, 2048, 0, 48, 0, 0);
+    modb_sample(m, 4, g_mod_triangle, 32, 0, 36, 0, 32);
+    static const uint8_t roots[4] = {9, 5, 0, 7};    /* A, F, C, G */
+    static const uint8_t lead[16] = {21, 24, 28, 24, 26, 24, 21, 19,
+                                     17, 19, 21, 24, 23, 19, 16, 19};
+    for (uint8_t p = 0; p < 2; ++p) {
+        for (uint8_t row = 0; row < 64; ++row) {
+            uint8_t root = roots[row / 16u];
+            if (row % 4u == 0) {
+                modb_cell(m, p, row, 0, 1, k_mod_period[MOD_C1 + root], row == 0 ? 0x8 : 0x0,
+                          row == 0 ? 0x40 : 0x00);
+                modb_cell(m, p, row, 2, 3, k_mod_period[MOD_C2], 0x0, 0x00);
+            }
+            if (row % 2u == 1) {
+                modb_cell(m, p, row, 3, 3, k_mod_period[MOD_C3 + 9], 0xe, 0xc1);
+            }
+            if (row % 4u == 0) {
+                uint8_t note = lead[(row / 4u) % 16u];
+                modb_cell(m, p, row, 1, 2, k_mod_period[MOD_C1 + note], 0x0, 0x00);
+                modb_cell(m, p, (uint8_t)(row + 1u), 6, 2, k_mod_period[MOD_C1 + note], 0xc, 0x14);
+            } else if (row % 4u == 2) {
+                modb_cell(m, p, row, 1, 0, 0, 0x4, p ? 0x46 : 0x34);
+            }
+            if (row % 16u == 0) {
+                modb_cell(m, p, row, 4, 4, k_mod_period[MOD_C2 + root], 0x7, 0x43);
+                modb_cell(m, p, row, 5, 1, k_mod_period[MOD_C2 + root + 7u], 0x0, 0x00);
+            } else if (row % 16u == 8) {
+                modb_cell(m, p, row, 5, 0, k_mod_period[MOD_C2 + root + 12u], 0x3, 0x04);
+            } else if (row % 16u == 4) {
+                modb_cell(m, p, row, 4, 0, 0, 0x7, 0x00);
+            }
+            if (row % 8u == 0) {
+                modb_cell(m, p, row, 7, 4, k_mod_period[MOD_C2 + root + 12u], 0x0, 0x37);
+            } else {
+                modb_cell(m, p, row, 7, 0, 0, 0x0, row % 8u < 4 ? 0x37 : 0x47);
+            }
+        }
+    }
+    /* Settings on cells that keep their notes or need none. */
+    modb_cell(m, 0, 0, 2, 3, k_mod_period[MOD_C2], 0xf, 0x04);   /* speed 4 */
+    modb_cell(m, 0, 0, 3, 0, 0, 0x8, 0xc0);                       /* hat right */
+    modb_cell(m, 0, 0, 1, 2, k_mod_period[MOD_C1 + lead[0]], 0xe, 0x41); /* ramp vibrato */
+    modb_cell(m, 0, 0, 6, 0, 0, 0xe, 0x8e);                       /* echo right */
+    modb_cell(m, 0, 1, 6, 2, k_mod_period[MOD_C1 + lead[0]], 0xe, 0x5d); /* echo detuned */
+    modb_cell(m, 0, 2, 5, 0, 0, 0xe, 0x31);                       /* glissando */
+    modb_cell(m, 0, 2, 4, 0, 0, 0xe, 0x72);                       /* square tremolo */
+    modb_cell(m, 0, 3, 7, 0, 0, 0x8, 0x30);                       /* arpeggio left */
+    modb_cell(m, 1, 0, 3, 3, k_mod_period[MOD_C3 + 9], 0xe, 0x00); /* filter on */
+    modb_cell(m, 1, 32, 3, 0, 0, 0xe, 0x01);                       /* filter off */
+    modb_cell(m, 1, 1, 1, 0, 0, 0xe, 0x46);                        /* square, kept */
+}
+
+#if CONFIG_PRG32_AUDIO_MAX_VOICES >= 32
+/* The ESP32-P4's 32 voices: modules of 16 and 32 channels play, one voice a
+ * channel, the same at any buffer size (only in the 32-voice build). */
+static void scenario_mod32(const char *dir) {
+    FILE *text = open_text(dir, "audio_mod32.txt");
+    static modb_t m;
+    static int16_t a[441 * 20 * 2];
+    static int16_t b[441 * 20 * 2];
+    const uint8_t order0 = 0;
+    g_harness_voices = 32;
+    const uint8_t counts[] = {16, 32};
+    const char *const tags[] = {"16CN", "32CH"};
+    for (int i = 0; i < 2; ++i) {
+        uint8_t n = counts[i];
+        modb_init_tag(&m, 1, &order0, 1, n, tags[i]);
+        modb_sample(&m, 1, g_mod_square, 64, 0, 16, 0, 64);
+        for (uint8_t c = 0; c < n; ++c) {
+            modb_cell(&m, 0, 0, c, 1, k_mod_period[c], 0x8, (uint8_t)(c * (256u / n)));
+        }
+        engine_start(PRG32_AUDIO_MODE_STEREO);
+        int got = prg32_audio_mod_play(m.data, m.size, 0);
+        uint8_t voices = prg32_audio_bus_voices(PRG32_AUDIO_BUS_MUSIC);
+        int8_t last_pan = g_prg32_audio.voices[n - 1u].pan;
+        render_frames(a, 441 * 20, 441);
+        engine_start(PRG32_AUDIO_MODE_STEREO);
+        prg32_audio_mod_play(m.data, m.size, 0);
+        render_frames(b, 441 * 20, 97);
+        size_t differ = 0;
+        uint64_t energy = 0;
+        for (size_t s = 0; s < 441u * 20u * 2u; ++s) {
+            differ += a[s] != b[s];
+            energy += (uint64_t)((int64_t)a[s] * a[s]) >> 8;
+        }
+        fprintf(text, "tag %s: %d, music voices %u, last channel pan %d, energy %llu, "
+                "%zu samples differ at 97-frame buffers\n", tags[i], got, voices, last_pan,
+                (unsigned long long)energy, differ);
+        expect_int(got, 0, tags[i]);
+        if (voices != n || differ != 0 || energy == 0) {
+            fail("a MOD of 16 or 32 channels did not play on 32 voices");
+        }
+    }
+    modb_init_tag(&m, 1, &order0, 1, 4, "33CH");
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    int over = prg32_audio_mod_play(m.data, m.size, 0);
+    fprintf(text, "tag 33CH: %d\n", over);
+    expect_int(over, PRG32_AUDIO_MOD_ERR_FORMAT, "33CH");
+    g_harness_voices = HARNESS_LEGACY_VOICES;
+    fclose(text);
+}
+#endif
+
+static void scenario_mod_ext_checks(const char *dir) {
+    FILE *text = open_text(dir, "audio_mod_ext.txt");
+    mod_samples_fill();
+    ext_fill();
+    mod_ext_effect_traces(text);
+    mod_pan_checks(text);
+    mod_filter_checks(text);
+    mod_channel_checks(text);
+    mod_song_render(dir, text, PRG32_AUDIO_MODE_MONO, "mono", song8_module, "8-channel song",
+                    "mod8", "audio_mod8_song.mod");
+    mod_song_render(dir, text, PRG32_AUDIO_MODE_STEREO, "stereo", song8_module,
+                    "8-channel song", "mod8", "audio_mod8_song.mod");
+    fclose(text);
+#if CONFIG_PRG32_AUDIO_MAX_VOICES >= 32
+    scenario_mod32(dir);
+#endif
 }
 
 /* ---- Long samples (Phase D increment 10, finding 10) --------------------- */
@@ -3153,6 +3603,7 @@ int main(int argc, char **argv) {
     scenario_schedule_checks(dir);
     scenario_reserve_checks(dir);
     scenario_mod_checks(dir);
+    scenario_mod_ext_checks(dir);
     scenario_long_checks(dir);
     for (int i = 2; i + 1 < argc; i += 2) {
         size_t size = 0;

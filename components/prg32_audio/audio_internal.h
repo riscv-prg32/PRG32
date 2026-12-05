@@ -68,13 +68,27 @@ typedef struct {
     /* A voice the MOD player started (increment 9) plays this sample of the
      * MOD instead of samples[sample_id]; NULL for every other voice. */
     const prg32_audio_sample_slot_t *mod_sample;
+    /* The E0x filter's state for a MOD voice (increment 12): the last output
+     * of its one-pole low-pass, or the last sample while the filter is off. */
+    int32_t mod_lowpass;
     prg32_audio_synth_voice_t synth_state;
 } prg32_audio_voice_t;
 
-/* The MOD player (audio_mod.c, increment 9): a 4-channel ProTracker module
- * read in place from the cartridge's memory. Fixed size, no allocation. */
-#define PRG32_AUDIO_MOD_CHANNELS 4u
+/* The MOD player (audio_mod.c, increment 9): a ProTracker module read in
+ * place from the cartridge's memory. Fixed size, no allocation. Since
+ * increment 12 a module may have 1 to 32 channels; the player keeps state for
+ * as many as the build has voices (at least 4), and refuses a module with
+ * more channels than the engine's voice count. */
+#if CONFIG_PRG32_AUDIO_MAX_VOICES < 4
+#define PRG32_AUDIO_MOD_MAX_CHANNELS 4u
+#else
+#define PRG32_AUDIO_MOD_MAX_CHANNELS ((uint8_t)CONFIG_PRG32_AUDIO_MAX_VOICES)
+#endif
 #define PRG32_AUDIO_MOD_SAMPLES 31u
+/* The E0x filter coefficient: 1 - exp(-2 pi 3275 / 22050) in Q15, a one-pole
+ * stand-in for the Amiga's two-pole LED filter (cut-off about 3.3 kHz). The
+ * engine always mixes at 22050 Hz (PRG32_AUDIO_ENGINE_RATE). */
+#define PRG32_AUDIO_MOD_FILTER_Q15 19881
 
 typedef struct {
     uint8_t sample;          /* 1..31, 0 = none yet */
@@ -90,7 +104,11 @@ typedef struct {
     uint8_t loop_row, loop_count;   /* E6x */
     uint16_t delayed_period; /* EDx: the note waiting for its tick */
     uint8_t delayed_sample;
-    int8_t pan;
+    int8_t pan;              /* -64..63; 8xx and E8x set it (increment 12) */
+    int8_t finetune;         /* -8..7: the sample's, or E5x's (increment 12) */
+    uint8_t vib_wave;        /* E4x: waveform 0..3, +4 keeps the position */
+    uint8_t trem_wave;       /* E7x: the same for the tremolo */
+    bool glissando;          /* E3x: tone portamento in semitones */
     /* What the channel sends to its voice after this tick's effects. */
     uint16_t out_period;
     uint8_t out_volume;
@@ -105,7 +123,9 @@ typedef struct {
     uint8_t restart;
     uint8_t pattern_count;
     const uint8_t *orders;   /* 128 entries */
-    const uint8_t *patterns; /* pattern_count x 64 rows x 4 channels x 4 bytes */
+    const uint8_t *patterns; /* pattern_count x 64 rows x channels x 4 bytes */
+    uint8_t channels;        /* 1..PRG32_AUDIO_MOD_MAX_CHANNELS (increment 12) */
+    bool filter;             /* E0x: the Amiga LED filter is on (increment 12) */
     prg32_audio_sample_slot_t samples[PRG32_AUDIO_MOD_SAMPLES];
     uint8_t sample_volume[PRG32_AUDIO_MOD_SAMPLES];
     int8_t finetune[PRG32_AUDIO_MOD_SAMPLES];
@@ -120,7 +140,7 @@ typedef struct {
     bool jump;               /* Bxx or Dxx this row */
     uint8_t jump_order;
     uint8_t jump_row;
-    prg32_audio_mod_channel_t ch[PRG32_AUDIO_MOD_CHANNELS];
+    prg32_audio_mod_channel_t ch[PRG32_AUDIO_MOD_MAX_CHANNELS];
 } prg32_audio_mod_state_t;
 
 /* One scheduled cartridge call (audio_schedule.c, increment 7). */

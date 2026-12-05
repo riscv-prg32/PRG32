@@ -40,6 +40,13 @@
  * for an AUDIO block with such a sample; a cartridge passing a module with a
  * sample over 65535 bytes to prg32_audio_mod_play should require it too. */
 #define PRG32_FEATURE_AUDIO_LONG_SAMPLES (1u << 15)
+/* The full MOD player (Phase D increment 12): modules of 1 to 32 channels
+ * (up to the voice count; more return PRG32_AUDIO_MOD_ERR_CHANNELS), every E
+ * command (E0x filter, E3x glissando, E4x and E7x waveforms, E5x finetune,
+ * E8x panning; EFx is read and ignored) and 8xx panning. A bit without new
+ * table entries: the ABI hash and minor do not change. Older firmware refuses
+ * a module of other than 4 channels and ignores those effects. */
+#define PRG32_FEATURE_AUDIO_MOD_EXTENDED (1u << 16)
 
 typedef struct prg32_abi_table {
     uint32_t magic;

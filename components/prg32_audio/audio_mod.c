@@ -1,7 +1,8 @@
-/* MOD playback (Phase D increment 9).
+/* MOD playback (Phase D increment 9; every E command, 8xx panning and 1 to
+ * 32 channels since increment 12).
  *
- * A 4-channel ProTracker module, played from the cartridge's own memory on
- * voices 0 to 3 and the music bus. Written for PRG32 from the published MOD
+ * A ProTracker module, played from the cartridge's own memory, channel c on
+ * voice c and the music bus. Written for PRG32 from the published MOD
  * format; no third-party player code. docs/software/audio_engine.md#mod-playback
  * specifies every rule below, and the golden harness checks them.
  *
@@ -20,8 +21,8 @@
 #include <string.h>
 
 #define MOD_HEADER_SIZE 1084u
-#define MOD_PATTERN_SIZE 1024u   /* 64 rows x 4 channels x 4 bytes */
 #define MOD_ROWS 64u
+#define MOD_CELL_SIZE 4u
 #define MOD_PERIOD_MIN 113u      /* B-3: the limit of the slides */
 #define MOD_PERIOD_MAX 856u      /* C-1 */
 #define MOD_PERIOD_FLOOR 28u     /* lowest period sent to a voice */
@@ -51,9 +52,23 @@ static const uint8_t k_sine[32] = {
     255, 253, 250, 244, 235, 224, 212, 197, 180, 161, 141, 120, 97,  74,  49,  24,
 };
 
-/* Stereo placement of the four channels: left, right, right, left, at half
- * the Amiga's full separation. */
-static const int8_t k_pan[PRG32_AUDIO_MOD_CHANNELS] = {-32, 32, 32, -32};
+/* Stereo placement of channel c: left, right, right, left, repeated every
+ * four channels, at half the Amiga's full separation. */
+static int8_t default_pan(uint8_t c) {
+  uint8_t lane = c & 3u;
+  return (int8_t)(lane == 0u || lane == 3u ? -32 : 32);
+}
+
+/* A signed nibble: 0..7 as is, 8..15 as -8..-1 (finetune, E5x). */
+static int8_t signed_nibble(uint8_t value) {
+  value &= 0x0fu;
+  return (int8_t)(value >= 8u ? (int)value - 16 : (int)value);
+}
+
+/* 8xx: 00 full left (-64) to FF full right (63), 80 the centre. */
+static int8_t pan_from_byte(uint8_t value) {
+  return (int8_t)((int)(value >> 1) - 64);
+}
 
 #define M (g_prg32_audio.mod)
 
@@ -80,10 +95,9 @@ static uint8_t note_index(uint16_t period) {
   return best;
 }
 
-/* A pattern period with the sample's finetune: the period itself at finetune
- * 0, else the finetuned period of the nearest note. */
-static uint16_t note_period(uint16_t period, uint8_t sample) {
-  int8_t finetune = sample ? M.finetune[sample - 1u] : 0;
+/* A pattern period with the channel's finetune: the period itself at
+ * finetune 0, else the finetuned period of the nearest note. */
+static uint16_t note_period(uint16_t period, int8_t finetune) {
   if (finetune == 0) {
     return period;
   }
@@ -115,6 +129,23 @@ static prg32_audio_voice_t *own_voice(uint8_t c) {
     return NULL;
   }
   return voice;
+}
+
+/* E3x glissando: the highest note (at the channel's finetune) whose period
+ * is at most `period`, as ProTracker's search from C-1 upwards; B-3 below. */
+static uint16_t semitone_at_or_below(uint16_t period, int8_t finetune) {
+  for (uint8_t i = 0; i < 36; ++i) {
+    uint16_t p = finetuned(k_periods[i], finetune);
+    if (period >= p) {
+      return p;
+    }
+  }
+  return finetuned(k_periods[35], finetune);
+}
+
+/* The period a tone portamento sends: in semitones with E3x on. */
+static uint16_t porta_out(const prg32_audio_mod_channel_t *ch) {
+  return ch->glissando ? semitone_at_or_below(ch->period, ch->finetune) : ch->period;
 }
 
 static void trigger(uint8_t c, uint16_t period, uint32_t offset) {
@@ -155,19 +186,35 @@ static void tone_porta(prg32_audio_mod_channel_t *ch) {
   }
 }
 
-/* Vibrato: the period plus or minus sine x depth / 128 (positive for the
+/* The magnitude 0..255 of a vibrato or tremolo waveform (E4x, E7x) at a
+ * position 0..255, as ProTracker 2: 0 sine, 1 ramp down, 2 and 3 square (3 is
+ * random in some other trackers). The sign is + in the first half of the
+ * cycle, - in the second. */
+static uint8_t wave_value(uint8_t wave, uint8_t pos) {
+  uint8_t index = (uint8_t)((pos >> 2) & 31u);
+  switch (wave & 3u) {
+  case 0:
+    return k_sine[index];
+  case 1:
+    return (uint8_t)(pos < 128 ? index * 8u : 255u - index * 8u);
+  default:
+    return 255;
+  }
+}
+
+/* Vibrato: the period plus or minus wave x depth / 128 (positive for the
  * first half of the cycle); the position moves 4 x speed per tick (of 256). */
 static uint16_t vibrato(prg32_audio_mod_channel_t *ch) {
-  uint16_t delta = (uint16_t)((k_sine[(ch->vib_pos >> 2) & 31u] * ch->vib_depth) >> 7);
+  uint16_t delta = (uint16_t)((wave_value(ch->vib_wave, ch->vib_pos) * ch->vib_depth) >> 7);
   uint16_t out = ch->vib_pos < 128 ? (uint16_t)(ch->period + delta)
                                    : (uint16_t)(ch->period > delta ? ch->period - delta : 0);
   ch->vib_pos = (uint8_t)(ch->vib_pos + ch->vib_speed * 4u);
   return out;
 }
 
-/* Tremolo: the volume plus or minus sine x depth / 64, clamped to 0..64. */
+/* Tremolo: the volume plus or minus wave x depth / 64, clamped to 0..64. */
 static uint8_t tremolo(prg32_audio_mod_channel_t *ch) {
-  int32_t delta = (k_sine[(ch->trem_pos >> 2) & 31u] * ch->trem_depth) >> 6;
+  int32_t delta = (wave_value(ch->trem_wave, ch->trem_pos) * ch->trem_depth) >> 6;
   int32_t out = ch->trem_pos < 128 ? ch->volume + delta : ch->volume - delta;
   ch->trem_pos = (uint8_t)(ch->trem_pos + ch->trem_speed * 4u);
   return (uint8_t)(out < 0 ? 0 : out > 64 ? 64 : out);
@@ -180,7 +227,7 @@ static uint16_t arpeggio(const prg32_audio_mod_channel_t *ch) {
     return ch->period;
   }
   uint8_t semitones = step == 1 ? (uint8_t)(ch->param >> 4) : (uint8_t)(ch->param & 0x0f);
-  int8_t finetune = ch->sample ? M.finetune[ch->sample - 1u] : 0;
+  int8_t finetune = ch->finetune;
   uint8_t base = 0;
   uint32_t best = 0xffffffffu;
   for (uint8_t i = 0; i < 36; ++i) {
@@ -198,13 +245,14 @@ static uint16_t arpeggio(const prg32_audio_mod_channel_t *ch) {
 /* Read row `M.row` of the current pattern: notes, samples, and the effects of
  * tick 0. */
 static void read_row(void) {
+  uint32_t row_size = (uint32_t)M.channels * MOD_CELL_SIZE;
   const uint8_t *row = M.patterns +
-                       (uint32_t)M.orders[M.order] * MOD_PATTERN_SIZE +
-                       (uint32_t)M.row * PRG32_AUDIO_MOD_CHANNELS * 4u;
+                       (uint32_t)M.orders[M.order] * row_size * MOD_ROWS +
+                       (uint32_t)M.row * row_size;
   bool order_seen = false; /* a Bxx in this row */
   bool break_seen = false; /* a Dxx in this row */
-  for (uint8_t c = 0; c < PRG32_AUDIO_MOD_CHANNELS; ++c) {
-    const uint8_t *cell = row + c * 4u;
+  for (uint8_t c = 0; c < M.channels; ++c) {
+    const uint8_t *cell = row + (uint32_t)c * MOD_CELL_SIZE;
     prg32_audio_mod_channel_t *ch = &M.ch[c];
     uint8_t sample = (uint8_t)((cell[0] & 0xf0) | (cell[2] >> 4));
     uint16_t period = (uint16_t)(((cell[0] & 0x0f) << 8) | cell[1]);
@@ -219,12 +267,17 @@ static void read_row(void) {
     if (sample >= 1 && sample <= PRG32_AUDIO_MOD_SAMPLES) {
       ch->sample = sample;
       ch->volume = M.sample_volume[sample - 1u];
+      ch->finetune = M.finetune[sample - 1u];
     }
     if (effect == 0x9 && param) {
       ch->offset = param;
     }
+    /* E5x before the note, so the cell's own note takes the new finetune. */
+    if (effect == 0xe && ex == 0x5) {
+      ch->finetune = signed_nibble(ey);
+    }
     if (period) {
-      uint16_t p = note_period(period, ch->sample);
+      uint16_t p = note_period(period, ch->finetune);
       if (effect == 0x3 || effect == 0x5) {
         ch->target = p;
       } else if (effect == 0xe && ex == 0xd && ey) {
@@ -232,8 +285,12 @@ static void read_row(void) {
         ch->delayed_sample = ch->sample;
       } else {
         ch->period = p;
-        ch->vib_pos = 0;
-        ch->trem_pos = 0;
+        if (!(ch->vib_wave & 4u)) {
+          ch->vib_pos = 0;
+        }
+        if (!(ch->trem_wave & 4u)) {
+          ch->trem_pos = 0;
+        }
         trigger(c, p, effect == 0x9 ? (uint32_t)ch->offset * 256u : 0u);
       }
     }
@@ -251,6 +308,9 @@ static void read_row(void) {
     case 0x7:
       if (ex) ch->trem_speed = ex;
       if (ey) ch->trem_depth = ey;
+      break;
+    case 0x8: /* panning, as FastTracker and multichannel trackers */
+      ch->pan = pan_from_byte(param);
       break;
     case 0xb: /* with a Dxx in the same row: this order, that row */
       M.jump = true;
@@ -275,6 +335,9 @@ static void read_row(void) {
     }
     case 0xe:
       switch (ex) {
+      case 0x0: /* the Amiga LED filter: 0 on, 1 off (ProTracker's bit 0) */
+        M.filter = (ey & 1u) == 0u;
+        break;
       case 0x1:
         /* Unsigned throughout: the test keeps the difference >= 0. */
         ch->period = (uint16_t)(ch->period < MOD_PERIOD_MIN + ey ? MOD_PERIOD_MIN
@@ -284,6 +347,14 @@ static void read_row(void) {
         ch->period = (uint16_t)(ch->period + ey > MOD_PERIOD_MAX ? MOD_PERIOD_MAX
                                                                  : (uint32_t)ch->period + ey);
         break;
+      case 0x3:
+        ch->glissando = ey != 0;
+        break;
+      case 0x4:
+        ch->vib_wave = (uint8_t)(ey & 7u);
+        break;
+      case 0x5:
+        break; /* read before the note above */
       case 0x6:
         if (ey == 0) {
           ch->loop_row = M.row;
@@ -297,6 +368,12 @@ static void read_row(void) {
           M.jump_order = M.order;
           M.jump_row = ch->loop_row;
         }
+        break;
+      case 0x7:
+        ch->trem_wave = (uint8_t)(ey & 7u);
+        break;
+      case 0x8: /* coarse panning in 16 steps, as 8xx with xx = x x 17 */
+        ch->pan = pan_from_byte((uint8_t)(ey * 17u));
         break;
       case 0xa:
         ch->volume = (uint8_t)(ch->volume + ey > 64 ? 64 : ch->volume + ey);
@@ -315,6 +392,9 @@ static void read_row(void) {
         }
         break;
       default:
+        /* EFx (ProTracker's "invert loop") rewrites the sample bytes in
+         * memory; PRG32 plays samples in place from the cartridge, which it
+         * never writes, so EFx is read and ignored. */
         break;
       }
       break;
@@ -339,7 +419,7 @@ static void read_row(void) {
 /* The effects of a tick after the first of a row (and of every tick of a row
  * that EEx repeats). */
 static void tick_effects(void) {
-  for (uint8_t c = 0; c < PRG32_AUDIO_MOD_CHANNELS; ++c) {
+  for (uint8_t c = 0; c < M.channels; ++c) {
     prg32_audio_mod_channel_t *ch = &M.ch[c];
     uint8_t ex = ch->param >> 4;
     uint8_t ey = ch->param & 0x0f;
@@ -365,7 +445,7 @@ static void tick_effects(void) {
       break;
     case 0x3:
       tone_porta(ch);
-      out = ch->period;
+      out = porta_out(ch);
       break;
     case 0x4:
       out = vibrato(ch);
@@ -373,7 +453,7 @@ static void tick_effects(void) {
     case 0x5:
       tone_porta(ch);
       slide_volume(ch, ch->param);
-      out = ch->period;
+      out = porta_out(ch);
       break;
     case 0x6:
       out = vibrato(ch);
@@ -391,8 +471,12 @@ static void tick_effects(void) {
         ch->period = ch->delayed_period;
         ch->sample = ch->delayed_sample;
         ch->delayed_period = 0;
-        ch->vib_pos = 0;
-        ch->trem_pos = 0;
+        if (!(ch->vib_wave & 4u)) {
+          ch->vib_pos = 0;
+        }
+        if (!(ch->trem_wave & 4u)) {
+          ch->trem_pos = 0;
+        }
         trigger(c, ch->period, 0);
       }
       out = ch->period;
@@ -405,13 +489,15 @@ static void tick_effects(void) {
   }
 }
 
-/* Send each channel's period and volume to its voice. */
+/* Send each channel's period, volume and pan to its voice. */
 static void update_voices(void) {
-  for (uint8_t c = 0; c < PRG32_AUDIO_MOD_CHANNELS; ++c) {
+  for (uint8_t c = 0; c < M.channels; ++c) {
     prg32_audio_voice_t *voice = own_voice(c);
     if (voice) {
       voice->step_fp = period_step(M.ch[c].out_period);
       voice->volume = voice_volume(M.ch[c].out_volume);
+      voice->pan = M.ch[c].pan;
+      g_prg32_audio.channel_pan[c] = M.ch[c].pan;
     }
   }
 }
@@ -471,14 +557,41 @@ void prg32_audio_mod_step(uint32_t elapsed_ms) {
   prg32_audio_unlock();
 }
 
-static bool tag_ok(const uint8_t *tag) {
-  return memcmp(tag, "M.K.", 4) == 0 || memcmp(tag, "M!K!", 4) == 0 ||
-         memcmp(tag, "4CHN", 4) == 0 || memcmp(tag, "FLT4", 4) == 0;
+static bool is_digit(uint8_t c) {
+  return c >= '0' && c <= '9';
+}
+
+/* The channel count a tag at byte 1080 announces, or 0 for an unknown tag:
+ * 4 for M.K., M!K!, 4CHN and FLT4; n for nCHN (1..9); nn for nnCH and nnCN
+ * (10..32); 8 for CD81, OKTA and OCTA; n for TDZn (1..3). FLT8, whose
+ * patterns are split in two 4-channel halves, is not accepted. */
+static uint8_t tag_channels(const uint8_t *tag) {
+  if (memcmp(tag, "M.K.", 4) == 0 || memcmp(tag, "M!K!", 4) == 0 ||
+      memcmp(tag, "FLT4", 4) == 0) {
+    return 4;
+  }
+  if (memcmp(tag, "CD81", 4) == 0 || memcmp(tag, "OKTA", 4) == 0 ||
+      memcmp(tag, "OCTA", 4) == 0) {
+    return 8;
+  }
+  if (memcmp(tag + 1, "CHN", 3) == 0 && is_digit(tag[0]) && tag[0] != '0') {
+    return (uint8_t)(tag[0] - '0');
+  }
+  if (memcmp(tag, "TDZ", 3) == 0 && tag[3] >= '1' && tag[3] <= '3') {
+    return (uint8_t)(tag[3] - '0');
+  }
+  if ((memcmp(tag + 2, "CH", 2) == 0 || memcmp(tag + 2, "CN", 2) == 0) &&
+      is_digit(tag[0]) && is_digit(tag[1])) {
+    uint8_t n = (uint8_t)((tag[0] - '0') * 10 + (tag[1] - '0'));
+    return n >= 10 && n <= 32 ? n : 0;
+  }
+  return 0;
 }
 
 /* Check the module and fill the sample slots. Returns 0 or an error. */
 static int parse(const uint8_t *mod, uint32_t size) {
-  if (size < MOD_HEADER_SIZE || !tag_ok(mod + 1080)) {
+  uint8_t channels = size < MOD_HEADER_SIZE ? 0 : tag_channels(mod + 1080);
+  if (channels == 0) {
     return PRG32_AUDIO_MOD_ERR_FORMAT;
   }
   uint8_t song_length = mod[950];
@@ -494,7 +607,13 @@ static int parse(const uint8_t *mod, uint32_t size) {
       highest = mod[952 + i];
     }
   }
-  uint32_t patterns_end = MOD_HEADER_SIZE + ((uint32_t)highest + 1u) * MOD_PATTERN_SIZE;
+  /* More channels than voices: the format is fine, this engine is too small
+   * (checked after the header, before the pattern data). */
+  if (channels > g_prg32_audio.max_voices || channels > PRG32_AUDIO_MOD_MAX_CHANNELS) {
+    return PRG32_AUDIO_MOD_ERR_CHANNELS;
+  }
+  uint32_t pattern_size = (uint32_t)channels * MOD_CELL_SIZE * MOD_ROWS;
+  uint32_t patterns_end = MOD_HEADER_SIZE + ((uint32_t)highest + 1u) * pattern_size;
   if (patterns_end > size) {
     return PRG32_AUDIO_MOD_ERR_TRUNCATED;
   }
@@ -534,7 +653,7 @@ static int parse(const uint8_t *mod, uint32_t size) {
     slot->desc.length = played;
     slot->present = played > 0;
     M.sample_volume[s] = volume;
-    M.finetune[s] = (int8_t)(finetune >= 8 ? (int)finetune - 16 : (int)finetune);
+    M.finetune[s] = signed_nibble(finetune);
     offset += length;
   }
   M.song_length = song_length;
@@ -542,13 +661,13 @@ static int parse(const uint8_t *mod, uint32_t size) {
   M.pattern_count = (uint8_t)(highest + 1u);
   M.orders = mod + 952;
   M.patterns = mod + MOD_HEADER_SIZE;
+  M.channels = channels;
   return 0;
 }
 
 int prg32_audio_mod_play(const uint8_t *mod, uint32_t size, uint8_t flags) {
   prg32_audio_lock();
-  if (!mod || !g_prg32_audio.initialized ||
-      g_prg32_audio.max_voices < PRG32_AUDIO_MOD_CHANNELS) {
+  if (!mod || !g_prg32_audio.initialized || g_prg32_audio.max_voices < 4u) {
     prg32_audio_unlock();
     return PRG32_AUDIO_MOD_ERR_ARGS;
   }
@@ -566,8 +685,8 @@ int prg32_audio_mod_play(const uint8_t *mod, uint32_t size, uint8_t flags) {
   M.loop = (flags & PRG32_AUDIO_MOD_LOOP) != 0u;
   M.speed = 6;
   M.bpm = 125;
-  for (uint8_t c = 0; c < PRG32_AUDIO_MOD_CHANNELS; ++c) {
-    M.ch[c].pan = k_pan[c];
+  for (uint8_t c = 0; c < M.channels; ++c) {
+    M.ch[c].pan = default_pan(c);
   }
   M.active = true;
   /* Row 0 is read now: the song starts with the next frame the engine mixes,

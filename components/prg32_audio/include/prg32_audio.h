@@ -261,6 +261,11 @@ int prg32_audio_play_sample_at(uint32_t at_ms, uint16_t sample_id, uint8_t volum
  * docs/software/audio_engine.md#mod-playback). A 4-channel ProTracker module
  * ("M.K.", "M!K!", "4CHN" or "FLT4") plays from the cartridge's own memory,
  * which must stay valid while it plays, on voices 0 to 3 and the music bus.
+ * With PRG32_FEATURE_AUDIO_MOD_EXTENDED (increment 12) a module may have 1 to
+ * 32 channels ("6CHN", "8CHN", "16CH", ...), channel c on voice c, up to the
+ * engine's voice count (prg32_audio_voice_count), and the E commands, 8xx and
+ * E8x panning play; older firmware refuses such a module with
+ * PRG32_AUDIO_MOD_ERR_FORMAT and ignores the E commands it lacks.
  * It replaces a playing AUD0 track, and prg32_audio_play_track stops it.
  * prg32_audio_mod_play returns 0, or a PRG32_AUDIO_MOD_ERR_* value and plays
  * nothing. prg32_audio_mod_position is (order << 8) | row while it plays,
@@ -272,6 +277,8 @@ int prg32_audio_play_sample_at(uint32_t at_ms, uint16_t sample_id, uint8_t volum
 /* Returned only by firmware without PRG32_FEATURE_AUDIO_LONG_SAMPLES, for a
  * sample over 65535 bytes; since increment 10 every sample length plays. */
 #define PRG32_AUDIO_MOD_ERR_SAMPLE     (-4)
+/* More channels than the engine has voices (increment 12). */
+#define PRG32_AUDIO_MOD_ERR_CHANNELS   (-5)
 #define PRG32_AUDIO_MOD_STOPPED        0xffffffffu
 
 int prg32_audio_mod_play(const uint8_t *mod, uint32_t size, uint8_t flags);

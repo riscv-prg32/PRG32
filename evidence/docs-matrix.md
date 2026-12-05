@@ -547,3 +547,16 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `main.c` READY screen; `test_setup_back.py` scope | DOC-01 | Review | Structure stays current |
 | `docs/software/usb_protocol.md` | Unchanged: takeover from setup screens behaves as before | — | `tests/test_setup_takeover.py` | Still accurate |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-05: Phase D increment 12 (the full MOD player, MOD Demo cartridge)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | MOD playback: channel tags and counts, `PRG32_AUDIO_MOD_ERR_CHANNELS`, pans by channel, `8xx`, `E0x`, `E3x`, `E4x`, `E5x`, `E7x`, `E8x` rows, the waveforms, the filter formula, `EFx` ignored and why, the new golden checks; Not Done Yet | AUD-02 | `tests/golden/golden.py` (97 vectors), `mutate.py`, sanitizer run | The specification the player and harness follow |
+| `docs/software/abi.md` | `audio_mod_extended` feature bit, ABI 1.13 unchanged | AUD-02 | `tests/test_prg32_audio_mod_extended.py`, `prg32 abi check` | Feature discovery for cartridges |
+| `docs/tools/audio.md` | MOD modules of other than 4 channels need `--required-feature audio_mod_extended` | AUD-02 | Review | Cartridge authors |
+| `docs/software/framework_manual.md`, `docs/software/audio_polyphony.md` | `prg32_audio_mod_play`: channel c on voice c, 1 to 32 channels with `audio_mod_extended` | AUD-02 | Review | The API summaries match the player |
+| `docs/roadmap/README.md` | Phase D row and increment 12 progress, not-done list | AUD-02 | Evidence above | Status stays current |
+| `cartridges/moddemo/README.md`, `cartridges/README.md` | New source-only MOD Demo cartridge, its song script and checks | AUD-02 | `cartridges/moddemo/scripts/test.sh`, QEMU and board runs | Hear the player on the boards |
+| `docs/repository_structure.md` | `cartridges/moddemo/`, `test_prg32_audio_mod_extended.py` | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

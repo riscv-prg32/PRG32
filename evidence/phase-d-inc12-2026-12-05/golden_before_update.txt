@@ -1,0 +1,7 @@
+audio_mod.txt: expected {'sha256': '9c7eb4ee391c28259cfa2d445fefa003d82acd6240bd498cd304f72e67ff7b8c', 'bytes': 3567}, got {'sha256': '4d09a857025e847c5d067950437f6313e08b4ba10c96ab411b94289d7bc4c8b7', 'bytes': 3567}
+audio_mod32.txt: new output without a recorded vector
+audio_mod8_mono.pcm: new output without a recorded vector
+audio_mod8_song.mod: new output without a recorded vector
+audio_mod8_stereo.pcm: new output without a recorded vector
+audio_mod_ext.txt: new output without a recorded vector
+97 vectors, 6 mismatches

@@ -672,7 +672,13 @@ Added in Phase D increment 9 (2026-12-04), ABI 1.13 with the feature bit
 common engine. PRG32's player (`components/prg32_audio/audio_mod.c`) is
 written for the project from the published 4-channel ProTracker format; it
 contains no third-party player code. It reads the module in place from the
-cartridge's memory and allocates nothing.
+cartridge's memory and allocates nothing. Increment 12 (2026-12-05) completed
+it, with the feature bit `PRG32_FEATURE_AUDIO_MOD_EXTENDED` (`1 << 16`, no new
+ABI entries, so the ABI stays 1.13): modules of 1 to 32 channels, every `E`
+command, and `8xx` panning. Older firmware refuses a module of other than 4
+channels with `PRG32_AUDIO_MOD_ERR_FORMAT` and ignores those effects, so a
+cartridge that needs them is built with `--required-feature
+audio_mod_extended` (the [MOD Demo](../../cartridges/moddemo/README.md) is).
 
 | Call | Effect |
 |---|---|
@@ -685,14 +691,28 @@ its own. One song plays at a time: `mod_play` stops a playing AUD0 track and a
 playing module, and `prg32_audio_play_track`, `prg32_audio_stop_all` and every
 cartridge load stop the module.
 
-**Accepted modules.** 31 samples, 4 channels, 64 rows a pattern, as follows.
+**Accepted modules.** 31 samples, 64 rows a pattern, and the channel count
+the tag at byte 1080 gives:
+
+| Tag | Channels |
+|---|---|
+| `M.K.`, `M!K!`, `4CHN`, `FLT4` | 4 |
+| `1CHN` to `9CHN` | 1 to 9 (since increment 12) |
+| `10CH` to `32CH`, `10CN` to `32CN` | 10 to 32 (since increment 12) |
+| `CD81`, `OKTA`, `OCTA` | 8 (since increment 12) |
+| `TDZ1` to `TDZ3` | 1 to 3 (since increment 12) |
+
+A pattern is 64 rows x channels x 4 bytes (1024 for 4 channels). `FLT8`, whose
+8-channel patterns are stored as two 4-channel halves, is not accepted. The
+checks, in order:
 
 | Check | Result |
 |---|---|
 | `mod` NULL, the engine not started, fewer than 4 voices | `PRG32_AUDIO_MOD_ERR_ARGS` (-1) |
-| Under 1084 bytes, or the tag at byte 1080 is not `M.K.`, `M!K!`, `4CHN` or `FLT4` | `PRG32_AUDIO_MOD_ERR_FORMAT` (-2) |
+| Under 1084 bytes, or a tag not in the table above | `PRG32_AUDIO_MOD_ERR_FORMAT` (-2) |
 | Song length (byte 950) outside 1..128, or any of the 128 order entries above 127 | `PRG32_AUDIO_MOD_ERR_FORMAT` |
-| Fewer bytes than the patterns: 1084 + 1024 x (highest order entry + 1), counting entries past the song length | `PRG32_AUDIO_MOD_ERR_TRUNCATED` (-3) |
+| More channels than the engine has voices (8 on the ESP32-C6 and QEMU, 32 on the ESP32-P4: `prg32_audio_voice_count()`) | `PRG32_AUDIO_MOD_ERR_CHANNELS` (-5, increment 12) |
+| Fewer bytes than the patterns: 1084 + pattern size x (highest order entry + 1), counting entries past the song length | `PRG32_AUDIO_MOD_ERR_TRUNCATED` (-3) |
 | A sample header longer than 65535 bytes | Played since increment 10 ([long samples](#long-samples)); firmware before it returns `PRG32_AUDIO_MOD_ERR_SAMPLE` (-4), [finding 10](#findings-in-the-legacy-engine) |
 
 Samples follow the patterns in header order. A sample the file cuts short
@@ -704,14 +724,16 @@ a restart position at or past the song length is taken as 0. Sample bytes are
 signed 8-bit: byte `s` is `s x 256` on the engine's 16-bit scale, where AUD0
 8-bit samples are `(s - 128) x 256`.
 
-**Voices.** Channel `c` (0..3) plays on voice `c`, on the music bus, under the
+**Voices.** Channel `c` plays on voice `c`, on the music bus, under the
 [reserve rules](#voices-and-reserves) of a named channel: a start the SFX
 reserve refuses counts as `RESERVED` and that channel stays silent until its
-next note. Channels 0 and 3 are panned -32, 1 and 2 +32 (left, right, right,
-left, half the Amiga's separation), and a MOD voice's channel volume is 255.
-A cartridge start on voice 0 to 3 takes that voice from the module (counted as
-overridden when it is on the SFX bus): the module goes on and changes that voice no more until its next
-note there.
+next note. Channels start panned left, right, right, left, repeated every four
+channels (channel `c` at -32 when `c mod 4` is 0 or 3, +32 otherwise: half
+the Amiga's separation), and a MOD voice's channel volume is 255. `8xx` and
+`E8x` change a channel's pan, which its voice and channel take on that row's
+first tick. A cartridge start on a module's voice takes that voice from the
+module (counted as overridden when it is on the SFX bus): the module goes on
+and changes that voice no more until its next note there.
 
 **Pitch and volume.** A period `p` plays at the Amiga PAL rate
 3546895 / `p` samples a second, so the voice steps
@@ -744,17 +766,24 @@ the 9xx offset if the cell has one. The effects:
 |---|---|---|
 | `0xy` arpeggio | the note | the note, +x, +y semitones by tick mod 3 |
 | `1xx` / `2xx` portamento up / down | | period -xx / +xx, within 113..856 |
-| `3xx` tone portamento (00 keeps the speed) | the cell's note becomes the target, not a new note | xx toward the target, stopping on it |
-| `4xy` vibrato (0 keeps x or y) | the period | period +/- `sine[pos / 4] x y / 128`, + in the first half of the cycle; `pos += 4x` (of 256) |
+| `3xx` tone portamento (00 keeps the speed) | the cell's note becomes the target, not a new note | xx toward the target, stopping on it; with `E31` the period sent is rounded to a semitone |
+| `4xy` vibrato (0 keeps x or y) | the period | period +/- `wave(pos) x y / 128`, + in the first half of the cycle; `pos += 4x` (of 256) |
 | `5xy` / `6xy` | as 3 00 / 4 00 | as 3 00 / 4 00, then as Axy |
-| `7xy` tremolo | the volume | volume +/- `sine[pos / 4] x y / 64`, clamped to 0..64 |
+| `7xy` tremolo | the volume | volume +/- `wave(pos) x y / 64`, clamped to 0..64 |
+| `8xx` panning (increment 12) | pan `xx / 2 - 64`: 00 full left (-64), 80 centre, FF full right (63) | |
 | `9xx` sample offset (00 repeats the last) | start at 256 x xx bytes; at or past the end nothing plays | |
 | `Axy` volume slide | | +x, or -y when x is 0, within 0..64 |
 | `Bxx` position jump | after this row, order xx, row 0 (or the row of a `Dxx` in the same row) | |
 | `Cxx` set volume | xx, above 64 taken as 64 | |
 | `Dxy` pattern break | after this row, the next order (or a `Bxx`'s order), row x x 10 + y; above 63 row 0 | |
+| `E0x` filter (increment 12) | 0: the Amiga LED filter on, 1: off (bit 0; see below) | |
 | `E1x` / `E2x` fine portamento | period -x / +x, within 113..856 | |
+| `E3x` glissando (increment 12) | 0: off, otherwise on: `3xx` and `5xy` send the highest note (at the channel's finetune) whose period is at most the channel's, as ProTracker's search from C-1 up | |
+| `E4x` vibrato waveform (increment 12) | `x & 3`: 0 sine, 1 ramp down, 2 and 3 square; `x & 4`: a new note keeps the position | |
+| `E5x` finetune (increment 12) | the channel's finetune becomes x (a signed nibble), the cell's own note included, until a sample number brings back the sample's | |
 | `E6x` pattern loop | 0: mark this row; x: back to the mark x times | |
+| `E7x` tremolo waveform (increment 12) | as `E4x`, for the tremolo | |
+| `E8x` coarse panning (increment 12) | as `8xx` with `xx = x x 17` (E80 -64, E88 4, E8F 63) | |
 | `E9x` retrigger | | the sample restarts on ticks that are multiples of x |
 | `EAx` / `EBx` fine volume | +x / -x | |
 | `ECx` note cut | volume 0 when x is 0 | volume 0 on tick x |
@@ -762,12 +791,27 @@ the 9xx offset if the cell has one. The effects:
 | `EEx` pattern delay | the row lasts x more rows; the repeats run the effects of ticks after 0 only | |
 | `Fxx` speed or tempo | below 32 the speed, otherwise the BPM; F00 is ignored (ProTracker stops there) | |
 
-`sine` is ProTracker's half-period table of 32 values
-`0, 24, 49, 74, 97, 120, 141, 161, 180, 197, 212, 224, 235, 244, 250, 253,
-255, 253, 250, ...` (symmetric). `E0x`, `E3x`, `E4x`, `E5x`, `E7x`, `E8x` and
-`EFx` are read and ignored. A jump to an order at or past the song length, or
-the end of the last row of the last order, ends the song: it stops, or
-restarts at the restart position with the loop flag.
+`wave(pos)` is a magnitude 0..255 at index `i = (pos / 4) mod 32`, as
+ProTracker 2 computes it: the sine is ProTracker's half-period table of 32
+values `0, 24, 49, 74, 97, 120, 141, 161, 180, 197, 212, 224, 235, 244, 250,
+253, 255, 253, 250, ...` (symmetric); the ramp is `8i` in the first half of the
+cycle and `255 - 8i` in the second; the square is 255. Waveform 3 is a square
+as in ProTracker 2 (other trackers make it random). ProTracker computes the
+tremolo's ramp from the vibrato's position, a known quirk; PRG32 uses the
+tremolo's own. Without `E4x`/`E7x` the sine plays, as in increment 9.
+
+The `E0x` filter is a one-pole low-pass on the module's voices, at 3275 Hz:
+each sample `x` a MOD voice reads becomes `y += (x - y) x 19881 >> 15` at the
+22050 Hz engine rate, 19881 being `1 - exp(-2 pi 3275 / 22050)` in Q15, before
+the voice's volumes. The Amiga's LED filter is a two-pole filter near 3.3 kHz,
+so this is a stand-in that softens the same high notes, not a copy. It starts
+off, so a module without `E00` plays exactly as in increment 9; a voice that
+starts while it is on starts from 0. `EFx` (ProTracker's "invert loop", also
+called funk repeat) is read and ignored: it rewrites the sample bytes in
+memory, and PRG32 plays the module in place from the cartridge and never
+writes it. A jump to an order at or past the song length, or the end of the
+last row of the last order, ends the song: it stops, or restarts at the
+restart position with the loop flag.
 
 ```c
 extern const uint8_t song_mod[];        /* a 4-channel module in the cartridge */
@@ -781,7 +825,8 @@ if (prg32_audio_mod_play(song_mod, song_mod_size, PRG32_AUDIO_MOD_LOOP) != 0) {
 
 With an SFX reserve the module may lose a channel: of 8 voices, a reserve of 6
 leaves it voices 0 and 1, and channels 2 and 3 count as `RESERVED` at each
-note. A reserve of 4 or less leaves it all four.
+note. A reserve of 4 or less leaves a 4-channel module all four; an 8-channel
+module on 8 voices keeps all of them only without a reserve.
 
 The golden harness builds its test modules byte by byte, with procedural
 samples and an original tune, so the vectors need no third-party file
@@ -796,6 +841,17 @@ changed, each in a heap block of its exact size (refused, or played with its
 position inside the song). The 32-voice build renders the same. 24 mutations
 of the player stop it
 ([`mutate.py`](../../evidence/phase-d-inc9-2026-12-04/mutate.py)).
+Increment 12 adds `audio_mod_ext.txt`: `E5x`, `E3x`, `E4x` (ramp, square,
+square keeping its position, waveform 3), `E7x` and `EFx` traced tick by tick
+against hand-worked periods and volumes; the pans of `8xx` and `E8x` and a
+full-left channel silent on the right; the `E0x` filter state frame by frame
+against the formula above; every tag (refused ones too), the voices and pans
+of 1 to 8 channels, one byte short, more channels than voices, an SFX reserve
+on 8 channels; and an 8-channel song using the new effects
+(`audio_mod8_*.pcm`, `audio_mod8_song.mod`), alike at every buffer size. The
+32-voice build plays 16- and 32-channel modules (`audio_mod32.txt`). 22
+mutations of the new rules stop the harness
+([`mutate.py`](../../evidence/phase-d-inc12-2026-12-05/mutate.py)).
 
 ## Tracker
 
@@ -878,11 +934,10 @@ own events are sample-accurate since increment 4, 16-bit samples and
 interpolation exist since increment 5, buses with counted voice losses since
 increment 6, time-stamped cartridge calls with a counted queue since
 increment 7, 32 voices on the ESP32-P4 with per-bus reserves since
-increment 8, 4-channel MOD playback since increment 9, and samples of any
-length since increment 10),
-external I2S stereo on the boards, MOD effects `E0x`, `E3x`-`E5x`, `E7x`,
-`E8x` and `EFx` and modules of more than 4 channels, a demo cartridge playing
-a module, and the host engines
+increment 8, 4-channel MOD playback since increment 9, samples of any
+length since increment 10, and every MOD effect but `EFx` with 1 to 32
+channels and a demo cartridge since increment 12),
+external I2S stereo on the boards, and the host engines
 (PRG32-QT, PRG32-iOS). The SDK's
 [WAV import](../tools/audio.md#wav-import) is done (increment 3).
 Status: [roadmap](../roadmap/README.md#phase-d-progress).
