@@ -1,0 +1,67 @@
+# HTTP status codes: firmware refusals carry their real status (ABI unchanged)
+# Date: 2026-12-05. Base commit 1a8a939 (development, Phase D increment 18); changes uncommitted at the run.
+# Request (from the Phase D session): replace every bare number passed to httpd_resp_send_err() in
+# prg32_http_games.c and prg32_http_scores.c with ESP-IDF's httpd_err_code_t names, check that no host
+# depends on 500, update docs/software/api.md, add a unit test, build the C6 pcb1 and the P4 and curl the 400s.
+# Host: macOS (Darwin 25.6.0), ESP-IDF v5.4 from $HOME/esp-idf. Board addresses are written as <board>.
+#
+# Cause: httpd_resp_send_err(req, 400, ...) passes a number that is not an httpd_err_code_t value; ESP-IDF
+# answers it with 500. Found in increment 18 (key_http_boards.txt there), where only POST /api/key was fixed.
+#
+# Change:
+# - components/prg32/prg32_http_games.c: 21 calls (400 x12, 500 x8, 403 x1) -> HTTPD_400_BAD_REQUEST,
+#   HTTPD_500_INTERNAL_SERVER_ERROR, HTTPD_403_FORBIDDEN.
+# - components/prg32/prg32_http_scores.c: 8 calls (400 x6, 500 x2), same names.
+# - tests/test_http_status_codes.py (3 tests): no bare-number status in any firmware .c under components/
+#   and main/ (comments stripped, across line breaks, casts included); the detector catches known bad forms;
+#   the two HTTP files use only known HTTPD_* codes. Fails on 1a8a939 (both files listed), passes after.
+#
+# Hosts that read these codes (read-only review; nothing depended on 500):
+# - SDK prg32/esp32c6: upload, select, screenshot, performance and soak raise on any HTTPError;
+#   audio_stress (404/405) and audio_selftest (404) treat only those as older firmware; memory and
+#   runtime catch URLError (a parent of HTTPError). 400 stays a failure everywhere.
+# - PRG32-Construction-Kit deploy.py and tools/delivery_check.py check only for 200; its tests/fake_prg32.py
+#   already answers refusals with 400. CartridgeStore never calls the board's HTTP API (Web Serial only).
+#   PRG32-Qt's WebApiServer.cpp already answers 400/404. No companion follow-up
+#   (docs/software/web_usb_deployment.md).
+#
+# command                                                              exit  result
+git diff --check                                                       0     clean
+python3 -m compileall prg32 tests tools                                0
+python3 -m prg32 doctor                                                0     no board on native USB (INFO)
+python3 -m prg32 test --unit-only                                      0     464 tests OK (2 skipped)
+  (PRG32_CONSTRUCTION_KIT=/nonexistent: kit parity skipped, the sibling kit is on another branch)
+python3 -m prg32 abi check                                             0
+cartridges/devicedemo/tests/check_source.sh                            0
+cartridges/bachdemo/scripts/test.sh                                    0
+cartridges/poing/tests/run.sh                                          0
+cartridges/poingwall/tests/run.sh                                      0
+cc ... blackjack test_rules.c && run                                   0     ok
+sha256sum --check cartridges/blackjack/SHA256SUMS                      0     all OK
+python3 -m prg32 esp32c6 build -p pcb1                                 0     PRG32.bin 0x19ff50, 19 % free
+  sha256 236be3778966cfc1fd318738c7f39b3d182a291e22b386bfc1f2b6ab0d9bf0a9
+python3 -m prg32 esp32p4 build                                         0     PRG32.bin 0x192fe0, 21 % free
+  sha256 68e227d986c125c2bca2741bbfd211a3606438ae615c665ae0190f8e506ac226
+riscv32-esp-elf-gcc <C6 compile command> -DCONFIG_PRG32_WIFI_SCORES_ENABLE=1 -Werror -fsyntax-only
+  components/prg32/prg32_http_scores.c                                 0     the score handlers (off in
+  both profiles, so outside the builds above) compile with the HTTPD_* names
+esptool write_flash @flash_args (C6 pcb1, UART bridge; P4, CH343)       0     application only
+curl checks on both boards                                             -     http_status_boards.txt:
+  every refusal is 400 with its text (select, upload size/slot/header, audio stress, key); 200 for
+  /api/runtime. /api/scores is not registered in these profiles (404); its 400s are covered by the
+  compile check and the unit test only. The 403 (upload disabled) needs a build with upload off: not run.
+#
+# Not run: python3 -m prg32 test (the QEMU smoke test): the user approved the C6 and P4 builds only; the
+# change is in shared firmware C code, so the QEMU build is left to the user.
+#
+# Board slots: no cartridge slot written or erased. The 64-byte upload to cart7 is refused at the header
+# check before prg32_cart_stream_begin(); the cart9/nope requests are refused at the slot check.
+# Flashing writes only the bootloader, partition table and application.
+#
+# Found, out of scope: components/prg32_audio/selftest/mod_demo.mod and mod8_song.mod are matched by
+# .gitignore (*.mod) and were never committed, so a fresh clone fails
+# test_prg32_audio_selftest.ScenarioTest.test_firmware_data_equals_the_vectors and cannot build the
+# firmware. They were copied from the main checkout (sha256 of mod_demo.mod
+# 63b7062bd75c573b...) to run the checks above; still untracked here.
+#
+# dependencies.lock restored with git checkout after the builds.

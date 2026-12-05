@@ -1,0 +1,33 @@
+# Board HTTP refusals after the change: curl -X <method> [--data-binary <body>] http://<board><path>,
+# status from -w %{http_code}, body cut to 60 characters. 2026-12-05, firmware v1.8.1-48-g1a8a939-dirty
+# (1a8a939 plus this change). Board addresses are written as <board>.
+# zero64 = 64 zero bytes (refused at the header check, before any slot erase);
+# long120 = a 122-byte JSON body. /api/scores answers 404 on both: CONFIG_PRG32_WIFI_SCORES_ENABLE
+# is off in both profiles, so the score routes are not registered (see checks.txt).
+#
+## ESP32-C6 pcb1
+GET /api/runtime                                           200 {"name":"PRG32","firmware_version":"v1.8.1-48-g1a8a939-dirty
+POST /api/games/select?slot=cart9                          400 invalid cartridge slot
+POST /api/games/select?slot=nope                           400 invalid cartridge slot
+POST /api/games?slot=cart0 (empty body)                    400 invalid cartridge size 0 (max 131072)
+POST /api/games?slot=cart9 (64 bytes)                      400 invalid cartridge slot
+POST /api/games?slot=cart7 (64 zero bytes: header before erase) 400 invalid cartridge header
+POST /api/audio/stress body nope                           400 invalid audio stress request
+POST /api/audio/stress body 120 bytes                      400 audio stress request too long
+POST /api/scores (empty body)                              404 Nothing matches the given URI
+POST /api/scores body nope                                 404 Nothing matches the given URI
+POST /api/scores {"game":"x"}                              404 Nothing matches the given URI
+POST /api/key {"keys":["X"]}                               400 unknown key X
+## ESP32-P4 p4devkit1 (bring-up)
+GET /api/runtime                                           200 {"name":"PRG32","firmware_version":"v1.8.1-48-g1a8a939-dirty
+POST /api/games/select?slot=cart9                          400 invalid cartridge slot
+POST /api/games/select?slot=nope                           400 invalid cartridge slot
+POST /api/games?slot=cart0 (empty body)                    400 invalid cartridge size 0 (max 131072)
+POST /api/games?slot=cart9 (64 bytes)                      400 invalid cartridge slot
+POST /api/games?slot=cart7 (64 zero bytes: header before erase) 400 invalid cartridge header
+POST /api/audio/stress body nope                           400 invalid audio stress request
+POST /api/audio/stress body 120 bytes                      400 audio stress request too long
+POST /api/scores (empty body)                              404 Nothing matches the given URI
+POST /api/scores body nope                                 404 Nothing matches the given URI
+POST /api/scores {"game":"x"}                              404 Nothing matches the given URI
+POST /api/key {"keys":["X"]}                               400 unknown key X

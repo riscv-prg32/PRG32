@@ -214,7 +214,7 @@ static esp_err_t send_runtime(httpd_req_t *req) {
                            (unsigned long)audio.mix_mode,
                            (unsigned long)audio.stale_handles);
     if (written < 0 || (size_t)written >= sizeof(json)) {
-        httpd_resp_send_err(req, 500, "runtime json too large");
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "runtime json too large");
         return ESP_FAIL;
     }
     httpd_resp_set_type(req, "application/json");
@@ -231,7 +231,7 @@ static esp_err_t post_audio_selftest(httpd_req_t *req) {
     char *json = error ? prg32_audio_selftest_report_error(error)
                        : prg32_audio_selftest_report_page(0, 0);
     if (!json) {
-        httpd_resp_send_err(req, 500, "out of memory");
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "out of memory");
         return ESP_ERR_NO_MEM;
     }
     httpd_resp_set_type(req, "application/json");
@@ -242,7 +242,7 @@ static esp_err_t post_audio_selftest(httpd_req_t *req) {
 
 static esp_err_t send_json_reply(httpd_req_t *req, char *json) {
     if (!json) {
-        httpd_resp_send_err(req, 500, "out of memory");
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "out of memory");
         return ESP_ERR_NO_MEM;
     }
     httpd_resp_set_type(req, "application/json");
@@ -261,13 +261,13 @@ static esp_err_t post_audio_stress(httpd_req_t *req) {
     char body[96];
     int length = 0;
     if (req->content_len >= sizeof(body)) {
-        httpd_resp_send_err(req, 400, "audio stress request too long");
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "audio stress request too long");
         return ESP_FAIL;
     }
     while (length < (int)req->content_len) {
         int n = httpd_req_recv(req, body + length, req->content_len - (size_t)length);
         if (n <= 0) {
-            httpd_resp_send_err(req, 400, "audio stress request not received");
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "audio stress request not received");
             return ESP_FAIL;
         }
         length += n;
@@ -278,7 +278,7 @@ static esp_err_t post_audio_stress(httpd_req_t *req) {
     if (length > 0) {
         cJSON *request = cJSON_Parse(body);
         if (!request) {
-            httpd_resp_send_err(req, 400, "invalid audio stress request");
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid audio stress request");
             return ESP_FAIL;
         }
         const cJSON *value = cJSON_GetObjectItemCaseSensitive(request, "seconds");
@@ -364,7 +364,7 @@ static esp_err_t get_memory(httpd_req_t *req) {
     
     cJSON *root = cJSON_CreateObject();
     if (!root) {
-        httpd_resp_send_err(req, 500, "out of memory");
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "out of memory");
         return ESP_ERR_NO_MEM;
     }
     
@@ -442,7 +442,7 @@ static esp_err_t get_memory(httpd_req_t *req) {
 static esp_err_t get_games(httpd_req_t *req) {
     cJSON *root = cJSON_CreateArray();
     if (!root) {
-        httpd_resp_send_err(req, 500, "out of memory");
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "out of memory");
         return ESP_ERR_NO_MEM;
     }
     for (uint8_t slot = 0; slot < PRG32_CART_SLOT_COUNT; ++slot) {
@@ -451,7 +451,7 @@ static esp_err_t get_games(httpd_req_t *req) {
         cJSON *cart = cJSON_CreateObject();
         if (!cart) {
             cJSON_Delete(root);
-            httpd_resp_send_err(req, 500, "out of memory");
+            httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "out of memory");
             return ESP_ERR_NO_MEM;
         }
         cJSON_AddStringToObject(cart, "slot", info.slot_name);
@@ -680,12 +680,12 @@ static esp_err_t post_game(httpd_req_t *req) {
                  "invalid cartridge size %u (max %lu)",
                  (unsigned)req->content_len,
                  (unsigned long)PRG32_CART_MAX_SIZE);
-        httpd_resp_send_err(req, 400, msg);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, msg);
         return ESP_FAIL;
     }
     uint8_t slot = 0;
     if (request_slot(req, &slot) != 0) {
-        httpd_resp_send_err(req, 400, "invalid cartridge slot");
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid cartridge slot");
         return ESP_FAIL;
     }
     ESP_LOGI(TAG, "POST /api/games slot=%u", (unsigned)slot);
@@ -696,7 +696,7 @@ static esp_err_t post_game(httpd_req_t *req) {
     uint8_t *chunk = heap_caps_malloc(PRG32_HTTP_UPLOAD_CHUNK_BYTES,
                                       MALLOC_CAP_8BIT);
     if (!chunk) {
-        httpd_resp_send_err(req, 500, "out of memory");
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "out of memory");
         return ESP_ERR_NO_MEM;
     }
     size_t image_size = (size_t)req->content_len;
@@ -709,7 +709,7 @@ static esp_err_t post_game(httpd_req_t *req) {
         }
         if (n <= 0) {
             heap_caps_free(chunk);
-            httpd_resp_send_err(req, 400, "failed to read cartridge");
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "failed to read cartridge");
             return ESP_FAIL;
         }
         header_len += (size_t)n;
@@ -722,14 +722,14 @@ static esp_err_t post_game(httpd_req_t *req) {
         h->abi_major != PRG32_CART_ABI_MAJOR ||
         h->mem_size > prg32_cart_ram_size()) {
         heap_caps_free(chunk);
-        httpd_resp_send_err(req, 400, "invalid cartridge header");
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid cartridge header");
         return ESP_FAIL;
     }
     ESP_LOGI(TAG, "POST /api/games storing slot=%u", (unsigned)slot);
     if (prg32_cart_stream_begin(slot, image_size) != 0 ||
         prg32_cart_stream_write(slot, 0, chunk, header_len) != 0) {
         heap_caps_free(chunk);
-        httpd_resp_send_err(req, 400, prg32_cart_last_error());
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, prg32_cart_last_error());
         return ESP_FAIL;
     }
     size_t received = header_len;
@@ -747,7 +747,7 @@ static esp_err_t post_game(httpd_req_t *req) {
             heap_caps_free(chunk);
             /* Never leave a partially written slot behind. */
             prg32_cart_erase_slot(slot);
-            httpd_resp_send_err(req, 400, "failed to read cartridge");
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "failed to read cartridge");
             return ESP_FAIL;
         }
         received += (size_t)n;
@@ -758,7 +758,7 @@ static esp_err_t post_game(httpd_req_t *req) {
         char msg[96];
         snprintf(msg, sizeof(msg), "%s", prg32_cart_last_error());
         prg32_cart_erase_slot(slot);
-        httpd_resp_send_err(req, 400, msg);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, msg);
         return ESP_FAIL;
     }
     ESP_LOGI(TAG, "POST /api/games stored slot=%u", (unsigned)slot);
@@ -766,7 +766,7 @@ static esp_err_t post_game(httpd_req_t *req) {
     prg32_cart_get_slot_info(slot, &info);
     cJSON *root = cJSON_CreateObject();
     if (!root) {
-        httpd_resp_send_err(req, 500, "out of memory");
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "out of memory");
         return ESP_ERR_NO_MEM;
     }
     cJSON_AddBoolToObject(root, "ok", true);
@@ -791,7 +791,7 @@ static esp_err_t post_game(httpd_req_t *req) {
     cJSON_free(json);
     return ESP_OK;
 #else
-    httpd_resp_send_err(req, 403, "game upload disabled");
+    httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "game upload disabled");
     return ESP_FAIL;
 #endif
 }
@@ -799,11 +799,11 @@ static esp_err_t post_game(httpd_req_t *req) {
 static esp_err_t select_game(httpd_req_t *req) {
     uint8_t slot = 0;
     if (request_slot(req, &slot) != 0) {
-        httpd_resp_send_err(req, 400, "invalid cartridge slot");
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid cartridge slot");
         return ESP_FAIL;
     }
     if (prg32_cart_select_slot(slot) != 0) {
-        httpd_resp_send_err(req, 400, prg32_cart_last_error());
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, prg32_cart_last_error());
         return ESP_FAIL;
     }
     prg32_cart_info_t info;

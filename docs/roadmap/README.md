@@ -1031,6 +1031,16 @@ cartridge with heavier graphics than MODDemo; the other HTTP handlers' status
 codes; the C6 device protocol path (the `pcb1` board's native USB is dead);
 `AUDIO_STRESS` in PRG32-Qt and PRG32-iOS; external I2S stereo.
 
+**HTTP status codes (2026-12-05)**, evidence in
+[`evidence/http-status-codes-2026-12-05/`](../../evidence/http-status-codes-2026-12-05/checks.txt):
+the 29 bare numbers passed to `httpd_resp_send_err()` in
+`prg32_http_games.c` and `prg32_http_scores.c` are now ESP-IDF's
+`HTTPD_*` names, so refusals answer 400 or 403 instead of 500
+([API conventions](../software/api.md#common-conventions));
+`tests/test_http_status_codes.py` refuses a bare number in any firmware
+source. No SDK, Construction-Kit or CartridgeStore host depended on 500
+([web deployment status](../software/web_usb_deployment.md#status-reviewed-2026-10-29)).
+
 ## Phase F Progress
 
 **Increment 1 (2026-12-03)**, evidence in

@@ -637,3 +637,13 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase D row and increment 18 progress, not-done list (C6 underrun under load, resettable longest buffer, HTTP status codes) | AUD-03 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | `prg32_key_request.c`, `soak_esp32c6.py`, the new test | DOC-01 | Review | Structure stays current |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-05: HTTP status codes (firmware refusals answer 400/403, ABI unchanged)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/api.md` | Common conventions: handlers pass `HTTPD_*` names and refusals carry their real status (the 500 note removed); select and audio stress refusals back to 400 | NET-01 | `tests/test_http_status_codes.py`, board curl checks (`http_status_boards.txt`) | The documented status codes match the firmware |
+| `docs/software/web_usb_deployment.md` | Status: the hosts that read these codes, no companion follow-up | NET-01 | Read-only review of the SDK, Construction-Kit and CartridgeStore | Companion repositories are not edited from here |
+| `docs/roadmap/README.md` | HTTP status codes entry after increment 18 | NET-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `tests/test_http_status_codes.py` | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

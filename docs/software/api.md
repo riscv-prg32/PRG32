@@ -73,14 +73,11 @@ Most JSON endpoints return a `2xx` status for success and a `4xx` or `5xx`
 status with a short text or JSON body for errors. Firmware endpoints keep error
 bodies compact because they run on constrained hardware.
 
-On the board, the firmware's HTTP handlers answer every refused request with
-status **500** and the error text, whatever the cause: they pass a bare number
-such as 400 where ESP-IDF expects one of its `httpd_err_code_t` names, and
-the server turns a number it does not know into 500. Read the body for the
-reason. [`POST /api/key`](#controller-keys) (Phase D increment 18) is the
-first to answer 400 for a bad request. Found on 2026-12-05; correcting the
-other handlers changes what existing hosts see and is left for its own
-change.
+Firmware handlers pass ESP-IDF's `httpd_err_code_t` names (such as
+`HTTPD_400_BAD_REQUEST`), never a bare number: the server answers a number it
+does not know with 500. Before 2026-12-05 every refusal except
+[`POST /api/key`](#controller-keys) reached hosts as 500 for that reason;
+`tests/test_http_status_codes.py` keeps bare numbers out.
 
 ## Board-Local Firmware API
 
@@ -412,7 +409,7 @@ Expected behavior:
 - when the setup menu is open, a successful remote selection closes it so the
   resident main loop can initialize and execute the cartridge;
 - invalid or empty slots are refused with the cartridge error message (status
-  500, see [common conventions](#common-conventions)).
+  400).
 
 ### Capture A Screenshot
 
@@ -533,9 +530,8 @@ Expected behavior:
 
 - `{"ok":false,"error":"a cartridge is running: stop it before the audio stress test"}`
   while a cartridge runs; `seconds must be 1 to 600`, and the other errors of
-  AUDIO_STRESS; an error status (500, see
-  [common conventions](#common-conventions)) with a text body for a body that
-  is not JSON or longer than 95 bytes;
+  AUDIO_STRESS; status 400 with a text body for a body that is not JSON or
+  longer than 95 bytes;
 - the console plays the workload's notes, samples and MOD song for the whole
   run;
 - the engine's state before the run (the sound playing, the counters in

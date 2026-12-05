@@ -69,6 +69,14 @@ needs no change. Open follow-up: PRG32-Qt could drive its own engine the same
 way and report its render time; until then it must keep `audio_stress` out of
 its HELLO capabilities.
 
+Firmware from 2026-12-05 onward answers a refused HTTP request with its real
+status (400 for a bad request, 403 when upload is disabled) instead of 500
+([common conventions](api.md#common-conventions)). This page's Web Serial
+clients do not use the HTTP API. The Construction-Kit's network deploy
+(`prg32_construction_kit/deploy.py`, `tools/delivery_check.py`) checks only
+for 200, and its `tests/fake_prg32.py` already answers 400, so no follow-up
+is needed; CartridgeStore never calls the board's HTTP API.
+
 Firmware from 2026-10-30 onward adds the WIFI_SCAN, WIFI_SET, and WIFI_FORGET
 messages behind a `wifi` HELLO capability
 ([Wi-Fi messages](usb_protocol.md#wi-fi-messages)). The web client needs no

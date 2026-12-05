@@ -511,14 +511,14 @@ int prg32_score_submit_remote(const char *base_url,
 static esp_err_t get_scores(httpd_req_t *req) {
     cJSON *root = cJSON_CreateArray();
     if (!root) {
-        httpd_resp_send_err(req, 500, "out of memory");
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "out of memory");
         return ESP_ERR_NO_MEM;
     }
     for (int i = 0; i < score_count; i++) {
         cJSON *o = cJSON_CreateObject();
         if (!o) {
             cJSON_Delete(root);
-            httpd_resp_send_err(req, 500, "out of memory");
+            httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "out of memory");
             return ESP_ERR_NO_MEM;
         }
         cJSON_AddStringToObject(o, "game", scores[i].score.game);
@@ -540,11 +540,11 @@ static esp_err_t get_scores(httpd_req_t *req) {
 
 static esp_err_t read_request_body(httpd_req_t *req, char *body, size_t size) {
     if (!body || size == 0 || req->content_len <= 0) {
-        httpd_resp_send_err(req, 400, "empty body");
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "empty body");
         return ESP_FAIL;
     }
     if ((size_t)req->content_len >= size) {
-        httpd_resp_send_err(req, 400, "body too large");
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "body too large");
         return ESP_FAIL;
     }
 
@@ -557,7 +557,7 @@ static esp_err_t read_request_body(httpd_req_t *req, char *body, size_t size) {
             continue;
         }
         if (n <= 0) {
-            httpd_resp_send_err(req, 400, "failed to read body");
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "failed to read body");
             return ESP_FAIL;
         }
         received += (size_t)n;
@@ -574,7 +574,7 @@ static esp_err_t post_score(httpd_req_t *req) {
 
     cJSON *root = cJSON_Parse(body);
     if (!root) {
-        httpd_resp_send_err(req, 400, "invalid json");
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid json");
         return ESP_FAIL;
     }
     cJSON *game = cJSON_GetObjectItem(root, "game");
@@ -586,7 +586,7 @@ static esp_err_t post_score(httpd_req_t *req) {
         score->valuedouble < 0.0 ||
         score->valuedouble > (double)UINT32_MAX) {
         cJSON_Delete(root);
-        httpd_resp_send_err(req, 400, "expected game, player, score");
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "expected game, player, score");
         return ESP_FAIL;
     }
     int err = prg32_score_submit(game->valuestring,
@@ -594,7 +594,7 @@ static esp_err_t post_score(httpd_req_t *req) {
                                  (uint32_t)score->valuedouble);
     cJSON_Delete(root);
     if (err != ESP_OK) {
-        httpd_resp_send_err(req, 400, "invalid score");
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid score");
         return ESP_FAIL;
     }
     httpd_resp_set_type(req, "application/json");
