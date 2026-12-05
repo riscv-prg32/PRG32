@@ -1,0 +1,92 @@
+# Phase D increment 13: a channel mix per bus and scheduled mix calls (ABI 1.14)
+# Date: 2026-12-05. Base commit 57c044c (development); changes uncommitted at the run.
+# Request: "Continue with the next increment of phase D", then the choice "Channel mix +
+# scheduled calls": each cartridge voice keeps its own volume and pan, so the tracker's
+# SET_VOLUME/SET_PAN and play_sample stop changing each other's mix (findings 4 and 9; opt-in,
+# legacy kept), and volume, pan and tempo calls can be scheduled like notes.
+# Host: macOS (Darwin 25.6.0), ESP-IDF v5.4 from $HOME/esp-idf, patched source-built Espressif
+# QEMU (PRG32_QEMU). The ESP32-P4 is in bring-up, not a supported target.
+#
+# Change (docs/software/audio_engine.md#channel-mix-per-bus):
+# - prg32_audio_set_mix_mode: PRG32_AUDIO_MIX_SHARED (0, default, the legacy engine) or
+#   PRG32_AUDIO_MIX_PER_BUS (1: the SFX bus has its own sfx_channel_volume/sfx_channel_pan;
+#   the music bus keeps the shared tables, so audio_mod.c needs no change). Entering per-bus
+#   copies the shared mix to the SFX mix; any other mode returns -1. Cartridge
+#   set_channel_volume/_pan set the mix of the channel's bus; a pan moves the voice only if it
+#   is on that bus. The tracker's SET_VOLUME/SET_PAN and NOTE_ON use the music mix. Every
+#   cartridge load and engine reset returns to the shared mode with the SFX mix at 255, centre.
+# - Scheduled kinds 4-7 (audio_schedule.c): prg32_audio_set_channel_volume_at, _channel_pan_at,
+#   _bus_volume_at, prg32_audio_set_tempo_at, in the 32-slot queue of increment 7, running the
+#   immediate calls. A tempo due at ms m times the ticks from m+1 (the tracker steps before the
+#   queue at a boundary); it does not change a MOD.
+# - ABI 1.14 (hash 0xe9738f6c; 1.13's 0x22f1daae in compatible_hashes), indices 165-169,
+#   feature audio_mix (1 << 17); firmware feature mask 262143. /api/runtime: "mix_mode".
+# - Golden harness: audio_mix.txt, audio_mix_schedule_{mono,stereo}.pcm.
+#   tests/test_prg32_audio_mix.py (12 tests).
+#
+# command                                                              exit  result
+python3 tests/golden/golden.py (before recording)                        1   100 vectors, 4 mismatches: the 3 new outputs and
+                                                                             cart_storage.txt (ABI hash and the flash hashes that
+                                                                             depend on it; same size) (golden_before_update.txt)
+python3 tests/golden/golden.py --update, then golden.py                  0   100 vectors, 0 mismatches; no earlier audio vector changed
+audio_mix.txt (harness checks, exit 4 on any failure)                    0   finding 9 (track SET_VOLUME/SET_PAN on an effect's
+                                                                             channel): 42,586 samples change in the shared mode, 0 per
+                                                                             bus; finding 4 (a track note after an effect): 42,548 and
+                                                                             0; a mode switch changes 0 samples; 4 kinds x 15 cases on
+                                                                             the first frame of their millisecond; a 28-call pattern
+                                                                             the same at 441-, 128-, 97- and 1-frame buffers; tempo
+                                                                             240 at +300 ms: notes at +1 125 250 312 374 436 498 560
+                                                                             as hand-worked
+python3 evidence/phase-d-inc13-2026-12-05/golden_sanitized.py            0   100 outputs under ASan + UBSan, 0 mismatches
+python3 evidence/phase-d-inc13-2026-12-05/mutate.py                      0   23 mutations, 23 caught (mutations.txt)
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test (PRG32_QEMU,   0   403 tests OK, SMOKE TEST PASSED; 3 build warnings, all
+  full QEMU build)                                                           pre-existing
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                             0   0 warnings; PRG32.bin 0x1951b0
+python3 -m prg32 esp32p4 build -s -k (bring-up, not supported)           0   0 warnings; PRG32.bin 0x188180
+g_prg32_audio (nm -S)                                                    -   6,080 bytes on the C6 and QEMU (5,936 before), 9,224 on
+                                                                             the P4 (9,032 before)
+git checkout -- dependencies.lock                                        0   after every build and flash
+#
+# Probe: mix_probe.c + mix_probe.json, built with prg32audio_pack.py and
+# prg32 cartridge build --portable --entry-prefix mix_probe --name mix-probe
+#   --required-feature audio_mix --audio-block; sha256 103faa50... Results in
+# mix_probe_{qemu,c6,p4}_result.txt (board_probe.py; no addresses recorded).
+# Expected on every target: mode_bad -1, per_bus 0, shared 0, queued 32, refused -1,
+# queue_full 1, queued_after_stop 32, late 1, tempo_queued 0, note_off_ms 622 plus up to one
+# cartridge frame and one output buffer (1000 without the scheduled tempo).
+QEMU: probe uploaded and run over the device protocol (cart0 of the      0   all fields as expected; note_off_ms 660 (+38)
+  build-qemu flash image), save exported, decoded, deleted
+#
+# Boards (firmware of this change on both):
+esptool read_flash 0x210000 0x1a0000 on each board (cart slots and       0   backups kept outside the repository
+  saves)
+P4: python3 -m prg32 esp32p4 flash --port <P4 port>                      0   features 262143
+P4: board_probe.py --protocol <P4 port> --slot cart4 (upload+run),       0   32 voices, all fields as expected, note_off_ms 668 (+46);
+  --http for 20 s                                                            mix_mode 0/1 every 4 s; 22,064 engine frames per host s;
+                                                                             0 underruns; render_max 2,121 us; save deleted
+C6: idf.py --ccache ... -p <C6 UART port> flash (pcb1)                   0   ABI hash 0xe9738f6c, features 262143
+C6: esptool write_flash 0x230000 mix_probe.prg32 (cart1), verified;      0   mix_mode 0/1 every 4 s; scheduled_late 1, refused 1;
+  board_probe.py --http, slot cart1, 20 s                                    22,046 engine frames per host s; 0 new underruns (24
+                                                                             counted, all before the run); render_max 3,435 us
+C6: esptool read_flash of the saves partition, board_probe.py --decode   0   8 voices, all fields as expected, note_off_ms 661 (+39)
+C6: esptool write_flash 0x330000 (the saves partition from the backup)   0   restored, verified
+#
+# Final fast checks (AGENTS.md list, after the docs edits; PRG32_CONSTRUCTION_KIT=/nonexistent):
+git diff --check                                                         0   clean
+python3 -m compileall -q prg32 tests tools                               0   -
+python3 -m prg32 doctor                                                  0   -
+python3 -m prg32 test --unit-only                                        0   403 tests OK (2 skipped)
+python3 -m prg32 abi check                                               0   ABI 1.14
+devicedemo, bachdemo, poing, poingwall, moddemo checks                   0   all passed
+blackjack rules test, shasum -a 256 --check SHA256SUMS                   0   passed, OK
+python3 tests/golden/golden.py                                           0   100 vectors, 0 mismatches
+#
+# Slots: C6 cart1 now holds mix-probe (it held the MOD Demo of increment 12); the C6 saves
+# partition was restored from the backup after the probe. P4 cart4 now holds mix-probe (it held
+# the MOD Demo); the probe's P4 save was written and deleted over the protocol. No other slot was
+# written or erased (the app flashes keep the slots). The P4 is left running the probe's
+# listening loop.
+# NOT RUN: listening by the user to the two modes; the Qt and iOS engines (PRG32-QT and
+# PRG32-iOS must add the five calls, the SFX mix and the feature bit).
+# Rollback: revert the change's commit; firmware before it refuses the probe (required feature
+# audio_mix), and cartridges built for ABI 1.13 keep loading on this firmware.

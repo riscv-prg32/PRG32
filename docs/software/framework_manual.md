@@ -746,6 +746,16 @@ Useful calls:
   1 to 32 with the `audio_mod_extended` feature of increment 12), stop it, and
   read its order and row ([MOD playback](audio_engine.md#mod-playback), ABI
   1.13).
+- `prg32_audio_set_mix_mode(mode)`: `PRG32_AUDIO_MIX_SHARED`, the default, or
+  `PRG32_AUDIO_MIX_PER_BUS`, which gives the music and SFX buses their own
+  channel volume and pan, so a track's `SET_VOLUME` no longer changes a sound
+  effect and an effect no longer changes the track's next note
+  ([channel mix per bus](audio_engine.md#channel-mix-per-bus), ABI 1.14).
+- `prg32_audio_set_channel_volume_at`, `prg32_audio_set_channel_pan_at`,
+  `prg32_audio_set_bus_volume_at`, `prg32_audio_set_tempo_at`: the volume,
+  pan, bus volume and tempo calls queued for engine millisecond `at_ms`, for
+  fades and tempo changes that land on the same frame on every target
+  ([scheduled commands](audio_engine.md#scheduled-commands), ABI 1.14).
 
 Pitch `1024` means natural sample speed. Volumes use `0..255`. Pan uses
 `-64..+63`; mono mode accepts pan calls but outputs mono.

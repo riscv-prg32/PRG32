@@ -1,0 +1,7 @@
+firmware ABI hash 0xe9738f6c; features 262143; mix_mode 0
+run over HTTP: exit 0
+mix_mode changes (host s, mode): 0.0 0, 3.2 1, 7.0 0, 11.2 1, 15.0 0, 19.3 1
+runtime: cart mix-probe loaded True; scheduled_late 1 scheduled_refused 1 voices_stolen 0 voices_overridden 0 notes_dropped 0
+20.37 s: 22046 engine frames per host second; output buffers +3509; underruns +0 (total 24); render_max_us 3435
+magic 3358494d voices 8 mode_bad -1 mode_per_bus 0 mode_shared 0 queued 32 refused -1 queue_full 1 queued_after_stop 32 late 1 tempo_queued 0 note_off_ms 661 frames_waited 13 effect_voice 0
+note_off_ms - 622 = 39 ms (the cartridge sees it at its next frame, 50.8 ms on average, and reads the clock a buffer at a time; 1000 without the scheduled tempo)

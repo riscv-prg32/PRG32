@@ -1,0 +1,4 @@
+upload+run over the protocol: running=True slot=cart0
+save: magic 3358494d voices 8 mode_bad -1 mode_per_bus 0 mode_shared 0 queued 32 refused -1 queue_full 1 queued_after_stop 32 late 1 tempo_queued 0 note_off_ms 660 frames_waited 21 effect_voice 0
+note_off_ms - 622 = 38 ms (the cartridge sees it at its next frame, 31.4 ms on average, and reads the clock a buffer at a time; 1000 without the scheduled tempo)
+save deleted: True

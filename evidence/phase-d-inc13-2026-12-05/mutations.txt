@@ -1,0 +1,25 @@
+unmutated: passes
+the music bus takes the SFX volume table: caught: exit 4 audio harness check failed: finding 9: the per-bus mix does not keep the track off the effect
+the SFX bus keeps the shared pan table: caught: exit 4 audio harness check failed: finding 4: the track's note takes the wrong mix
+synth voices mixed with the shared channel volume: caught: audio_mix_schedule_mono.pcm, audio_mix_schedule_stereo.pcm differ
+PCM voices mixed with the shared channel volume: caught: audio_mix_schedule_mono.pcm, audio_mix_schedule_stereo.pcm differ
+a start writes its volume into the shared mix: caught: exit 4 audio harness check failed: finding 4: the track's note takes the wrong mix
+a start writes its pan into the shared mix: caught: exit 4 audio harness check failed: finding 4: the track's note takes the wrong mix
+entering the per-bus mode does not copy the shared mix: caught: exit 4 audio harness check failed: entering the per-bus mix mode changes the sound
+choosing the per-bus mode again copies the mix again: caught: exit 4 audio harness check failed: the mix mode calls or their reset are wrong
+an unknown mix mode accepted: caught: exit 4 audio harness check failed: the mix mode calls or their reset are wrong
+a pan moves the voice of the other bus: caught: exit 4 audio harness check failed: finding 9: the per-bus mix does not keep the track off the effect
+the cartridge's channel volume always sets the music mix: caught: exit 4 audio harness check failed: a cartridge's channel mix reaches the music in the per-bus mode
+a cartridge note takes the music bus's pan: caught: exit 4 audio harness check failed: a cartridge note takes the music bus's pan in the per-bus mode
+a tracker note takes the cartridge bus's pan: caught: exit 4 audio harness check failed: finding 4: the track's note takes the wrong mix
+the track's SET_VOLUME sets the channel's cartridge mix: caught: exit 4 audio harness check failed: finding 9: the per-bus mix does not keep the track off the effect
+the track's SET_PAN sets the channel's cartridge mix: caught: exit 4 audio harness check failed: finding 9: the per-bus mix does not keep the track off the effect
+a tracker note reads the SFX volume: caught: exit 4 audio harness check failed: finding 4: the track's note takes the wrong mix
+a cartridge load keeps the per-bus mode: caught: exit 4 audio harness check failed: the mix mode calls or their reset are wrong
+a cartridge load keeps the SFX mix: caught: exit 4 audio harness check failed: the mix mode calls or their reset are wrong
+a scheduled volume acts on channel 0: caught: exit 4 audio harness check failed: a scheduled mix call does not act on the first frame of its millisecond
+a scheduled pan keeps no pan: caught: exit 4 audio harness check failed: a scheduled mix call does not act on the first frame of its millisecond
+a scheduled bus volume ignored: caught: exit 4 audio harness check failed: a scheduled mix call does not act on the first frame of its millisecond
+a scheduled tempo keeps no tempo: caught: exit 4 audio harness check failed: a scheduled mix call does not act on the first frame of its millisecond
+the queue runs before the tracker at a boundary: caught: audio_schedule_mono.pcm, audio_schedule_stereo.pcm differ
+23 mutations, 23 caught, 0 survived

@@ -3578,6 +3578,483 @@ static void scenario_long_checks(const char *dir) {
     fclose(text);
 }
 
+/* ---- Channel mix per bus and scheduled mix calls (Phase D increment 13) --- */
+
+#define MIX_FRAMES 22050u   /* one second */
+static int16_t g_mix_a[MIX_FRAMES * 2];
+static int16_t g_mix_b[MIX_FRAMES * 2];
+
+static uint64_t pcm_differ(const int16_t *a, const int16_t *b, size_t samples) {
+    uint64_t differ = 0;
+    for (size_t i = 0; i < samples; ++i) {
+        differ += a[i] != b[i];
+    }
+    return differ;
+}
+
+static const char *mix_name(uint8_t mode) {
+    return mode == PRG32_AUDIO_MIX_PER_BUS ? "per-bus" : "shared";
+}
+
+/* Finding 9: a track's SET_VOLUME and SET_PAN on channel 0 while a sound
+ * effect plays there. The track starts no note, so in the per-bus mode the
+ * effect must sound exactly as it does alone. */
+static const prg32_audio_event_t k_mix_volume_track[] = {
+    {0, PRG32_AUDIO_CMD_SET_VOLUME, 0, 60},
+    {0, PRG32_AUDIO_CMD_SET_PAN, 0, 0xc0},
+    {4, PRG32_AUDIO_CMD_SET_VOLUME, 0, 255},
+    {0, PRG32_AUDIO_CMD_SET_PAN, 0, 40},
+    {4, PRG32_AUDIO_CMD_END, 0, 0},
+};
+
+static uint64_t mix_finding9(FILE *text, uint8_t mode) {
+    size_t samples = MIX_FRAMES * 2u;
+    for (int with_track = 0; with_track < 2; ++with_track) {
+        engine_start(PRG32_AUDIO_MODE_STEREO);
+        expect_int(prg32_audio_set_mix_mode(mode), 0, "set_mix_mode");
+        expect_int(prg32_audio_play_sample_pan(62, 200, 1024, -20), 0, "effect on voice 0");
+        if (with_track) {
+            prg32_audio_register_track(0, k_mix_volume_track, 5);
+            prg32_audio_play_track(0);
+        }
+        render_frames(with_track ? g_mix_b : g_mix_a, MIX_FRAMES, 441);
+    }
+    uint64_t differ = pcm_differ(g_mix_a, g_mix_b, samples);
+    fprintf(text, "finding 9, %s mix: the track's SET_VOLUME/SET_PAN on the effect's channel "
+            "change %llu of %zu samples; channel 0: music mix %u/%d, SFX mix %u/%d, effect "
+            "pan %d\n", mix_name(mode), (unsigned long long)differ, samples,
+            g_prg32_audio.channel_volume[0], g_prg32_audio.channel_pan[0],
+            g_prg32_audio.sfx_channel_volume[0], g_prg32_audio.sfx_channel_pan[0],
+            g_prg32_audio.voices[0].pan);
+    return differ;
+}
+
+/* Finding 4: a sound effect on channel 0, stopped, then a track's note there.
+ * The pre-roll is 441 frames, a whole 20 ms, so the track's first event falls
+ * on the same frame after its start as when the track plays alone. */
+static const prg32_audio_event_t k_mix_note_track[] = {
+    {0, PRG32_AUDIO_CMD_NOTE_ON, 0, 64},
+    {8, PRG32_AUDIO_CMD_END, 0, 0},
+};
+
+static uint64_t mix_finding4(FILE *text, uint8_t mode) {
+    size_t samples = MIX_FRAMES * 2u;
+    uint8_t volume = 0;
+    int8_t pan = 0;
+    for (int after_effect = 0; after_effect < 2; ++after_effect) {
+        engine_start(PRG32_AUDIO_MODE_STEREO);
+        expect_int(prg32_audio_set_mix_mode(mode), 0, "set_mix_mode");
+        if (after_effect) {
+            expect_int(prg32_audio_play_sample_pan(62, 90, 2048, -40), 0, "effect on voice 0");
+            render_frames(NULL, 441, 441);
+            prg32_audio_stop_channel(0);
+        }
+        prg32_audio_register_track(0, k_mix_note_track, 2);
+        prg32_audio_play_track(0);
+        render_frames(after_effect ? g_mix_b : g_mix_a, MIX_FRAMES, 441);
+        if (after_effect) {
+            volume = g_prg32_audio.voices[0].volume;
+            pan = g_prg32_audio.voices[0].pan;
+        }
+    }
+    uint64_t differ = pcm_differ(g_mix_a, g_mix_b, samples);
+    fprintf(text, "finding 4, %s mix: after an effect (volume 90, pan -40) the track's note "
+            "plays at volume %u, pan %d; %llu of %zu samples differ from the track alone\n",
+            mix_name(mode), volume, pan, (unsigned long long)differ, samples);
+    if (mode == PRG32_AUDIO_MIX_PER_BUS ? (volume != 255 || pan != 0)
+                                        : (volume != 90 || pan != -40)) {
+        fail("finding 4: the track's note takes the wrong mix");
+    }
+    return differ;
+}
+
+/* The other way round: a cartridge's channel volume and pan on a channel
+ * where the music plays. */
+static void mix_cartridge_on_music(FILE *text, uint8_t mode) {
+    engine_start(PRG32_AUDIO_MODE_STEREO);
+    expect_int(prg32_audio_set_mix_mode(mode), 0, "set_mix_mode");
+    prg32_audio_register_track(0, k_mix_note_track, 2);
+    prg32_audio_play_track(0);
+    render_frames(NULL, 441, 441);
+    prg32_audio_set_channel_volume(0, 30);
+    prg32_audio_set_channel_pan(0, 50);
+    uint8_t music_volume = prg32_audio_mix_volume(PRG32_AUDIO_BUS_MUSIC)[0];
+    int8_t music_pan = g_prg32_audio.voices[0].pan;
+    prg32_audio_set_channel_bus(0, PRG32_AUDIO_BUS_MUSIC);
+    prg32_audio_set_channel_volume(0, 31);
+    prg32_audio_set_channel_pan(0, 51);
+    fprintf(text, "%s mix: the cartridge's volume 30, pan 50 on the music's channel 0 -> music "
+            "volume %u, pan %d; after set_channel_bus(0, MUSIC), 31 and 51 -> %u, %d\n",
+            mix_name(mode), music_volume, music_pan,
+            prg32_audio_mix_volume(PRG32_AUDIO_BUS_MUSIC)[0], g_prg32_audio.voices[0].pan);
+    bool shared = mode == PRG32_AUDIO_MIX_SHARED;
+    if (music_volume != (shared ? 30 : 255) || music_pan != (shared ? 50 : 0) ||
+        prg32_audio_mix_volume(PRG32_AUDIO_BUS_MUSIC)[0] != 31 ||
+        g_prg32_audio.voices[0].pan != 51) {
+        fail("a cartridge's channel mix reaches the music in the per-bus mode");
+    }
+}
+
+/* In the per-bus mode a cartridge's note takes the pan of its own bus's mix,
+ * not the one a track's SET_PAN left on the channel. */
+static void mix_cartridge_note_pan(FILE *text) {
+    engine_start(PRG32_AUDIO_MODE_STEREO);
+    expect_int(prg32_audio_set_mix_mode(PRG32_AUDIO_MIX_PER_BUS), 0, "set_mix_mode");
+    prg32_audio_set_channel_pan_bus(1, -50, PRG32_AUDIO_BUS_MUSIC); /* a track's SET_PAN */
+    prg32_audio_set_channel_pan(1, 20);
+    prg32_audio_note_on(1, PRG32_DEFAULT_INSTRUMENT_ID, 60, 100);
+    prg32_audio_set_channel_pan_bus(2, -50, PRG32_AUDIO_BUS_MUSIC);
+    prg32_audio_set_channel_pan(2, 25);
+    prg32_audio_note(2, PRG32_DEFAULT_INSTRUMENT_ID, 62, 100, 50);
+    fprintf(text, "per-bus mix: music pan -50 and SFX pan 20 and 25 on channels 1 and 2 -> "
+            "note_on pan %d, note pan %d\n", g_prg32_audio.voices[1].pan,
+            g_prg32_audio.voices[2].pan);
+    if (g_prg32_audio.voices[1].pan != 20 || g_prg32_audio.voices[2].pan != 25) {
+        fail("a cartridge note takes the music bus's pan in the per-bus mode");
+    }
+}
+
+/* Entering the per-bus mode while voices of both buses play changes no
+ * sample: the SFX mix starts as a copy of the shared one. */
+static void mix_switch(FILE *text, prg32_audio_mode_t audio_mode, const char *mode_name) {
+    size_t channels = audio_mode == PRG32_AUDIO_MODE_STEREO ? 2u : 1u;
+    for (int switched = 0; switched < 2; ++switched) {
+        int16_t *out = switched ? g_mix_b : g_mix_a;
+        engine_start(audio_mode);
+        expect_int(prg32_audio_play_sample_pan(62, 150, 1536, 30), 0, "effect on voice 0");
+        prg32_audio_set_channel_bus(2, PRG32_AUDIO_BUS_MUSIC);
+        prg32_audio_note_on(2, PRG32_DEFAULT_INSTRUMENT_ID, 67, 200);
+        prg32_audio_set_channel_volume(2, 120);
+        prg32_audio_set_channel_volume(0, 180);
+        render_frames(out, 2000, 441);
+        if (switched) {
+            expect_int(prg32_audio_set_mix_mode(PRG32_AUDIO_MIX_PER_BUS), 0, "set_mix_mode");
+        }
+        render_frames(&out[2000 * channels], MIX_FRAMES - 2000, 441);
+    }
+    uint64_t differ = pcm_differ(g_mix_a, g_mix_b, MIX_FRAMES * channels);
+    fprintf(text, "%s: entering the per-bus mode at frame 2000 changes %llu samples\n",
+            mode_name, (unsigned long long)differ);
+    if (differ != 0) {
+        fail("entering the per-bus mix mode changes the sound");
+    }
+}
+
+static void mix_mode_checks(FILE *text) {
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    int bad = prg32_audio_set_mix_mode(2);
+    uint8_t after_bad = g_prg32_audio.mix_mode;
+    expect_int(prg32_audio_set_mix_mode(PRG32_AUDIO_MIX_PER_BUS), 0, "set_mix_mode(1)");
+    expect_int(prg32_audio_play_sample(62, 150, 1024), 0, "effect on voice 0");
+    expect_int(prg32_audio_set_mix_mode(PRG32_AUDIO_MIX_PER_BUS), 0, "set_mix_mode(1) again");
+    uint8_t sfx_kept = g_prg32_audio.sfx_channel_volume[0];
+    uint8_t music_kept = g_prg32_audio.channel_volume[0];
+    expect_int(prg32_audio_set_mix_mode(PRG32_AUDIO_MIX_SHARED), 0, "set_mix_mode(0)");
+    uint8_t shared_after = prg32_audio_mix_volume(PRG32_AUDIO_BUS_SFX)[0];
+    expect_int(prg32_audio_set_mix_mode(PRG32_AUDIO_MIX_PER_BUS), 0, "set_mix_mode(1)");
+    prg32_audio_set_channel_volume(5, 7);
+    prg32_audio_set_channel_pan(5, -7);
+    prg32_audio_clear_assets();
+    fprintf(text, "set_mix_mode(2) = %d, mode stays %u; per-bus again keeps the SFX mix %u "
+            "(music %u); back to shared, voice 0 uses %u; after clear_assets: mode %u, SFX "
+            "mix of channel 5 %u/%d\n", bad, after_bad, sfx_kept, music_kept, shared_after,
+            g_prg32_audio.mix_mode, g_prg32_audio.sfx_channel_volume[5],
+            g_prg32_audio.sfx_channel_pan[5]);
+    if (bad != -1 || after_bad != PRG32_AUDIO_MIX_SHARED || sfx_kept != 150 ||
+        music_kept != 255 || shared_after != 255 ||
+        g_prg32_audio.mix_mode != PRG32_AUDIO_MIX_SHARED ||
+        g_prg32_audio.sfx_channel_volume[5] != 255 || g_prg32_audio.sfx_channel_pan[5] != 0) {
+        fail("the mix mode calls or their reset are wrong");
+    }
+}
+
+/* ---- Scheduled mix and tempo calls ---- */
+
+enum { MIX_AT_VOLUME, MIX_AT_PAN, MIX_AT_BUS, MIX_AT_TEMPO, MIX_AT_KINDS };
+static const char *const k_mix_at_names[MIX_AT_KINDS] = {
+    "channel volume", "channel pan", "bus volume", "tempo",
+};
+
+static int mix_at_queue(int kind, uint32_t at_ms) {
+    switch (kind) {
+    case MIX_AT_VOLUME: return prg32_audio_set_channel_volume_at(at_ms, 3, 77);
+    case MIX_AT_PAN: return prg32_audio_set_channel_pan_at(at_ms, 3, -33);
+    case MIX_AT_BUS: return prg32_audio_set_bus_volume_at(at_ms, PRG32_AUDIO_BUS_MUSIC, 99);
+    default: return prg32_audio_set_tempo_at(at_ms, 177);
+    }
+}
+
+static bool mix_at_done(int kind) {
+    switch (kind) {
+    case MIX_AT_VOLUME: return g_prg32_audio.channel_volume[3] == 77;
+    case MIX_AT_PAN: return g_prg32_audio.channel_pan[3] == -33;
+    case MIX_AT_BUS: return g_prg32_audio.bus_volume[PRG32_AUDIO_BUS_MUSIC] == 99;
+    default: return g_prg32_audio.tracker.tempo_bpm == 177;
+    }
+}
+
+/* Every kind acts from the first frame of its millisecond: the frame count
+ * when its effect is first seen, rendering one frame at a time. */
+static void mix_at_first_frame(FILE *text) {
+    static const uint32_t ahead[] = {1, 7, 1000};
+    for (int kind = 0; kind < MIX_AT_KINDS; ++kind) {
+        uint32_t cases = 0;
+        uint32_t wrong = 0;
+        for (uint32_t offset = 0; offset < 23; offset += 5) {
+            for (size_t a = 0; a < sizeof(ahead) / sizeof(ahead[0]); ++a) {
+                engine_start(PRG32_AUDIO_MODE_MONO);
+                render_frames(NULL, 1000 + offset, 1000 + offset);
+                uint32_t m = prg32_audio_clock_ms() + ahead[a];
+                expect_int(mix_at_queue(kind, m), 0, "a scheduled mix call");
+                int16_t one[2];
+                uint64_t got = 0;
+                for (uint32_t i = 0; i < 30000; ++i) {
+                    if (mix_at_done(kind)) {
+                        got = g_prg32_audio.rendered_frames;
+                        break;
+                    }
+                    prg32_audio_render(one, 1);
+                }
+                cases++;
+                if (got != first_frame_of_ms(m)) {
+                    wrong++;
+                    fprintf(text, "  %s at ms %u: first frame %llu, expected %llu\n",
+                            k_mix_at_names[kind], m, (unsigned long long)got,
+                            (unsigned long long)first_frame_of_ms(m));
+                }
+            }
+        }
+        fprintf(text, "%s: first frame of the scheduled millisecond, %u cases, %u wrong\n",
+                k_mix_at_names[kind], cases, wrong);
+        if (wrong != 0) {
+            fail("a scheduled mix call does not act on the first frame of its millisecond");
+        }
+    }
+}
+
+/* A track and two cartridge notes (a PCM and a synth instrument) under fades,
+ * pan sweeps, bus volume changes, and tempo changes, in the per-bus mode: the
+ * same PCM at every buffer size. 28 calls, within the queue's 32. */
+static const prg32_audio_event_t k_mix_pattern_track[] = {
+    {0, PRG32_AUDIO_CMD_NOTE_ON, 0, 60},
+    {0, PRG32_AUDIO_CMD_NOTE_ON, 1, 64},
+    {2, PRG32_AUDIO_CMD_SET_VOLUME, 0, 140},
+    {2, PRG32_AUDIO_CMD_NOTE_ON, 0, 67},
+    {2, PRG32_AUDIO_CMD_NOTE_OFF, 1, 0},
+    {2, PRG32_AUDIO_CMD_SET_PAN, 0, 0xd0},
+    {2, PRG32_AUDIO_CMD_JUMP, 0, 0},
+};
+
+static void mix_pattern(void) {
+    static const prg32_instrument_desc_t pluck = {
+        PRG32_AUDIO_SYNTH_PULSE(6, 11, 1), 190, -10, 1, 30, 120, 25,
+    };
+    uint32_t t = prg32_audio_clock_ms();
+    prg32_audio_register_instrument(1, &pluck);
+    prg32_audio_register_track(0, k_mix_pattern_track, 7);
+    expect_int(prg32_audio_set_mix_mode(PRG32_AUDIO_MIX_PER_BUS), 0, "set_mix_mode");
+    prg32_audio_play_track(0);
+    prg32_audio_note_on(4, PRG32_DEFAULT_INSTRUMENT_ID, 72, 180);
+    /* A synth effect: its SFX mix (150) is not the shared one (255). */
+    prg32_audio_note_on(5, 1, 76, 150);
+    for (uint32_t i = 0; i < 10; ++i) {
+        prg32_audio_set_channel_volume_at(t + 30u + i * 97u, 4, (uint8_t)(250u - i * 22u));
+        prg32_audio_set_channel_pan_at(t + 45u + i * 101u, 4, (int8_t)(-60 + (int)i * 13));
+    }
+    for (uint32_t i = 0; i < 6; ++i) {
+        prg32_audio_set_bus_volume_at(t + 100u + i * 211u, (uint8_t)(i & 1u),
+                                      (uint8_t)(255u - i * 37u));
+    }
+    prg32_audio_set_tempo_at(t + 400u, 180);
+    prg32_audio_set_tempo_at(t + 900u, 90);
+}
+
+static void mix_schedule_pcm(const char *dir, FILE *text, prg32_audio_mode_t mode,
+                             const char *mode_name) {
+    static int16_t reference[2 * PRG32_AUDIO_ENGINE_RATE * 2];
+    static int16_t other[2 * PRG32_AUDIO_ENGINE_RATE * 2];
+    static const size_t pieces[] = {441, 128, 97, 1};
+    size_t channels = mode == PRG32_AUDIO_MODE_STEREO ? 2u : 1u;
+    size_t frames = 2u * PRG32_AUDIO_ENGINE_RATE;
+    for (size_t p = 0; p < sizeof(pieces) / sizeof(pieces[0]); ++p) {
+        int16_t *out = p == 0 ? reference : other;
+        engine_start(mode);
+        render_frames(out, 300, pieces[p]);
+        mix_pattern();
+        render_frames(&out[300 * channels], frames - 300, pieces[p]);
+        if (p == 0) {
+            FILE *pcm = open_out(dir, "mix_schedule", mode_name);
+            write_pcm(pcm, reference, frames * channels);
+            fclose(pcm);
+            fprintf(text, "%s pattern: tempo %u, bus volumes %u %u, channel 4 mix %u/%d at "
+                    "the end\n", mode_name, g_prg32_audio.tracker.tempo_bpm,
+                    g_prg32_audio.bus_volume[0], g_prg32_audio.bus_volume[1],
+                    g_prg32_audio.sfx_channel_volume[4], g_prg32_audio.sfx_channel_pan[4]);
+            continue;
+        }
+        uint64_t differ = pcm_differ(reference, other, frames * channels);
+        fprintf(text, "%s, %zu-frame buffers: %llu samples differ from 441-frame buffers\n",
+                mode_name, pieces[p], (unsigned long long)differ);
+        if (differ != 0) {
+            fail("a scheduled mix call depends on the buffer size");
+        }
+    }
+}
+
+/* A tempo change scheduled between two tracker ticks: the reference steps
+ * the tracker's rule one millisecond at a time (tick = 60000 / (bpm x 4) ms,
+ * ticks consumed after the millisecond is added, the queue run after the
+ * tracker at the same boundary). */
+static const prg32_audio_event_t k_mix_tempo_track[] = {
+    {1, PRG32_AUDIO_CMD_NOTE_ON, 0, 60}, {1, PRG32_AUDIO_CMD_NOTE_ON, 0, 61},
+    {1, PRG32_AUDIO_CMD_NOTE_ON, 0, 62}, {1, PRG32_AUDIO_CMD_NOTE_ON, 0, 63},
+    {1, PRG32_AUDIO_CMD_NOTE_ON, 0, 64}, {1, PRG32_AUDIO_CMD_NOTE_ON, 0, 65},
+    {1, PRG32_AUDIO_CMD_NOTE_ON, 0, 66}, {1, PRG32_AUDIO_CMD_NOTE_ON, 0, 67},
+    {0, PRG32_AUDIO_CMD_END, 0, 0},
+};
+
+static void mix_tempo_reference(uint32_t start, uint32_t tempo_at, uint16_t new_bpm,
+                                uint32_t *fired) {
+    uint32_t accum = 0;
+    uint32_t next_delta = 0;
+    uint32_t index = 0;
+    uint16_t bpm = 120;
+    for (uint32_t ms = start + 1u; index < 8u && ms < start + 5000u; ++ms) {
+        accum++;
+        for (;;) {
+            if (next_delta > 0) {
+                uint32_t tick = 60000u / ((uint32_t)bpm * 4u);
+                if (accum < tick) {
+                    break;
+                }
+                accum -= tick;
+                next_delta--;
+                continue;
+            }
+            if (index >= 8u) {
+                break;
+            }
+            fired[index++] = ms;
+            next_delta = 1;
+        }
+        if (ms == tempo_at) {
+            bpm = new_bpm;
+        }
+    }
+}
+
+static void mix_tempo_check(FILE *text) {
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    render_frames(NULL, 441, 441);
+    uint32_t t = prg32_audio_clock_ms();
+    prg32_audio_register_track(0, k_mix_tempo_track, 9);
+    prg32_audio_play_track(0);
+    expect_int(prg32_audio_set_tempo_at(t + 300u, 240), 0, "set_tempo_at");
+    uint32_t got[8] = {0};
+    uint32_t count = 0;
+    uint32_t last_step = 0;
+    int16_t one[2];
+    for (uint32_t i = 0; i < 2u * PRG32_AUDIO_ENGINE_RATE && count < 8u; ++i) {
+        const prg32_audio_voice_t *voice = &g_prg32_audio.voices[0];
+        if (voice->active && voice->step_fp != last_step) {
+            last_step = voice->step_fp;
+            got[count++] = g_prg32_audio.clock_ms - t;
+        }
+        prg32_audio_render(one, 1);
+    }
+    uint32_t reference[8] = {0};
+    mix_tempo_reference(0, 300, 240, reference);
+    static const uint32_t by_hand[8] = {1, 125, 250, 312, 374, 436, 498, 560};
+    fprintf(text, "tempo 120 -> 240 at +300 ms: notes at +");
+    bool wrong = count != 8u;
+    for (uint32_t i = 0; i < 8u; ++i) {
+        fprintf(text, "%u%s", got[i], i < 7u ? " " : "");
+        wrong |= got[i] != reference[i] || got[i] != by_hand[i];
+    }
+    fprintf(text, " ms (reference and by hand: 1 125 250 312 374 436 498 560)\n");
+    if (wrong) {
+        fail("a scheduled tempo change does not time the tracker's ticks");
+    }
+}
+
+static void mix_at_edges(FILE *text) {
+    /* A mix call for a millisecond already begun is late, and acts at the
+     * next millisecond. */
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    render_frames(NULL, 2000, 2000);
+    uint32_t now = prg32_audio_clock_ms();
+    expect_int(prg32_audio_set_channel_volume_at(now, 0, 10), 0, "late volume call");
+    render_frames(NULL, 30, 30);
+    fprintf(text, "late volume call: late %u, channel 0 volume %u\n",
+            (unsigned)prg32_audio_loss_count(PRG32_AUDIO_LOSS_LATE),
+            g_prg32_audio.channel_volume[0]);
+    if (prg32_audio_loss_count(PRG32_AUDIO_LOSS_LATE) != 1 ||
+        g_prg32_audio.channel_volume[0] != 10) {
+        fail("a late mix call is not counted or does not act");
+    }
+
+    /* Arguments the immediate calls ignore are queued, then ignored; a pan is
+     * clamped as by the immediate call; a tempo outside 30..300 too. */
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    now = prg32_audio_clock_ms();
+    int queued = prg32_audio_set_bus_volume_at(now + 5u, 7, 0) +
+                 prg32_audio_set_channel_volume_at(now + 5u, 40, 0) +
+                 prg32_audio_set_channel_pan_at(now + 5u, 1, 127) +
+                 prg32_audio_set_tempo_at(now + 6u, 1000);
+    render_frames(NULL, 441, 441);
+    fprintf(text, "ignored and clamped calls: queued %d, bus volumes %u %u, channel 1 pan %d, "
+            "tempo %u\n", queued, g_prg32_audio.bus_volume[0], g_prg32_audio.bus_volume[1],
+            g_prg32_audio.channel_pan[1], g_prg32_audio.tracker.tempo_bpm);
+    if (queued != 0 || g_prg32_audio.bus_volume[0] != 255 || g_prg32_audio.bus_volume[1] != 255 ||
+        g_prg32_audio.channel_pan[1] != 63 || g_prg32_audio.tracker.tempo_bpm != 300) {
+        fail("a scheduled mix call does not do what the immediate call does");
+    }
+
+    /* stop_all forgets the mix calls too; the queue is shared with notes. */
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    now = prg32_audio_clock_ms();
+    for (uint32_t i = 0; i < PRG32_AUDIO_SCHEDULE_SLOTS; ++i) {
+        prg32_audio_set_channel_volume_at(now + 50u, 0, 1);
+    }
+    int refused = prg32_audio_set_tempo_at(now + 50u, 100);
+    uint32_t full = prg32_audio_loss_count(PRG32_AUDIO_LOSS_QUEUE_FULL);
+    prg32_audio_stop_all();
+    render_frames(NULL, 2205, 441);
+    fprintf(text, "call 33 -> %d (queue full %u); after stop_all: queued %u, channel 0 "
+            "volume %u\n", refused, (unsigned)full, (unsigned)g_prg32_audio.scheduled_count,
+            g_prg32_audio.channel_volume[0]);
+    if (refused != -1 || full != 1 || g_prg32_audio.scheduled_count != 0 ||
+        g_prg32_audio.channel_volume[0] != 255) {
+        fail("the queue does not hold or forget mix calls as it does notes");
+    }
+}
+
+static void scenario_mix_checks(const char *dir) {
+    FILE *text = open_text(dir, "audio_mix.txt");
+    uint64_t shared9 = mix_finding9(text, PRG32_AUDIO_MIX_SHARED);
+    uint64_t per_bus9 = mix_finding9(text, PRG32_AUDIO_MIX_PER_BUS);
+    if (shared9 == 0 || per_bus9 != 0) {
+        fail("finding 9: the per-bus mix does not keep the track off the effect");
+    }
+    uint64_t shared4 = mix_finding4(text, PRG32_AUDIO_MIX_SHARED);
+    uint64_t per_bus4 = mix_finding4(text, PRG32_AUDIO_MIX_PER_BUS);
+    if (shared4 == 0 || per_bus4 != 0) {
+        fail("finding 4: the per-bus mix does not keep the effect off the track");
+    }
+    mix_cartridge_on_music(text, PRG32_AUDIO_MIX_SHARED);
+    mix_cartridge_on_music(text, PRG32_AUDIO_MIX_PER_BUS);
+    mix_cartridge_note_pan(text);
+    mix_switch(text, PRG32_AUDIO_MODE_MONO, "mono");
+    mix_switch(text, PRG32_AUDIO_MODE_STEREO, "stereo");
+    mix_mode_checks(text);
+    mix_at_first_frame(text);
+    mix_schedule_pcm(dir, text, PRG32_AUDIO_MODE_MONO, "mono");
+    mix_schedule_pcm(dir, text, PRG32_AUDIO_MODE_STEREO, "stereo");
+    mix_tempo_check(text);
+    mix_at_edges(text);
+    fclose(text);
+}
+
 int main(int argc, char **argv) {
     if (argc < 2 || (argc % 2) != 0) {
         fprintf(stderr, "usage: %s <out_dir> [<name> <block>]...\n", argv[0]);
@@ -3605,6 +4082,7 @@ int main(int argc, char **argv) {
     scenario_mod_checks(dir);
     scenario_mod_ext_checks(dir);
     scenario_long_checks(dir);
+    scenario_mix_checks(dir);
     for (int i = 2; i + 1 < argc; i += 2) {
         size_t size = 0;
         uint8_t *block = read_file(argv[i + 1], &size);

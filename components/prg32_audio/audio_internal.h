@@ -148,6 +148,11 @@ typedef enum {
     PRG32_AUDIO_SCHEDULED_NOTE = 1,
     PRG32_AUDIO_SCHEDULED_NOTE_OFF = 2,
     PRG32_AUDIO_SCHEDULED_SAMPLE = 3,
+    /* Increment 13: the mix and tempo calls. */
+    PRG32_AUDIO_SCHEDULED_CHANNEL_VOLUME = 4,
+    PRG32_AUDIO_SCHEDULED_CHANNEL_PAN = 5,
+    PRG32_AUDIO_SCHEDULED_BUS_VOLUME = 6,
+    PRG32_AUDIO_SCHEDULED_TEMPO = 7,
 } prg32_audio_scheduled_kind_t;
 
 typedef struct {
@@ -160,6 +165,8 @@ typedef struct {
     int8_t pan;
     uint16_t sample_id;
     uint16_t pitch;
+    uint8_t bus;           /* BUS_VOLUME */
+    uint16_t bpm;          /* TEMPO */
     uint32_t due_ms;       /* engine millisecond it acts at */
     uint32_t order;        /* queue order, for calls due at the same ms */
     uint32_t duration_ms;
@@ -181,8 +188,16 @@ typedef struct {
     prg32_audio_config_t config;
     uint8_t master_volume;
     uint8_t max_voices;
+    /* The channel mix: each channel's volume and pan. In the shared mix mode
+     * (the default) every voice on a channel uses it, whoever started the
+     * voice. In the per-bus mode (increment 13) it is the music bus's mix,
+     * and voices of the SFX bus use sfx_channel_volume and sfx_channel_pan
+     * instead: see prg32_audio_mix_volume(). */
     uint8_t channel_volume[CONFIG_PRG32_AUDIO_MAX_VOICES];
     int8_t channel_pan[CONFIG_PRG32_AUDIO_MAX_VOICES];
+    uint8_t mix_mode;      /* PRG32_AUDIO_MIX_SHARED or PRG32_AUDIO_MIX_PER_BUS */
+    uint8_t sfx_channel_volume[CONFIG_PRG32_AUDIO_MAX_VOICES];
+    int8_t sfx_channel_pan[CONFIG_PRG32_AUDIO_MAX_VOICES];
     prg32_audio_voice_t voices[CONFIG_PRG32_AUDIO_MAX_VOICES];
     /* Buses and lost voices (increment 6): each bus's volume (255 = unity),
      * the bus of the notes a cartridge starts on each channel, and the
@@ -238,6 +253,31 @@ typedef struct {
 
 extern prg32_audio_state_t g_prg32_audio;
 
+/* The channel volumes and pans a voice of `bus` uses and its starts write
+ * (increment 13): the SFX bus's own tables in the per-bus mix mode, the shared
+ * channel_volume and channel_pan otherwise. The music bus always uses the
+ * shared tables, so the tracker and the MOD player read and write the same
+ * mix in both modes, and in the shared mode, the default, every voice uses it
+ * exactly as before increment 13. Lock held. */
+static inline uint8_t *prg32_audio_mix_volume(uint8_t bus) {
+    return (g_prg32_audio.mix_mode == PRG32_AUDIO_MIX_PER_BUS &&
+            bus == PRG32_AUDIO_BUS_SFX)
+               ? g_prg32_audio.sfx_channel_volume
+               : g_prg32_audio.channel_volume;
+}
+static inline int8_t *prg32_audio_mix_pan(uint8_t bus) {
+    return (g_prg32_audio.mix_mode == PRG32_AUDIO_MIX_PER_BUS &&
+            bus == PRG32_AUDIO_BUS_SFX)
+               ? g_prg32_audio.sfx_channel_pan
+               : g_prg32_audio.channel_pan;
+}
+/* Set the volume or pan of `channel` in the mix of `bus` (increment 13): the
+ * tracker's SET_VOLUME and SET_PAN pass the music bus, the cartridge's
+ * prg32_audio_set_channel_volume and _pan the channel's bus. The pan also
+ * moves the voice playing on the channel when it uses that mix (every voice
+ * in the shared mode, as before). */
+void prg32_audio_set_channel_volume_bus(uint8_t channel, uint8_t volume, uint8_t bus);
+void prg32_audio_set_channel_pan_bus(uint8_t channel, int8_t pan, uint8_t bus);
 void prg32_audio_restore_defaults(void);
 /* Clear the whole engine state and set the power-on values: the given
  * configuration and master volume, 120 BPM, full channel volume, centred pan.
@@ -306,8 +346,8 @@ int prg32_audio_mod_voice_start_locked(uint8_t channel,
                                        uint32_t offset, uint32_t step_fp,
                                        uint8_t volume, int8_t pan);
 /* The bus and loss settings of power-on: every bus at 255, every channel on
- * the SFX bus, the loss counters and the voice reserves at 0. Call with the
- * lock held. */
+ * the SFX bus, the loss counters and the voice reserves at 0, and the shared
+ * channel mix (increment 13). Call with the lock held. */
 void prg32_audio_reset_buses_locked(void);
 void prg32_audio_voices_step(uint32_t elapsed_ms);
 /* Logical audio clock (Phase D, docs/software/audio_engine.md): engine time is

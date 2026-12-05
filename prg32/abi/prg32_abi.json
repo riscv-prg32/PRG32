@@ -1,8 +1,8 @@
 {
   "name": "prg32-cart-abi",
   "major": 1,
-  "minor": 13,
-  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7", "0x544d8242"],
+  "minor": 14,
+  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7", "0x544d8242", "0x22f1daae"],
   "functions": [
     {
       "name": "prg32_ticks_ms",
@@ -1158,6 +1158,41 @@
       "args": [],
       "feature": "audio_mod",
       "notes": "Return (order << 8) | row of the playing module, or 0xffffffff when none plays."
+    },
+    {
+      "name": "prg32_audio_set_mix_mode",
+      "return": "int",
+      "args": ["uint8_t"],
+      "feature": "audio_mix",
+      "notes": "Choose one channel mix for every voice (0, the default) or one mix per bus (1), so the tracker and the cartridge no longer set each other's channel volume and pan; return 0, or -1 for another mode."
+    },
+    {
+      "name": "prg32_audio_set_channel_volume_at",
+      "return": "int",
+      "args": ["uint32_t", "uint8_t", "uint8_t"],
+      "feature": "audio_mix",
+      "notes": "Queue prg32_audio_set_channel_volume(channel, volume) for engine millisecond at_ms; return 0, or -1 when the queue is full."
+    },
+    {
+      "name": "prg32_audio_set_channel_pan_at",
+      "return": "int",
+      "args": ["uint32_t", "uint8_t", "int8_t"],
+      "feature": "audio_mix",
+      "notes": "Queue prg32_audio_set_channel_pan(channel, pan) for engine millisecond at_ms; return 0, or -1 when the queue is full."
+    },
+    {
+      "name": "prg32_audio_set_bus_volume_at",
+      "return": "int",
+      "args": ["uint32_t", "uint8_t", "uint8_t"],
+      "feature": "audio_mix",
+      "notes": "Queue prg32_audio_set_bus_volume(bus, volume) for engine millisecond at_ms; return 0, or -1 when the queue is full."
+    },
+    {
+      "name": "prg32_audio_set_tempo_at",
+      "return": "int",
+      "args": ["uint32_t", "uint16_t"],
+      "feature": "audio_mix",
+      "notes": "Queue prg32_audio_set_tempo(bpm) for engine millisecond at_ms; return 0, or -1 when the queue is full."
     }
   ]
 }

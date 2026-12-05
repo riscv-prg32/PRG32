@@ -200,7 +200,8 @@ Typical response fields:
     "mod_position": -1,
     "render_us": 968036,
     "render_max_us": 1953,
-    "task_core": -1
+    "task_core": -1,
+    "mix_mode": 0
   }
 }
 ```
@@ -219,7 +220,9 @@ buffers since boot (32-bit, it wraps every 71.6 minutes: take the difference of
 two reads modulo 2^32 over the time between them for its share of a core),
 `render_max_us` its longest single buffer, and `task_core` the core it is pinned
 to, -1 on single-core chips ([audio task core](audio_engine.md#audio-task-core),
-increment 11). QEMU reports 0 for both times.
+increment 11). QEMU reports 0 for both times. `mix_mode` is the running
+cartridge's [channel mix](audio_engine.md#channel-mix-per-bus): 0 shared, 1 one
+mix per bus (increment 13).
 
 Expected behavior:
 

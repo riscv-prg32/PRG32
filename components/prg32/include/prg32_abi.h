@@ -47,6 +47,11 @@
  * table entries: the ABI hash and minor do not change. Older firmware refuses
  * a module of other than 4 channels and ignores those effects. */
 #define PRG32_FEATURE_AUDIO_MOD_EXTENDED (1u << 16)
+/* Channel mix per bus and scheduled mix calls (Phase D increment 13, ABI
+ * 1.14): prg32_audio_set_mix_mode, prg32_audio_set_channel_volume_at,
+ * prg32_audio_set_channel_pan_at, prg32_audio_set_bus_volume_at,
+ * prg32_audio_set_tempo_at. */
+#define PRG32_FEATURE_AUDIO_MIX (1u << 17)
 
 typedef struct prg32_abi_table {
     uint32_t magic;

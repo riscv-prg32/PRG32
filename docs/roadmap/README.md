@@ -29,7 +29,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | A | Regression harness, HAL extraction | Done for ESP32-C6 and QEMU: [increments 1 to 6](#phase-a-progress); [exit record](#phase-a-exit) |
 | B | ESP32-P4 bring-up | Exit criterion met, task list open: [progress](#phase-b-progress) (board, build, native execution, Wi-Fi join with HTTP API and Store, ES8311 sound, Ethernet PHY, [completion checks](#phase-b-completion-checks)); backlight switch, Wi-Fi scores and multiplayer, Ethernet link, DSI, C6 firmware open |
 | C | Graphics backends, scaling, PPA/DMA | Started: [increment 1](#phase-c-progress), the software reference for scaling, letterbox, and rotation, used by the QEMU panel; DSI, PPA, P4 display parts open |
-| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; increment 4: sample-accurate tracker and timed-note events, the same PCM at every buffer size; increment 5: 16-bit samples and interpolation (feature `audio_pcm16`); increment 6: music and SFX buses and counted voice losses (ABI 1.10, feature `audio_buses`), increments 1 to 6 checked on the C6 `pcb1` and the P4; increment 7: time-stamped cartridge calls at the first frame of their millisecond (ABI 1.11, feature `audio_schedule`); increment 8: 32 voices on the P4 and per-bus voice reserves (ABI 1.12, feature `audio_voices`); increment 9: PRG32's own 4-channel MOD player (ABI 1.13, feature `audio_mod`), run on QEMU, the C6 `pcb1`, and the P4; increment 10: samples of any length, 64-bit voice positions (finding 10, feature `audio_long_samples`, ABI unchanged), run on QEMU, the C6 `pcb1`, and the P4; increment 11: the P4's ES8311 at 48 kHz, a configurable P4 audio-task core (core 1), and audio-task CPU counters, measured on the P4 and the C6; increment 12: every MOD effect but `EFx` and modules of 1 to 32 channels (feature `audio_mod_extended`, ABI unchanged), and the `moddemo` cartridge; [listening](#phase-d-progress) (2026-12-05): the P4 clean at 48 kHz; a C6 `pcb1` board buzzing from a hardware fault (its samples play clean elsewhere); a second `pcb1` board also plays one speaker only, with a steady hiss |
+| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; increment 4: sample-accurate tracker and timed-note events, the same PCM at every buffer size; increment 5: 16-bit samples and interpolation (feature `audio_pcm16`); increment 6: music and SFX buses and counted voice losses (ABI 1.10, feature `audio_buses`), increments 1 to 6 checked on the C6 `pcb1` and the P4; increment 7: time-stamped cartridge calls at the first frame of their millisecond (ABI 1.11, feature `audio_schedule`); increment 8: 32 voices on the P4 and per-bus voice reserves (ABI 1.12, feature `audio_voices`); increment 9: PRG32's own 4-channel MOD player (ABI 1.13, feature `audio_mod`), run on QEMU, the C6 `pcb1`, and the P4; increment 10: samples of any length, 64-bit voice positions (finding 10, feature `audio_long_samples`, ABI unchanged), run on QEMU, the C6 `pcb1`, and the P4; increment 11: the P4's ES8311 at 48 kHz, a configurable P4 audio-task core (core 1), and audio-task CPU counters, measured on the P4 and the C6; increment 12: every MOD effect but `EFx` and modules of 1 to 32 channels (feature `audio_mod_extended`, ABI unchanged), and the `moddemo` cartridge; increment 13: a separate channel mix for the SFX bus (findings 4 and 9 avoidable, opt-in) and scheduled volume, pan and tempo calls (ABI 1.14, feature `audio_mix`), run on QEMU, the C6 `pcb1`, and the P4; [listening](#phase-d-progress) (2026-12-05): the P4 clean at 48 kHz; a C6 `pcb1` board buzzing from a hardware fault (its samples play clean elsewhere); a second `pcb1` board also plays one speaker only, with a steady hiss |
 | E | USB and BLE HID input | Started: USB HID game controllers on the P4; one joypad checked button by button on the board, others host-tested ([USB game controllers](../hardware/usb_gamepad.md)); keyboards, mice, hubs, BLE open |
 | F | Save/load ABI and `.prg32sav` | In progress: [increments 1 and 2](#phase-f-progress) done (ESP32-C6 and QEMU) |
 | G | SDK, Construction Kit, Qt, iOS, Store integration | Not started |
@@ -843,6 +843,38 @@ the old 4-buffer queue at 48 kHz (both worst buffers measured also fit in its
 **Not done in increment 12:** `EFx`; `FLT8` modules; the Amiga's two-pole
 filter response (the one-pole stand-in is softer); the Qt and iOS engines
 (they must add the channels, the effects, and the feature bit).
+
+**Increment 13 (2026-12-05)**, evidence in
+[`evidence/phase-d-inc13-2026-12-05/`](../../evidence/phase-d-inc13-2026-12-05/checks.txt):
+
+- [Channel mix per bus](../software/audio_engine.md#channel-mix-per-bus):
+  `prg32_audio_set_mix_mode(PRG32_AUDIO_MIX_PER_BUS)` gives the SFX bus its
+  own channel volume and pan tables, so a track's `SET_VOLUME` and `SET_PAN`
+  no longer change a cartridge's effect on the same channel (finding 9), and
+  `play_sample` no longer changes the track's volume (finding 4). The music
+  bus keeps the shared tables, so the tracker and the MOD player are
+  unchanged. The shared mode stays the default and is the legacy engine
+  exactly; every cartridge load returns to it.
+- Scheduled `prg32_audio_set_channel_volume_at`, `_channel_pan_at`,
+  `_bus_volume_at` and `prg32_audio_set_tempo_at` on the engine clock, in the
+  same 32-slot queue as the notes of increment 7. ABI 1.14 (hash
+  `0xe9738f6c`, 1.13 cartridges still load), feature `audio_mix` (`1 << 17`);
+  `/api/runtime` reports `mix_mode`.
+- Golden: 100 vectors (3 added: `audio_mix.txt` and the scheduled pattern's
+  PCM, the same at 1-, 97-, 128- and 441-frame buffers); no earlier audio
+  vector changed, `cart_storage.txt` only by the ABI hash. In the shared mode
+  the other source changes 42,586 and 42,548 samples of the two findings'
+  renders; in the per-bus mode 0. ASan and
+  UBSan clean; 23 mutations of the new rules caught. `g_prg32_audio` 6080
+  bytes on the C6 and QEMU (5936 before), 9224 on the P4 (9032).
+- A probe through the ABI table on QEMU, the C6 `pcb1`, and the P4: the mode
+  and queue results as in the harness, a scheduled tempo bringing a track's
+  end from +1000 to +622 ms (seen at +660, +661 and +668 ms, one cartridge
+  frame later), the mode switching every 4 s with 0 new underruns.
+
+**Not done in increment 13:** listening to the two modes by the user; the
+Qt and iOS engines (they must add the five calls, the SFX mix and the
+feature bit).
 
 ## Phase F Progress
 

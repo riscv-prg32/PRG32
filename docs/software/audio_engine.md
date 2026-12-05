@@ -467,7 +467,7 @@ ignores pan.
 | No channel (`play_sample`) | First inactive voice; when all are busy, **voice 0** is taken (returns 0); -1 only when the sample is missing. With a [reserve](#voices-and-reserves) set, the rules of that section |
 | Volume 0 in `note_on` | The instrument's `default_volume` |
 | Pan 0 (centre) in `note_on_pan` | The instrument's `default_pan` |
-| Starting a voice | Writes its volume and pan into the channel volume and pan |
+| Starting a voice | Writes its volume and pan into the channel volume and pan (of its own bus in the [per-bus mix](#channel-mix-per-bus)) |
 | `note_off` | Synth: release; PCM: stops at once |
 | `prg32_audio_note(..., duration_ms)` | `note_on`, then a timer on the channel counted on the logical clock; at zero, as `note_off` |
 | `stop_channel`, `stop_all` | Stop at once, no release |
@@ -547,12 +547,23 @@ millisecond it is for instead, and acts at the same frame on every target.
 | `prg32_audio_note_at(at_ms, channel, instrument, note, volume, duration_ms)` | `prg32_audio_note` at engine millisecond `at_ms` |
 | `prg32_audio_note_off_at(at_ms, channel)` | `prg32_audio_note_off` at `at_ms` |
 | `prg32_audio_play_sample_at(at_ms, sample_id, volume, pitch, pan)` | `prg32_audio_play_sample_pan` at `at_ms` |
+| `prg32_audio_set_channel_volume_at(at_ms, channel, volume)` | `prg32_audio_set_channel_volume` at `at_ms` (increment 13) |
+| `prg32_audio_set_channel_pan_at(at_ms, channel, pan)` | `prg32_audio_set_channel_pan` at `at_ms` (increment 13) |
+| `prg32_audio_set_bus_volume_at(at_ms, bus, volume)` | `prg32_audio_set_bus_volume` at `at_ms` (increment 13) |
+| `prg32_audio_set_tempo_at(at_ms, bpm)` | `prg32_audio_set_tempo` at `at_ms` (increment 13) |
 
-The three `_at` calls return 0 when the call is queued and -1 when it is not
+The `_at` calls return 0 when the call is queued and -1 when it is not
 (the queue is full, or the engine is not running). What the call does when it
 runs, including its bus and the [lost-voice](#buses-and-lost-voices) counts,
 is what the immediate call does; a channel past the voice count or a missing
-sample is found then, and counted as dropped.
+sample is found then, and counted as dropped. The four mix and tempo calls of
+increment 13 (feature `PRG32_FEATURE_AUDIO_MIX`, ABI 1.14) share the queue:
+an out-of-range channel or bus is ignored when the call runs, a pan is clamped
+and a tempo kept to 30..300 BPM as by the immediate call. The tracker steps at
+a boundary before the queue runs, so a tempo due at millisecond `m` times the
+ticks from `m + 1` on, as `prg32_audio_set_tempo` called at `m` would; a
+tempo does not change a [MOD](#mod-playback), which keeps its own speed and
+BPM.
 
 **Timing.** While the queue holds a call, the engine stops its rendering at
 every millisecond boundary, as it does for the tracker
@@ -664,6 +675,70 @@ reset at a load, and 20,000 random starts and stops with changing reserves at
 33 times, the tracker's channels, 32 voices sounding at once, and the first
 demo track equal on 32 and 8 voices (`audio_voices32.txt`,
 `audio_voices32_*.pcm`, `audio_reserve_*.pcm`). Nine mutations stop it.
+
+## Channel Mix per Bus
+
+Added in Phase D increment 13 (2026-12-05), ABI 1.14 with the feature bit
+`PRG32_FEATURE_AUDIO_MIX` (`1 << 17`). Every channel has a volume and a pan,
+and in the legacy engine every voice on the channel uses them, whoever
+started it: a track's `SET_VOLUME` changes a sound effect playing on that
+channel, and a sound effect's volume and pan become those of the track's next
+note there ([findings 4 and 9](#findings-in-the-legacy-engine)). Cartridges may
+depend on that (COMP-01), so it stays the default; a cartridge can choose to
+keep the two buses' mixes apart instead.
+
+| Call | Effect |
+|---|---|
+| `prg32_audio_set_mix_mode(PRG32_AUDIO_MIX_SHARED)` | One mix per channel, used by every voice: the legacy engine, and the mode at every cartridge load |
+| `prg32_audio_set_mix_mode(PRG32_AUDIO_MIX_PER_BUS)` | Two mixes per channel, one for each [bus](#buses-and-lost-voices) |
+| `prg32_audio_set_mix_mode(other)` | Returns -1; nothing changes (0 otherwise) |
+
+In the per-bus mode:
+
+| Rule | Shared mode (default) | Per-bus mode |
+|---|---|---|
+| Channel volume a voice is mixed with ([mixing](#mixing)) | The channel's | The channel's on the voice's bus |
+| A start (note, sample, MOD voice) writes its volume and pan into | The channel's mix | Its bus's mix of the channel |
+| Tracker `SET_VOLUME`, `SET_PAN` set | The channel's mix; the pan moves the voice on the channel | The music mix; the pan moves the voice only if it is on the music bus |
+| Tracker `NOTE_ON` takes its volume and pan from | The channel's mix | The music mix |
+| `prg32_audio_set_channel_volume`, `_pan` set | The channel's mix; the pan moves the voice on the channel | The mix of the channel's bus (SFX unless [`prg32_audio_set_channel_bus`](#buses-and-lost-voices) moved it); the pan moves the voice only if it is on that bus |
+| `prg32_audio_note_on`, `prg32_audio_note` (pan 0 or none) take the pan of | The channel's mix | The mix of the channel's bus |
+
+The music bus keeps the shared mix in both modes, so the tracker and the MOD
+player read and write the same values whatever the mode; only voices of the
+SFX bus change tables. Entering the per-bus mode copies the shared mix to the
+SFX mix, so no voice changes level or pan at the switch; choosing it again
+copies nothing. Returning to the shared mode makes the music mix the shared
+one again, and SFX voices take its volume from then on. A cartridge load (and
+an engine reset) returns to the shared mode with the SFX mix at 255 and centre.
+`/api/runtime` shows the mode as `mix_mode` ([HTTP API](api.md)).
+
+```c
+/* Effects keep their own level, whatever SET_VOLUME the music sends. */
+prg32_audio_set_mix_mode(PRG32_AUDIO_MIX_PER_BUS);
+prg32_audio_play_track(0);
+prg32_audio_play_sample(SFX_COIN, 200, 1024);
+/* A one-second fade-out of the music, on the engine clock. */
+uint32_t t = prg32_audio_clock_ms() + 20;
+for (int i = 1; i <= 10; ++i) {
+    prg32_audio_set_bus_volume_at(t + i * 100u, PRG32_AUDIO_BUS_MUSIC, 255 - i * 25);
+}
+```
+
+The golden harness (`audio_mix.txt`) renders finding 9 (a track's
+`SET_VOLUME` and `SET_PAN` on the channel of a playing effect) and finding 4
+(a track's note after an effect on its channel): in the shared mode 42,586 and
+42,548 of 44,100 samples differ from the effect or track alone, in the per-bus
+mode none. It checks the cartridge's volume and pan on the music's channel,
+the pan of cartridge notes, entering the per-bus mode mid-sound (0 samples
+changed, mono and stereo), the mode calls and the reset. For the scheduled
+calls it checks each kind on the first frame of its millisecond (15 cases
+each), a pattern of 28 mix and tempo calls over a track and two effects that
+renders the same PCM at 441-, 128-, 97- and 1-frame buffers
+(`audio_mix_schedule_*.pcm`), a tempo change timing the tracker's ticks
+against a reference and hand-worked times, a late call, ignored and clamped
+arguments, a full queue and `stop_all`. Every legacy vector is unchanged, so
+the shared mode is the legacy engine. 23 mutations stop the harness.
 
 ## MOD Playback
 
@@ -900,7 +975,8 @@ change will be a visible, documented decision.
    timer ends.
 4. **`play_sample` changes the channel's mix.** It writes its volume and pan
    into the channel it takes, and later tracker notes on that channel use
-   them.
+   them. **Avoidable since increment 13:** in the
+   [per-bus mix](#channel-mix-per-bus) it writes the SFX mix only.
 5. **Pan 0 cannot force centre** on an instrument whose default pan is not 0.
 6. **Tempo in whole milliseconds.** Tempos that do not divide 15000 are
    slightly fast (130 BPM: 115 ms ticks instead of 115.38).
@@ -917,6 +993,8 @@ change will be a visible, documented decision.
    `SET_PAN` change the channel volume and pan used by whatever voice plays on
    that channel, a cartridge effect too; reserves (increment 8) keep the
    voice but not its mix. Finding 4 is the same coupling the other way.
+   **Avoidable since increment 13:** in the
+   [per-bus mix](#channel-mix-per-bus) the tracker sets the music mix only.
 10. **Samples over 65535 frames never end.** Voice positions are 16.16
     fixed point in 32 bits, so the sample index wraps to 0 after frame 65535:
     an AUD0 one-shot of 70,000 frames is still playing, from its start again,
@@ -928,15 +1006,15 @@ change will be a visible, documented decision.
 
 ## Not Done Yet
 
-The rest of Phase D: the common engine (resource handles, scheduled calls
-beyond notes, note-offs and samples, a mix of a channel's own; the engine's
+The rest of Phase D: the common engine (resource handles; the engine's
 own events are sample-accurate since increment 4, 16-bit samples and
 interpolation exist since increment 5, buses with counted voice losses since
 increment 6, time-stamped cartridge calls with a counted queue since
 increment 7, 32 voices on the ESP32-P4 with per-bus reserves since
 increment 8, 4-channel MOD playback since increment 9, samples of any
-length since increment 10, and every MOD effect but `EFx` with 1 to 32
-channels and a demo cartridge since increment 12),
+length since increment 10, every MOD effect but `EFx` with 1 to 32
+channels and a demo cartridge since increment 12, and a mix per bus and
+scheduled volume, pan, bus volume and tempo calls since increment 13),
 external I2S stereo on the boards, and the host engines
 (PRG32-QT, PRG32-iOS). The SDK's
 [WAV import](../tools/audio.md#wav-import) is done (increment 3).

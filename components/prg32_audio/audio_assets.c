@@ -126,6 +126,13 @@ void prg32_audio_reset_buses_locked(void) {
     for (uint8_t b = 0; b < PRG32_AUDIO_BUS_COUNT; ++b) {
         g_prg32_audio.reserve[b] = 0;
     }
+    /* The shared channel mix (increment 13), and an SFX mix at its power-on
+     * values for when a cartridge chooses the per-bus mode. */
+    g_prg32_audio.mix_mode = PRG32_AUDIO_MIX_SHARED;
+    for (uint8_t i = 0; i < CONFIG_PRG32_AUDIO_MAX_VOICES; ++i) {
+        g_prg32_audio.sfx_channel_volume[i] = 255;
+        g_prg32_audio.sfx_channel_pan[i] = PRG32_AUDIO_PAN_CENTER;
+    }
 }
 
 /* A cartridge starts with a silent mixer at full channel volume and centre pan,
@@ -133,7 +140,8 @@ void prg32_audio_reset_buses_locked(void) {
  * must not change how its notes sound. A started voice records its volume as the
  * channel volume, and tracker notes use the channel volume. Bus volumes,
  * channel buses, and loss counters start again too, so the counters a
- * cartridge reads are its own. Calls a cartridge scheduled are forgotten
+ * cartridge reads are its own, and the channel mix is shared again
+ * (increment 13). Calls a cartridge scheduled are forgotten
  * (increment 7), and a playing MOD stops (increment 9). */
 static void reset_playback_locked(void) {
     for (uint8_t i = 0; i < CONFIG_PRG32_AUDIO_MAX_VOICES; ++i) {

@@ -27,7 +27,7 @@ static void execute_event(const prg32_audio_event_t *event) {
     // printf("TRACKER NOTE ON: channel=%u, instrument=%u, note=%u\n", channel,
     // event->arg0, event->arg1);
     prg32_audio_note_on_bus(channel, channel, event->arg1,
-                            g_prg32_audio.channel_volume[channel],
+                            prg32_audio_mix_volume(PRG32_AUDIO_BUS_MUSIC)[channel],
                             PRG32_AUDIO_BUS_MUSIC);
     break;
   }
@@ -38,12 +38,16 @@ static void execute_event(const prg32_audio_event_t *event) {
     break;
   case PRG32_AUDIO_CMD_SET_VOLUME:
     if (event->arg0 < PRG32_AUDIO_TRACKER_CHANNELS) {
-      prg32_audio_set_channel_volume(event->arg0, event->arg1);
+      /* The music bus's mix (increment 13): the same as the cartridge's in
+       * the shared mix mode, its own in the per-bus mode. */
+      prg32_audio_set_channel_volume_bus(event->arg0, event->arg1,
+                                         PRG32_AUDIO_BUS_MUSIC);
     }
     break;
   case PRG32_AUDIO_CMD_SET_PAN:
     if (event->arg0 < PRG32_AUDIO_TRACKER_CHANNELS) {
-      prg32_audio_set_channel_pan(event->arg0, (int8_t)event->arg1);
+      prg32_audio_set_channel_pan_bus(event->arg0, (int8_t)event->arg1,
+                                      PRG32_AUDIO_BUS_MUSIC);
     }
     break;
   case PRG32_AUDIO_CMD_SET_TEMPO:

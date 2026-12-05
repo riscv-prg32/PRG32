@@ -154,7 +154,8 @@ static esp_err_t send_runtime(httpd_req_t *req) {
                            "\"mod_position\":%ld,"
                            "\"render_us\":%lu,"
                            "\"render_max_us\":%lu,"
-                           "\"task_core\":%ld"
+                           "\"task_core\":%ld,"
+                           "\"mix_mode\":%lu"
                            "}"
                            "}",
                            PRG32_FIRMWARE_VERSION,
@@ -194,7 +195,8 @@ static esp_err_t send_runtime(httpd_req_t *req) {
                            (long)audio.mod_position,
                            (unsigned long)audio.render_us,
                            (unsigned long)audio.render_max_us,
-                           (long)audio.task_core);
+                           (long)audio.task_core,
+                           (unsigned long)audio.mix_mode);
     if (written < 0 || (size_t)written >= sizeof(json)) {
         httpd_resp_send_err(req, 500, "runtime json too large");
         return ESP_FAIL;

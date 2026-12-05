@@ -560,3 +560,16 @@ file reviewed; unchanged files say why.
 | `cartridges/moddemo/README.md`, `cartridges/README.md` | New source-only MOD Demo cartridge, its song script and checks | AUD-02 | `cartridges/moddemo/scripts/test.sh`, QEMU and board runs | Hear the player on the boards |
 | `docs/repository_structure.md` | `cartridges/moddemo/`, `test_prg32_audio_mod_extended.py` | DOC-01 | Review | Structure stays current |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-05: Phase D increment 13 (channel mix per bus, scheduled mix calls, ABI 1.14)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | New Channel Mix per Bus section (modes, what each call sets, the reset at a load, checks, board results); scheduled-command rows for kinds 4-7 and the tempo boundary rule; findings 4 and 9 avoidable since increment 13; Not Done Yet | AUD-01, AUD-02 | `tests/golden/golden.py` (100 vectors), `mutate.py`, sanitizer run | The specification the engine and harness follow |
+| `docs/software/abi.md` | ABI 1.14: five calls at indices 165-169, feature `audio_mix`, 1.13 hash compatible | AUD-02 | `tests/test_prg32_audio_mix.py`, `tests/test_prg32_abi_gen.py`, `prg32 abi check` | Cartridges discover the calls |
+| `docs/software/framework_manual.md`, `docs/software/audio_polyphony.md` | The mix mode and the four scheduled calls in the API summaries | AUD-02 | Review | The summaries match the engine |
+| `docs/software/api.md` | `mix_mode` in `/api/runtime` | AUD-02 | `tests/test_prg32_audio_mix.py`, board probe | Host tools read the mode |
+| `docs/software/golden_vectors.md` | `audio_mix.txt`, `audio_mix_schedule_*.pcm` | AUD-01 | `golden.py` | The vector list stays current |
+| `docs/roadmap/README.md` | Phase D row and increment 13 progress, not-done list | AUD-01, AUD-02 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | Audio component and `test_prg32_audio_mix.py` | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

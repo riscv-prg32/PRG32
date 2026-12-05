@@ -54,6 +54,9 @@ typedef struct {
     uint32_t render_max_us;
     /* The core the audio task is pinned to, -1 for none (single-core chips). */
     int32_t task_core;
+    /* Channel mix (increment 13): PRG32_AUDIO_MIX_SHARED (0) or
+     * PRG32_AUDIO_MIX_PER_BUS (1), as the running cartridge chose. */
+    uint32_t mix_mode;
 } prg32_audio_stats_t;
 
 void prg32_audio_get_stats(prg32_audio_stats_t *stats);

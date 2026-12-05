@@ -22,7 +22,8 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_prg32_wav_import import audio_pack  # noqa: E402
-from prg32.abi.abi_generated import ABI_HASH, ABI_MINOR, FEATURE_BITS  # noqa: E402
+from prg32.abi.abi_generated import (  # noqa: E402
+    ABI_HASH, ABI_MINOR, COMPATIBLE_ABI_HASHES, FEATURE_BITS)
 from prg32.cartridge.build_cartridge import audio_block_features  # noqa: E402
 
 
@@ -41,9 +42,10 @@ class FeatureBitTest(unittest.TestCase):
 
     def test_abi_stays_1_13(self) -> None:
         """A feature bit without table entries changes neither the minor nor
-        the hash, as audio_pcm16 did in increment 5."""
-        self.assertEqual(ABI_MINOR, 13)
-        self.assertEqual(ABI_HASH, 0x22F1DAAE)
+        the hash: ABI 1.13 (0x22f1daae) gained only the bit. Later minors
+        (1.14, increment 13) keep 1.13 cartridges loadable."""
+        self.assertGreaterEqual(ABI_MINOR, 13)
+        self.assertTrue(ABI_HASH == 0x22F1DAAE or 0x22F1DAAE in COMPATIBLE_ABI_HASHES)
         manifest = json.loads(read("prg32/abi/prg32_abi.json"))
         self.assertFalse(any(fn.get("feature") == "audio_long_samples"
                              for fn in manifest["functions"]))

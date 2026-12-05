@@ -61,8 +61,8 @@ Compatibility rules:
 
 Feature bits currently cover audio, Wi-Fi, multiplayer, metrics, audio-plus,
 keyboard, tilemap, platformer, sprites, saves, audio-pcm16, audio-buses,
-audio-schedule, audio-voices, audio-mod, audio-long-samples, and
-audio-mod-extended.
+audio-schedule, audio-voices, audio-mod, audio-long-samples,
+audio-mod-extended, and audio-mix.
 
 `PRG32_FEATURE_AUDIO_PCM16` (`1 << 10`, Phase D increment 5) marks firmware
 that plays 16-bit samples from AUDIO blocks
@@ -185,6 +185,17 @@ increment 9): `prg32_audio_mod_play`, `prg32_audio_mod_stop`, and
 (`1 << 14`) ([MOD playback](audio_engine.md#mod-playback)). The hash is
 `0x22f1daae`; ABI 1.12 cartridges (hash `0x544d8242`, the unchanged
 162-entry prefix) remain loadable.
+
+ABI minor `14` appends indices 165 through 169 for the channel mix per bus and
+the scheduled mix calls (Phase D increment 13): `prg32_audio_set_mix_mode`,
+`prg32_audio_set_channel_volume_at`, `prg32_audio_set_channel_pan_at`,
+`prg32_audio_set_bus_volume_at`, and `prg32_audio_set_tempo_at`, with the
+feature bit `PRG32_FEATURE_AUDIO_MIX` (`1 << 17`)
+([channel mix per bus](audio_engine.md#channel-mix-per-bus),
+[scheduled commands](audio_engine.md#scheduled-commands)). The hash is
+`0xe9738f6c`; ABI 1.13 cartridges (hash `0x22f1daae`, the unchanged 165-entry
+prefix, with or without the feature bits of increments 10 and 12) remain
+loadable.
 
 `python3 -m prg32 abi gen` and `abi check` reject a function without a note,
 and `tests/test_prg32_abi_gen.py` fails when a JSON signature differs from the

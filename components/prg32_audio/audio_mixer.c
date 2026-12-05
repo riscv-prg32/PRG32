@@ -172,16 +172,36 @@ void prg32_audio_set_master_volume(uint8_t volume) {
   prg32_audio_unlock();
 }
 
+/* A cartridge sets the mix of the channel's bus (increment 13); in the
+ * shared mix mode both buses use one mix, as before. */
 void prg32_audio_set_channel_volume(uint8_t channel, uint8_t volume) {
   if (channel >= CONFIG_PRG32_AUDIO_MAX_VOICES) {
     return;
   }
-  prg32_audio_lock();
-  g_prg32_audio.channel_volume[channel] = volume;
-  prg32_audio_unlock();
+  prg32_audio_set_channel_volume_bus(channel, volume,
+                                     g_prg32_audio.channel_bus[channel]);
 }
 
 void prg32_audio_set_channel_pan(uint8_t channel, int8_t pan) {
+  if (channel >= CONFIG_PRG32_AUDIO_MAX_VOICES) {
+    return;
+  }
+  prg32_audio_set_channel_pan_bus(channel, pan, g_prg32_audio.channel_bus[channel]);
+}
+
+void prg32_audio_set_channel_volume_bus(uint8_t channel, uint8_t volume, uint8_t bus) {
+  if (channel >= CONFIG_PRG32_AUDIO_MAX_VOICES) {
+    return;
+  }
+  prg32_audio_lock();
+  prg32_audio_mix_volume(bus)[channel] = volume;
+  prg32_audio_unlock();
+}
+
+/* The pan also moves the voice on the channel, as it always did, but in the
+ * per-bus mode only a voice of that bus: a track's SET_PAN no longer moves a
+ * sound effect, nor a cartridge's pan the music. */
+void prg32_audio_set_channel_pan_bus(uint8_t channel, int8_t pan, uint8_t bus) {
   if (channel >= CONFIG_PRG32_AUDIO_MAX_VOICES) {
     return;
   }
@@ -192,11 +212,34 @@ void prg32_audio_set_channel_pan(uint8_t channel, int8_t pan) {
     pan = PRG32_AUDIO_PAN_RIGHT;
   }
   prg32_audio_lock();
-  g_prg32_audio.channel_pan[channel] = pan;
-  if (channel < g_prg32_audio.max_voices) {
+  prg32_audio_mix_pan(bus)[channel] = pan;
+  if (channel < g_prg32_audio.max_voices &&
+      (g_prg32_audio.mix_mode == PRG32_AUDIO_MIX_SHARED ||
+       g_prg32_audio.voices[channel].bus == bus)) {
     g_prg32_audio.voices[channel].pan = pan;
   }
   prg32_audio_unlock();
+}
+
+/* Shared or per-bus channel mix (increment 13). Entering the per-bus mode
+ * copies the shared mix to the SFX bus's mix, so every voice keeps its level
+ * and pan at the switch; leaving it makes the music bus's mix the shared one
+ * again, and SFX voices take its volume from then on. */
+int prg32_audio_set_mix_mode(uint8_t mode) {
+  if (mode != PRG32_AUDIO_MIX_SHARED && mode != PRG32_AUDIO_MIX_PER_BUS) {
+    return -1;
+  }
+  prg32_audio_lock();
+  if (mode == PRG32_AUDIO_MIX_PER_BUS &&
+      g_prg32_audio.mix_mode != PRG32_AUDIO_MIX_PER_BUS) {
+    memcpy(g_prg32_audio.sfx_channel_volume, g_prg32_audio.channel_volume,
+           sizeof(g_prg32_audio.sfx_channel_volume));
+    memcpy(g_prg32_audio.sfx_channel_pan, g_prg32_audio.channel_pan,
+           sizeof(g_prg32_audio.sfx_channel_pan));
+  }
+  g_prg32_audio.mix_mode = mode;
+  prg32_audio_unlock();
+  return 0;
 }
 
 static int16_t clamp16(int32_t value) {
@@ -356,8 +399,10 @@ static int start_voice(int channel, uint16_t sample_id, uint8_t volume,
     voice->loop_start = sample->desc.loop_start;
     voice->loop_end = sample->desc.loop_end;
   }
-  g_prg32_audio.channel_volume[chosen] = volume;
-  g_prg32_audio.channel_pan[chosen] = pan;
+  /* A start records its volume and pan as its channel's mix (findings 4 and
+   * 9): the shared mix, or its own bus's in the per-bus mode (increment 13). */
+  prg32_audio_mix_volume(bus)[chosen] = volume;
+  prg32_audio_mix_pan(bus)[chosen] = pan;
   return chosen;
 }
 
@@ -471,19 +516,23 @@ int prg32_audio_mod_voice_start_locked(uint8_t channel,
   return channel;
 }
 
-void prg32_audio_note_on(uint8_t channel, uint8_t instrument, uint8_t note,
-                         uint8_t volume) {
-  int8_t pan = PRG32_AUDIO_PAN_CENTER;
-  if (channel < CONFIG_PRG32_AUDIO_MAX_VOICES) {
-    pan = g_prg32_audio.channel_pan[channel];
-  }
-  prg32_audio_note_on_pan(channel, instrument, note, volume, pan);
-}
-
 /* A note a cartridge starts plays on its channel's bus. */
 static uint8_t cartridge_bus(uint8_t channel) {
   return channel < CONFIG_PRG32_AUDIO_MAX_VOICES ? g_prg32_audio.channel_bus[channel]
                                                  : PRG32_AUDIO_BUS_SFX;
+}
+
+/* The pan of the channel's mix for a note on `bus`: the shared mix, or that
+ * bus's own in the per-bus mode (increment 13). */
+static int8_t channel_pan_for(uint8_t channel, uint8_t bus) {
+  return channel < CONFIG_PRG32_AUDIO_MAX_VOICES ? prg32_audio_mix_pan(bus)[channel]
+                                                 : PRG32_AUDIO_PAN_CENTER;
+}
+
+void prg32_audio_note_on(uint8_t channel, uint8_t instrument, uint8_t note,
+                         uint8_t volume) {
+  prg32_audio_note_on_pan(channel, instrument, note, volume,
+                          channel_pan_for(channel, cartridge_bus(channel)));
 }
 
 static int note_on_pan_bus(uint8_t channel, uint8_t instrument, uint8_t note,
@@ -497,11 +546,8 @@ void prg32_audio_note_on_pan(uint8_t channel, uint8_t instrument, uint8_t note,
 
 void prg32_audio_note_on_bus(uint8_t channel, uint8_t instrument, uint8_t note,
                              uint8_t volume, uint8_t bus) {
-  int8_t pan = PRG32_AUDIO_PAN_CENTER;
-  if (channel < CONFIG_PRG32_AUDIO_MAX_VOICES) {
-    pan = g_prg32_audio.channel_pan[channel];
-  }
-  (void)note_on_pan_bus(channel, instrument, note, volume, pan, bus);
+  (void)note_on_pan_bus(channel, instrument, note, volume,
+                        channel_pan_for(channel, bus), bus);
 }
 
 /* Returns the channel, -1 when the note did not start, or
@@ -577,13 +623,12 @@ void prg32_audio_note_off(uint8_t channel) {
 
 void prg32_audio_note(uint8_t channel, uint8_t instrument, uint8_t note,
                       uint8_t volume, uint32_t duration_ms) {
-  int8_t pan = channel < CONFIG_PRG32_AUDIO_MAX_VOICES
-                   ? g_prg32_audio.channel_pan[channel]
-                   : PRG32_AUDIO_PAN_CENTER;
+  uint8_t bus = cartridge_bus(channel);
+  int8_t pan = channel_pan_for(channel, bus);
   /* A note refused for the other bus's reserve leaves that bus's voice on
    * the channel alone: no timer is put on it. */
-  if (note_on_pan_bus(channel, instrument, note, volume, pan,
-                      cartridge_bus(channel)) == START_REFUSED_RESERVED) {
+  if (note_on_pan_bus(channel, instrument, note, volume, pan, bus) ==
+      START_REFUSED_RESERVED) {
     return;
   }
   prg32_audio_lock();
@@ -671,7 +716,7 @@ static int32_t mix_voice_sample(prg32_audio_voice_t *voice, uint8_t channel) {
     int32_t pcm = prg32_audio_synth_next(
         voice, g_prg32_audio.config.sample_rate);
     pcm = (pcm * voice->volume) >> 8;
-    pcm = (pcm * g_prg32_audio.channel_volume[channel]) >> 8;
+    pcm = (pcm * prg32_audio_mix_volume(voice->bus)[channel]) >> 8;
     pcm = (pcm * bus_gain(voice->bus)) >> 8;
     return (pcm * g_prg32_audio.master_volume) >> 9;
   }
@@ -717,7 +762,9 @@ static int32_t mix_voice_sample(prg32_audio_voice_t *voice, uint8_t channel) {
   // instead of division to maximize performance on the microcontroller.
   // Doing this in steps prevents the 32-bit overflow that happens if we multiply all gains first.
   pcm = (pcm * voice->volume) >> 8;
-  pcm = (pcm * g_prg32_audio.channel_volume[channel]) >> 8;
+  /* The channel volume of the voice's mix: shared, or its bus's own in the
+   * per-bus mode (increment 13). */
+  pcm = (pcm * prg32_audio_mix_volume(voice->bus)[channel]) >> 8;
   // The voice's bus (increment 6): a gain of 256, an exact identity, at the
   // default bus volume 255.
   pcm = (pcm * bus_gain(voice->bus)) >> 8;

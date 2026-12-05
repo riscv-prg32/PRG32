@@ -8,7 +8,8 @@
  * boundary while the queue is not empty, and runs the calls due there, so a
  * call for millisecond m acts from frame ceil(m x rate / 1000), the first frame
  * of that millisecond, on every target and at every buffer size: the same rule
- * as the tracker's events. docs/software/audio_engine.md#scheduled-commands */
+ * as the tracker's events. Increment 13 adds channel volume and pan, bus
+ * volume, and tempo calls. docs/software/audio_engine.md#scheduled-commands */
 #include "audio_internal.h"
 
 /* True when `due` is at or before `now`, on a clock that wraps: differences
@@ -92,6 +93,46 @@ int prg32_audio_play_sample_at(uint32_t at_ms, uint16_t sample_id, uint8_t volum
   return schedule(&call);
 }
 
+/* The mix and tempo calls (increment 13): the immediate calls, queued. */
+int prg32_audio_set_channel_volume_at(uint32_t at_ms, uint8_t channel, uint8_t volume) {
+  prg32_audio_scheduled_t call = {
+      .kind = PRG32_AUDIO_SCHEDULED_CHANNEL_VOLUME,
+      .channel = channel,
+      .volume = volume,
+      .due_ms = at_ms,
+  };
+  return schedule(&call);
+}
+
+int prg32_audio_set_channel_pan_at(uint32_t at_ms, uint8_t channel, int8_t pan) {
+  prg32_audio_scheduled_t call = {
+      .kind = PRG32_AUDIO_SCHEDULED_CHANNEL_PAN,
+      .channel = channel,
+      .pan = pan,
+      .due_ms = at_ms,
+  };
+  return schedule(&call);
+}
+
+int prg32_audio_set_bus_volume_at(uint32_t at_ms, uint8_t bus, uint8_t volume) {
+  prg32_audio_scheduled_t call = {
+      .kind = PRG32_AUDIO_SCHEDULED_BUS_VOLUME,
+      .bus = bus,
+      .volume = volume,
+      .due_ms = at_ms,
+  };
+  return schedule(&call);
+}
+
+int prg32_audio_set_tempo_at(uint32_t at_ms, uint16_t bpm) {
+  prg32_audio_scheduled_t call = {
+      .kind = PRG32_AUDIO_SCHEDULED_TEMPO,
+      .bpm = bpm,
+      .due_ms = at_ms,
+  };
+  return schedule(&call);
+}
+
 /* Take the earliest due call out of the queue: the smallest due time, then
  * the smallest queue order. Returns false when no call is due. */
 static bool take_due(prg32_audio_scheduled_t *out) {
@@ -121,7 +162,9 @@ static bool take_due(prg32_audio_scheduled_t *out) {
 
 /* Each call runs as the immediate call would, outside the lock (those calls
  * take it themselves): a note plays on its channel's bus, a sample on the SFX
- * bus, and a missing instrument or sample counts as dropped. At most one
+ * bus, and a missing instrument or sample counts as dropped; a volume, pan, or
+ * tempo call does what the immediate call does, an out-of-range channel or bus
+ * included (ignored). At most one
  * queue's worth of calls runs per boundary. */
 void prg32_audio_schedule_run(void) {
   prg32_audio_scheduled_t call;
@@ -136,6 +179,20 @@ void prg32_audio_schedule_run(void) {
       break;
     case PRG32_AUDIO_SCHEDULED_SAMPLE:
       prg32_audio_play_sample_pan(call.sample_id, call.volume, call.pitch, call.pan);
+      break;
+    case PRG32_AUDIO_SCHEDULED_CHANNEL_VOLUME:
+      prg32_audio_set_channel_volume(call.channel, call.volume);
+      break;
+    case PRG32_AUDIO_SCHEDULED_CHANNEL_PAN:
+      prg32_audio_set_channel_pan(call.channel, call.pan);
+      break;
+    case PRG32_AUDIO_SCHEDULED_BUS_VOLUME:
+      prg32_audio_set_bus_volume(call.bus, call.volume);
+      break;
+    case PRG32_AUDIO_SCHEDULED_TEMPO:
+      /* The tracker stepped at this boundary before the queue ran, so the
+       * new tempo times the ticks from the next millisecond on. */
+      prg32_audio_set_tempo(call.bpm);
       break;
     default:
       break;

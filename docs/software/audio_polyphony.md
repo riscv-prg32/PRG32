@@ -73,6 +73,12 @@ To use the advanced API, you must have instruments registered. The engine provid
     *   **Description:** Engine time in milliseconds. Read it once, then add to it.
 *   `int prg32_audio_note_at(uint32_t at_ms, uint8_t channel, uint8_t instrument, uint8_t note, uint8_t volume, uint32_t duration_ms);`, `int prg32_audio_note_off_at(uint32_t at_ms, uint8_t channel);`, `int prg32_audio_play_sample_at(uint32_t at_ms, uint16_t sample_id, uint8_t volume, uint16_t pitch, int8_t pan);`
     *   **Description:** The same calls, made by the engine at engine millisecond `at_ms`, so rhythms keep their timing on every board. They return 0 when queued and -1 when the 32-call queue is full. A time already past plays at the next millisecond and is counted late ([scheduled commands](audio_engine.md#scheduled-commands)).
+*   `int prg32_audio_set_channel_volume_at(uint32_t at_ms, uint8_t channel, uint8_t volume);`, `int prg32_audio_set_channel_pan_at(uint32_t at_ms, uint8_t channel, int8_t pan);`, `int prg32_audio_set_bus_volume_at(uint32_t at_ms, uint8_t bus, uint8_t volume);`, `int prg32_audio_set_tempo_at(uint32_t at_ms, uint16_t bpm);`
+    *   **Description:** Volume, pan, bus volume and tempo changes on the same queue, for fades and tempo changes on exact frames (ABI 1.14).
+
+### Channel Mix
+*   `int prg32_audio_set_mix_mode(uint8_t mode);`
+    *   **Description:** `PRG32_AUDIO_MIX_SHARED` (the default at every load): one volume and pan per channel, shared by the music and your effects. `PRG32_AUDIO_MIX_PER_BUS`: the music bus and the SFX bus each keep their own, so the track's volume and pan changes leave your effects alone and the other way round. Returns -1 for another value ([channel mix per bus](audio_engine.md#channel-mix-per-bus)).
 
 ### MOD Playback
 *   `int prg32_audio_mod_play(const uint8_t *mod, uint32_t size, uint8_t flags);`
@@ -84,7 +90,7 @@ Every cartridge starts with a fresh mixer. Loading a cartridge's audio block,
 or clearing the audio assets, stops every voice and the tracker, sets every
 channel volume to 255 and centres every pan; it also puts every bus back at 255,
 every channel on the SFX bus, the loss counters and voice reserves at 0,
-empties the queue of scheduled calls, and stops a playing module. Starting a voice stores its volume
+empties the queue of scheduled calls, stops a playing module, and returns to the shared channel mix. Starting a voice stores its volume
 as the channel volume, and tracker notes play at the channel volume, so without
 this reset the sounds of the setup menu or of the previous cartridge would
 change how the next cartridge's notes sound.

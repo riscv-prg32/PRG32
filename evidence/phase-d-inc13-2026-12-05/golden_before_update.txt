@@ -1,0 +1,5 @@
+audio_mix.txt: new output without a recorded vector
+audio_mix_schedule_mono.pcm: new output without a recorded vector
+audio_mix_schedule_stereo.pcm: new output without a recorded vector
+cart_storage.txt: expected {'sha256': 'f1e50ec9b3280911305a955f69b18576b73b164fa08765a4de5aae5d1b55583d', 'bytes': 24292}, got {'sha256': '5f681dde73ad58be8dbddda84b60cf968d669123ad95f4935471d5d293c462d4', 'bytes': 24292}
+100 vectors, 4 mismatches

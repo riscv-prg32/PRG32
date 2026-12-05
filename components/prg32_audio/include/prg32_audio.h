@@ -257,6 +257,32 @@ int prg32_audio_note_off_at(uint32_t at_ms, uint8_t channel);
 int prg32_audio_play_sample_at(uint32_t at_ms, uint16_t sample_id, uint8_t volume,
                                uint16_t pitch, int8_t pan);
 
+/* Channel mix per bus and scheduled mix calls (Phase D increment 13, feature
+ * PRG32_FEATURE_AUDIO_MIX; docs/software/audio_engine.md#channel-mix-per-bus).
+ * In the shared mix mode, the default, every channel has one volume and pan,
+ * used by whatever voice plays on it: a track's SET_VOLUME changes a sound
+ * effect on that channel, and a sound effect's volume becomes the volume of
+ * the track's next notes there (findings 4 and 9). In the per-bus mode each
+ * channel has one mix for the music bus (the tracker, the MOD player, notes on
+ * channels moved to it) and one for the SFX bus; a voice uses and its start
+ * writes its own bus's mix, and prg32_audio_set_channel_volume and _pan set
+ * the mix of the channel's bus (prg32_audio_set_channel_bus). Switching to the
+ * per-bus mode copies the shared mix to the SFX mix, so no voice changes at
+ * the switch. Every cartridge load returns to the shared mode.
+ * prg32_audio_set_mix_mode returns 0, or -1 for an unknown mode (nothing
+ * changes). The _at calls queue the immediate call for engine millisecond
+ * at_ms, as prg32_audio_note_at does (same queue, return values, and late and
+ * queue-full counts); an argument the immediate call ignores is found when the
+ * call runs and ignored then. */
+#define PRG32_AUDIO_MIX_SHARED  0u
+#define PRG32_AUDIO_MIX_PER_BUS 1u
+
+int prg32_audio_set_mix_mode(uint8_t mode);
+int prg32_audio_set_channel_volume_at(uint32_t at_ms, uint8_t channel, uint8_t volume);
+int prg32_audio_set_channel_pan_at(uint32_t at_ms, uint8_t channel, int8_t pan);
+int prg32_audio_set_bus_volume_at(uint32_t at_ms, uint8_t bus, uint8_t volume);
+int prg32_audio_set_tempo_at(uint32_t at_ms, uint16_t bpm);
+
 /* MOD playback (Phase D increment 9, feature PRG32_FEATURE_AUDIO_MOD;
  * docs/software/audio_engine.md#mod-playback). A 4-channel ProTracker module
  * ("M.K.", "M!K!", "4CHN" or "FLT4") plays from the cartridge's own memory,
