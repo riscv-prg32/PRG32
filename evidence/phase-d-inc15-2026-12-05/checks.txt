@@ -1,0 +1,77 @@
+# Phase D increment 15: board PCM self-test (ABI unchanged)
+# Date: 2026-12-05. Base commit 59f61c0 (development); changes uncommitted at the run.
+# Request: "proceed with the next Phase D increment", then the choice "Board PCM hashes": the
+# firmware renders the golden audio scenarios on the target, hashes the PCM, and the host
+# compares the hashes with the golden vectors, on QEMU, the C6 and the P4.
+# Host: macOS (Darwin 25.6.0), ESP-IDF v5.4 from $HOME/esp-idf, patched source-built Espressif
+# QEMU (PRG32_QEMU). The ESP32-P4 is in bring-up, not a supported target.
+#
+# Change (docs/software/audio_engine.md#board-pcm-self-test):
+# - components/prg32_audio/audio_selftest.c: the six legacy scenarios with no input file
+#   (default_notes, samples, synth, voices, tracker, sample_edges), moved unchanged from
+#   tests/golden/harness_audio.c and written through a sink (begin, pcm, end, log). The harness
+#   and the firmware build it. Reference configuration: 8 voices, master volume 96, calls timed
+#   in 441-frame buffers (PRG32_AUDIO_SELFTEST_FRAMES), whatever the target's mix buffer.
+# - audio.c: prg32_audio_selftest_run parks the audio task (silence on I2S, nothing on QEMU),
+#   takes the engine lock (now s_lock, outside g_prg32_audio, because each scenario resets the
+#   engine), lets the calling task's own engine calls skip it, copies the engine state, renders,
+#   and writes the copy back.
+# - components/prg32/prg32_audio_selftest_report.c: refuses while a cartridge is loaded,
+#   SHA-256 per output (mbedtls), yields every 16 buffers, keeps the result with a run number,
+#   pages the JSON.
+# - POST /api/audio/selftest (max_uri_handlers 12 -> 16); device protocol AUDIO_SELFTEST 0x10,
+#   paged with "start"/"next" to fit the 1,024-byte frame, HELLO capability audio_selftest;
+#   prg32/usb_protocol.py audio_selftest(); prg32 {esp32c6,esp32p4,qemu} audio-selftest
+#   (prg32/esp32c6/audio_selftest_esp32c6.py); tests/test_prg32_audio_selftest.py (13 tests).
+#
+# command                                                              exit  result
+python3 tests/golden/golden.py (after the move)                          0   103 vectors, 0 mismatches; audio_engine.txt byte for
+                                                                             byte the same
+python3 evidence/phase-d-inc15-2026-12-05/golden_sanitized.py            0   103 outputs under ASan + UBSan, 0 mismatches
+python3 evidence/phase-d-inc15-2026-12-05/board_cadence_check.py         0   the scenario file built with PRG32_AUDIO_MIX_FRAMES 128
+                                                                             (the boards' value): 12 outputs, 0 differ
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test (PRG32_QEMU,   0   428 tests OK (1 skipped), SMOKE TEST PASSED; 3 build
+  full QEMU build; before the paging change)                                 warnings, all pre-existing
+python3 -m prg32 qemu build -s -k (with paging)                          0   no new warning; PRG32.bin 0x119690
+python3 -m prg32 esp32c6 build -p pcb1 -s -k (before paging)             0   0 warnings; PRG32.bin 0x196f70 (0x195ae0 before)
+python3 -m prg32 esp32p4 build -s -k (before paging; bring-up)           0   0 warnings; PRG32.bin 0x189f10
+  the board flashes below rebuilt both with paging                       0   C6 PRG32.bin 0x197230, P4 0x18a1c0
+git checkout -- dependencies.lock                                        0   after every build and flash
+#
+# Target runs (outputs in this folder; no addresses recorded):
+QEMU: first protocol attempt without paging                              1   QEMU logged "reply frame of 1908 bytes exceeds 1024",
+                                                                             host timed out; led to the paged reply
+QEMU: python3 -m prg32 qemu audio-selftest --out selftest_qemu.json      0   12 of 12 equal; 0.56 s; stack_free 2,252 (run 1); a
+                                                                             second run also 12 of 12
+QEMU: increment 14 probe uploaded to cart0 of the build-qemu image and   1   refused: "a cartridge is running: stop it before the
+  run, then audio-selftest                                                   audio self-test" (selftest_qemu_cartridge_running.txt)
+P4: python3 -m prg32 esp32p4 flash --port <P4 port>                      0   no cartridge loaded
+P4: python3 -m prg32 esp32p4 audio-selftest --port <P4 port>             0   12 of 12 equal; 0.99 s; stack_free 2,216
+P4: python3 -m prg32 esp32p4 audio-selftest --url <board>                0   12 of 12 equal; 1.00 s; stack_free 4,384 (run 2)
+P4: /api/runtime afterwards                                              0   22,221 engine frames/s; underruns 0 -> 0
+C6: idf.py --ccache ... -p <C6 UART port> flash (pcb1)                   0   no cartridge loaded
+C6: python3 -m prg32 esp32c6 audio-selftest --url <board>                0   12 of 12 equal; 1.94 s; stack_free 4,528; longest
+                                                                             output (tracker stereo) 0.48 s
+C6: /api/runtime afterwards                                              0   22,221 engine frames/s; underruns 25 -> 25 (counted at
+                                                                             boot)
+#
+# Final fast checks (AGENTS.md list, after the docs edits, ESP-IDF sourced;
+# PRG32_CONSTRUCTION_KIT=/nonexistent):
+git diff --check                                                         0   clean
+python3 -m compileall -q prg32 tests tools                               0   -
+python3 -m prg32 doctor                                                  0   -
+python3 -m prg32 test --unit-only                                        0   429 tests OK (2 skipped)
+python3 -m prg32 abi check                                               0   -
+devicedemo, bachdemo, poing, poingwall, moddemo checks                   0   all passed
+blackjack rules test, shasum -a 256 --check SHA256SUMS                   0   passed, OK
+python3 tests/golden/golden.py                                           0   103 vectors, 0 mismatches
+#
+# Slots: no board slot or save was written or erased (application flashes only; they keep
+# the slots). The C6's cart2 still holds the increment 14 handle probe. On QEMU, cart0 of the
+# build-qemu flash image held the increment 14 probe for the refusal test.
+# NOT RUN: the device protocol path on a C6 (the pcb1 board's native USB is dead, so it was
+# reached over HTTP; QEMU and the P4 exercised the protocol); self-test scenarios for the
+# features of increments 4 to 14, the output stage at 16 and 48 kHz, and AUD0 blocks; the
+# AUDIO_SELFTEST message in PRG32-Qt and PRG32-iOS.
+# Rollback: revert the change's commit; no ABI, partition or saved-data change, and a host on
+# firmware before it gets HTTP 404 or no audio_selftest capability, which the command reports.

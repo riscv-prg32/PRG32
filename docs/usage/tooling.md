@@ -92,6 +92,17 @@ python3 -m prg32 esp32c6 save-list
 python3 -m prg32 esp32c6 save-export --all --out-dir saves/
 python3 -m prg32 esp32c6 save-import saves/name_Pong.slot0.prg32sav
 ```
+- `audio-selftest`: the firmware renders the audio engine's self-test
+  scenarios and the command compares each output's SHA-256 with
+  `tests/golden/vectors.json`, over HTTP (`--url`) or the device protocol
+  (`--port`); it exits 1 when one differs, and `--out FILE` keeps the reply
+  and the comparison as JSON. No cartridge may be running; the console is
+  silent for a few seconds. See
+  [Board PCM Self-Test](../software/audio_engine.md#board-pcm-self-test).
+
+```bash
+python3 -m prg32 esp32c6 audio-selftest --url http://<board>
+```
 ## ESP32-P4 Bring-Up Tasks (`esp32p4`)
 The ESP32-P4 is in bring-up and not supported yet; what works is listed in
 [ESP32-P4](esp32p4.md).
@@ -107,6 +118,7 @@ The ESP32-P4 is in bring-up and not supported yet; what works is listed in
 - `upload`, `run`, `key`, `save-list`, `save-export`, `save-import`,
   `save-delete`: the `esp32c6` device protocol commands, with `--port`
   required because the bridge cannot be found automatically.
+- `audio-selftest`: as on `esp32c6`, with `--port PORT` or `--url`.
 
 ```bash
 python3 -m prg32 esp32p4 build
@@ -131,6 +143,8 @@ python3 -m prg32 esp32p4 upload game.prg32 --port /dev/cu.usbmodemXXXX --command
   of `esp32c6` for the running emulator, `--port` defaulting to
   `socket://127.0.0.1:5555`. Saves exported from QEMU import on a board and
   back.
+- `audio-selftest`: the audio self-test of `esp32c6` on the running emulator,
+  over the device protocol (`--port` defaulting to `socket://127.0.0.1:5555`).
 
 Two interactive helpers wrap `cartridge build` and QEMU staging for the
 graphics versions of the example games in `examples/games/`:

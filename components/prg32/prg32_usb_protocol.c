@@ -1,6 +1,7 @@
 #include "prg32.h"
 #include "prg32_config.h"
 #include "prg32_save_host.h"
+#include "prg32_audio_selftest_report.h"
 
 #include "cJSON.h"
 #include "driver/uart.h"
@@ -110,6 +111,7 @@ enum {
   MESSAGE_SAVE_EXPORT = 0x0D,
   MESSAGE_SAVE_IMPORT = 0x0E,
   MESSAGE_SAVE_DELETE = 0x0F,
+  MESSAGE_AUDIO_SELFTEST = 0x10,
   MESSAGE_STATUS = 0x80,
   MESSAGE_RESULT_DATA = 0x81,
   MESSAGE_SAVE_DATA = 0x82,
@@ -353,7 +355,7 @@ static bool json_u32(cJSON *root, const char *name, uint32_t *value) {
 }
 
 static void handle_hello(uint32_t request_id) {
-  char json[640];
+  char json[704];
   char keys[96] = "";
   for (int i = 0; i < PRG32_REMOTE_KEY_COUNT; ++i) {
     size_t used = strlen(keys);
@@ -363,7 +365,7 @@ static void handle_hello(uint32_t request_id) {
   snprintf(json, sizeof(json),
            "{\"ok\":true,\"protocol\":\"prg32-io-1.0\","
            "\"capabilities\":[\"upload\",\"run\",\"performance\",\"keys\","
-           "\"saves\"" PROTOCOL_WIFI_CAPABILITY "],\"keys\":[%s],"
+           "\"saves\",\"audio_selftest\"" PROTOCOL_WIFI_CAPABILITY "],\"keys\":[%s],"
            "\"debug_supported\":false,\"firmware\":\"%s\",\"target\":\"%s\","
            "\"slots\":%u,\"max_chunk\":%u,\"max_payload\":%u,"
            "\"runtime\":{\"cart_ram_size\":%lu,\"cart_max_size\":%lu,"
@@ -894,6 +896,48 @@ static void add_save_entry(cJSON *object, const prg32_save_entry_t *entry) {
   cJSON_AddNumberToObject(object, "timestamp", entry->timestamp);
 }
 
+/* AUDIO_SELFTEST (Phase D increment 15,
+ * docs/software/usb_protocol.md#audio-self-test). An empty payload, or
+ * {"start":0}, runs the engine's self-test scenarios (seconds; hosts allow
+ * 120 s) and replies with the first outputs' SHA-256 that fit in a frame;
+ * {"start":n} replies with the kept result from output n on, without running
+ * again. "next" names the next page's start while outputs remain. */
+static void handle_audio_selftest(uint32_t request_id, const uint8_t *payload,
+                                  size_t payload_size) {
+  cJSON *request = payload_size
+                       ? cJSON_ParseWithLength((const char *)payload, payload_size)
+                       : NULL;
+  uint32_t start = 0;
+  bool valid = !payload_size || request;
+  if (valid && request && cJSON_GetObjectItemCaseSensitive(request, "start")) {
+    valid = json_u32(request, "start", &start);
+  }
+  cJSON_Delete(request);
+  if (!valid) {
+    send_status(request_id, false, "invalid audio self-test request");
+    return;
+  }
+  if (start == 0) {
+    if (g_upload.active) {
+      send_status(request_id, false, "upload in progress");
+      return;
+    }
+    const char *error = prg32_audio_selftest_report_run();
+    if (error) {
+      send_status(request_id, false, error);
+      return;
+    }
+  }
+  char *json = prg32_audio_selftest_report_page(
+      start, PROTOCOL_TX_FRAME_MAX - sizeof(protocol_header_t));
+  if (!json) {
+    send_status(request_id, false, "out of memory");
+    return;
+  }
+  send_frame(MESSAGE_STATUS, PROTOCOL_FLAG_FINAL, request_id, json, strlen(json));
+  free(json);
+}
+
 /* Read "app" and "slot" from a request. */
 static bool save_target(cJSON *request, const char **app, uint32_t *slot) {
   *app = request ? json_string(request, "app") : NULL;
@@ -1211,6 +1255,9 @@ static void dispatch_frame(const protocol_header_t *header,
     break;
   case MESSAGE_SAVE_DELETE:
     handle_save_delete(header->request_id, payload, header->payload_size);
+    break;
+  case MESSAGE_AUDIO_SELFTEST:
+    handle_audio_selftest(header->request_id, payload, header->payload_size);
     break;
   default:
     send_status(header->request_id, false, "unsupported protocol message");

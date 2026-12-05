@@ -3,8 +3,8 @@
 `prg32-io-1.0` is the binary development protocol shared by ESP32-C6 native
 USB, QEMU UART-over-TCP, and the loopback-only PRG32-Qt development listener.
 It lets the SDK, the PRG32-Construction-Kit and the CartridgeStore upload, run,
-debug where supported, press controller keys, copy cartridge saves, and
-retrieve performance results without Wi-Fi. The
+debug where supported, press controller keys, copy cartridge saves, run the
+audio self-test, and retrieve performance results without Wi-Fi. The
 running firmware recognizes the first valid frame; there is no upload mode and
 no reset into the ROM bootloader.
 
@@ -103,6 +103,7 @@ frame.
 | `0x0D` | SAVE_EXPORT | JSON with `app`, `slot`, `offset`, `sequence`; returns SAVE_DATA |
 | `0x0E` | SAVE_IMPORT | `uint32 offset` followed by 1 to 4096 bytes of a `.prg32sav` container |
 | `0x0F` | SAVE_DELETE | JSON with `app`, `slot` |
+| `0x10` | AUDIO_SELFTEST | empty; runs the audio engine's self-test, returns each output's SHA-256 ([audio self-test](#audio-self-test)) |
 | `0x80` | STATUS | response JSON |
 | `0x81` | RESULT_DATA | performance JSON; flag bit 0 marks the final chunk |
 | `0x82` | SAVE_DATA | 12-byte prefix and up to 960 bytes of a save container; flag bit 0 marks the last piece |
@@ -130,7 +131,8 @@ sending a [Wi-Fi message](#wi-fi-messages). `capabilities` contains
 `"keys"` when the firmware accepts the [KEY message](#key-messages), and the
 `keys` field, added with it, lists the key names that firmware accepts.
 `capabilities` contains `"saves"` when the firmware accepts the
-[save messages](#save-messages) (2026-12-03). `runtime.heap_free` and
+[save messages](#save-messages) (2026-12-03), and `"audio_selftest"` when it
+accepts [AUDIO_SELFTEST](#audio-self-test) (2026-12-05). `runtime.heap_free` and
 `runtime.heap_largest` (free 8-bit heap and its largest block, in bytes, at
 the time of the reply) were added on 2026-10-29 for memory measurements; see
 [Maximizing free heap](../hardware/memory.md#maximizing-free-heap).
@@ -314,6 +316,42 @@ Errors shared by these messages: `invalid save request` (missing or invalid
 `app`, `slot`, `offset`, or `start`), `save not found`, and `save storage
 unavailable` (no `saves` partition).
 
+### Audio self-test
+
+Added on 2026-12-05 (Phase D increment 15). AUDIO_SELFTEST makes the
+firmware render the audio engine's self-test scenarios and reply with each
+output's SHA-256; the host compares them with the golden vectors
+([board PCM self-test](audio_engine.md#board-pcm-self-test)). Hosts check for
+the `audio_selftest` capability first; firmware without it replies
+`unsupported protocol message`.
+
+An empty payload, or `{"start":0}`, runs the test. The receiver answers only
+when the run ends, which takes seconds on a board (the console plays silence
+meanwhile): hosts allow 120 s. Twelve outputs do not fit in one 1,024-byte
+frame, so the reply lists the first outputs that fit and `next`:
+
+```json
+{"outputs":[{"file":"audio_default_notes_mono.pcm","bytes":35280,
+ "sha256":"<64 hex digits>","render_us":55117}],"ok":true,"run":1,
+ "target":"esp32c6","engine_rate":22050,"voices":8,"master_volume":96,
+ "buffer_frames":441,"count":12,"render_us":1938008,"stack_free":4528,
+ "next":5}
+```
+
+`{"start":5}` then reads the kept result from output 5 on, without running
+again, until a reply has no `next`. Every page names the same `run`; a host
+that finds another `run` (another host ran the test meanwhile) starts over.
+`file` is the name of the golden file in `tests/golden/vectors.json`, `bytes`
+its size, `render_us` the time of that output; the top-level `render_us` is
+the whole run, and `stack_free` the least stack, in bytes, the receiving task
+had left. Errors: `upload in progress`, `a cartridge is running: stop it
+before the audio self-test`, `audio is not initialized`, `out of memory`,
+`the audio task did not pause`, `no audio self-test result` (a `start`
+before any run), `invalid audio self-test request` (a `start` past the
+outputs, or a payload that is not that JSON). The same run is served over
+HTTP, the whole result in one reply, as
+[`POST /api/audio/selftest`](api.md#audio-self-test).
+
 ## Device behavior
 
 The upload screen shows the cartridge name, target slot, byte percentage, and
@@ -414,6 +452,28 @@ development uses the running-device protocol and does not require network
 connectivity.
 
 ## Validation record
+
+### 2026-12-05: audio self-test
+
+AUDIO_SELFTEST and the `audio_selftest` capability were added, with
+`prg32 {qemu,esp32c6,esp32p4} audio-selftest`; the change is additive and keeps
+`prg32-io-1.0`. `tests/test_prg32_audio_selftest.py` checks the message number
+against the firmware, the capability, and the SDK's paging (one run, every
+page, a changed `run` refused).
+
+The first build answered with a single 1,908-byte frame, which the receiver
+refuses to send (frames are at most 1,024 bytes): QEMU logged `reply frame of
+1908 bytes exceeds 1024` and the host timed out. The reply is now paged as
+described above. On Espressif QEMU (ESP32-C3 machine) the test ran over the
+socket with all twelve outputs equal to the golden vectors, the protocol task
+keeping 2,252 bytes of stack; with a cartridge running it was refused with
+the error above. On the ESP32-P4 (bring-up) over its UART port: twelve equal,
+2,216 bytes of stack left. HELLO, uploads and `RUN` behaved as before (the
+QEMU smoke test). The ESP32-C6 `pcb1` board, whose native USB port does not
+work, was tested over HTTP only. Evidence:
+[`evidence/phase-d-inc15-2026-12-05/`](../../evidence/phase-d-inc15-2026-12-05/checks.txt).
+No cartridge slot was written on a board; in QEMU's flash `cart0` held the
+increment 14 probe for the refusal check.
 
 ### 2026-12-03: save messages
 

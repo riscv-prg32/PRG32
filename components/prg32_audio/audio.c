@@ -1,9 +1,11 @@
 #include "audio_internal.h"
 #include "prg32_audio_frame_clock.h"
+#include "prg32_audio_selftest.h"
 #include "prg32_audio_stats.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include <stdbool.h>
+#include <stdlib.h>
 #include <string.h>
 
 #if PRG32_QEMU_AUDIO_REDIRECT
@@ -16,6 +18,20 @@ extern void prg32_qemu_audio_init(void);
 prg32_audio_state_t g_prg32_audio;
 
 static uint8_t g_default_master_volume = 96;
+
+/* The engine lock (Phase D increment 15). g_prg32_audio.lock holds the same
+ * handle, but the self-test resets g_prg32_audio for each scenario, so
+ * prg32_audio_lock() reads this copy, which only prg32_audio_init() and
+ * prg32_audio_shutdown() change. */
+static SemaphoreHandle_t s_lock;
+
+/* The audio self-test (prg32_audio_selftest_run): the task that runs it holds
+ * s_lock for the whole run, and its own engine calls skip the lock. The audio
+ * task is parked meanwhile: s_park asks, s_parked answers once the task is
+ * between two buffers, outside every engine call. */
+static TaskHandle_t s_selftest_owner;
+static volatile bool s_park;
+static volatile bool s_parked;
 
 void prg32_audio_set_default_master_volume(uint8_t volume) {
   g_default_master_volume = volume;
@@ -168,6 +184,14 @@ static void audio_task(void *arg) {
   const TickType_t idle_ticks = pdMS_TO_TICKS(4) > 0 ? pdMS_TO_TICKS(4) : 1;
 
   while (!g_prg32_audio.task_stop) {
+    if (s_park) {
+      /* Self-test: render nothing and send nothing until it ends. */
+      s_parked = true;
+      vTaskDelay(idle_ticks);
+      next_wake = xTaskGetTickCount();
+      continue;
+    }
+    s_parked = false;
     if (cartridge_clock_) {
       if (xSemaphoreTake(work_, idle_ticks) == pdTRUE) {
         render_buffer(buffer);
@@ -221,7 +245,26 @@ static void audio_task(void *arg) {
   /* One buffer at the output rate: the engine renders at
    * PRG32_AUDIO_ENGINE_RATE and the output stage resamples when the codec
    * runs at another rate (the ESP32-P4's ES8311 at 16 kHz). */
+  bool parked_output = false;
+  prg32_audio_mode_t parked_mode = PRG32_AUDIO_MODE_MONO;
   while (!g_prg32_audio.task_stop) {
+    if (s_park) {
+      /* Self-test: keep the I2S DMA fed with silence, in the mode the output
+       * had when the test began (the test changes g_prg32_audio meanwhile). */
+      if (!s_parked) {
+        parked_output = g_prg32_audio.i2s_ready;
+        parked_mode = g_prg32_audio.config.mode;
+        memset(buffer, 0, sizeof(buffer));
+        s_parked = true;
+      }
+      if (parked_output) {
+        prg32_audio_i2s_write(buffer, PRG32_AUDIO_MIX_FRAMES, parked_mode);
+      } else {
+        vTaskDelay(idle_ticks);
+      }
+      continue;
+    }
+    s_parked = false;
     int64_t render_start = esp_timer_get_time();
     prg32_audio_render_output(buffer, PRG32_AUDIO_MIX_FRAMES);
     uint32_t render_us = (uint32_t)(esp_timer_get_time() - render_start);
@@ -267,15 +310,20 @@ static prg32_audio_config_t default_config(void) {
   return config;
 }
 
+static bool selftest_caller(void) {
+  return s_selftest_owner != NULL &&
+         s_selftest_owner == xTaskGetCurrentTaskHandle();
+}
+
 void prg32_audio_lock(void) {
-  if (g_prg32_audio.lock) {
-    xSemaphoreTake(g_prg32_audio.lock, portMAX_DELAY);
+  if (s_lock && !selftest_caller()) {
+    xSemaphoreTake(s_lock, portMAX_DELAY);
   }
 }
 
 void prg32_audio_unlock(void) {
-  if (g_prg32_audio.lock) {
-    xSemaphoreGive(g_prg32_audio.lock);
+  if (s_lock && !selftest_caller()) {
+    xSemaphoreGive(s_lock);
   }
 }
 
@@ -307,6 +355,7 @@ bool prg32_audio_init(const prg32_audio_config_t *config) {
   prg32_audio_shutdown();
   prg32_audio_engine_reset(&chosen, g_default_master_volume);
   g_prg32_audio.lock = xSemaphoreCreateMutex();
+  s_lock = g_prg32_audio.lock;
 
 #if PRG32_QEMU_AUDIO_REDIRECT
   prg32_qemu_audio_init();
@@ -373,10 +422,54 @@ void prg32_audio_shutdown(void) {
     g_prg32_audio.task = NULL;
   }
   prg32_audio_i2s_stop();
+  s_lock = NULL;
   if (g_prg32_audio.lock) {
     vSemaphoreDelete(g_prg32_audio.lock);
   }
   memset(&g_prg32_audio, 0, sizeof(g_prg32_audio));
+}
+
+/* ---- Audio self-test (Phase D increment 15) ------------------------------ */
+
+/* How long the audio task may take to reach its next buffer: one I2S DMA
+ * buffer on a board, the frame clock's 4 ms or the host's 500 ms credit on
+ * QEMU. */
+#define SELFTEST_PARK_WAIT_MS 2000u
+
+int prg32_audio_selftest_run(const prg32_audio_selftest_sink_t *sink) {
+  if (!sink || !g_prg32_audio.initialized || !s_lock) {
+    return PRG32_AUDIO_SELFTEST_ERR_NOT_READY;
+  }
+  prg32_audio_state_t *saved = malloc(sizeof(*saved));
+  if (!saved) {
+    return PRG32_AUDIO_SELFTEST_ERR_MEMORY;
+  }
+  /* Park the audio task first, without the lock: it may be waiting for the
+   * lock inside a buffer, and it parks only between two buffers. */
+  if (g_prg32_audio.task) {
+    s_park = true;
+    uint32_t waited = 0;
+    while (!s_parked && waited < SELFTEST_PARK_WAIT_MS) {
+      vTaskDelay(1);
+      waited += portTICK_PERIOD_MS;
+    }
+    if (!s_parked) {
+      s_park = false;
+      free(saved);
+      return PRG32_AUDIO_SELFTEST_ERR_BUSY;
+    }
+  }
+  /* Every other engine call now waits for the lock until the state is back. */
+  xSemaphoreTake(s_lock, portMAX_DELAY);
+  s_selftest_owner = xTaskGetCurrentTaskHandle();
+  memcpy(saved, &g_prg32_audio, sizeof(*saved));
+  int result = prg32_audio_selftest_render(sink);
+  memcpy(&g_prg32_audio, saved, sizeof(*saved));
+  s_selftest_owner = NULL;
+  xSemaphoreGive(s_lock);
+  s_park = false;
+  free(saved);
+  return result;
 }
 
 prg32_audio_mode_t prg32_audio_get_mode(void) {

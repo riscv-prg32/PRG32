@@ -54,6 +54,14 @@ limits from the protocol page; PRG32-Qt must keep `saves` out of its HELLO
 capabilities until it implements the messages over its own save storage
 (Phase F increment 3).
 
+Firmware from 2026-12-05 onward adds the AUDIO_SELFTEST message behind an
+`audio_selftest` HELLO capability ([Audio self-test](usb_protocol.md#audio-self-test),
+Phase D increment 15). The web client needs no change. Open follow-up:
+PRG32-Qt, whose engine is its own C++ port, could answer the message from that
+engine with the same scenarios, and its hashes would then compare the Qt
+engine with the golden vectors; until then it must keep `audio_selftest` out
+of its HELLO capabilities.
+
 Firmware from 2026-10-30 onward adds the WIFI_SCAN, WIFI_SET, and WIFI_FORGET
 messages behind a `wifi` HELLO capability
 ([Wi-Fi messages](usb_protocol.md#wi-fi-messages)). The web client needs no

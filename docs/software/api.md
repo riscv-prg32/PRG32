@@ -122,7 +122,9 @@ Response:
     {"method":"GET","path":"/api/screenshot.bmp","available":true},
     {"method":"GET","path":"/api/performance.json","available":true},
     {"method":"GET","path":"/api/scores","available":false},
-    {"method":"POST","path":"/api/scores","available":false}
+    {"method":"POST","path":"/api/scores","available":false},
+    {"method":"GET","path":"/api/memory","available":true},
+    {"method":"POST","path":"/api/audio/selftest","available":true}
   ]
 }
 ```
@@ -454,6 +456,32 @@ Expected behavior:
 - read the [Performance Test Guide](/docs/performance_test.md) for execution and
   interpretation, and [Metrics API](/docs/measurement/metrics_api.md) for the
   complete field reference.
+
+### Audio Self-Test
+
+```http
+POST /api/audio/selftest
+```
+
+Added on 2026-12-05 (Phase D increment 15). The firmware renders the audio
+engine's self-test scenarios and replies with each output's SHA-256, which
+`python3 -m prg32 esp32c6 audio-selftest --url http://<board>` (or `esp32p4`)
+compares with the golden vectors
+([board PCM self-test](audio_engine.md#board-pcm-self-test)). The request
+body is ignored. The reply is the JSON of the device protocol's
+[AUDIO_SELFTEST](usb_protocol.md#audio-self-test): twelve `outputs` with
+`file`, `bytes`, `sha256` and `render_us`, and `render_us` and `stack_free`
+for the whole run.
+
+Expected behavior:
+
+- the reply comes when the run ends, after seconds; the console plays
+  silence meanwhile, and every other audio call waits;
+- `{"ok":false,"error":"a cartridge is running: stop it before the audio self-test"}`
+  while a cartridge runs; the other errors are those of AUDIO_SELFTEST;
+- the engine's state before the run (the sound playing, the counters in
+  `/api/runtime`) is restored afterwards; `/api/runtime` read during the run
+  shows the scenarios' state.
 
 ## Score API
 

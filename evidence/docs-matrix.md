@@ -586,3 +586,17 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase D row and increment 14 progress, not-done list | AUD-01, AUD-02 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | Audio component (handles, `release_sample`, MOD order check) and `test_prg32_audio_handles.py` | DOC-01 | Review | Structure stays current |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-05: Phase D increment 15 (board PCM self-test, ABI unchanged)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | New Board PCM Self-Test section (scenarios, the parked run, the firmware sink, transports) and its results on QEMU, the P4 and the C6; Not Done Yet | AUD-01, AUD-02 | `tests/golden/golden.py` (103 vectors), `tests/test_prg32_audio_selftest.py`, target runs | The specification the self-test follows |
+| `docs/software/usb_protocol.md` | AUDIO_SELFTEST message `0x10`, paging, HELLO capability `audio_selftest`, validation record | AUD-01 | `tests/test_prg32_audio_selftest.py`, QEMU and P4 runs | Host clients can run the test |
+| `docs/software/api.md` | `POST /api/audio/selftest` and its index entry | AUD-01 | C6 and P4 HTTP runs | Host tools can run the test over the network |
+| `docs/software/golden_vectors.md` | `audio_selftest.c` among the harness sources; the six scenarios shared with the firmware | AUD-01 | `golden.py` | The vector list stays current |
+| `docs/software/web_usb_deployment.md` | PRG32-Qt follow-up for AUDIO_SELFTEST | AUD-01 | Review | Companion work recorded, not done here |
+| `docs/usage/tooling.md`, `docs/usage/esp32p4.md` | `audio-selftest` on esp32c6, esp32p4 and qemu | AUD-01 | `tests/test_prg32_audio_selftest.py` (CLI) | Users find the command |
+| `docs/roadmap/README.md` | Phase D row and increment 15 progress, not-done list | AUD-01, AUD-02 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `audio_selftest.c`, `prg32_audio_selftest.h`, `prg32_audio_selftest_report.c/.h`, `audio_selftest_esp32c6.py`, `test_prg32_audio_selftest.py` | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

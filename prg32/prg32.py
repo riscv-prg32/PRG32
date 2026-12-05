@@ -21,6 +21,7 @@ from prg32.esp32c6.performance_esp32c6 import get_performance_esp32c6
 from prg32.esp32c6.wifi_esp32c6 import wifi_scan_esp32c6, wifi_set_esp32c6, wifi_forget_esp32c6
 from prg32.esp32c6.key_esp32c6 import key_esp32c6
 from prg32.esp32c6.saves_esp32c6 import save_list_cli, save_export_cli, save_import_cli, save_delete_cli
+from prg32.esp32c6.audio_selftest_esp32c6 import audio_selftest_cli
 from prg32.esp32c6.find_port import list_ports_esp32c6
 from prg32.esp32p4.build_esp32p4 import build_esp32p4, flash_esp32p4, list_ports_esp32p4
 
@@ -248,6 +249,28 @@ def main(argv: list[str]) -> int:
 
     add_save_commands(esp32c6_sub, "board", None)
 
+    # The audio self-test (Phase D increment 15), shared by the three targets:
+    # HTTP or the device protocol, compared with tests/golden/vectors.json.
+    def add_audio_selftest_command(subparsers, target, default_port, http):
+        p = subparsers.add_parser(
+            "audio-selftest",
+            help=f"render the audio engine's self-test on the {target} and compare it with the golden vectors")
+        transport = p.add_mutually_exclusive_group()
+        if http:
+            transport.add_argument("--url", help="Device HTTP URL (POST /api/audio/selftest)")
+        if default_port:
+            transport.add_argument("--port", default=default_port, help="Device protocol endpoint of the running emulator")
+        else:
+            transport.add_argument("--port", help="Running-device USB serial port, or socket://HOST:PORT "
+                                   "(default: the only connected ESP32-C6)")
+        p.add_argument("--baud", default="115200", help="Device protocol baud rate")
+        p.add_argument("--timeout", type=float, default=10.0, help="Protocol response timeout")
+        p.add_argument("--out", help="Also write the reply and the comparison as JSON to this file")
+        p.set_defaults(func=audio_selftest_cli)
+        return p
+
+    add_audio_selftest_command(esp32c6_sub, "board", None, True)
+
     p = esp32c6_sub.add_parser("screenshot", help="Get screenshot of ESP32C6 over HTTP")
     p.add_argument("--url", required=True, help="URL of the ESP32C6 device (must include scheme, e.g., http://192.168.4.1)")
     p.add_argument("--out", default="screenshot.bmp", help="Path to save the screenshot")
@@ -342,6 +365,10 @@ def main(argv: list[str]) -> int:
     require_port(p)
 
     add_save_commands(esp32p4_sub, "ESP32-P4", None)
+    p = add_audio_selftest_command(esp32p4_sub, "ESP32-P4", None, True)
+    for action in p._actions:
+        if action.dest == "port":
+            action.help = p4_port_help + " Or --url for HTTP."
     for name in ("save-list", "save-export", "save-import", "save-delete"):
         require_port(esp32p4_sub.choices[name])
 
@@ -390,6 +417,7 @@ def main(argv: list[str]) -> int:
     add_key_command(p, "socket://127.0.0.1:5555")
 
     add_save_commands(qemu_sub, "emulator", "socket://127.0.0.1:5555")
+    add_audio_selftest_command(qemu_sub, "emulator", "socket://127.0.0.1:5555", False)
 
 
 

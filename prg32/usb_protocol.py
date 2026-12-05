@@ -36,6 +36,7 @@ SAVE_LIST = 0x0C
 SAVE_EXPORT = 0x0D
 SAVE_IMPORT = 0x0E
 SAVE_DELETE = 0x0F
+AUDIO_SELFTEST = 0x10
 STATUS = 0x80
 RESULT_DATA = 0x81
 SAVE_DATA = 0x82
@@ -61,6 +62,8 @@ SAVE_DATA_PREFIX = struct.Struct("<III")
 # Saves are stored in flash; a write may first compact the save region, which
 # erases a 256 KiB bank on the ESP32-C6 and can take seconds.
 SAVE_TIMEOUT = 30.0
+# The audio self-test renders 16 s of audio on the device before it answers.
+AUDIO_SELFTEST_TIMEOUT = 120.0
 
 
 @dataclass(frozen=True)
@@ -510,3 +513,37 @@ def save_delete(client: ProtocolClient, app: str, slot: int) -> bool:
     """Delete one save; False when there was none."""
     reply = client.request_json(SAVE_DELETE, {"app": app, "slot": slot}, timeout=SAVE_TIMEOUT)
     return bool(reply.get("deleted", False))
+
+
+# ---- Audio self-test (docs/software/usb_protocol.md, "Audio self-test") ----
+
+def audio_selftest(client: ProtocolClient) -> dict:
+    """Run the engine's self-test scenarios on the device and return its reply:
+    ``outputs`` lists each output's golden ``file`` name, ``bytes`` and
+    ``sha256``. Refused while a cartridge runs.
+
+    The first request runs the test (seconds); the reply holds the outputs
+    that fit in one frame and ``next``. Later requests, ``{"start": next}``,
+    read the kept result without running again, and must name the same
+    ``run``, or another host ran the test in between."""
+    info = hello(client)
+    if "audio_selftest" not in info.get("capabilities", []):
+        raise SystemExit(
+            "this PRG32 firmware has no audio self-test "
+            "(firmware before Phase D increment 15, and PRG32-Qt, do not)"
+        )
+    result = client.request_json(AUDIO_SELFTEST, {}, timeout=AUDIO_SELFTEST_TIMEOUT)
+    outputs = list(result.get("outputs", []))
+    while "next" in result:
+        start = int(result["next"])
+        if start <= 0 or start != len(outputs):
+            raise SystemExit("device returned an invalid audio self-test page")
+        page = client.request_json(AUDIO_SELFTEST, {"start": start})
+        if page.get("run") != result.get("run"):
+            raise SystemExit("the audio self-test ran again while its result was read: try again")
+        outputs.extend(page.get("outputs", []))
+        result = {**result, **{k: v for k, v in page.items() if k != "outputs"}}
+        if "next" not in page:
+            result.pop("next", None)
+    result["outputs"] = outputs
+    return result

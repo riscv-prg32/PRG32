@@ -1,6 +1,7 @@
 #include "prg32.h"
 #include "prg32_config.h"
 #include "prg32_audio_stats.h"
+#include "prg32_audio_selftest_report.h"
 
 #if PRG32_WIFI_ENABLE
 
@@ -88,7 +89,8 @@ static esp_err_t send_api_index(httpd_req_t *req) {
                        "false"
 #endif
                        "},"
-                       "{\"method\":\"GET\",\"path\":\"/api/memory\",\"available\":true}"
+                       "{\"method\":\"GET\",\"path\":\"/api/memory\",\"available\":true},"
+                       "{\"method\":\"POST\",\"path\":\"/api/audio/selftest\",\"available\":true}"
                        "]}");
     return ESP_OK;
 }
@@ -205,6 +207,25 @@ static esp_err_t send_runtime(httpd_req_t *req) {
     }
     httpd_resp_set_type(req, "application/json");
     return httpd_resp_sendstr(req, json);
+}
+
+/* POST /api/audio/selftest (Phase D increment 15): the engine renders the
+ * golden self-test scenarios and the reply lists each output's SHA-256, for
+ * `prg32 ... audio-selftest` to compare with tests/golden/vectors.json
+ * (docs/software/audio_engine.md#board-pcm-self-test). Refused while a
+ * cartridge runs; takes seconds, with the console silent meanwhile. */
+static esp_err_t post_audio_selftest(httpd_req_t *req) {
+    const char *error = prg32_audio_selftest_report_run();
+    char *json = error ? prg32_audio_selftest_report_error(error)
+                       : prg32_audio_selftest_report_page(0, 0);
+    if (!json) {
+        httpd_resp_send_err(req, 500, "out of memory");
+        return ESP_ERR_NO_MEM;
+    }
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, json);
+    free(json);
+    return ESP_OK;
 }
 
 static esp_err_t get_memory(httpd_req_t *req) {
@@ -669,7 +690,9 @@ void prg32_scores_api_start(void) {
         return;
     }
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = 12;
+    /* 12 handlers are registered (with the two of prg32_http_scores.c); 16
+     * leaves room for the next ones. */
+    cfg.max_uri_handlers = 16;
     cfg.recv_wait_timeout = 10;
     cfg.send_wait_timeout = 60;
     cfg.stack_size = 8192;
@@ -732,7 +755,13 @@ void prg32_scores_api_start(void) {
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &games_select));
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &screenshot));
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &performance));
+    httpd_uri_t audio_selftest = {
+        .uri = "/api/audio/selftest",
+        .method = HTTP_POST,
+        .handler = post_audio_selftest
+    };
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &memory_json));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &audio_selftest));
 
     prg32_http_register_score_handlers(server);
 }

@@ -245,6 +245,8 @@ def run_harnesses(work: Path) -> dict[str, Path]:
         AUDIO / "audio_synth.c",
         AUDIO / "audio_assets.c",
         AUDIO / "audio_tracker.c",
+        # The self-test scenarios the firmware also renders (Phase D increment 15).
+        AUDIO / "audio_selftest.c",
     ]
     audio = build(cc, work / "harness_audio", audio_sources, [stubs, AUDIO, AUDIO / "include"])
     # The same engine with room for 32 voices, as on the ESP32-P4 (Phase D

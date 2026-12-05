@@ -1,0 +1,1 @@
+a cartridge is running: stop it before the audio self-test

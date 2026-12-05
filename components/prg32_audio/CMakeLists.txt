@@ -13,6 +13,7 @@ idf_component_register(
         "audio_mixer.c"
         "audio_mod.c"
         "audio_schedule.c"
+        "audio_selftest.c"
         "audio_synth.c"
         "audio_tracker.c"
         "prg32_qemu_audio.c"

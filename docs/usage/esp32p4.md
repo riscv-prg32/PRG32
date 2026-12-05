@@ -88,6 +88,7 @@ python3 -m prg32 esp32p4 upload game.prg32 --port PORT --slot cart1 --command ru
 python3 -m prg32 esp32p4 run --port PORT --slot cart1
 python3 -m prg32 esp32p4 key START --port PORT
 python3 -m prg32 esp32p4 save-list --port PORT
+python3 -m prg32 esp32p4 audio-selftest --port PORT
 ```
 
 These are the [`esp32c6`](tooling.md#esp32c6-soc-tasks-esp32c6) device

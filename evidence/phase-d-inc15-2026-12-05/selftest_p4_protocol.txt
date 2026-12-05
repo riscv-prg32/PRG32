@@ -1,0 +1,14 @@
+[INFO] target esp32p4: 12 outputs, engine 22050 Hz, 8 voices, rendered in 0.99 s
+  audio_default_notes_mono.pcm         35280 bytes  match
+  audio_default_notes_stereo.pcm       70560 bytes  match
+  audio_samples_mono.pcm               19404 bytes  match
+  audio_samples_stereo.pcm             38808 bytes  match
+  audio_synth_mono.pcm                 81144 bytes  match
+  audio_synth_stereo.pcm              162288 bytes  match
+  audio_voices_mono.pcm                17640 bytes  match
+  audio_voices_stereo.pcm              35280 bytes  match
+  audio_tracker_mono.pcm              196686 bytes  match
+  audio_tracker_stereo.pcm            393372 bytes  match
+  audio_sample_edges_mono.pcm          13230 bytes  match
+  audio_sample_edges_stereo.pcm        26460 bytes  match
+[OK] audio self-test: all 12 outputs equal the golden vectors
