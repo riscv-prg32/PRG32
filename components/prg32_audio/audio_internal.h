@@ -294,6 +294,16 @@ void prg32_audio_engine_reset(const prg32_audio_config_t *config,
                               uint8_t master_volume);
 void prg32_audio_lock(void);
 void prg32_audio_unlock(void);
+/* Audio stress test measurements (audio.c, Phase D increment 17): restart the
+ * window whose longest buffer render_window_max_us() reports (0 on QEMU,
+ * which times no buffer), and the least stack, in bytes, the audio task has
+ * had left since it started. */
+void prg32_audio_render_window_restart(void);
+uint32_t prg32_audio_render_window_max_us(void);
+uint32_t prg32_audio_task_stack_free(void);
+/* Nonzero while prg32_audio_selftest_run() holds the engine (audio.c); read
+ * with the engine lock held. */
+bool prg32_audio_selftest_active(void);
 void prg32_audio_tracker_step(uint32_t elapsed_ms);
 /* Tracker NOTE_ON and PLAY_SAMPLE (audio_tracker.c): as prg32_audio_note_on
  * and prg32_audio_play_sample, on the music bus. */
@@ -402,5 +412,8 @@ int prg32_audio_i2s_write(const int16_t *samples,
                           prg32_audio_mode_t mode);
 /* Buffers written and underruns since prg32_audio_i2s_start (audio_i2s.c). */
 void prg32_audio_i2s_counters(uint32_t *buffers, uint32_t *underruns);
+/* I2S DMA buffers of PRG32_AUDIO_MIX_FRAMES output frames for an output rate:
+ * the queue that absorbs a late buffer (audio_i2s.c). */
+uint32_t prg32_audio_i2s_dma_buffers(uint32_t sample_rate);
 
 #endif

@@ -22,6 +22,7 @@ from prg32.esp32c6.wifi_esp32c6 import wifi_scan_esp32c6, wifi_set_esp32c6, wifi
 from prg32.esp32c6.key_esp32c6 import key_esp32c6
 from prg32.esp32c6.saves_esp32c6 import save_list_cli, save_export_cli, save_import_cli, save_delete_cli
 from prg32.esp32c6.audio_selftest_esp32c6 import audio_selftest_cli
+from prg32.esp32c6.audio_stress_esp32c6 import audio_stress_cli
 from prg32.esp32c6.find_port import list_ports_esp32c6
 from prg32.esp32p4.build_esp32p4 import build_esp32p4, flash_esp32p4, list_ports_esp32p4
 
@@ -269,7 +270,32 @@ def main(argv: list[str]) -> int:
         p.set_defaults(func=audio_selftest_cli)
         return p
 
+    # The audio stress test (Phase D increment 17), shared by the three
+    # targets: the firmware reports, the host checks the limits.
+    def add_audio_stress_command(subparsers, target, default_port, http):
+        p = subparsers.add_parser(
+            "audio-stress",
+            help=f"stress the audio engine on the {target} and check underruns, timing, CPU, stack and heap")
+        transport = p.add_mutually_exclusive_group()
+        if http:
+            transport.add_argument("--url", help="Device HTTP URL (POST and GET /api/audio/stress)")
+        if default_port:
+            transport.add_argument("--port", default=default_port, help="Device protocol endpoint of the running emulator")
+        else:
+            transport.add_argument("--port", help="Running-device USB serial port, or socket://HOST:PORT "
+                                   "(default: the only connected ESP32-C6)")
+        p.add_argument("--seconds", type=int, default=60, help="Run length, 1 to 600 s (default 60)")
+        if http:
+            p.add_argument("--load-url", help="Also fetch /api/screenshot.bmp from this device URL "
+                           "back to back during the run, to load its HTTP server")
+        p.add_argument("--baud", default="115200", help="Device protocol baud rate")
+        p.add_argument("--timeout", type=float, default=10.0, help="Protocol response timeout")
+        p.add_argument("--out", help="Also write the final reply and the checks as JSON to this file")
+        p.set_defaults(func=audio_stress_cli)
+        return p
+
     add_audio_selftest_command(esp32c6_sub, "board", None, True)
+    add_audio_stress_command(esp32c6_sub, "board", None, True)
 
     p = esp32c6_sub.add_parser("screenshot", help="Get screenshot of ESP32C6 over HTTP")
     p.add_argument("--url", required=True, help="URL of the ESP32C6 device (must include scheme, e.g., http://192.168.4.1)")
@@ -369,6 +395,10 @@ def main(argv: list[str]) -> int:
     for action in p._actions:
         if action.dest == "port":
             action.help = p4_port_help + " Or --url for HTTP."
+    p = add_audio_stress_command(esp32p4_sub, "ESP32-P4", None, True)
+    for action in p._actions:
+        if action.dest == "port":
+            action.help = p4_port_help + " Or --url for HTTP."
     for name in ("save-list", "save-export", "save-import", "save-delete"):
         require_port(esp32p4_sub.choices[name])
 
@@ -418,6 +448,7 @@ def main(argv: list[str]) -> int:
 
     add_save_commands(qemu_sub, "emulator", "socket://127.0.0.1:5555")
     add_audio_selftest_command(qemu_sub, "emulator", "socket://127.0.0.1:5555", False)
+    add_audio_stress_command(qemu_sub, "emulator", "socket://127.0.0.1:5555", False)
 
 
 

@@ -144,7 +144,9 @@ class FirmwareTest(unittest.TestCase):
         save = run.index("memcpy(saved, &g_prg32_audio")
         render = run.index("prg32_audio_selftest_render(sink, prg32_audio_selftest_builtin_data())")
         restore = run.index("memcpy(&g_prg32_audio, saved")
-        give = run.index("xSemaphoreGive(s_lock)")
+        # The lock given back after the restore (an earlier give refuses a
+        # run while the stress test is active, increment 17).
+        give = run.index("xSemaphoreGive(s_lock)", restore)
         self.assertLess(park, take)
         self.assertTrue(take < save < render < restore < give)
         # Both audio task loops (QEMU and I2S) stop rendering while parked.

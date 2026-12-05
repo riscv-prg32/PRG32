@@ -37,6 +37,7 @@ SAVE_EXPORT = 0x0D
 SAVE_IMPORT = 0x0E
 SAVE_DELETE = 0x0F
 AUDIO_SELFTEST = 0x10
+AUDIO_STRESS = 0x11
 STATUS = 0x80
 RESULT_DATA = 0x81
 SAVE_DATA = 0x82
@@ -64,6 +65,9 @@ SAVE_DATA_PREFIX = struct.Struct("<III")
 SAVE_TIMEOUT = 30.0
 # The audio self-test renders 16 s of audio on the device before it answers.
 AUDIO_SELFTEST_TIMEOUT = 120.0
+# The audio stress test runs 1 to 600 s; a request starts, stops or reads it
+# and is answered at once.
+AUDIO_STRESS_MAX_SECONDS = 600
 
 
 @dataclass(frozen=True)
@@ -516,6 +520,31 @@ def save_delete(client: ProtocolClient, app: str, slot: int) -> bool:
 
 
 # ---- Audio self-test (docs/software/usb_protocol.md, "Audio self-test") ----
+
+def audio_stress(client: ProtocolClient, *, seconds: int | None = None, stop: bool = False) -> dict:
+    """Start, stop or read the device's audio stress test (Phase D increment 17).
+
+    ``seconds`` (1 to 600) starts a run and returns at once; ``stop=True``
+    asks a run to end early; neither only reads. Every reply is the run's
+    status: ``state`` is ``running`` until it becomes ``done``, ``stopped``,
+    ``aborted`` (a cartridge was loaded) or ``failed``. Refused while a
+    cartridge runs. :func:`prg32.esp32c6.audio_stress_esp32c6.evaluate`
+    checks a finished reply against the limits."""
+    if seconds is not None and stop:
+        raise ValueError("start or stop, not both")
+    if seconds is not None and not 1 <= int(seconds) <= AUDIO_STRESS_MAX_SECONDS:
+        raise SystemExit(f"--seconds must be 1 to {AUDIO_STRESS_MAX_SECONDS}")
+    request: dict = {}
+    if seconds is not None:
+        request["seconds"] = int(seconds)
+    elif stop:
+        request["stop"] = True
+    return client.request_json(AUDIO_STRESS, request)
+
+
+def has_audio_stress(client: ProtocolClient) -> bool:
+    return "audio_stress" in hello(client).get("capabilities", [])
+
 
 def audio_selftest(client: ProtocolClient) -> dict:
     """Run the engine's self-test scenarios on the device and return its reply:

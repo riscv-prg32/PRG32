@@ -612,3 +612,16 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase D row and increment 16 progress, not-done list | AUD-01, AUD-02 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | `audio_selftest_data.c`, `selftest/`, the wider self-test and its tests | DOC-01 | Review | Structure stays current |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-05: Phase D increment 17 (board audio stress test, ABI unchanged)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | Board Stress Test: workload, run, measurements, limits, transports, results; Not Done Yet | AUD-03 | `tests/test_prg32_audio_stress.py`, target runs | The specification the stress test follows |
+| `docs/software/usb_protocol.md` | AUDIO_STRESS (`0x11`): message table row, `audio_stress` capability, section, validation record | AUD-03 | `tests/test_prg32_audio_stress.py`, QEMU and P4 runs | Protocol changes are documented with a dated record |
+| `docs/software/api.md` | `POST` and `GET /api/audio/stress`, API index, self-test refusal during a run | AUD-03 | C6 and P4 HTTP runs | Hosts know the routes |
+| `docs/usage/tooling.md`, `docs/usage/esp32p4.md` | `audio-stress` on the three targets | AUD-03 | CLI unit test, target runs | Commands are documented where users look |
+| `docs/software/web_usb_deployment.md` | AUDIO_STRESS follow-up for PRG32-Qt | AUD-03 | Review | Companion repositories are not edited from here |
+| `docs/roadmap/README.md` | Phase D row and increment 17 progress, not-done list (30-minute plan stress still open) | AUD-03 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `audio_stress.c`, `prg32_audio_stress_report.c`, `audio_stress_esp32c6.py`, the new test | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

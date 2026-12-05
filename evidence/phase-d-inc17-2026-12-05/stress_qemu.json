@@ -1,0 +1,100 @@
+{
+  "reply": {
+    "ok": true,
+    "state": "done",
+    "run": 1,
+    "seconds": 20,
+    "elapsed_us": 20015316,
+    "target": "esp32c3",
+    "qemu": true,
+    "voices": 8,
+    "engine_rate": 22050,
+    "output_rate": 22050,
+    "buffer_us": 20000,
+    "queue_us": 0,
+    "tick_ms": 20,
+    "ticks": 1001,
+    "calls": 15563,
+    "frames": 441441,
+    "underruns": 0,
+    "render_us": 0,
+    "render_max_us": 0,
+    "stack_free": 1856,
+    "driver_stack_free": 3504,
+    "heap_before": 57256,
+    "heap_after": 57276,
+    "heap_min": 56136,
+    "heap_now": 66388,
+    "mod_restarts": 0,
+    "stolen": 1366,
+    "overridden": 229,
+    "dropped": 0,
+    "sched_late": 0,
+    "sched_refused": 1001,
+    "reserve_refused": 8,
+    "stale": 1495
+  },
+  "rows": [
+    {
+      "name": "state",
+      "value": "done",
+      "limit": "done",
+      "ok": true
+    },
+    {
+      "name": "underruns",
+      "value": 0,
+      "limit": "<= 0",
+      "ok": null
+    },
+    {
+      "name": "longest buffer us",
+      "value": 0,
+      "limit": "< queue 0 us",
+      "ok": null
+    },
+    {
+      "name": "audio task CPU",
+      "value": 0.0,
+      "limit": "<= 0.8",
+      "ok": null
+    },
+    {
+      "name": "engine frames/s",
+      "value": 22055.2,
+      "limit": "22050 +/- 0.5%",
+      "ok": null
+    },
+    {
+      "name": "audio task stack free",
+      "value": 1856,
+      "limit": ">= 512 bytes",
+      "ok": true
+    },
+    {
+      "name": "driver stack free",
+      "value": 3504,
+      "limit": ">= 512 bytes",
+      "ok": true
+    },
+    {
+      "name": "heap after",
+      "value": 66388,
+      "limit": ">= before 57256 - 1024",
+      "ok": true
+    },
+    {
+      "name": "driver ticks",
+      "value": 1001,
+      "limit": ">= 90% of 1001",
+      "ok": true
+    },
+    {
+      "name": "queue kept full",
+      "value": 1001,
+      "limit": ">= 90% of ticks 1001",
+      "ok": true
+    }
+  ],
+  "http_load": null
+}

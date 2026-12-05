@@ -29,7 +29,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | A | Regression harness, HAL extraction | Done for ESP32-C6 and QEMU: [increments 1 to 6](#phase-a-progress); [exit record](#phase-a-exit) |
 | B | ESP32-P4 bring-up | Exit criterion met, task list open: [progress](#phase-b-progress) (board, build, native execution, Wi-Fi join with HTTP API and Store, ES8311 sound, Ethernet PHY, [completion checks](#phase-b-completion-checks)); backlight switch, Wi-Fi scores and multiplayer, Ethernet link, DSI, C6 firmware open |
 | C | Graphics backends, scaling, PPA/DMA | Started: [increment 1](#phase-c-progress), the software reference for scaling, letterbox, and rotation, used by the QEMU panel; DSI, PPA, P4 display parts open |
-| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; increment 4: sample-accurate tracker and timed-note events, the same PCM at every buffer size; increment 5: 16-bit samples and interpolation (feature `audio_pcm16`); increment 6: music and SFX buses and counted voice losses (ABI 1.10, feature `audio_buses`), increments 1 to 6 checked on the C6 `pcb1` and the P4; increment 7: time-stamped cartridge calls at the first frame of their millisecond (ABI 1.11, feature `audio_schedule`); increment 8: 32 voices on the P4 and per-bus voice reserves (ABI 1.12, feature `audio_voices`); increment 9: PRG32's own 4-channel MOD player (ABI 1.13, feature `audio_mod`), run on QEMU, the C6 `pcb1`, and the P4; increment 10: samples of any length, 64-bit voice positions (finding 10, feature `audio_long_samples`, ABI unchanged), run on QEMU, the C6 `pcb1`, and the P4; increment 11: the P4's ES8311 at 48 kHz, a configurable P4 audio-task core (core 1), and audio-task CPU counters, measured on the P4 and the C6; increment 12: every MOD effect but `EFx` and modules of 1 to 32 channels (feature `audio_mod_extended`, ABI unchanged), and the `moddemo` cartridge; increment 13: a separate channel mix for the SFX bus (findings 4 and 9 avoidable, opt-in) and scheduled volume, pan and tempo calls (ABI 1.14, feature `audio_mix`), run on QEMU, the C6 `pcb1`, and the P4; [listening](#phase-d-progress) (2026-12-05): the P4 clean at 48 kHz; a C6 `pcb1` board buzzing from a hardware fault (its samples play clean elsewhere); a second `pcb1` board also plays one speaker only, with a steady hiss; increment 14: voice handles that reach only the sound they started and a defined sample lifetime with safe unload (ABI 1.15, feature `audio_handles`), run on QEMU, the C6 `pcb1`, and the P4; increment 15: the firmware renders the six legacy golden scenarios on the target and a host compares their SHA-256 with the golden vectors (`prg32 <target> audio-selftest`, ABI unchanged), 12 of 12 equal on QEMU, the C6 `pcb1`, and the P4; increment 16: the self-test renders every audio PCM vector (35 outputs, 37 on the P4: buses, scheduling, reserves, the per-bus mix, handles, both MOD songs, the Bach and Blackjack AUD0 tracks, the boards' cadence, the P4's 16 and 48 kHz output stage, 32 voices), all equal on QEMU, the C6 `pcb1`, and the P4 |
+| D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; increment 4: sample-accurate tracker and timed-note events, the same PCM at every buffer size; increment 5: 16-bit samples and interpolation (feature `audio_pcm16`); increment 6: music and SFX buses and counted voice losses (ABI 1.10, feature `audio_buses`), increments 1 to 6 checked on the C6 `pcb1` and the P4; increment 7: time-stamped cartridge calls at the first frame of their millisecond (ABI 1.11, feature `audio_schedule`); increment 8: 32 voices on the P4 and per-bus voice reserves (ABI 1.12, feature `audio_voices`); increment 9: PRG32's own 4-channel MOD player (ABI 1.13, feature `audio_mod`), run on QEMU, the C6 `pcb1`, and the P4; increment 10: samples of any length, 64-bit voice positions (finding 10, feature `audio_long_samples`, ABI unchanged), run on QEMU, the C6 `pcb1`, and the P4; increment 11: the P4's ES8311 at 48 kHz, a configurable P4 audio-task core (core 1), and audio-task CPU counters, measured on the P4 and the C6; increment 12: every MOD effect but `EFx` and modules of 1 to 32 channels (feature `audio_mod_extended`, ABI unchanged), and the `moddemo` cartridge; increment 13: a separate channel mix for the SFX bus (findings 4 and 9 avoidable, opt-in) and scheduled volume, pan and tempo calls (ABI 1.14, feature `audio_mix`), run on QEMU, the C6 `pcb1`, and the P4; [listening](#phase-d-progress) (2026-12-05): the P4 clean at 48 kHz; a C6 `pcb1` board buzzing from a hardware fault (its samples play clean elsewhere); a second `pcb1` board also plays one speaker only, with a steady hiss; increment 14: voice handles that reach only the sound they started and a defined sample lifetime with safe unload (ABI 1.15, feature `audio_handles`), run on QEMU, the C6 `pcb1`, and the P4; increment 15: the firmware renders the six legacy golden scenarios on the target and a host compares their SHA-256 with the golden vectors (`prg32 <target> audio-selftest`, ABI unchanged), 12 of 12 equal on QEMU, the C6 `pcb1`, and the P4; increment 16: the self-test renders every audio PCM vector (35 outputs, 37 on the P4: buses, scheduling, reserves, the per-bus mix, handles, both MOD songs, the Bach and Blackjack AUD0 tracks, the boards' cadence, the P4's 16 and 48 kHz output stage, 32 voices), all equal on QEMU, the C6 `pcb1`, and the P4; increment 17: a board stress test (`prg32 <target> audio-stress`: every voice busy, the scheduled queue full, the MOD player, bus and mix changes, under HTTP load), every limit met on the C6 `pcb1` and the P4 with 0 underruns, and on QEMU |
 | E | USB and BLE HID input | Started: USB HID game controllers on the P4; one joypad checked button by button on the board, others host-tested ([USB game controllers](../hardware/usb_gamepad.md)); keyboards, mice, hubs, BLE open |
 | F | Save/load ABI and `.prg32sav` | In progress: [increments 1 and 2](#phase-f-progress) done (ESP32-C6 and QEMU) |
 | G | SDK, Construction Kit, Qt, iOS, Store integration | Not started |
@@ -965,6 +965,39 @@ scenarios for increments 4 to 14, the output stage at 16 and 48 kHz, and
 **Not done in increment 16:** the C6 device protocol path (the `pcb1`
 board's native USB is dead); the self-test in PRG32-Qt and PRG32-iOS; board
 stress tests and external I2S stereo, the rest of the Phase D exit.
+
+**Increment 17 (2026-12-05)**, evidence in
+[`evidence/phase-d-inc17-2026-12-05/`](../../evidence/phase-d-inc17-2026-12-05/checks.txt):
+
+- [Board stress test](../software/audio_engine.md#board-stress-test): a
+  firmware task (`components/prg32_audio/audio_stress.c`) calls the public
+  engine API every 20 ms for 1 to 600 s: every voice busy (the 8-channel MOD
+  song, filtered synth notes, looped 16-bit samples through handles), the
+  scheduled-call queue filled until it refuses, channel, bus, mix-mode and
+  reserve changes. The engine state is saved under the lock and restored;
+  a cartridge load ends a run first. The firmware reports underruns, the
+  longest buffer, the audio task's CPU time, stacks and heap; the host
+  checks them against stated limits. No ABI change.
+- Transports: `POST` and `GET /api/audio/stress` and the device protocol's
+  `AUDIO_STRESS` message (`0x11`, HELLO capability `audio_stress`);
+  `python3 -m prg32 {esp32c6,esp32p4,qemu} audio-stress`, with `--load-url`
+  for screenshot load on the board's HTTP server.
+- On the targets, every limit met: the C6 `pcb1` (HTTP) 60 s without load
+  and 120 s with 105 screenshots, 0 underruns, longest buffer 5.3 and 7.8 ms
+  of a 23.2 ms queue, 33.7 and 43.3 % CPU; the P4 (protocol 60 s, HTTP 120 s
+  with 132 screenshots) 0 underruns, 7.7 and 8.5 ms of 24 ms, 57 to 58 % CPU;
+  QEMU (protocol, 20 s) every check that applies. The self-test still matched
+  every golden vector afterwards. A first run with the driver below the HTTP
+  server's priority made 18 % of its ticks under load; it now shares that
+  priority.
+
+**Not done in increment 17:** the plan's stress validation, at least 30
+minutes per physical profile with graphics, audio, network and input at once
+(runs so far: up to 120 s, audio with HTTP load only); runs with a
+cartridge's own frames competing (the driver stands in for one, and a run
+refuses to start while a cartridge is loaded); the C6 device protocol path
+(the `pcb1` board's native USB is dead); `AUDIO_STRESS` in PRG32-Qt and
+PRG32-iOS; external I2S stereo, the rest of the Phase D exit.
 
 ## Phase F Progress
 

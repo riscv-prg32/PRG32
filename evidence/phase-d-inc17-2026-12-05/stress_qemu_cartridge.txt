@@ -1,0 +1,5 @@
+before: state running run 3
+start: state running run 4
+upload build-qemu/pong.prg32 to cart1, command run: {'ok': True, 'name': 'pong', 'slot': 'cart1'}
+after the load: state aborted elapsed 2.5 s
+start with a cartridge running refused: a cartridge is running: stop it before the audio stress test

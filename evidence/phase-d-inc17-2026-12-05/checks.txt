@@ -1,0 +1,106 @@
+# Phase D increment 17: board audio stress test (ABI unchanged)
+# Date: 2026-12-05. Base commit 9bb45a3 (development); changes uncommitted at the run.
+# Request: "Test on C6 / commit and push / proceed with the next increment", then the choice
+# "Board stress test": a firmware stress mode over HTTP and the protocol (all voices, a full
+# scheduled-call queue, MOD at maximum channels, bus and mix changes) run under HTTP or protocol
+# load; underruns, longest render, audio-task CPU and heap on the C6 and the P4 against stated
+# limits; a CLI command audio-stress.
+# Host: macOS (Darwin 25.6.0), ESP-IDF v5.4 from $HOME/esp-idf, patched source-built Espressif
+# QEMU 9.2.2 (PRG32_QEMU). The ESP32-P4 is in bring-up, not a supported target. Board network
+# addresses are written as <board>.
+#
+# Change (docs/software/audio_engine.md#board-stress-test):
+# - components/prg32_audio/audio_stress.c, include/prg32_audio_stress.h: the stress driver task
+#   (priority idle+5, 4 KB stack, 20 ms tick, 1 to 600 s; workloads mod, synth, pcm16, 5 s
+#   each; the scheduled queue filled until refused every tick; mix mode and SFX reserve
+#   alternated; fixed LCG). The engine state is saved under the engine lock and restored
+#   (clock, frames, resampler, output mode kept); prg32_audio_stress_abort() ends a run without
+#   restoring, called by prg32_cart.c before a cartridge load and before a slot's flash mapping
+#   is released.
+# - audio.c: render window maximum, audio task stack high-water mark, selftest_active(); the
+#   self-test refuses under the engine lock while a stress run is active.
+# - audio_i2s.c: prg32_audio_i2s_dma_buffers(), the DMA queue formula, shared with the report.
+# - components/prg32/prg32_audio_stress_report.c/.h: start (refused while a cartridge is
+#   loaded), stop, compact JSON. prg32_http_games.c: POST and GET /api/audio/stress (14 of 16
+#   URI handlers), API index. prg32_usb_protocol.c: AUDIO_STRESS 0x11, HELLO capability
+#   audio_stress (HELLO at most about 553 of 704 bytes).
+# - prg32/usb_protocol.py audio_stress(), has_audio_stress(); prg32/esp32c6/audio_stress_esp32c6.py
+#   (polling, --load-url screenshot load, the limits, --out); prg32 {esp32c6,esp32p4,qemu}
+#   audio-stress.
+# - tests/test_prg32_audio_stress.py (18 tests); tests/test_prg32_audio_selftest.py and
+#   tests/test_prg32_audio_p4_rate.py follow the moved code; tests/golden/harness_cart.c stubs
+#   prg32_audio_stress_abort() (silent, the cartridge trace unchanged).
+#
+# Limits (host): state done; underruns 0; longest buffer < queue_us; audio task CPU <= 80 %;
+# engine frames/s within 0.5 % of 22050; audio task and driver stack >= 512 bytes; heap after
+# (heap_now read 2 s after the load stopped, else heap_after) >= heap before - 1024; driver ticks
+# >= 90 % of the run time in 20 ms ticks; scheduled calls refused in >= 90 % of the ticks.
+# On QEMU the first four timing checks are n/a.
+#
+# command                                                              exit  result
+python3 -m prg32 qemu build -s -k (first compile)                        0   built; 3 existing warnings only
+python3 -m prg32 esp32c6 build -p pcb1 -s -k (final)                     0   PRG32.bin 0x19fc70 (inc. 16: 0x19e130)
+idf.py --ccache -B build-esp32c6 ... -p /dev/cu.usbserial-110 flash      0   C6 pcb1 flashed (UART bridge)
+python3 -m prg32 esp32p4 build -s -k                                     0   PRG32.bin 0x192cf0 (inc. 16: 0x191150)
+python3 -m prg32 esp32p4 flash --port /dev/cu.usbmodem5B610972351        0   P4 flashed
+git checkout -- dependencies.lock (after every build and flash)          0
+#
+# QEMU (ESP32-C3 machine, final firmware from prg32 test), device protocol socket:
+python3 -m prg32 qemu audio-stress --seconds 20 --out stress_qemu.json   0   every check that applies met (stress_qemu.txt)
+stop/refusal checks (stress_qemu_checks.txt)                             -   self-test during a run refused; stop -> stopped after 3.0 s;
+                                                                             seconds 0 refused by the SDK, 601 by the firmware
+python3 -m prg32 qemu audio-selftest (after the stress runs)             0   35 of 35 equal to the golden vectors (selftest_qemu_after.txt)
+cartridge load during a run (stress_qemu_cartridge.txt)                  -   upload of build-qemu/pong.prg32 to QEMU cart1 with RUN ended the run
+                                                                             as aborted after 2.5 s; a start with the cartridge running refused
+#
+# ESP32-C6 pcb1, HTTP (the board's native USB is dead):
+#   First load run, driver at idle+4 (below the HTTP server), 120 s with screenshot load:
+#   127 screenshots, 0 underruns, longest 7056 us, CPU 37.0 %, frames/s 22049.6, but driver
+#   ticks 1107 of 6007 (18 %) and the queue refused in 1099 ticks: FAILED. The driver now runs
+#   at idle+5, the HTTP server's priority, and "queue kept full" accepts 90 % of the ticks.
+#   Second load run (idle+5): every check met except heap after: heap_after 92980 < 94036 - 1024,
+#   taken while a screenshot was being sent; the host now reads heap_now 2 s after the load stops.
+audio-stress --url http://<board> --seconds 60 (stress_c6_http.json)     0   0 underruns, longest 5289 us of 23219, CPU 33.7 %, 22049.9 frames/s,
+                                                                             stacks 3044/3408 bytes, heap after 106752 >= 97688 - 1024,
+                                                                             3001 ticks, 50979 calls
+audio-stress --url ... --load-url http://<board> --seconds 120           0   105 screenshots, 0 errors; 0 underruns, longest 7767 us of 23219,
+  (stress_c6_http_load.json)                                                 CPU 43.3 %, 22050.2 frames/s, stacks 3044/3416, heap 106736 >= 93872 - 1024,
+                                                                             heap min 79620, 6001 ticks, 102029 calls
+three 5 s runs, /api/runtime underruns before and after each             0   25, 25, 25, 25: no underrun added by a run's start or end
+                                                                             (the 25 were counted at boot, before the first run)
+#
+# ESP32-P4 (p4devkit1, bring-up):
+audio-stress --port /dev/cu.usbmodem5B610972351 --seconds 60             0   0 underruns, longest 7747 us of 24000, CPU 57.2 %, 22048.6 frames/s,
+  (stress_p4_protocol.json; reply 552 bytes, one frame)                      stacks 3000/3388, heap 155916 >= 138732 - 1024, 3001 ticks, 111963 calls
+audio-stress --url http://<board> --load-url http://<board> --seconds 120 0  132 screenshots, 0 errors; 0 underruns, longest 8462 us of 24000,
+  (stress_p4_http_load.json)                                                 CPU 58.0 %, 22049.9 frames/s, stacks 3000/3372, heap 155656 >= 142852 - 1024,
+                                                                             heap min 129924, 6001 ticks, 223951 calls
+python3 -m prg32 esp32p4 audio-selftest --port ... (after the runs)      0   37 of 37 equal to the golden vectors; /api/runtime underruns 0
+#
+# Unit tests and AGENTS checks (final tree):
+python3 tests/test_prg32_audio_stress.py                                 0   18 tests OK
+python3 tests/test_prg32_audio_selftest.py                               0   14 tests OK
+python3 tests/golden/golden.py                                           0   103 vectors, 0 mismatches (first run failed to link
+                                                                             harness_cart: prg32_audio_stress_abort had no stub; stub added)
+PRG32_QEMU=... python3 -m prg32 test                                     1   448 tests, 1 failure: ConstructionKitParityTests (see below)
+PRG32_CONSTRUCTION_KIT=/nonexistent PRG32_QEMU=... python3 -m prg32 test 0   448 tests OK (1 skipped: the Kit parity test), QEMU smoke
+                                                                             test passed, 3 existing compiler warnings
+#   ConstructionKitParityTests compares prg32/python/generator.py with the sibling
+#   PRG32-Construction-Kit checkout. It fails without this change: generator.py has said
+#   "on the Cartridge Store relay" since b90b28c (2026-12-02) and the Kit checkout's last
+#   commit is from 2026-11-07. This change touches nothing under prg32/python. Not fixed here
+#   (companion repository).
+git diff --check                                                         0
+python3 -m compileall prg32 tests tools                                  0
+python3 -m prg32 doctor                                                  0
+python3 -m prg32 abi check                                               0
+cartridges/devicedemo/tests/check_source.sh                              0
+cartridges/bachdemo/scripts/test.sh                                      0
+cartridges/poing/tests/run.sh                                            0
+cartridges/poingwall/tests/run.sh                                        0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules              0
+sha256sum --check cartridges/blackjack/SHA256SUMS                        0   OK
+#
+# Cartridge slots: none written or erased on the C6 or the P4 (flashing the application keeps
+# them; the C6's cart2 still holds the increment 14 probe). On QEMU's flash image, cart1 now
+# holds pong (the abort check).

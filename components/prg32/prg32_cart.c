@@ -2,6 +2,7 @@
 #include "prg32_config.h"
 #include "prg32_port.h"
 #include "prg32_storage.h"
+#include "prg32_audio_stress.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdarg.h>
@@ -187,6 +188,9 @@ static void release_image_map_for_slot(uint8_t slot) {
     if (!g_image_mapped || g_image_map_slot != slot) {
         return;
     }
+    /* A stress run (increment 17) would restore a state saved before the
+     * flash changed: end it without restoring. */
+    prg32_audio_stress_abort();
     prg32_audio_stop_all();
     prg32_audio_clear_assets();
     g_audio_size = 0;
@@ -620,6 +624,9 @@ static int load_image_locked(const void *image, size_t image_size) {
      * it. Stop it and forget those assets first (Phase D increment 14,
      * docs/software/audio_engine.md#sample-lifetime-and-unload); before,
      * the audio task went on mixing them while the new code was copied in. */
+    /* An audio stress run (increment 17) drives the engine from its own
+     * task: end it first, without restoring its saved state. */
+    prg32_audio_stress_abort();
     prg32_audio_clear_assets();
     prg32_port_exec_prepare(prg32_cart_exec, sizeof(prg32_cart_exec));
     memset(prg32_cart_exec, 0, sizeof(prg32_cart_exec));

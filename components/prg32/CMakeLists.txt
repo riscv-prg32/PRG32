@@ -49,6 +49,7 @@ idf_component_register(
         "prg32_abi_table.c"
         "prg32_audio.c"
         "prg32_audio_selftest_report.c"
+        "prg32_audio_stress_report.c"
         "assets/prg32_splash_logo.c"
         "prg32_bands.c"
         "prg32_cart.c"

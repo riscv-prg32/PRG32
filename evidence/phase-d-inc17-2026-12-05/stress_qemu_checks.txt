@@ -1,0 +1,5 @@
+start: state running run 2
+self-test during the run refused: an audio stress run is active: stop it before the audio self-test
+after stop: state stopped elapsed 3.0 s heap_now - heap_before 9132
+seconds 0 refused by the SDK: --seconds must be 1 to 600
+seconds 601 refused by the firmware: seconds must be 1 to 600

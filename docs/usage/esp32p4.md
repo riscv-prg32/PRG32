@@ -89,6 +89,7 @@ python3 -m prg32 esp32p4 run --port PORT --slot cart1
 python3 -m prg32 esp32p4 key START --port PORT
 python3 -m prg32 esp32p4 save-list --port PORT
 python3 -m prg32 esp32p4 audio-selftest --port PORT
+python3 -m prg32 esp32p4 audio-stress --port PORT --seconds 60
 ```
 
 These are the [`esp32c6`](tooling.md#esp32c6-soc-tasks-esp32c6) device

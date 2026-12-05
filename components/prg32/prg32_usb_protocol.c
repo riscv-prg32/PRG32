@@ -2,6 +2,7 @@
 #include "prg32_config.h"
 #include "prg32_save_host.h"
 #include "prg32_audio_selftest_report.h"
+#include "prg32_audio_stress_report.h"
 
 #include "cJSON.h"
 #include "driver/uart.h"
@@ -112,6 +113,7 @@ enum {
   MESSAGE_SAVE_IMPORT = 0x0E,
   MESSAGE_SAVE_DELETE = 0x0F,
   MESSAGE_AUDIO_SELFTEST = 0x10,
+  MESSAGE_AUDIO_STRESS = 0x11,
   MESSAGE_STATUS = 0x80,
   MESSAGE_RESULT_DATA = 0x81,
   MESSAGE_SAVE_DATA = 0x82,
@@ -365,7 +367,7 @@ static void handle_hello(uint32_t request_id) {
   snprintf(json, sizeof(json),
            "{\"ok\":true,\"protocol\":\"prg32-io-1.0\","
            "\"capabilities\":[\"upload\",\"run\",\"performance\",\"keys\","
-           "\"saves\",\"audio_selftest\"" PROTOCOL_WIFI_CAPABILITY "],\"keys\":[%s],"
+           "\"saves\",\"audio_selftest\",\"audio_stress\"" PROTOCOL_WIFI_CAPABILITY "],\"keys\":[%s],"
            "\"debug_supported\":false,\"firmware\":\"%s\",\"target\":\"%s\","
            "\"slots\":%u,\"max_chunk\":%u,\"max_payload\":%u,"
            "\"runtime\":{\"cart_ram_size\":%lu,\"cart_max_size\":%lu,"
@@ -938,6 +940,55 @@ static void handle_audio_selftest(uint32_t request_id, const uint8_t *payload,
   free(json);
 }
 
+/* AUDIO_STRESS (Phase D increment 17,
+ * docs/software/usb_protocol.md#audio-stress-test). {"seconds":n} starts a
+ * run of n seconds (1 to 600) and returns at once; {"stop":true} asks a run
+ * to stop early; an empty payload or {} only asks. Every reply is the run's
+ * status, so a host polls with an empty payload until "state" is no longer
+ * "running". */
+static void handle_audio_stress(uint32_t request_id, const uint8_t *payload,
+                                size_t payload_size) {
+  cJSON *request = payload_size
+                       ? cJSON_ParseWithLength((const char *)payload, payload_size)
+                       : NULL;
+  bool valid = !payload_size || request;
+  bool start = false;
+  uint32_t seconds = 0;
+  bool stop = false;
+  if (valid && request) {
+    if (cJSON_GetObjectItemCaseSensitive(request, "seconds")) {
+      start = true;
+      valid = json_u32(request, "seconds", &seconds) && seconds != 0u;
+    }
+    stop = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(request, "stop"));
+  }
+  cJSON_Delete(request);
+  if (!valid || (start && stop)) {
+    send_status(request_id, false, "invalid audio stress request");
+    return;
+  }
+  if (start) {
+    if (g_upload.active) {
+      send_status(request_id, false, "upload in progress");
+      return;
+    }
+    const char *error = prg32_audio_stress_report_start(seconds);
+    if (error) {
+      send_status(request_id, false, error);
+      return;
+    }
+  } else if (stop) {
+    prg32_audio_stress_report_stop();
+  }
+  char *json = prg32_audio_stress_report_json();
+  if (!json) {
+    send_status(request_id, false, "out of memory");
+    return;
+  }
+  send_frame(MESSAGE_STATUS, PROTOCOL_FLAG_FINAL, request_id, json, strlen(json));
+  free(json);
+}
+
 /* Read "app" and "slot" from a request. */
 static bool save_target(cJSON *request, const char **app, uint32_t *slot) {
   *app = request ? json_string(request, "app") : NULL;
@@ -1258,6 +1309,9 @@ static void dispatch_frame(const protocol_header_t *header,
     break;
   case MESSAGE_AUDIO_SELFTEST:
     handle_audio_selftest(header->request_id, payload, header->payload_size);
+    break;
+  case MESSAGE_AUDIO_STRESS:
+    handle_audio_stress(header->request_id, payload, header->payload_size);
     break;
   default:
     send_status(header->request_id, false, "unsupported protocol message");

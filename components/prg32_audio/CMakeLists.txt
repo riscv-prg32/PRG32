@@ -15,6 +15,7 @@ idf_component_register(
         "audio_schedule.c"
         "audio_selftest.c"
         "audio_selftest_data.c"
+        "audio_stress.c"
         "audio_synth.c"
         "audio_tracker.c"
         "prg32_qemu_audio.c"

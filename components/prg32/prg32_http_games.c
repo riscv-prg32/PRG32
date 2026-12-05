@@ -2,6 +2,7 @@
 #include "prg32_config.h"
 #include "prg32_audio_stats.h"
 #include "prg32_audio_selftest_report.h"
+#include "prg32_audio_stress_report.h"
 
 #if PRG32_WIFI_ENABLE
 
@@ -90,7 +91,9 @@ static esp_err_t send_api_index(httpd_req_t *req) {
 #endif
                        "},"
                        "{\"method\":\"GET\",\"path\":\"/api/memory\",\"available\":true},"
-                       "{\"method\":\"POST\",\"path\":\"/api/audio/selftest\",\"available\":true}"
+                       "{\"method\":\"POST\",\"path\":\"/api/audio/selftest\",\"available\":true},"
+                       "{\"method\":\"POST\",\"path\":\"/api/audio/stress\",\"available\":true},"
+                       "{\"method\":\"GET\",\"path\":\"/api/audio/stress\",\"available\":true}"
                        "]}");
     return ESP_OK;
 }
@@ -226,6 +229,74 @@ static esp_err_t post_audio_selftest(httpd_req_t *req) {
     httpd_resp_sendstr(req, json);
     free(json);
     return ESP_OK;
+}
+
+static esp_err_t send_json_reply(httpd_req_t *req, char *json) {
+    if (!json) {
+        httpd_resp_send_err(req, 500, "out of memory");
+        return ESP_ERR_NO_MEM;
+    }
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, json);
+    free(json);
+    return ESP_OK;
+}
+
+/* POST /api/audio/stress (Phase D increment 17): {"seconds":n} starts the
+ * audio stress test for n seconds (1 to 600; an empty body: 60) and returns
+ * at once, {"stop":true} stops it early. GET /api/audio/stress reports the
+ * current or last run; `prg32 ... audio-stress` polls it and checks the
+ * numbers against its limits (docs/software/audio_engine.md#board-stress-test).
+ * Refused while a cartridge runs. */
+static esp_err_t post_audio_stress(httpd_req_t *req) {
+    char body[96];
+    int length = 0;
+    if (req->content_len >= sizeof(body)) {
+        httpd_resp_send_err(req, 400, "audio stress request too long");
+        return ESP_FAIL;
+    }
+    while (length < (int)req->content_len) {
+        int n = httpd_req_recv(req, body + length, req->content_len - (size_t)length);
+        if (n <= 0) {
+            httpd_resp_send_err(req, 400, "audio stress request not received");
+            return ESP_FAIL;
+        }
+        length += n;
+    }
+    body[length] = '\0';
+    uint32_t seconds = 0;
+    bool stop = false;
+    if (length > 0) {
+        cJSON *request = cJSON_Parse(body);
+        if (!request) {
+            httpd_resp_send_err(req, 400, "invalid audio stress request");
+            return ESP_FAIL;
+        }
+        const cJSON *value = cJSON_GetObjectItemCaseSensitive(request, "seconds");
+        if (cJSON_IsNumber(value) && value->valuedouble >= 1.0 &&
+            value->valuedouble <= 4294967295.0) {
+            seconds = (uint32_t)value->valuedouble;
+        } else if (value) {
+            cJSON_Delete(request);
+            return send_json_reply(req, prg32_audio_selftest_report_error(
+                                            "seconds must be 1 to 600"));
+        }
+        stop = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(request, "stop"));
+        cJSON_Delete(request);
+    }
+    if (stop) {
+        prg32_audio_stress_report_stop();
+    } else {
+        const char *error = prg32_audio_stress_report_start(seconds);
+        if (error) {
+            return send_json_reply(req, prg32_audio_selftest_report_error(error));
+        }
+    }
+    return send_json_reply(req, prg32_audio_stress_report_json());
+}
+
+static esp_err_t get_audio_stress(httpd_req_t *req) {
+    return send_json_reply(req, prg32_audio_stress_report_json());
 }
 
 static esp_err_t get_memory(httpd_req_t *req) {
@@ -690,7 +761,7 @@ void prg32_scores_api_start(void) {
         return;
     }
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    /* 12 handlers are registered (with the two of prg32_http_scores.c); 16
+    /* 14 handlers are registered (with the two of prg32_http_scores.c); 16
      * leaves room for the next ones. */
     cfg.max_uri_handlers = 16;
     cfg.recv_wait_timeout = 10;
@@ -762,6 +833,18 @@ void prg32_scores_api_start(void) {
     };
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &memory_json));
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &audio_selftest));
+    httpd_uri_t audio_stress_post = {
+        .uri = "/api/audio/stress",
+        .method = HTTP_POST,
+        .handler = post_audio_stress
+    };
+    httpd_uri_t audio_stress_get = {
+        .uri = "/api/audio/stress",
+        .method = HTTP_GET,
+        .handler = get_audio_stress
+    };
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &audio_stress_post));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &audio_stress_get));
 
     prg32_http_register_score_handlers(server);
 }

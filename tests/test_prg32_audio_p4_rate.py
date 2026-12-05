@@ -81,8 +81,11 @@ class KconfigTest(unittest.TestCase):
 class DmaQueueTest(unittest.TestCase):
     def test_rule_in_the_driver(self) -> None:
         i2s = read("components/prg32_audio/audio_i2s.c")
-        self.assertIn("(4u * config->sample_rate + PRG32_AUDIO_ENGINE_RATE - 1u) /", i2s)
-        self.assertIn("chan_cfg.dma_desc_num = dma_buffers;", i2s)
+        # In prg32_audio_i2s_dma_buffers() since Phase D increment 17, which
+        # the audio stress report also calls.
+        self.assertIn("(4u * sample_rate + PRG32_AUDIO_ENGINE_RATE - 1u) / PRG32_AUDIO_ENGINE_RATE", i2s)
+        self.assertIn("return dma_buffers < 4u ? 4u : dma_buffers;", i2s)
+        self.assertIn("chan_cfg.dma_desc_num = prg32_audio_i2s_dma_buffers(config->sample_rate);", i2s)
 
     def test_queue_time_never_shorter_than_at_the_engine_rate(self) -> None:
         floor_ms = 4 * MIX_FRAMES * 1000 / ENGINE_RATE        # 23.2 ms

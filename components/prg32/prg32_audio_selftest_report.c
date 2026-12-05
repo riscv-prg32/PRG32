@@ -3,6 +3,7 @@
 #include "prg32.h"
 #include "prg32_audio_selftest.h"
 #include "prg32_audio_stats.h"
+#include "prg32_audio_stress.h"
 
 #include "cJSON.h"
 #include "esp_timer.h"
@@ -136,6 +137,9 @@ static const char *run_error(int rc) {
 const char *prg32_audio_selftest_report_run(void) {
     if (prg32_cart_is_loaded()) {
         return "a cartridge is running: stop it before the audio self-test";
+    }
+    if (prg32_audio_stress_running()) {
+        return "an audio stress run is active: stop it before the audio self-test";
     }
     selftest_result_t *r = calloc(1, sizeof(*r));
     if (!r) {

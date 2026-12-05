@@ -62,6 +62,13 @@ engine with the same scenarios, and its hashes would then compare the Qt
 engine with the golden vectors; until then it must keep `audio_selftest` out
 of its HELLO capabilities.
 
+Firmware from 2026-12-05 onward (Phase D increment 17) also adds the
+AUDIO_STRESS message behind an `audio_stress` HELLO capability
+([Audio stress test](usb_protocol.md#audio-stress-test)). The web client
+needs no change. Open follow-up: PRG32-Qt could drive its own engine the same
+way and report its render time; until then it must keep `audio_stress` out of
+its HELLO capabilities.
+
 Firmware from 2026-10-30 onward adds the WIFI_SCAN, WIFI_SET, and WIFI_FORGET
 messages behind a `wifi` HELLO capability
 ([Wi-Fi messages](usb_protocol.md#wi-fi-messages)). The web client needs no

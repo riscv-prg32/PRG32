@@ -1238,10 +1238,124 @@ device protocol path is the one QEMU and the P4 exercised. Commands and
 outputs:
 [`evidence/phase-d-inc15-2026-12-05/`](../../evidence/phase-d-inc15-2026-12-05/checks.txt).
 
+## Board Stress Test
+
+Increment 17 (2026-12-05) measures what the heaviest use a cartridge can make
+of the engine costs on the targets, while a host loads the board. A firmware
+task, the stress driver
+([`prg32_audio_stress.h`](../../components/prg32_audio/include/prg32_audio_stress.h),
+`components/prg32_audio/audio_stress.c`), calls the public engine API every
+20 ms (`PRG32_AUDIO_STRESS_TICK_MS`, about one cartridge frame) for 1 to 600 s
+while the audio task plays as usual. No cartridge ABI changes.
+
+**Workload.** Three workloads take turns, 5 s each:
+
+| Workload | What sounds | What changes every tick |
+|---|---|---|
+| `mod` | the self-test's 8-channel MOD song, looped; on a firmware with more voices (the P4's 32) one sound effect a tick on the voices left | restarted if found stopped (`mod_restarts`) |
+| `synth` | every voice on a filtered synth note (pulse, saw, triangle, noise, resonance on), 200 ms long | a quarter of the voices released and started again with a handle |
+| `pcm16` | every voice on the self-test's looped, interpolated 16-bit ramp, started with a handle | each handle's pitch and pan; a stolen voice started again |
+
+In every workload, every tick also fills the scheduled-call queue until it
+refuses a call (notes, samples, note-offs, channel volume and pan, bus
+volume, due 10 to 300 ms ahead), sets one channel's volume and pan, and moves
+both bus volumes. Each workload switches the mix mode and the SFX reserve
+(none, or a quarter of the voices) relative to the one before, so each meets
+both. A fixed linear congruential generator chooses the values: every run
+makes the same calls. Voices are stolen, overridden and refused for the
+reserve on purpose, and the reply counts them.
+
+**Run.** `prg32_audio_stress_start()` copies the engine state under the
+engine lock, then starts the driver at priority `tskIDLE_PRIORITY + 5`, the
+priority of the HTTP server and the device protocol task, below the audio
+task (6). At + 4 a stream of `/api/screenshot.bmp` requests left the driver
+18% of its ticks on the ESP32-C6, so the load starved the stress instead of
+the audio; at the same priority FreeRTOS shares the CPU tick by tick. At the
+end the copy is written back, except the logical clock, the frames rendered,
+the output resampler and the output mode, which have moved on; the menu then
+sounds as before, and the loss counters of `/api/runtime` are those of before
+the run. A cartridge load, or a cartridge slot being erased, ends a run first
+without restoring (`prg32_audio_stress_abort()`), because the loader clears
+the engine's assets next. The self-test and a stress run refuse each other:
+each checks the other under the engine lock. Starting is refused while a
+cartridge runs (and over the device protocol while an upload runs).
+
+**Measurements.** The firmware reports numbers only
+(`components/prg32/prg32_audio_stress_report.c`): the differences over the
+run of the output's underruns, the engine frames and the audio task's
+rendering time ([audio task core](#audio-task-core)), the longest buffer of
+the run (`render_max_us`, its own window, apart from the longest since boot in
+`/api/runtime`), the least stack the audio task and the driver have had left,
+the free heap before the run (with the run's own memory taken), after it and
+at its lowest, the driver's ticks and calls, and the loss counters. `buffer_us`
+and `queue_us` state one buffer and the I2S DMA queue that absorbs a late one
+(`prg32_audio_i2s_dma_buffers()`, the same formula `audio_i2s.c` uses).
+
+**Limits.** The host checks them (`prg32/esp32c6/audio_stress_esp32c6.py`):
+
+| Check | Limit | Why |
+|---|---|---|
+| `state` | `done` | ran the whole time; `stopped`, `aborted` and `failed` fail |
+| underruns | 0 | each is heard as a buzz |
+| longest buffer | below `queue_us` | a buffer may outlast its own time; the DMA queue covers it |
+| audio task CPU | at most 80 % of a core | the rest is left to the cartridge and the network |
+| engine frames per second | the engine rate within 0.5 % | the music keeps its tempo |
+| audio task and driver stack left | at least 512 bytes each | no stack overflow near |
+| heap after | at least the heap before minus 1 KiB | no leak |
+| driver ticks | at least 90 % of the run's time in ticks | the workload ran as asked |
+| queue kept full | refused calls in at least 90 % of the ticks | the scheduled queue was full; under load the audio task may free a slot between two calls |
+
+On QEMU the audio task renders for the host's player, so the first four
+timing checks do not apply ("n/a"). A host that loads the board
+(`--load-url`) reads the heap again 2 s after its last request
+(`heap_now`), because a screenshot still being sent when the run ends holds
+heap that is not a leak: on the C6 `heap_after` was taken during one, 1 KiB
+below `heap_before`, and the heap was back 2 s later.
+
+**Transports.** `POST /api/audio/stress` with `{"seconds":n}` starts a run
+and `{"stop":true}` stops it, `GET /api/audio/stress` reads it
+([HTTP API](api.md#audio-stress-test)); the device protocol's
+[AUDIO_STRESS](usb_protocol.md#audio-stress-test) message does the same.
+`python3 -m prg32 {esp32c6,esp32p4,qemu} audio-stress` starts a run, polls it
+every 2 s, optionally fetches `/api/screenshot.bmp` back to back meanwhile
+(`--load-url`), checks the limits and exits 1 when one is not met
+([tooling](../usage/tooling.md)).
+
+### Board Stress Test Results
+
+Increment 17 (2026-12-05), every limit met, no cartridge loaded:
+
+| Target | Transport, load | Time | Underruns | Longest buffer (queue) | Audio task CPU | Frames/s | Audio stack left | Calls |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| QEMU (ESP32-C3 machine) | protocol, none | 20 s | n/a | n/a | n/a | n/a | 1,856 bytes | 15,563 |
+| ESP32-C6 `pcb1`, 8 voices | HTTP, none | 60 s | 0 | 5.3 ms (23.2 ms) | 33.7 % | 22,049.9 | 3,044 bytes | 50,979 |
+| ESP32-C6 `pcb1`, 8 voices | HTTP, 105 screenshots | 120 s | 0 | 7.8 ms (23.2 ms) | 43.3 % | 22,050.2 | 3,044 bytes | 102,029 |
+| ESP32-P4 (bring-up), 32 voices | protocol, none | 60 s | 0 | 7.7 ms (24.0 ms) | 57.2 % | 22,048.6 | 3,000 bytes | 111,963 |
+| ESP32-P4 (bring-up), 32 voices | HTTP, 132 screenshots | 120 s | 0 | 8.5 ms (24.0 ms) | 58.0 % | 22,049.9 | 3,000 bytes | 223,951 |
+
+Every run made all its ticks (one per 20 ms) and filled the queue in each.
+Compared with [increment 11](#audio-task-core), where every voice held one
+filtered note, the C6 spends 33.7 % of its core against 35.0 % then (43.3 %
+against 38.8 % under HTTP load), and its longest buffer under load is 7.8 ms
+against 6.4 ms; the P4 spends 57.2 to 58.0 % against 58.8 %, and its longest
+buffer doubles (8.5 ms against 4.2 ms), still about a third of its queue. The
+heap read after each run was above the heap before it (which is measured with
+the run's saved state, driver and stack taken); the lowest heap during a run
+was 5 KiB below the heap before it without load and 13 to 14 KiB below with
+load. Afterwards the self-test still matched all 35 (QEMU) and 37 (P4)
+golden vectors, so the state came back whole, and three 5 s runs added no
+underrun to the C6's `/api/runtime` (25 since boot, counted before the
+first run). On QEMU a cartridge uploaded with `RUN` during a run ended it as
+`aborted` after 2.5 s, and a start was then refused. The driver and its report added 7 KiB to the C6 image (0x19e130
+to 0x19fc70) and 7 KiB to the P4's (0x191150 to 0x192cf0). Evidence:
+[`evidence/phase-d-inc17-2026-12-05/`](../../evidence/phase-d-inc17-2026-12-05/checks.txt).
+
 ## Not Done Yet
 
-The rest of Phase D: stress tests on the boards, external I2S stereo on
-the boards, and the host engines (PRG32-QT, PRG32-iOS), which should render
+The rest of Phase D: external I2S stereo on the boards, the plan's
+30-minute [stress runs](#board-stress-test) per board with graphics, network
+and input at once and a cartridge's own frames competing (the driver stands
+in for one), and the host engines (PRG32-QT, PRG32-iOS), which should render
 the same [self-test scenarios](#board-pcm-self-test) to show the same hashes. Done in the common
 engine: sample-accurate events (increment 4), 16-bit samples and
 interpolation (increment 5), buses with counted voice losses (increment 6),
@@ -1252,6 +1366,7 @@ the ESP32-P4 with per-bus reserves (increment 8), 4-channel MOD playback
 and scheduled volume, pan, bus volume and tempo calls (increment 13), and
 voice handles, sample release and a safe cartridge load and unload
 (increment 14). The board PCM self-test is done: the six legacy scenarios
-(increment 15), then every audio PCM vector (increment 16). The SDK's
+(increment 15), then every audio PCM vector (increment 16), and so is the
+board stress test (increment 17). The SDK's
 [WAV import](../tools/audio.md#wav-import) is done (increment 3).
 Status: [roadmap](../roadmap/README.md#phase-d-progress).

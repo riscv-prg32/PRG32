@@ -1,0 +1,24 @@
+[INFO] target esp32c3: audio stress run 1 for 20 s, 8 voices, output 22050 Hz (QEMU: timing checks do not apply)
+     2.0 s  ticks 101  underruns 0  longest 0 us  heap min 57256
+     4.0 s  ticks 202  underruns 0  longest 0 us  heap min 57256
+     6.0 s  ticks 303  underruns 0  longest 0 us  heap min 57256
+     8.1 s  ticks 403  underruns 0  longest 0 us  heap min 57256
+    10.1 s  ticks 504  underruns 0  longest 0 us  heap min 57256
+    12.1 s  ticks 604  underruns 0  longest 0 us  heap min 57256
+    14.1 s  ticks 705  underruns 0  longest 0 us  heap min 57256
+    16.1 s  ticks 806  underruns 0  longest 0 us  heap min 56136
+    18.1 s  ticks 906  underruns 0  longest 0 us  heap min 56136
+    20.0 s  ticks 1001  underruns 0  longest 0 us  heap min 56136
+  state                          done  done                         ok
+  underruns                         0  <= 0                         n/a
+  longest buffer us                 0  < queue 0 us                 n/a
+  audio task CPU                  0.0  <= 0.8                       n/a
+  engine frames/s             22055.2  22050 +/- 0.5%               n/a
+  audio task stack free          1856  >= 512 bytes                 ok
+  driver stack free              3504  >= 512 bytes                 ok
+  heap after                    66388  >= before 57256 - 1024       ok
+  driver ticks                   1001  >= 90% of 1001               ok
+  queue kept full                1001  >= 90% of ticks 1001         ok
+  losses: stolen 1366, overridden 229, dropped 0, sched_late 0, sched_refused 1001, reserve_refused 8, stale 1495, mod_restarts 0; 15563 engine calls
+[OK] audio stress test: every limit met over 20.0 s
+rc=0

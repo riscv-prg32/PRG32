@@ -389,6 +389,9 @@ const prg32_abi_table_t prg32_abi_table = {
 };
 
 void prg32_audio_stop_all(void) { out("  audio stop_all"); }
+/* The audio stress test (Phase D increment 17) never runs in the harness;
+ * silent, so that the cartridge trace is unchanged. */
+void prg32_audio_stress_abort(void) {}
 void prg32_audio_clear_assets(void) {
     out("  audio clear_assets");
     g_audio_block = NULL;

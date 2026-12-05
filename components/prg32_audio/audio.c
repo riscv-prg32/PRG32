@@ -2,6 +2,7 @@
 #include "prg32_audio_frame_clock.h"
 #include "prg32_audio_selftest.h"
 #include "prg32_audio_stats.h"
+#include "prg32_audio_stress.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include <stdbool.h>
@@ -164,6 +165,10 @@ void prg32_audio_wait_ms(uint32_t ms) {
  * 2^32. Outside g_prg32_audio because prg32_audio_init clears that state. */
 static volatile uint32_t g_render_us;
 static volatile uint32_t g_render_max_us;
+/* The longest buffer since prg32_audio_render_window_restart(): the audio
+ * stress test's window (Phase D increment 17), kept apart from the longest
+ * since boot that /api/runtime reports. */
+static volatile uint32_t g_render_window_max_us;
 #endif
 
 /* Given by the audio task just before it deletes itself. Created once and never
@@ -272,6 +277,9 @@ static void audio_task(void *arg) {
     if (render_us > g_render_max_us) {
       g_render_max_us = render_us;
     }
+    if (render_us > g_render_window_max_us) {
+      g_render_window_max_us = render_us;
+    }
 
     if (g_prg32_audio.i2s_ready) {
       prg32_audio_i2s_write(buffer, PRG32_AUDIO_MIX_FRAMES,
@@ -308,6 +316,10 @@ static prg32_audio_config_t default_config(void) {
 #endif
   };
   return config;
+}
+
+bool prg32_audio_selftest_active(void) {
+  return s_selftest_owner != NULL;
 }
 
 static bool selftest_caller(void) {
@@ -461,6 +473,14 @@ int prg32_audio_selftest_run(const prg32_audio_selftest_sink_t *sink) {
   }
   /* Every other engine call now waits for the lock until the state is back. */
   xSemaphoreTake(s_lock, portMAX_DELAY);
+  /* The stress test (increment 17) marks its run under this lock: the two
+   * never run together. */
+  if (prg32_audio_stress_running()) {
+    xSemaphoreGive(s_lock);
+    s_park = false;
+    free(saved);
+    return PRG32_AUDIO_SELFTEST_ERR_BUSY;
+  }
   s_selftest_owner = xTaskGetCurrentTaskHandle();
   memcpy(saved, &g_prg32_audio, sizeof(*saved));
   int result = prg32_audio_selftest_render(sink, prg32_audio_selftest_builtin_data());
@@ -518,6 +538,25 @@ void prg32_audio_get_stats(prg32_audio_stats_t *stats) {
   stats->render_us = g_render_us;
   stats->render_max_us = g_render_max_us;
 #endif
+}
+
+void prg32_audio_render_window_restart(void) {
+#if !PRG32_QEMU_AUDIO_REDIRECT
+  g_render_window_max_us = 0;
+#endif
+}
+
+uint32_t prg32_audio_render_window_max_us(void) {
+#if !PRG32_QEMU_AUDIO_REDIRECT
+  return g_render_window_max_us;
+#else
+  return 0;
+#endif
+}
+
+uint32_t prg32_audio_task_stack_free(void) {
+  TaskHandle_t task = g_prg32_audio.task;
+  return task ? (uint32_t)uxTaskGetStackHighWaterMark(task) : 0u;
 }
 
 /* The master, channel volume, and channel pan setters live in audio_mixer.c

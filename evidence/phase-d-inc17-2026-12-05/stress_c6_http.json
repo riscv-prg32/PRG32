@@ -1,0 +1,100 @@
+{
+  "reply": {
+    "ok": true,
+    "state": "done",
+    "run": 2,
+    "seconds": 60,
+    "elapsed_us": 60012175,
+    "target": "esp32c6",
+    "qemu": false,
+    "voices": 8,
+    "engine_rate": 22050,
+    "output_rate": 22050,
+    "buffer_us": 5804,
+    "queue_us": 23219,
+    "tick_ms": 20,
+    "ticks": 3001,
+    "calls": 50979,
+    "frames": 1323264,
+    "underruns": 0,
+    "render_us": 20252202,
+    "render_max_us": 5289,
+    "stack_free": 3044,
+    "driver_stack_free": 3408,
+    "heap_before": 97688,
+    "heap_after": 97960,
+    "heap_min": 92456,
+    "heap_now": 106752,
+    "mod_restarts": 0,
+    "stolen": 5284,
+    "overridden": 447,
+    "dropped": 0,
+    "sched_late": 0,
+    "sched_refused": 3001,
+    "reserve_refused": 14,
+    "stale": 5814
+  },
+  "rows": [
+    {
+      "name": "state",
+      "value": "done",
+      "limit": "done",
+      "ok": true
+    },
+    {
+      "name": "underruns",
+      "value": 0,
+      "limit": "<= 0",
+      "ok": true
+    },
+    {
+      "name": "longest buffer us",
+      "value": 5289,
+      "limit": "< queue 23219 us",
+      "ok": true
+    },
+    {
+      "name": "audio task CPU",
+      "value": 0.3375,
+      "limit": "<= 0.8",
+      "ok": true
+    },
+    {
+      "name": "engine frames/s",
+      "value": 22049.9,
+      "limit": "22050 +/- 0.5%",
+      "ok": true
+    },
+    {
+      "name": "audio task stack free",
+      "value": 3044,
+      "limit": ">= 512 bytes",
+      "ok": true
+    },
+    {
+      "name": "driver stack free",
+      "value": 3408,
+      "limit": ">= 512 bytes",
+      "ok": true
+    },
+    {
+      "name": "heap after",
+      "value": 106752,
+      "limit": ">= before 97688 - 1024",
+      "ok": true
+    },
+    {
+      "name": "driver ticks",
+      "value": 3001,
+      "limit": ">= 90% of 3001",
+      "ok": true
+    },
+    {
+      "name": "queue kept full",
+      "value": 3001,
+      "limit": ">= 90% of ticks 3001",
+      "ok": true
+    }
+  ],
+  "http_load": null
+}

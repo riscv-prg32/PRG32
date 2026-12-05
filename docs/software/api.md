@@ -124,7 +124,9 @@ Response:
     {"method":"GET","path":"/api/scores","available":false},
     {"method":"POST","path":"/api/scores","available":false},
     {"method":"GET","path":"/api/memory","available":true},
-    {"method":"POST","path":"/api/audio/selftest","available":true}
+    {"method":"POST","path":"/api/audio/selftest","available":true},
+    {"method":"POST","path":"/api/audio/stress","available":true},
+    {"method":"GET","path":"/api/audio/stress","available":true}
   ]
 }
 ```
@@ -483,6 +485,40 @@ Expected behavior:
 - the engine's state before the run (the sound playing, the counters in
   `/api/runtime`) is restored afterwards; `/api/runtime` read during the run
   shows the scenarios' state.
+- refused with `an audio stress run is active: stop it before the audio
+  self-test` while an [audio stress run](#audio-stress-test) is active
+  (since Phase D increment 17).
+
+### Audio Stress Test
+
+```http
+POST /api/audio/stress
+GET /api/audio/stress
+```
+
+Added on 2026-12-05 (Phase D increment 17). `POST` with `{"seconds":n}`
+(1 to 600; an empty body: 60) starts the audio stress test and answers at
+once; `POST` with `{"stop":true}` stops a run early; `GET` reads the current
+or last run. A firmware task drives the engine as hard as a cartridge could
+while the audio task plays, and the reply reports underruns, the longest
+buffer, the audio task's CPU time, the stacks and the heap
+([board stress test](audio_engine.md#board-stress-test)). The reply is the
+JSON of the device protocol's [AUDIO_STRESS](usb_protocol.md#audio-stress-test).
+`python3 -m prg32 esp32c6 audio-stress --url http://<board>` (or `esp32p4`)
+polls it and checks the limits; `--load-url http://<board>` loads the HTTP
+server with screenshot requests meanwhile.
+
+Expected behavior:
+
+- `{"ok":false,"error":"a cartridge is running: stop it before the audio stress test"}`
+  while a cartridge runs; `seconds must be 1 to 600`, and the other errors of
+  AUDIO_STRESS; HTTP 400 for a body that is not JSON or longer than 95 bytes;
+- the console plays the workload's notes, samples and MOD song for the whole
+  run;
+- the engine's state before the run (the sound playing, the counters in
+  `/api/runtime`) comes back at the end; `/api/runtime` read during the run
+  shows the workload's counters;
+- loading a cartridge ends the run as `aborted`.
 
 ## Score API
 

@@ -4,7 +4,8 @@
 USB, QEMU UART-over-TCP, and the loopback-only PRG32-Qt development listener.
 It lets the SDK, the PRG32-Construction-Kit and the CartridgeStore upload, run,
 debug where supported, press controller keys, copy cartridge saves, run the
-audio self-test, and retrieve performance results without Wi-Fi. The
+audio self-test and the audio stress test, and retrieve performance results
+without Wi-Fi. The
 running firmware recognizes the first valid frame; there is no upload mode and
 no reset into the ROM bootloader.
 
@@ -104,6 +105,7 @@ frame.
 | `0x0E` | SAVE_IMPORT | `uint32 offset` followed by 1 to 4096 bytes of a `.prg32sav` container |
 | `0x0F` | SAVE_DELETE | JSON with `app`, `slot` |
 | `0x10` | AUDIO_SELFTEST | empty; runs the audio engine's self-test, returns each output's SHA-256 ([audio self-test](#audio-self-test)) |
+| `0x11` | AUDIO_STRESS | `{"seconds":n}` starts the audio stress test, `{"stop":true}` stops it, empty reads it; returns the run's status ([audio stress test](#audio-stress-test)) |
 | `0x80` | STATUS | response JSON |
 | `0x81` | RESULT_DATA | performance JSON; flag bit 0 marks the final chunk |
 | `0x82` | SAVE_DATA | 12-byte prefix and up to 960 bytes of a save container; flag bit 0 marks the last piece |
@@ -131,8 +133,10 @@ sending a [Wi-Fi message](#wi-fi-messages). `capabilities` contains
 `"keys"` when the firmware accepts the [KEY message](#key-messages), and the
 `keys` field, added with it, lists the key names that firmware accepts.
 `capabilities` contains `"saves"` when the firmware accepts the
-[save messages](#save-messages) (2026-12-03), and `"audio_selftest"` when it
-accepts [AUDIO_SELFTEST](#audio-self-test) (2026-12-05). `runtime.heap_free` and
+[save messages](#save-messages) (2026-12-03), `"audio_selftest"` when it
+accepts [AUDIO_SELFTEST](#audio-self-test) (2026-12-05), and `"audio_stress"`
+when it accepts [AUDIO_STRESS](#audio-stress-test) (2026-12-05, Phase D
+increment 17). `runtime.heap_free` and
 `runtime.heap_largest` (free 8-bit heap and its largest block, in bytes, at
 the time of the reply) were added on 2026-10-29 for memory measurements; see
 [Maximizing free heap](../hardware/memory.md#maximizing-free-heap).
@@ -353,7 +357,58 @@ call in the self-test returned an unexpected result` (since increment 16),
 before any run), `invalid audio self-test request` (a `start` past the
 outputs, or a payload that is not that JSON). The same run is served over
 HTTP, the whole result in one reply, as
-[`POST /api/audio/selftest`](api.md#audio-self-test).
+[`POST /api/audio/selftest`](api.md#audio-self-test). Since increment 17 a
+run is also refused with `an audio stress run is active: stop it before the
+audio self-test`.
+
+### Audio stress test
+
+Added on 2026-12-05 (Phase D increment 17). AUDIO_STRESS starts, stops or
+reads the firmware's audio stress test: a task that drives the engine as
+hard as a cartridge could while the audio task plays
+([board stress test](audio_engine.md#board-stress-test)). The firmware
+reports numbers; the host checks the limits. Hosts check for the
+`audio_stress` capability first; firmware without it replies `unsupported
+protocol message`.
+
+| Payload | Effect |
+|---|---|
+| `{"seconds":n}` | starts a run of n seconds, 1 to 600, and answers at once |
+| `{"stop":true}` | asks the running test to stop early; it restores the engine state within one 20 ms tick and ends as `stopped` |
+| empty or `{}` | only reads |
+
+Every reply is the status of the current or last run, at most about 600
+bytes, in one frame:
+
+```json
+{"ok":true,"state":"done","run":1,"seconds":60,"elapsed_us":60011374,
+ "target":"esp32p4","qemu":false,"voices":32,"engine_rate":22050,
+ "output_rate":48000,"buffer_us":2666,"queue_us":24000,"tick_ms":20,
+ "ticks":3001,"calls":111963,"frames":1323169,"underruns":0,
+ "render_us":34312648,"render_max_us":7747,"stack_free":3000,
+ "driver_stack_free":3388,"heap_before":138732,"heap_after":143136,
+ "heap_min":133976,"heap_now":155916,"mod_restarts":0,"stolen":11391,
+ "overridden":425,"dropped":0,"sched_late":1,"sched_refused":3001,
+ "reserve_refused":4,"stale":12127}
+```
+
+`state` is `idle` (no run since boot), `running`, `done`, `stopped`,
+`aborted` (a cartridge was loaded, or a slot erased, meanwhile: the state is
+not restored) or `failed`. A host polls with an empty payload until it is no
+longer `running`. `frames`, `underruns`, `render_us` and the loss counters
+(`stolen` to `stale`) are differences over the run; `render_max_us` is the
+longest buffer of the run; `stack_free` and `driver_stack_free` the least
+stack, in bytes, the audio task and the driver have had left; `heap_before`,
+`heap_after`, `heap_min` the free heap with the run's own memory taken, after
+the restore, and at its lowest; `heap_now` the free heap as the reply is
+made. `buffer_us` and `queue_us` are one output buffer and the I2S DMA queue;
+`qemu` is true on QEMU, where the underrun counter and the timing are 0.
+Errors: `upload in progress`, `a cartridge is running: stop it before the
+audio stress test`, `an audio stress run or the audio self-test is active`,
+`seconds must be 1 to 600`, `audio is not initialized`, `out of memory`,
+`invalid audio stress request` (`seconds` 0 or not a number, both `seconds`
+and `stop`, or a payload that is not JSON). The same test is served over
+HTTP as [`POST` and `GET /api/audio/stress`](api.md#audio-stress-test).
 
 ## Device behavior
 
@@ -477,6 +532,26 @@ work, was tested over HTTP only. Evidence:
 [`evidence/phase-d-inc15-2026-12-05/`](../../evidence/phase-d-inc15-2026-12-05/checks.txt).
 No cartridge slot was written on a board; in QEMU's flash `cart0` held the
 increment 14 probe for the refusal check.
+
+### 2026-12-05: audio stress test
+
+AUDIO_STRESS and the `audio_stress` capability were added, with
+`prg32 {qemu,esp32c6,esp32p4} audio-stress`; the change is additive and keeps
+`prg32-io-1.0`. `tests/test_prg32_audio_stress.py` checks the message number
+against the firmware, the capability, the SDK's three requests, and the
+host's limits. HELLO grew by 15 bytes, within its 704-byte buffer (about 553
+bytes at most with every key name). On Espressif QEMU (ESP32-C3 machine)
+over the socket: a 20 s run met every limit that applies, a self-test sent
+during a run was refused with the error above, a stop ended a run as
+`stopped` after 3.0 s, `{"seconds":0}` was refused by the SDK and
+`{"seconds":601}` by the firmware, a cartridge uploaded with `RUN` during a
+run ended it as `aborted`, a start was then refused with the cartridge
+running, and the self-test afterwards matched all 35 golden vectors. QEMU's
+flash image `cart1` holds that cartridge. On the ESP32-P4
+(bring-up) over its UART port: a 60 s run met every limit, the reply 552
+bytes. The ESP32-C6 `pcb1` was tested over HTTP only. Evidence:
+[`evidence/phase-d-inc17-2026-12-05/`](../../evidence/phase-d-inc17-2026-12-05/checks.txt).
+No cartridge slot was written on a board.
 
 ### 2026-12-05: audio self-test of every audio vector
 

@@ -100,8 +100,20 @@ python3 -m prg32 esp32c6 save-import saves/name_Pong.slot0.prg32sav
   silent for a few seconds. See
   [Board PCM Self-Test](../software/audio_engine.md#board-pcm-self-test).
 
+- `audio-stress`: the firmware's audio stress driver keeps every voice busy,
+  the scheduled-call queue full and the MOD player at its channel count for
+  `--seconds` (1 to 600, default 60); the command polls the run over HTTP
+  (`--url`) or the device protocol (`--port`), checks underruns, the longest
+  buffer, the audio task's CPU share, the engine rate, the stacks and the heap
+  against its limits, and exits 1 when one is not met. `--load-url URL`
+  fetches `/api/screenshot.bmp` from that board back to back during the run;
+  Ctrl-C stops the run; `--out FILE` keeps the reply and the checks as JSON.
+  No cartridge may be running. See
+  [Board Stress Test](../software/audio_engine.md#board-stress-test).
+
 ```bash
 python3 -m prg32 esp32c6 audio-selftest --url http://<board>
+python3 -m prg32 esp32c6 audio-stress --url http://<board> --load-url http://<board> --seconds 120
 ```
 ## ESP32-P4 Bring-Up Tasks (`esp32p4`)
 The ESP32-P4 is in bring-up and not supported yet; what works is listed in
@@ -118,7 +130,8 @@ The ESP32-P4 is in bring-up and not supported yet; what works is listed in
 - `upload`, `run`, `key`, `save-list`, `save-export`, `save-import`,
   `save-delete`: the `esp32c6` device protocol commands, with `--port`
   required because the bridge cannot be found automatically.
-- `audio-selftest`: as on `esp32c6`, with `--port PORT` or `--url`.
+- `audio-selftest`, `audio-stress`: as on `esp32c6`, with `--port PORT` or
+  `--url`.
 
 ```bash
 python3 -m prg32 esp32p4 build
@@ -145,6 +158,9 @@ python3 -m prg32 esp32p4 upload game.prg32 --port /dev/cu.usbmodemXXXX --command
   back.
 - `audio-selftest`: the audio self-test of `esp32c6` on the running emulator,
   over the device protocol (`--port` defaulting to `socket://127.0.0.1:5555`).
+- `audio-stress`: the audio stress test of `esp32c6` on the running
+  emulator, over the device protocol; the timing checks are reported as n/a
+  because QEMU has no I2S output.
 
 Two interactive helpers wrap `cartridge build` and QEMU staging for the
 graphics versions of the example games in `examples/games/`:
