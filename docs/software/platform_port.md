@@ -118,12 +118,18 @@ driver, and `prg32_input.c`:
 |---|---|---|
 | `prg32_input_hold_press`, `_release`, `_read` | A key pressed for a time stays down until its time has passed and it has been read twice, so a press is never lost between two frames; times wrap with the 32-bit millisecond clock | Remote KEY messages (`prg32_controller.c`) |
 | `prg32_input_scale_axis` | Reading to -127..127, each side scaled on its own travel, dead zone cut out and the rest rescaled | Analog stick, USB HID controller stick (`prg32_hid_gamepad.c`, ESP32-P4) |
-| `prg32_input_direction_bits` | LEFT/RIGHT/UP/DOWN at the threshold, off below three fifths of it ([joystick](../hardware/joystick.md#adc-range-and-direction-bits)) | Analog stick, USB HID controller stick |
-| `prg32_input_digital_axis` | -127, 0, or 127 from two directions; both pressed gives 0 | `prg32_input_axis_x()`/`_y()` with a centred stick |
+| `prg32_input_direction_bits` | LEFT/RIGHT/UP/DOWN at the threshold, off below three fifths of it ([joystick](../hardware/joystick.md#adc-range-and-direction-bits)) | Analog stick, USB HID controller stick; USB mouse movement with no held state, so without hysteresis (`prg32_hid_mouse.c`, [USB keyboards and mice](../hardware/usb_keyboard_mouse.md#mouse)) |
+| `prg32_input_digital_axis` | -127, 0, or 127 from two directions; both pressed gives 0 | `prg32_input_axis_x()`/`_y()` with a centred stick, so opposite USB keyboard keys cancel |
+| `prg32_input_key_push`, `_pop`, `_clear` | Typed characters wait in a 32-entry queue, oldest first; a full queue drops new ones and counts them | `prg32_read_key()` (`prg32_controller.c`), fed by `prg32_key_push()` from the QEMU keyboard and USB keyboards ([typed keys](abi.md#typed-keys)) |
+| `prg32_input_mouse_add`, `_take` | Mouse movement adds up, saturating at a million counts; a take hands out what fits in int16 (int8 for the wheel) and keeps the rest | `prg32_read_mouse()` (`prg32_controller.c`), fed by `prg32_mouse_move()` from USB mice ([mouse](abi.md#mouse)) |
 
 The functions do no I/O and take no lock: reading GPIO, the ADC, or a HID
-report, the calibration in NVS, and the critical section around the remote
-keys stay with their callers. The
+report, the calibration in NVS, and the critical sections around the remote
+keys, the typed keys, and the mouse movement stay with their callers. A new
+port with a keyboard or mouse (Qt, iOS) calls `prg32_key_push()` and
+`prg32_mouse_move()`, provides `prg32_usb_hid_mouse()` for whether a mouse is
+connected and its buttons, and calls `prg32_key_clear()` and
+`prg32_mouse_clear()` when a cartridge loads. The
 [golden controller traces](golden_vectors.md) check them for every pin profile.
 
 ## Storage (`prg32_storage`)

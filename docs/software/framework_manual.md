@@ -50,7 +50,25 @@ no change to receive them.
 
 On the ESP32-P4 (bring-up), a USB HID gamepad or joystick plugged into the
 USB host port presses the same bits and drives the analog axes below
-([USB game controllers](../hardware/usb_gamepad.md)); cartridges need no change.
+([USB game controllers](../hardware/usb_gamepad.md)); so do a USB keyboard,
+with the QEMU keys, and a USB mouse, whose movement drives the axes and
+returns them to 0 when it stops
+([USB keyboards and mice](../hardware/usb_keyboard_mouse.md)). Cartridges need
+no change for that.
+
+### Typed keys and the mouse
+
+Beyond the buttons, ABI 1.16 adds two calls for text and pointers:
+
+- `prg32_read_key()` returns the next character typed (ASCII), or 0 when none
+  is waiting: on QEMU from the computer's keyboard, on the ESP32-P4 from a USB
+  keyboard.
+- `prg32_read_mouse(&mouse)` returns 1 while a mouse is connected and fills
+  the movement since the last call and the buttons down: on the ESP32-P4 from
+  a USB mouse.
+
+Boards without a keyboard or mouse return 0. Contract, values, and examples:
+[typed keys](abi.md#typed-keys) and [mouse](abi.md#mouse).
 
 Menu/setup helpers call `prg32_input_read_menu()` to read the local joystick in
 the same normalized low-bit mask.

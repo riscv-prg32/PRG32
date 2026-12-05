@@ -33,7 +33,8 @@ if(IDF_TARGET STREQUAL "esp32p4")
     # to esp_wifi_remote, and the Store, scores, and multiplayer use it.
     # esp_eth: the DEV-KIT's wired Ethernet (prg32_ethernet.c).
     # usb and espressif__usb_host_hid: the USB Host Library and its HID class
-    # driver, for USB game controllers (prg32_usb_hid.c, CONFIG_PRG32_USB_HID).
+    # driver, for USB game controllers, keyboards, and mice (prg32_usb_hid.c,
+    # CONFIG_PRG32_USB_HID).
     # The manifest says `require: no`, so the HID driver is named here.
     list(APPEND PRG32_PRIV_REQUIRES esp_mm esp_eth esp_websocket_client lwip mdns
          usb espressif__usb_host_hid)
@@ -65,7 +66,10 @@ idf_component_register(
         "prg32_gfx_common.c"
         "prg32_gfx_sync.c"
         ${PRG32_DISPLAY_SRC}
+        "prg32_hid_descriptor.c"
         "prg32_hid_gamepad.c"
+        "prg32_hid_keyboard.c"
+        "prg32_hid_mouse.c"
         "prg32_input.c"
         "prg32_input_common.c"
         "prg32_joystick_digital.c"

@@ -44,6 +44,24 @@ static int qemu_uart_ready;
 static int qemu_uart_unavailable;
 static int qemu_esc_state;
 static uint32_t qemu_esc_deadline_ms;
+static int qemu_last_was_cr;
+
+/* A byte from the computer's keyboard as a typed character for
+ * prg32_read_key() (ABI 1.16): printable ASCII as it is, Return as
+ * PRG32_KEY_ENTER (a "\r\n" pair counts once), Delete (0x7f) and Ctrl-H as
+ * PRG32_KEY_BACKSPACE, and Tab. Escape is typed once its byte is known not
+ * to start an arrow-key sequence (qemu_clear_escape, qemu_process_key). */
+static void qemu_type(uint8_t byte) {
+    int was_cr = qemu_last_was_cr;
+    qemu_last_was_cr = byte == '\r';
+    if (byte == '\r' || (byte == '\n' && !was_cr)) {
+        prg32_key_push(PRG32_KEY_ENTER);
+    } else if (byte == 0x7f || byte == '\b') {
+        prg32_key_push(PRG32_KEY_BACKSPACE);
+    } else if (byte == '\t' || (byte >= 0x20 && byte <= 0x7e)) {
+        prg32_key_push(byte);
+    }
+}
 
 static int time_reached(uint32_t now_ms, uint32_t deadline_ms) {
     return (int32_t)(now_ms - deadline_ms) >= 0;
@@ -111,6 +129,7 @@ static int qemu_uart_init(void) {
 static void qemu_clear_escape(uint32_t now_ms) {
     if (qemu_esc_state == 1 && time_reached(now_ms, qemu_esc_deadline_ms)) {
         qemu_press(PRG32_BTN_B, now_ms);
+        prg32_key_push(PRG32_KEY_ESCAPE);
         qemu_esc_state = 0;
     } else if (qemu_esc_state > 1 && time_reached(now_ms, qemu_esc_deadline_ms)) {
         qemu_esc_state = 0;
@@ -130,6 +149,7 @@ static void qemu_process_key(uint8_t byte, uint32_t now_ms) {
             return;
         }
         qemu_press(PRG32_BTN_B, now_ms);
+        prg32_key_push(PRG32_KEY_ESCAPE);
         qemu_esc_state = 0;
     }
 
@@ -142,9 +162,10 @@ static void qemu_process_key(uint8_t byte, uint32_t now_ms) {
             default: break;
         }
         qemu_esc_state = 0;
-        return;
+        return;   /* an arrow key types no character */
     }
 
+    qemu_type(byte);
     switch (byte) {
         case 0x1b:
             qemu_esc_state = 1;

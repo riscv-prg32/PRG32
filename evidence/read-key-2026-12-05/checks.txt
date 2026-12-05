@@ -1,0 +1,121 @@
+# ABI 1.16: prg32_read_key and prg32_read_mouse (Phase E, increment 3)
+# Date: 2026-12-05. Base commit 1a8a939 on development, changes uncommitted (on top of the
+# uncommitted increment 2, evidence/p4-usb-kbm-2026-12-05).
+# Requests: "Add the following ABI: uint16_t prg32_read_key(void) Returning the ascii code."
+#           "Add a similar prg32_read_mouse() for the mouse"; signature chosen by the user:
+#           movement since the last call (int prg32_read_mouse(prg32_mouse_t *)).
+# Builds agreed by the user for this session: QEMU and ESP32-C6 (pin profile pcb1), plus the
+# ESP32-P4 bring-up build. The user then agreed to flash the P4 ("Yes, flash the P4"): the
+# probe was written to cart5 (empty before) and its save deleted; slots and saves were backed up
+# first and restored byte for byte afterwards (see the board section). The C6 was not flashed.
+# ESP-IDF v5.4. QEMU: Espressif QEMU 9.2.2 built from source (PRG32_QEMU); the 9.0.0 release
+# on PATH is refused by the smoke test (evidence/qemu-smoke-2026-12-04).
+#
+# ABI: minor 16 appends index 179 prg32_read_key (feature read_key, bit 19) and index 180
+# prg32_read_mouse (feature read_mouse, bit 20). Hash 0x61cd4735; 0x202d7587 (ABI 1.15, the
+# unchanged 179-entry prefix) added to compatible_hashes. Firmware feature mask 2097151.
+#
+# command                                                               exit  result
+# --- Host checks ------------------------------------------------------------------------------------------------------
+python3 -m prg32 abi gen; python3 -m prg32 abi check                    0   ABI 1.16, 181 entries, hash 0x61cd4735
+python3 -m unittest discover -s tests -p 'test_hid_*.py'                0   15 tests OK; hid_keyboard_mouse_test.c under
+                                                                            AddressSanitizer and UBSan: typed keys (key array
+                                                                            order, no repeat, Shift, Caps Lock on letters only,
+                                                                            keypad, rollover keeps state), key bitmap typing,
+                                                                            the 32-key queue (drops counted, wrap, clear),
+                                                                            mouse reports (wheel parsed, each report's dx, dy,
+                                                                            wheel, PRG32_MOUSE_* buttons; boot mouse without
+                                                                            wheel; 12-bit receiver report -100/+100), the mouse
+                                                                            total (adds, int16/int8 takes keep the rest,
+                                                                            saturates at 1,000,000), random typed reports;
+                                                                            ReadKeyTest and ReadMouseTest check the manifest
+                                                                            entries, header declarations, feature bits, the
+                                                                            sources that feed them, and the clear at load
+python3 -m unittest discover -s tests -p 'test_prg32_abi_gen.py'        0   12 tests OK: entries 179-180 appended, 1.15 prefix
+                                                                            hash 0x202d7587 compatible
+python3 tests/golden/golden.py --update, then golden.py                 0   104 vectors, 0 mismatches. New
+                                                                            input_qemu_typed.txt (the QEMU key trace's
+                                                                            characters and a text-only trace); unchanged
+                                                                            input_qemu_keys.txt and every other vector except
+                                                                            cart_storage.txt, whose diff is only the new ABI
+                                                                            hash (its mismatch line and the five written slots'
+                                                                            flash fnv1a) and 23 "keys clear" + 23 "mouse clear"
+                                                                            lines at each cartridge load
+git diff --check                                                        0
+python3 -m compileall -q prg32 tests tools                              0
+python3 -m prg32 doctor                                                 0   no ESP32-C6 on a native USB port (uploads only)
+cartridges/devicedemo/tests/check_source.sh                             0
+cartridges/bachdemo/scripts/test.sh                                     0
+cartridges/poing/tests/run.sh                                           0
+cartridges/poingwall/tests/run.sh                                       0
+cc ... blackjack test_rules.c blackjack_rules.c; run                    0   "blackjack rules tests: ok"
+shasum -a 256 -c cartridges/blackjack/SHA256SUMS                        0   all OK
+#
+# --- QEMU (ESP32-C3) ----------------------------------------------------------------------------------------------------
+PRG32_QEMU=<9.2.2 source build> PRG32_CONSTRUCTION_KIT=/nonexistent     0   472 tests OK (2 skipped); full QEMU build with
+  script -q <log> python3 -m prg32 test </dev/null                          the same 3 warnings in unchanged files
+                                                                            (prg32_led.c, audio_i2s.c); "SMOKE TEST PASSED"
+python3 -m prg32 cartridge build read_key_probe.c --portable            0   read_key_probe.prg32, sha256 10d1e31e...
+  --required-feature read_key --required-feature read_mouse
+python3 -m prg32 qemu run --no-audio; read_key_probe.py                 0   read_key_probe_qemu_result.txt: uploaded and run
+  --cartridge read_key_probe.prg32 (cart0 of the build-qemu image)          in cart0 over socket://127.0.0.1:5555, raw key
+                                                                            bytes sent on the same socket; 22 characters read
+                                                                            as expected ("Hello, PRG32!", CR -> 10, CR LF ->
+                                                                            one 10, 0x7f -> 8, Tab 9, two arrow keys -> none,
+                                                                            lone ESC -> 27, "~ 09"); first read_key before any
+                                                                            byte 0; read_mouse(&m) 0 with m zeroed,
+                                                                            read_mouse(NULL) 0 (QEMU has no mouse); save
+                                                                            exported, decoded, deleted. QEMU stopped afterwards
+#
+# --- ESP32-C6 pcb1 ------------------------------------------------------------------------------------------------------
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   incremental (no Kconfig, profiles or sdkconfig
+                                                                            change since the last pcb1 build); no warnings;
+                                                                            PRG32.bin 1704352 bytes; prg32_cart_exec still at
+                                                                            0x408023a0; prg32_read_key and prg32_read_mouse
+                                                                            linked (the mouse reads the USB HID stub: 0)
+#
+# --- ESP32-P4 (bring-up, not supported) ---------------------------------------------------------------------------------
+python3 -m prg32 esp32p4 build -s -k                                    0   no warnings; PRG32.bin 1656960 bytes;
+                                                                            prg32_read_mouse, prg32_mouse_move and
+                                                                            prg32_usb_hid_mouse linked
+git checkout -- dependencies.lock                                       0   after the QEMU, C6 and P4 builds
+#
+# --- ESP32-P4 board (bring-up), wireless keyboard+mouse receiver 24ae:1006 in USB-A port 1 ----------------------------
+esptool read_flash 0x210000 0x1a0000 (cart slots and saves)             0   backup outside the repository; cart5 empty
+python3 -m prg32 esp32p4 flash --port <P4 port>                         0   firmware of this change
+python3 -m prg32 cartridge build board_probe.c ... --required-feature   0   board_probe.prg32, sha256 334cf539...
+  read_key --required-feature read_mouse
+board_probe.py --protocol <P4 port> --start --slot cart5; the user      0   board_probe_p4_result.txt run 1: 122 characters
+  typed and used the mouse; board_probe.py --finish                         (first 96 stored) as typed: letters with Shift,
+                                                                            Backspace 8, Enter 10, Tab 9, digits, US shifted
+                                                                            symbols ! @ # $ % ^ & * ( ) _ +; mouse connected,
+                                                                            241 calls with movement, left and right buttons;
+                                                                            wheel 1 up, 8 down; middle not seen. Escape was not
+                                                                            among the 96 stored characters
+board_probe.py again, wheel and middle button only                      0   run 2: wheel 97 up, 80 down for about 5 turns each
+                                                                            way; middle not seen
+logging build (PRG32_USB_HID_LOG_REPORTS 1, plus the report             0   p4_receiver_mouse_console.txt: interface 0 descriptor
+  descriptor dumped at connect), receiver replugged, 3 turns each way,      = 5 buttons, 16-bit X/Y, 8-bit wheel, 8-bit AC Pan
+  2 wheel clicks                                                            (7-byte report), parsed as such ("16-bit movement,
+                                                                            wheel"); each turn sends a burst of 5 to 11 reports
+                                                                            of wheel +1 or -1 (-1 = ff), read as sent; the
+                                                                            wheel click sends button 2 (0x02), never button 3.
+                                                                            Conclusion: no decoder fault; the docs now say the
+                                                                            wheel is in the mouse's own counts (one per notch on
+                                                                            most mice, several on this one) and that a wheel
+                                                                            click may not be button 3
+PRG32_USB_HID_LOG_REPORTS back to 0; esp32p4 build -s -k; flash         0   PRG32.bin 1657008 bytes (the descriptor dump and
+                                                                            the mouse log line stay, compiled out)
+esptool write_flash 0x210000 <backup>; read_flash; cmp                  0   identical: cart5 empty again, saves as before
+git checkout -- dependencies.lock                                       0
+#
+# --- Not done --------------------------------------------------------------------------------------------------------
+# - On the board: Escape and Delete typed (not among the stored characters), Caps Lock, the
+#   keypad, the wired mouse with prg32_read_mouse, side buttons, a mouse whose wheel click is
+#   button 3.
+# - PRG32-QT and PRG32-iOS: companion repositories, not edited here. They must export both
+#   calls at indices 179 and 180 and set the feature bits before they accept ABI 1.16
+#   cartridges (platform_port.md, input rules).
+# - Typing through the device protocol: KEY presses buttons only.
+# - A PRG32 Python language binding for the two calls.
+# - Key repeat, keyboard layouts other than US, dead keys.

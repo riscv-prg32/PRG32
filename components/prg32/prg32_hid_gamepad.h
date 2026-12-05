@@ -9,14 +9,17 @@
  * the X and Y axes, the hat switch, the D-pad, and the buttons sit in the
  * input report. Each input report is then decoded with that layout.
  *
- * Like prg32_input_common.c, it does no I/O and takes no lock: the USB host
- * driver (prg32_usb_hid.c, ESP32-P4 only) feeds it descriptors and reports,
- * and tests/test_hid_gamepad.py runs it on a computer. Every loop is bounded
- * by the descriptor or report length, so a malformed descriptor can only be
- * refused, never read past its end. */
+ * The descriptor itself is walked by prg32_hid_descriptor.c, shared with the
+ * keyboard and mouse decoders. Like prg32_input_common.c, this file does no
+ * I/O and takes no lock: the USB host driver (prg32_usb_hid.c, ESP32-P4 only)
+ * feeds it descriptors and reports, and tests/test_hid_gamepad.py runs it on
+ * a computer. Every loop is bounded by the descriptor or report length, so a
+ * malformed descriptor can only be refused, never read past its end. */
 
 #include <stddef.h>
 #include <stdint.h>
+
+#include "prg32_hid_descriptor.h"
 
 /* HID buttons 1..16 are mapped; higher button numbers are ignored. */
 #define PRG32_HID_MAX_BUTTONS 16
@@ -26,14 +29,6 @@
  * than the analog stick's default. */
 #define PRG32_HID_AXIS_DEADZONE 24
 #define PRG32_HID_DIRECTION_THRESHOLD 64
-
-/* Where one value sits in an input report. bit_size 0 means "not present". */
-typedef struct {
-    uint16_t bit_offset;    /* from the first byte after the report ID */
-    uint8_t bit_size;       /* 1..32 */
-    int32_t logical_min;
-    int32_t logical_max;
-} prg32_hid_field_t;
 
 /* What the report descriptor says about one game controller. */
 typedef struct {
@@ -62,10 +57,10 @@ typedef struct {
 } prg32_hid_gamepad_state_t;
 
 /* Read a report descriptor. Returns 1 and fills layout when the descriptor
- * holds a Generic Desktop Joystick or Gamepad application collection with at
- * least one mapped input; returns 0 (layout->valid = 0) otherwise, for
- * keyboards, mice, and malformed descriptors. Only the first such
- * collection is used. */
+ * holds a top-level Generic Desktop Joystick or Gamepad application
+ * collection with at least one mapped input; returns 0 (layout->valid = 0)
+ * otherwise, for keyboards, mice, and malformed descriptors. Only the first
+ * such collection that has inputs is used. */
 int prg32_hid_gamepad_parse(const uint8_t *desc, size_t len,
                             prg32_hid_gamepad_layout_t *layout);
 

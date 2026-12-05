@@ -618,6 +618,10 @@ static int load_image_locked(const void *image, size_t image_size) {
      * cartridge lock, so none of that cartridge's code is using the suite. */
     prg32_perf_abort();
     prg32_multiplayer_leave();
+    /* Keys typed and mouse movement in a menu or for the last cartridge are not the new one's
+     * (prg32_read_key, prg32_read_mouse, ABI 1.16). */
+    prg32_key_clear();
+    prg32_mouse_clear();
     g_loaded = false;
     /* The replaced cartridge's sound may read the memory overwritten below:
      * samples and tracks it registered from its own data, a MOD playing from

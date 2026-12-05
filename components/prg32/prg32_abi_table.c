@@ -19,7 +19,8 @@ const prg32_abi_table_t prg32_abi_table = {
                          PRG32_FEATURE_AUDIO_SCHEDULE | PRG32_FEATURE_AUDIO_VOICES |
                          PRG32_FEATURE_AUDIO_MOD | PRG32_FEATURE_AUDIO_LONG_SAMPLES |
                          PRG32_FEATURE_AUDIO_MOD_EXTENDED | PRG32_FEATURE_AUDIO_MIX |
-                         PRG32_FEATURE_AUDIO_HANDLES,
+                         PRG32_FEATURE_AUDIO_HANDLES | PRG32_FEATURE_READ_KEY |
+                         PRG32_FEATURE_READ_MOUSE,
     .functions = {
         [PRG32_ABI_FN_PRG32_TICKS_MS] = (const void *)prg32_ticks_ms,
         [PRG32_ABI_FN_PRG32_INPUT_READ] = (const void *)prg32_input_read,
@@ -200,5 +201,7 @@ const prg32_abi_table_t prg32_abi_table = {
         [PRG32_ABI_FN_PRG32_AUDIO_VOICE_SET_PAN] = (const void *)prg32_audio_voice_set_pan,
         [PRG32_ABI_FN_PRG32_AUDIO_VOICE_SET_PITCH] = (const void *)prg32_audio_voice_set_pitch,
         [PRG32_ABI_FN_PRG32_AUDIO_RELEASE_SAMPLE] = (const void *)prg32_audio_release_sample,
+        [PRG32_ABI_FN_PRG32_READ_KEY] = (const void *)prg32_read_key,
+        [PRG32_ABI_FN_PRG32_READ_MOUSE] = (const void *)prg32_read_mouse,
     },
 };

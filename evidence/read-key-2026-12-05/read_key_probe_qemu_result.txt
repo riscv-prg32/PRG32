@@ -1,0 +1,7 @@
+upload+run over the protocol: running=True slot=cart0
+magic 31594b52 count 22 first_call_none 1
+read_mouse(&m) 0 read_mouse(NULL) 0 m zeroed 1
+read:     72 101 108 108 111 44 32 80 82 71 51 50 33 10 10 8 9 27 126 32 48 57
+expected: 72 101 108 108 111 44 32 80 82 71 51 50 33 10 10 8 9 27 126 32 48 57
+RESULT: all as expected
+save deleted: True

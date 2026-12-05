@@ -334,6 +334,52 @@ int32_t prg32_input_axis_x(void);
 int32_t prg32_input_axis_y(void);
 int prg32_input_axes_raw(int *out_x, int *out_y);
 int prg32_input_has_analog(void);
+/* The next character typed on a keyboard, oldest first, or 0 when none is
+ * waiting (ABI 1.16, feature PRG32_FEATURE_READ_KEY). Values are ASCII:
+ * printable characters 32..126 with Shift and Caps Lock applied (US layout),
+ * PRG32_KEY_ENTER, PRG32_KEY_BACKSPACE, PRG32_KEY_TAB, PRG32_KEY_ESCAPE, and
+ * PRG32_KEY_DELETE. Values above 127 are reserved. Keys still press their
+ * buttons in prg32_input_read(). Sources: a USB keyboard on the ESP32-P4 and
+ * the QEMU keyboard; boards without a keyboard always return 0. Keys typed
+ * before a cartridge starts are dropped. See docs/software/abi.md#typed-keys. */
+uint16_t prg32_read_key(void);
+#define PRG32_KEY_NONE 0u
+#define PRG32_KEY_BACKSPACE 8u
+#define PRG32_KEY_TAB 9u
+#define PRG32_KEY_ENTER 10u
+#define PRG32_KEY_ESCAPE 27u
+#define PRG32_KEY_DELETE 127u
+/* Firmware only, not cartridge ABI: keyboard drivers add typed keys, and a
+ * cartridge load clears them. */
+void prg32_key_push(uint16_t key);
+void prg32_key_clear(void);
+/* Mouse movement and buttons (ABI 1.16, feature PRG32_FEATURE_READ_MOUSE).
+ * dx and dy are the counts the mouse moved since the last call (+x right, +y
+ * toward you, i.e. down the screen), wheel the wheel counts (+ away from
+ * you, scrolling up; one per notch on most mice, several on some); movement beyond the int16_t or int8_t range
+ * is kept for the next call, so none is lost between frames. buttons is the
+ * PRG32_MOUSE_* mask of the buttons down now. Returns 1 while a mouse is
+ * connected and 0 otherwise, with *mouse zeroed. A NULL mouse only tests
+ * for a mouse and takes no movement. The mouse still moves the axes and
+ * presses its buttons in prg32_input_read(). Source: a USB mouse on the
+ * ESP32-P4; the ESP32-C6 and QEMU have none and return 0. Movement before a
+ * cartridge starts is dropped. See docs/software/abi.md#mouse. */
+typedef struct {
+    int16_t dx;
+    int16_t dy;
+    int8_t wheel;
+    uint8_t buttons;
+} prg32_mouse_t;
+int prg32_read_mouse(prg32_mouse_t *mouse);
+#define PRG32_MOUSE_LEFT 0x01u
+#define PRG32_MOUSE_RIGHT 0x02u
+#define PRG32_MOUSE_MIDDLE 0x04u
+#define PRG32_MOUSE_BACK 0x08u
+#define PRG32_MOUSE_FORWARD 0x10u
+/* Firmware only, not cartridge ABI: mouse drivers add the movement of each
+ * report, and a cartridge load clears it. */
+void prg32_mouse_move(int32_t dx, int32_t dy, int32_t wheel);
+void prg32_mouse_clear(void);
 const char *prg32_controller_name(uint32_t bit);
 /* Remote keys sent through the device protocol KEY message. They join the
  * physical buttons in prg32_controller_read(). Firmware only, not cartridge
@@ -352,6 +398,9 @@ uint32_t prg32_controller_remote_active(void);
 void prg32_usb_hid_init(void);
 uint32_t prg32_usb_hid_read(void);
 int prg32_usb_hid_get_axes(int *out_x, int *out_y);
+/* USB mice connected (0 without CONFIG_PRG32_USB_HID), and the PRG32_MOUSE_*
+ * buttons down on any of them into *buttons. For prg32_read_mouse(). */
+int prg32_usb_hid_mouse(uint8_t *buttons);
 void prg32_joystick_digital_init(void);
 uint32_t prg32_joystick_digital_read(void);
 void prg32_joystick_analog_init(void);

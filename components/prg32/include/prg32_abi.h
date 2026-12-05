@@ -57,6 +57,14 @@
  * prg32_audio_voice_playing, _stop, _release, _set_volume, _set_pan,
  * _set_pitch, and prg32_audio_release_sample. */
 #define PRG32_FEATURE_AUDIO_HANDLES (1u << 18)
+/* Typed keys (Phase E, ABI 1.16): prg32_read_key. Firmware with the bit
+ * returns keyboard characters where a keyboard exists (a USB keyboard on the
+ * ESP32-P4, the QEMU keyboard) and 0 on boards without one. */
+#define PRG32_FEATURE_READ_KEY (1u << 19)
+/* Mouse (Phase E, ABI 1.16): prg32_read_mouse. Firmware with the bit
+ * returns movement and buttons where a mouse exists (a USB mouse on the
+ * ESP32-P4) and 0, no mouse, on boards without one. */
+#define PRG32_FEATURE_READ_MOUSE (1u << 20)
 
 typedef struct prg32_abi_table {
     uint32_t magic;

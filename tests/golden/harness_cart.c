@@ -404,6 +404,8 @@ int prg32_audio_load_block(const void *block, size_t block_size) {
 }
 int prg32_perf_abort(void) { out("  perf abort"); return 0; }
 int prg32_multiplayer_leave(void) { out("  multiplayer leave"); return 0; }
+void prg32_key_clear(void) { out("  keys clear"); }
+void prg32_mouse_clear(void) { out("  mouse clear"); }
 void prg32_port_exec_sync(void *code, size_t size) {
     out("  port exec_sync %s+%zu",
         (uintptr_t)code == prg32_cart_load_addr() ? "exec" : "?", size);

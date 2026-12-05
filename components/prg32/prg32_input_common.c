@@ -87,3 +87,68 @@ int32_t prg32_input_digital_axis(uint32_t buttons, uint32_t negative, uint32_t p
     }
     return 0;
 }
+
+int prg32_input_key_push(prg32_input_key_queue_t *queue, uint16_t key) {
+    if (key == 0) {
+        return 1;
+    }
+    if (queue->count >= PRG32_INPUT_KEY_QUEUE) {
+        queue->dropped++;
+        return 0;
+    }
+    queue->keys[(queue->head + queue->count) % PRG32_INPUT_KEY_QUEUE] = key;
+    queue->count++;
+    return 1;
+}
+
+uint16_t prg32_input_key_pop(prg32_input_key_queue_t *queue) {
+    if (queue->count == 0) {
+        return 0;
+    }
+    uint16_t key = queue->keys[queue->head];
+    queue->head = (uint8_t)((queue->head + 1) % PRG32_INPUT_KEY_QUEUE);
+    queue->count--;
+    return key;
+}
+
+void prg32_input_key_clear(prg32_input_key_queue_t *queue) {
+    queue->head = 0;
+    queue->count = 0;
+}
+
+static int32_t mouse_sum(int32_t total, int32_t delta) {
+    int64_t sum = (int64_t)total + delta;
+    if (sum > PRG32_INPUT_MOUSE_LIMIT) {
+        return PRG32_INPUT_MOUSE_LIMIT;
+    }
+    if (sum < -PRG32_INPUT_MOUSE_LIMIT) {
+        return -PRG32_INPUT_MOUSE_LIMIT;
+    }
+    return (int32_t)sum;
+}
+
+void prg32_input_mouse_add(prg32_input_mouse_motion_t *motion,
+                           int32_t dx, int32_t dy, int32_t wheel) {
+    motion->dx = mouse_sum(motion->dx, dx);
+    motion->dy = mouse_sum(motion->dy, dy);
+    motion->wheel = mouse_sum(motion->wheel, wheel);
+}
+
+/* Up to limit counts of *total, leaving the rest in it. */
+static int32_t mouse_part(int32_t *total, int32_t limit) {
+    int32_t part = *total;
+    if (part > limit) {
+        part = limit;
+    } else if (part < -limit) {
+        part = -limit;
+    }
+    *total -= part;
+    return part;
+}
+
+void prg32_input_mouse_take(prg32_input_mouse_motion_t *motion,
+                            int16_t *dx, int16_t *dy, int8_t *wheel) {
+    *dx = (int16_t)mouse_part(&motion->dx, 32767);
+    *dy = (int16_t)mouse_part(&motion->dy, 32767);
+    *wheel = (int8_t)mouse_part(&motion->wheel, 127);
+}

@@ -45,6 +45,7 @@ Welcome to the documentation for PRG32! To make it easier to find what you need,
 - [Hardware Availability](hardware/availability.md): third-party boards that may fit, and the no-affiliation notice
 - [External Controllers](hardware/external_controllers.md)
 - [USB Game Controllers (ESP32-P4, bring-up)](hardware/usb_gamepad.md)
+- [USB Keyboards and Mice (ESP32-P4, bring-up)](hardware/usb_keyboard_mouse.md)
 
 ## Software
 *Software architecture, APIs, ABI, and firmware internals.*

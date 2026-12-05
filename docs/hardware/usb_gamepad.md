@@ -15,12 +15,14 @@ is one more input source, like the remote keys and the QEMU keyboard: it
 joins `prg32_input_read()` and the analog axes, so **cartridges need no
 change** and the cartridge ABI is the same. The ESP32-C6 has no USB host and
 QEMU has no USB, so those builds compile empty stubs and read nothing.
+Keyboards and mice on the same port have their own page:
+[USB keyboards and mice](usb_keyboard_mouse.md).
 
 ## How It Fits the Input Path
 
 ```text
 GPIO buttons / analog stick ─┐
-USB HID controller (P4) ─────┤
+USB HID devices (P4) ────────┤
 QEMU keyboard ───────────────┼─► prg32_controller_read() ─► prg32_input_read()
 diagnostic input ────────────┤
 remote KEY messages ─────────┘
@@ -28,8 +30,9 @@ remote KEY messages ─────────┘
 
 | File | Role |
 |---|---|
-| `components/prg32/prg32_hid_gamepad.c` / `.h` | Reads the controller's HID report descriptor and decodes its input reports into the PRG32 button mask and axes. No I/O: it runs on a computer in `tests/test_hid_gamepad.py` |
-| `components/prg32/prg32_usb_hid.c` | ESP32-P4 USB host: the ESP-IDF USB Host Library and Espressif's `usb_host_hid` class driver; empty stubs on every other target |
+| `components/prg32/prg32_hid_descriptor.c` / `.h` | Walks the HID report descriptor and calls back for every Input item with its top-level collection; shared with the [keyboard and mouse](usb_keyboard_mouse.md) decoders |
+| `components/prg32/prg32_hid_gamepad.c` / `.h` | Keeps the controller's items and decodes its input reports into the PRG32 button mask and axes. No I/O: it runs on a computer in `tests/test_hid_gamepad.py` |
+| `components/prg32/prg32_usb_hid.c` | ESP32-P4 USB host: the ESP-IDF USB Host Library and Espressif's `usb_host_hid` class driver, for controllers, keyboards, and mice; empty stubs on every other target |
 | `components/prg32/prg32_controller.c` | ORs the controller's buttons into the input register |
 | `components/prg32/prg32_input.c` | Starts the USB host in `prg32_input_init()`; feeds the controller's stick to `prg32_input_axis_x()`/`_y()` |
 
@@ -40,9 +43,11 @@ same as the analog thumbstick's.
 ## What Is Read
 
 A HID device describes its reports in a *report descriptor*. When a device is
-plugged in, the firmware reads that descriptor and keeps the first Generic
-Desktop **Joystick** or **Gamepad** application collection. Other HID
-interfaces (keyboards, mice, vendor interfaces) are closed and ignored.
+plugged in, the firmware reads that descriptor and keeps the first top-level
+Generic Desktop **Joystick** or **Gamepad** application collection that has
+inputs. Keyboards and mice are read by their own decoders
+([USB keyboards and mice](usb_keyboard_mouse.md)); other HID interfaces
+(media keys, vendor interfaces) are closed and ignored.
 
 | Controller part | HID usage | PRG32 |
 |---|---|---|
@@ -124,9 +129,9 @@ in ports 2 to 4 with the jumper on HOST gets power but is never seen. The
 console on the USB-UART bridge shows, for example:
 
 ```text
-I (1234) prg32_usb_hid: USB host ready for HID game controllers
-I (5678) prg32_usb_hid: USB game controller connected: address 1, gamepad, report ID 0, 12 buttons, axes yes, hat yes
-I (9012) prg32_usb_hid: USB game controller disconnected
+I (1234) prg32_usb_hid: USB host ready for HID game controllers, keyboards, and mice
+I (5678) prg32_usb_hid: USB game controller connected: address 1, gamepad, report ID 0, 12 buttons, axes yes, hat yes, buttons generic table
+I (9012) prg32_usb_hid: USB HID device disconnected
 ```
 
 Every device the USB host enumerates is also logged, HID or not, so a
@@ -138,8 +143,8 @@ I (5670) prg32_usb_hid: USB device connected: address 1, VVVV:PPPP, full speed, 
 I (5671) prg32_usb_hid:   interface 0: class 0x03 subclass 0x00 protocol 0x00 (HID)
 ```
 
-Up to four controllers can be connected; their buttons are combined into the
-one PRG32 controller (the PRG32 input register has one local player, see
+Up to four HID interfaces (controllers, keyboards, mice) can be connected;
+their buttons are combined into the one PRG32 controller (the PRG32 input register has one local player, see
 [external controllers](external_controllers.md)), and the first one that
 tilts a stick drives the axes. Unplugging a controller releases all its
 buttons at once.
@@ -158,8 +163,8 @@ buttons at once.
   not HID, and are not read. Many third-party pads have a switch or a button
   combination for a DirectInput (HID) mode.
 - Reports longer than 64 bytes are cut; fields past the cut read as released.
-- Keyboards and mice are ignored; mapping them belongs to Phase E
-  ([plan](../roadmap/unified_platform_plan.md#phase-e-input)).
+- Keyboards and mice are read since 2026-12-05
+  ([USB keyboards and mice](usb_keyboard_mouse.md)).
 
 ## Configuration
 
@@ -171,6 +176,7 @@ component manager (`espressif/usb_host_hid`, ESP32-P4 only in
 
 ## Related Documentation
 
+- [USB keyboards and mice](usb_keyboard_mouse.md): the other HID devices on this port
 - [Joystick and buttons](joystick.md): the board's own controls
 - [Framework manual: input](../software/framework_manual.md#input): the input API
 - [ESP32-P4](../usage/esp32p4.md): bring-up status

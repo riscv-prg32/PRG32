@@ -118,6 +118,74 @@ uint32_t prg32_controller_remote_active(void) {
     return g_remote.active;
 }
 
+/* Typed keys (prg32_read_key, ABI 1.16). The USB HID task (ESP32-P4) and the
+ * QEMU keyboard push characters while the cartridge reads them, so both
+ * sides go through g_keys_lock. */
+static prg32_port_lock_t g_keys_lock = PRG32_PORT_LOCK_INITIALIZER;
+static prg32_input_key_queue_t g_keys;
+
+void prg32_key_push(uint16_t key) {
+    prg32_port_lock(&g_keys_lock);
+    prg32_input_key_push(&g_keys, key);
+    prg32_port_unlock(&g_keys_lock);
+}
+
+void prg32_key_clear(void) {
+    prg32_port_lock(&g_keys_lock);
+    prg32_input_key_clear(&g_keys);
+    prg32_port_unlock(&g_keys_lock);
+}
+
+uint16_t prg32_read_key(void) {
+    /* Unlocked first look: nearly every read finds no key. */
+    if (g_keys.count == 0) {
+        return 0;
+    }
+    prg32_port_lock(&g_keys_lock);
+    uint16_t key = prg32_input_key_pop(&g_keys);
+    prg32_port_unlock(&g_keys_lock);
+    return key;
+}
+
+/* Mouse movement (prg32_read_mouse, ABI 1.16). The USB HID task (ESP32-P4)
+ * adds the movement of each report while the cartridge takes it, so both
+ * sides go through g_mouse_lock. Buttons and presence come from the mouse
+ * driver itself. */
+static prg32_port_lock_t g_mouse_lock = PRG32_PORT_LOCK_INITIALIZER;
+static prg32_input_mouse_motion_t g_mouse;
+
+void prg32_mouse_move(int32_t dx, int32_t dy, int32_t wheel) {
+    prg32_port_lock(&g_mouse_lock);
+    prg32_input_mouse_add(&g_mouse, dx, dy, wheel);
+    prg32_port_unlock(&g_mouse_lock);
+}
+
+void prg32_mouse_clear(void) {
+    prg32_port_lock(&g_mouse_lock);
+    memset(&g_mouse, 0, sizeof(g_mouse));
+    prg32_port_unlock(&g_mouse_lock);
+}
+
+int prg32_read_mouse(prg32_mouse_t *mouse) {
+    uint8_t buttons = 0;
+    int present = prg32_usb_hid_mouse(&buttons) > 0;
+    if (mouse == NULL) {
+        return present;
+    }
+    memset(mouse, 0, sizeof(*mouse));
+    prg32_port_lock(&g_mouse_lock);
+    if (present) {
+        prg32_input_mouse_take(&g_mouse, &mouse->dx, &mouse->dy, &mouse->wheel);
+    } else {
+        /* Movement left by a mouse unplugged since the last call is
+         * dropped, not handed to the next mouse's first read. */
+        memset(&g_mouse, 0, sizeof(g_mouse));
+    }
+    prg32_port_unlock(&g_mouse_lock);
+    mouse->buttons = present ? buttons : 0;
+    return present;
+}
+
 static uint32_t read_gpio_buttons(void) {
     uint32_t v = 0;
 #if defined(CONFIG_PRG32_JOYSTICK_ANALOG) && CONFIG_PRG32_JOYSTICK_ANALOG

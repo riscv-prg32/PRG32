@@ -1,0 +1,195 @@
+# USB Keyboards and Mice (ESP32-P4, Bring-Up)
+
+> [!IMPORTANT]
+> The ESP32-P4 is in bring-up, **not a supported target**
+> ([ESP32-P4](../usage/esp32p4.md)). USB keyboards and mice are built into the
+> ESP32-P4 firmware. On the bring-up board a wired mouse and a wireless
+> keyboard-and-mouse receiver were checked on 2026-12-05, but not every key or
+> button ([limits](#limits)). Nothing here counts
+> as supported until requirement IN-01 is PASS in the
+> [traceability matrix](../../evidence/traceability.md).
+
+On the ESP32-P4 the USB host port reads USB HID keyboards and mice as well as
+[game controllers](usb_gamepad.md). They press the same PRG32 buttons and move
+the same axes, so **cartridges need no change**: a keyboard is a controller
+with many keys, a mouse a stick that springs back. Cartridges that want text
+or a pointer also get the [characters typed](#typed-characters)
+(`prg32_read_key`) and the [mouse movement](#reading-the-mouse)
+(`prg32_read_mouse`), ABI 1.16. The ESP32-C6 has no USB host and QEMU has no
+USB, so those builds compile empty stubs.
+
+Plugging in, the jumper, the one usable socket (port 1), and the device log
+are the same as for game controllers:
+[plugging in](usb_gamepad.md#plugging-in).
+
+## Keyboard
+
+The keys are the ones the [QEMU keyboard mapper](../usage/qemu.md#input-and-controls)
+reads, so a game plays the same on the board with a USB keyboard as in QEMU
+with the computer's keyboard:
+
+| PRG32 | Keys |
+|---|---|
+| UP, DOWN, LEFT, RIGHT | Arrow keys, or `W`, `S`, `A`, `D` |
+| SELECT | `Enter`, `Space` |
+| A | `H`, `Z` |
+| B | `J`, `X`, `Backspace`, `Esc` |
+| C | `K`, `C` |
+| D | `L`, `V` |
+| L | `Q` |
+| R | `E` |
+
+The table is `KEYBOARD_KEYS` in `components/prg32/prg32_hid_keyboard.c`;
+`tests/test_hid_keyboard_mouse.py` fails if it stops covering every key of the
+QEMU mapper. Other keys, and the modifiers (Shift, Control, Alt, GUI), press
+nothing. Keys are read by their HID usage, which is the key's position on a US
+layout: on another layout the key printed `Z` may send the US `Y`.
+
+A key is down while the keyboard reports it, with no repeat and no hold time.
+Opposite keys pressed together (Left and Right) set both bits; the axis then
+reads 0, by the [input rules](../software/platform_port.md#input-rules).
+
+A keyboard lists its pressed keys in one of two ways, and both are read:
+
+- **Key array**: up to six key codes in a boot keyboard (more in some). When
+  more keys are down than the array holds, the keyboard sends the error code
+  `ErrorRollOver` in every entry; that report is skipped and the keys of the
+  last good report stay down until the next one.
+- **Key bitmap**: one bit per key, used by "n-key rollover" keyboards.
+
+### Typed Characters
+
+Each key newly pressed in a report also becomes a character for
+[`prg32_read_key()`](../software/abi.md#typed-keys), in the order the report
+lists the keys: letters, digits, and symbols on a US layout with Shift and
+Caps Lock, the keypad, Enter, Backspace, Tab, Escape, and Delete. Keys held
+from the last report type nothing again (no repeat), and a rollover report
+types nothing. Caps Lock is tracked by PRG32 itself, since the keyboard's LED
+is not driven, so it starts off when the keyboard is plugged in. The
+character table is `prg32_hid_keyboard_ascii()` in
+`components/prg32/prg32_hid_keyboard.c`.
+
+## Mouse
+
+A mouse sends how far it moved since its last report, and nothing while it
+is still. PRG32 turns that movement into the stick axes:
+
+- Movement is added up over windows of 25 ms
+  (`PRG32_HID_MOUSE_WINDOW_MS`). The axis reads the movement of the current
+  window or the last one, whichever is larger, so a report shows at once.
+- 24 counts in one window (`PRG32_HID_MOUSE_FULL_COUNTS`) read as full
+  deflection, 127; one count reads 0 (sensor jitter). On an 800 dpi mouse 24
+  counts in 25 ms is about 2.4 cm/s.
+- When the mouse stops, the axes return to 0 within two windows (50 ms), as a
+  released stick does.
+- Past half deflection (64) the movement also presses the direction, without
+  hysteresis: the movement of a window is a short pulse, not a held tilt.
+- Moving the mouse toward you is DOWN (`+y`), as on the stick.
+
+| Mouse button | PRG32 |
+|---|---|
+| Left | A |
+| Right | B |
+| Middle (wheel click) | SELECT |
+| Back (side) | L |
+| Forward (side) | R |
+
+The wheel moves no button or axis. Pen tablets and touch screens send
+positions, not movement, and are not read as mice.
+
+### Reading the Mouse
+
+[`prg32_read_mouse()`](../software/abi.md#mouse) gives a cartridge the mouse
+as it is, without windows or dead zone: the counts of every report since the
+last call (X, Y, and the wheel, when the mouse has one) and the buttons down,
+as `PRG32_MOUSE_LEFT`, `_RIGHT`, `_MIDDLE`, `_BACK`, and `_FORWARD`. The USB
+host adds each report's movement to the firmware's total as it arrives
+(`prg32_mouse_move()`), and the call takes it.
+
+The window and the full-deflection count are first values, not yet tuned with
+a mouse on the board.
+
+## Several Devices
+
+Up to four HID interfaces are open at once: game controllers, keyboards, and
+mice in any mix. A wireless receiver that carries a keyboard and a mouse in one
+interface uses one of them; each part decodes the reports with its own report
+ID. The buttons of every device are combined into the one PRG32 controller
+(the input register has one local player, see
+[external controllers](external_controllers.md)). For the axes, the first
+device in connection order whose stick or mouse moves drives each axis, the
+same rule as for several game controllers. Unplugging a device releases all
+its keys, buttons, and movement at once.
+
+## Boot Protocol
+
+Every keyboard and mouse is read through its report descriptor, in the report
+protocol it starts in. A keyboard or mouse that declares the boot interface
+and whose report descriptor cannot be read is switched to the boot protocol,
+whose reports are fixed by the HID specification (HID 1.11, appendix B), and
+read with that layout. The console says so:
+
+```text
+I (5680) prg32_usb_hid: USB keyboard connected: address 1, interface 0, report ID 0, key array
+I (5681) prg32_usb_hid: USB mouse connected: address 2, interface 0, report ID 0, 8-bit movement, boot protocol
+```
+
+To see the report bytes of a keyboard or mouse and the PRG32 mask they give,
+set `PRG32_USB_HID_LOG_REPORTS` to 1, as for
+[a new controller](usb_gamepad.md#known-controllers).
+
+## How It Is Built
+
+| File | Role |
+|---|---|
+| `components/prg32/prg32_hid_descriptor.c` / `.h` | Walks a report descriptor (bounded, refuses malformed ones) and calls back for every Input item with its top-level collection; shared with the game controller decoder |
+| `components/prg32/prg32_hid_keyboard.c` / `.h` | Keyboard layout (key array, key bitmap, modifiers), the key table, typed characters, the boot keyboard descriptor |
+| `components/prg32/prg32_hid_mouse.c` / `.h` | Mouse layout (relative X, Y, and wheel, five buttons), the movement windows, each report's movement, the boot mouse descriptor |
+| `components/prg32/prg32_input_common.c` / `.h`, `prg32_controller.c` | The typed-key queue and the mouse movement total behind `prg32_read_key()` and `prg32_read_mouse()` |
+| `components/prg32/prg32_usb_hid.c` | Opens each HID interface, keeps its game controller, keyboard, and mouse parts, and joins them into `prg32_controller_read()` and the axes |
+| `tests/hid_keyboard_mouse_test.c`, `tests/test_hid_keyboard_mouse.py` | Host tests under AddressSanitizer: boot and n-key-rollover keyboards, rollover, typed characters, Shift and Caps Lock, the key queue, boot and wheel mice, a keyboard-and-mouse receiver with 12-bit axes, the windows and clock wrap, the mouse movement total, truncated and random descriptors |
+
+Like the game controller decoder, the descriptor walker, keyboard, and mouse
+code does no I/O and takes no lock. Only the HID task writes a device's state;
+the main loop works out the mouse axes from it at its own time without
+changing it.
+
+## Limits
+
+- **Partly checked on the board** (2026-12-05,
+  [evidence](../../evidence/p4-usb-kbm-2026-12-05/checks.txt)): a wired mouse
+  (left A, right B, all four directions, small and full axes) and the keyboard
+  of a wireless receiver (`24ae:1006`: arrows, `A`, `H`, `Z`, `J`, `X`,
+  `Enter`, `Space`, two keys at once). One of the receiver's keyboard
+  interfaces was read through the [boot protocol](#boot-protocol) because its
+  descriptor was not read; why is not known yet. Not checked on the board: the
+  other keys, the mouse's middle and side buttons, the return to 0 when the
+  mouse stops, a game. Report-to-input latency is not measured.
+- Port 1 only and no hubs, as for game controllers
+  ([limits](usb_gamepad.md#limits)), so a keyboard with a built-in hub may not
+  be seen.
+- One key array per keyboard (the first), entries up to 32; key bits for the
+  mapped keys only. Reports longer than 64 bytes are cut.
+- Media keys, system control, and vendor interfaces are ignored (logged as
+  "not a game controller, keyboard, or mouse").
+- Keyboard LEDs (Caps Lock and others) are not driven.
+- Typed characters follow the US layout; no key repeat; no dead keys or
+  composed characters. On the board (2026-12-05,
+  [evidence](../../evidence/read-key-2026-12-05/checks.txt)) the wireless
+  receiver's keyboard typed letters with Shift, digits, the US shifted
+  symbols, Enter, Backspace, and Tab through `prg32_read_key()`, and its mouse
+  gave movement, left and right buttons, and the wheel through
+  `prg32_read_mouse()`. Its wheel sends 5 to 11 counts per turn and its wheel
+  click is button 2, not 3, so on it the middle button cannot be pressed.
+  Escape, Delete, Caps Lock, the keypad, and the wired mouse were not tried
+  with these calls.
+- Bluetooth keyboards and mice are not read (BLE HID is open in
+  [Phase E](../roadmap/unified_platform_plan.md#phase-e-input)).
+
+## Related Documentation
+
+- [USB game controllers](usb_gamepad.md): the USB host port, controllers, plugging in
+- [QEMU input](../usage/qemu.md#input-and-controls): the same keys in QEMU
+- [Framework manual: input](../software/framework_manual.md#input): the input API
+- [Input rules](../software/platform_port.md#input-rules): axis and direction rules
+- [Roadmap Phase E](../roadmap/unified_platform_plan.md#phase-e-input): USB and BLE HID plan

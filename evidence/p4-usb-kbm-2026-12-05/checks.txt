@@ -1,0 +1,92 @@
+# USB HID keyboards and mice on the ESP32-P4 (Phase E, increment 2)
+# Date: 2026-12-05. Base commit 1a8a939 on development, changes uncommitted.
+# Request: "Proceed with phase E"; increment chosen by the user: USB keyboards and mice.
+# Builds agreed by the user: QEMU and ESP32-C6 (pin profile pcb1), plus the ESP32-P4 bring-up build.
+# ESP-IDF v5.4; usb_host_hid from the component manager (ESP32-P4 only), unchanged.
+# Board check: the user agreed to flash the P4. Flashing keeps cartridge slots and saves: no slot written or erased.
+#
+# command                                                               exit  result
+# --- Host checks ------------------------------------------------------------------------------------------------------
+cc ... -fsanitize=address,undefined tests/hid_gamepad_test.c            0   "hid gamepad: all checks passed" with the walker
+  prg32_hid_gamepad.c prg32_hid_descriptor.c prg32_input_common.c           moved to prg32_hid_descriptor.c; the controller
+                                                                            test file is unchanged
+python3 -m unittest discover -s tests -p 'test_hid_*.py' -v             0   9 tests OK: both host tests under AddressSanitizer
+                                                                            and UBSan; boot keyboard (array, Shift ignored,
+                                                                            opposite keys, ErrorRollOver keeps the last keys,
+                                                                            short report), n-key-rollover keyboard with report
+                                                                            ID 3, boot mouse (movement windows, saturation,
+                                                                            return to 0 after two windows, clock wrap), a
+                                                                            keyboard (ID 1) and mouse (ID 2, 12-bit axes, wheel)
+                                                                            receiver, gamepad and absolute tablet refused,
+                                                                            every truncation, 3000 random descriptors; the USB
+                                                                            key table covers the 17 keys of the QEMU mapper
+python3 tests/golden/golden.py                                          0   103 vectors, 0 mismatches
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test --unit-only   0   465 tests OK (1 skipped: the Construction Kit
+                                                                            parity test, pre-existing, see baseline finding 2)
+git diff --check                                                        0
+python3 -m compileall -q prg32 tests tools                              0
+python3 -m prg32 doctor                                                 0
+python3 -m prg32 abi check                                              0   ABI unchanged
+cartridges/devicedemo/tests/check_source.sh                             0
+cartridges/bachdemo/scripts/test.sh                                     0
+cartridges/poing/tests/run.sh                                           0
+cartridges/poingwall/tests/run.sh                                       0
+blackjack rules (cc ... test_rules.c, run), SHA256SUMS                  0   (shasum -a 256 on macOS)
+#
+# --- QEMU ---------------------------------------------------------------------------------------------------------------
+script -q <log> python3 -m prg32 test </dev/null                        1   unit tests OK; smoke test refused before building:
+  (Espressif QEMU 9.0.0 release on PATH)                                    the 9.0.0 release drops interrupts (expected, see
+                                                                            evidence/qemu-smoke-2026-12-04)
+PRG32_QEMU=<9.2.2 source build> PRG32_CONSTRUCTION_KIT=/nonexistent     0   465 tests OK (2 skipped); full QEMU ESP32-C3 build
+  script -q <log> python3 -m prg32 test </dev/null                          with the same 3 warnings in unchanged files
+                                                                            (audio_i2s.c, prg32_led.c); HELLO, upload and run
+                                                                            pong, frames advance: "SMOKE TEST PASSED"
+#
+# --- ESP32-C6 pcb1 ------------------------------------------------------------------------------------------------------
+python3 -m prg32 esp32c6 build -p pcb1                                  0   full build (Kconfig help changed), no warnings;
+                                                                            PRG32.bin 1704912 bytes; prg32_cart_exec still at
+                                                                            0x408023a0; no keyboard or mouse symbol linked
+                                                                            (stubs only)
+#
+# --- ESP32-P4 (bring-up, p4devkit1) -------------------------------------------------------------------------------------
+python3 -m prg32 esp32p4 build                                          0   full build, no warnings; PRG32.elf holds
+                                                                            prg32_hid_descriptor_walk, prg32_hid_keyboard_*,
+                                                                            prg32_hid_mouse_*, hid_class_request_set_protocol
+git checkout -- dependencies.lock                                       0   lock restored after the QEMU and P4 builds
+#
+# --- ESP32-P4 board (DEV-KIT, USB jumper on HOST, devices in USB-A port 1) ---------------------------------------------
+PRG32_USB_HID_LOG_REPORTS set to 1 (test only), python3 -m prg32        0   incremental build, no warnings; flashed through the
+  esp32p4 build -s -k; esp32p4 flash --port <CH343 port>                    CH343 bridge
+console read with prg32.usb_protocol.open_stream (DTR/RTS untouched)    -   board kept running; no restart during the checks
+Wired mouse (connected before the log started, so its VID:PID and       -   ~3100 reports of 4 bytes (buttons, X, Y, wheel; no
+  connect line were not captured)                                           report ID): left button -> 0x010 (A), right -> 0x020
+                                                                            (B); movement gave LEFT 0x001, RIGHT 0x002, UP 0x004,
+                                                                            DOWN 0x008 and diagonals, slow movement small axes
+                                                                            (e.g. x -15), fast movement +-127. Middle and side
+                                                                            buttons not pressed. The return to 0 after the mouse
+                                                                            stops is time based and not visible in a log that
+                                                                            prints only on reports
+Wireless receiver 24ae:1006, full speed                                 -   "USB device connected: address 2, 24ae:1006"; interface
+                                                                            0 (boot subclass, mouse): "USB mouse connected ...
+                                                                            16-bit movement"; interface 1 (boot subclass,
+                                                                            keyboard): its report descriptor was not read, so
+                                                                            "USB keyboard connected ... key array, boot protocol"
+                                                                            (the fallback, used on real hardware); interface 2
+                                                                            (keyboard): "key array" from its descriptor
+Keyboard of that receiver, 8-byte key-array reports                     -   every key code seen gave its table button: arrows
+                                                                            50/4f/52/51 -> LEFT/RIGHT/UP/DOWN, A (04) -> LEFT,
+                                                                            H (0b) and Z (1d) -> A, J (0d) and X (1b) -> B, Enter
+                                                                            (28) and Space (2c) -> SELECT; two keys at once set
+                                                                            both bits (Up+Left 0x005, Up+Down 0x00c, Z+Down 0x018);
+                                                                            empty report -> 0x000. Not pressed: W S D K C L V Q E,
+                                                                            Backspace, Esc. No rollover report seen
+PRG32_USB_HID_LOG_REPORTS back to 0, esp32p4 build -s -k, flash         0   normal firmware back on the board; dependencies.lock
+                                                                            restored
+#
+# --- Not run ------------------------------------------------------------------------------------------------------------
+# The keys not pressed above, mouse middle and side buttons, why interface 1's descriptor was not read, a game played with
+# keyboard or mouse, the mouse window and full-deflection tuning, report-to-input latency, hubs, BLE, Qt and iOS.
+# IN-01 and IN-02 stay NOT RUN.
+#
+# Rollback: remove prg32_hid_descriptor.*, prg32_hid_keyboard.*, prg32_hid_mouse.*, the two tests, and
+# docs/hardware/usb_keyboard_mouse.md; revert prg32_hid_gamepad.*, prg32_usb_hid.c, CMakeLists.txt, Kconfig, and the docs.

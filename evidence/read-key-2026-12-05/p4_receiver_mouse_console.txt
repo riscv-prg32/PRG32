@@ -1,0 +1,174 @@
+I (499715) prg32_usb_hid: USB HID device disconnected
+I (499715) prg32_usb_hid: USB HID device disconnected
+I (499715) prg32_usb_hid: USB HID device disconnected
+I (506485) prg32_usb_hid: USB device connected: address 2, 24ae:1006, full speed, device class 0x00
+I (506485) prg32_usb_hid:   interface 0: class 0x03 subclass 0x01 protocol 0x02 (HID)
+I (506485) prg32_usb_hid: descriptor 2/0+0: 05 01 09 02 a1 01 09 01 a1 00 05 09 19 01 29 05 15 00 25 01 95 05 75 01 81 02 95 01 75 03 81 03
+I (506485) prg32_usb_hid:   interface 1: class 0x03 subclass 0x01 protocol 0x01 (HID)
+I (506495) prg32_usb_hid: descriptor 2/0+32: 05 01 09 30 09 31 16 01 80 26 ff 7f 75 10 95 02 81 06 09 38 15 81 25 7f 75 08 95 01 81 06 05 0c
+I (506505) prg32_usb_hid:   interface 2: class 0x03 subclass 0x01 protocol 0x01 (HID)
+I (506515) prg32_usb_hid: descriptor 2/0+64: 0a 38 02 95 01 81 06 c0 c0
+I (506525) prg32_usb_hid: USB mouse connected: address 2, interface 0, report ID 0, 16-bit movement, wheel
+I (506535) prg32_usb_hid: descriptor 2/1+0: 06 00 ff 09 0e a1 01 85 ba 95 1f 75 08 26 ff 00 15 00 09 01 91 02 85 ba 95 1f 75 08 26 ff 00 15
+I (506545) prg32_usb_hid: report 00 00 00 00 00 00 00 -> buttons 0x000 x 0 y 0
+I (506555) prg32_usb_hid: descriptor 2/1+32: 00 09 01 81 02 c0 05 01 09 80 a1 01 85 02 05 01 19 81 29 83 15 00 25 01 95 03 75 01 81 06 95 01
+I (506555) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x00
+I (506565) prg32_usb_hid: descriptor 2/1+64: 75 05 81 01 c0 05 0c 09 01 a1 01 85 03 15 00 26 80 03 19 00 2a 80 03 75 10 95 01 81 00 c0
+I (506585) prg32_usb_hid: USB keyboard connected: address 2, interface 1, report ID 0, key array, boot protocol
+I (506595) prg32_usb_hid: descriptor 2/2+0: 05 01 09 06 a1 01 05 07 19 e0 29 e7 15 00 25 01 75 01 95 08 81 02 95 01 75 08 81 03 95 05 75 01
+I (506615) prg32_usb_hid: descriptor 2/2+32: 05 08 19 01 29 05 91 02 95 01 75 03 91 03 95 06 75 08 15 00 26 ff 00 05 07 19 00 29 ff 81 00 c0
+I (506625) prg32_usb_hid: USB keyboard connected: address 2, interface 2, report ID 0, key array
+I (535265) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (535265) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (535275) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (535275) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (535315) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (535315) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (535335) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (535335) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (535375) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (535375) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (535415) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (535415) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (535435) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (535435) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (535455) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (535455) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (535495) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (535495) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (535525) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (535525) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (535575) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (535575) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (535775) prg32_usb_hid: report 00 00 00 00 00 00 00 -> buttons 0x000 x 0 y 0
+I (535775) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x00
+I (536005) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (536005) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (536035) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (536035) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (536065) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (536065) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (536095) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (536095) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (536115) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (536115) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (536135) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (536135) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (536165) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (536165) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (536205) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (536205) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (536415) prg32_usb_hid: report 00 00 00 00 00 00 00 -> buttons 0x000 x 0 y 0
+I (536415) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x00
+I (536675) prg32_usb_hid: report 00 00 00 00 00 00 ff -> buttons 0x000 x 0 y 0
+I (536675) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x00
+I (536685) prg32_usb_hid: report 00 00 00 00 00 00 00 -> buttons 0x000 x 0 y 0
+I (536685) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x00
+I (536715) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (536715) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (536735) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (536735) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (536765) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (536765) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (536795) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (536795) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (536815) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (536815) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (536845) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (536845) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (536875) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (536875) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (537075) prg32_usb_hid: report 00 00 00 00 00 00 00 -> buttons 0x000 x 0 y 0
+I (537075) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x00
+I (537365) prg32_usb_hid: report 00 00 00 00 00 00 01 -> buttons 0x000 x 0 y 0
+I (537365) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x00
+I (537375) prg32_usb_hid: report 00 00 00 00 00 00 00 -> buttons 0x000 x 0 y 0
+I (537375) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x00
+I (537415) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (537415) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (537435) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (537435) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (537465) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (537465) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (537505) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (537505) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (537535) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (537535) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (537745) prg32_usb_hid: report 00 00 00 00 00 00 00 -> buttons 0x000 x 0 y 0
+I (537745) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x00
+I (537975) prg32_usb_hid: report 00 00 00 00 00 00 01 -> buttons 0x000 x 0 y 0
+I (537975) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x00
+I (537985) prg32_usb_hid: report 00 00 00 00 00 00 00 -> buttons 0x000 x 0 y 0
+I (537985) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x00
+I (538025) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (538025) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (538055) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (538055) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (538095) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (538095) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (538135) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (538135) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (538185) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (538185) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (538295) prg32_usb_hid: report 00 00 00 00 00 01 00 -> buttons 0x000 x 0 y 0
+I (538295) prg32_usb_hid: mouse dx 0 dy 0 wheel 1 buttons 0x00
+I (538505) prg32_usb_hid: report 00 00 00 00 00 00 00 -> buttons 0x000 x 0 y 0
+I (538505) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x00
+I (539975) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (539975) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (539985) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (539985) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (540005) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (540005) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (540015) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (540015) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (540045) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (540045) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (540255) prg32_usb_hid: report 00 00 00 00 00 00 00 -> buttons 0x000 x 0 y 0
+I (540255) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x00
+I (540605) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (540605) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (540625) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (540625) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (540655) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (540655) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (540675) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (540675) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (540695) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (540695) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (540705) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (540705) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (540915) prg32_usb_hid: report 00 00 00 00 00 00 00 -> buttons 0x000 x 0 y 0
+I (540915) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x00
+I (541205) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (541205) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (541225) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (541225) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (541255) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (541255) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (541275) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (541275) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (541295) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (541295) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (541315) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (541315) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (541335) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (541335) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (541365) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (541365) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (541395) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (541395) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (541435) prg32_usb_hid: report 00 00 00 00 00 ff 00 -> buttons 0x000 x 0 y 0
+I (541435) prg32_usb_hid: mouse dx 0 dy 0 wheel -1 buttons 0x00
+I (541645) prg32_usb_hid: report 00 00 00 00 00 00 00 -> buttons 0x000 x 0 y 0
+I (541645) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x00
+I (543575) prg32_usb_hid: report 02 00 00 00 00 00 00 -> buttons 0x020 x 0 y 0
+I (543575) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x02
+I (543675) prg32_usb_hid: report 03 00 00 00 00 00 00 -> buttons 0x030 x 0 y 0
+I (543675) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x03
+I (543795) prg32_usb_hid: report 02 00 00 00 00 00 00 -> buttons 0x020 x 0 y 0
+I (543795) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x02
+I (544005) prg32_usb_hid: report 00 00 00 00 00 00 00 -> buttons 0x000 x 0 y 0
+I (544005) prg32_usb_hid: mouse dx 0 dy 0 wheel 0 buttons 0x00
+I (544205) prg32_usb_hid: report 00 00 00 00 00 00 00 -> buttons 0x000 x 0 y 0
+I (544205) prg32_usb_hid: mouse dx 0 dPRG32 ROM: idle heartbeat input=0x00000000

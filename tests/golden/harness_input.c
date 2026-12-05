@@ -7,7 +7,9 @@
  *
  * Usage: harness_input <out_dir>
  * Writes <out_dir>/input_qemu_keys.txt: one "t_ms buttons" line (hex button
- * mask, PRG32_BTN_* bits) every 10 ms. */
+ * mask, PRG32_BTN_* bits) every 10 ms, and <out_dir>/input_qemu_typed.txt:
+ * one "t_ms key" line (decimal prg32_read_key value) for every character the
+ * same bytes type (ABI 1.16), then for a second set of text-only bytes. */
 #include "prg32.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,7 +18,14 @@ uint32_t prg32_qemu_input_read(void);
 void prg32_qemu_input_feed(uint8_t byte);
 
 static uint32_t g_now;
+static uint32_t g_start;
+static FILE *g_typed;
 uint32_t prg32_ticks_ms(void) { return g_now; }
+
+/* The firmware's typed-key queue, recorded instead. */
+void prg32_key_push(uint16_t key) {
+    fprintf(g_typed, "%u %u\n", (unsigned)(g_now - g_start), (unsigned)key);
+}
 
 typedef struct {
     uint32_t at;      /* ms after the start of the trace */
@@ -47,6 +56,18 @@ static const key_event_t k_events[] = {
     {2300, "\x1b[Z"},  /* unknown escape sequence: nothing */
 };
 
+/* Text only (after the button trace): Return as CR, LF, and CR LF (one
+ * Enter), Delete, Tab, every printable class, a control byte. */
+static const key_event_t k_text_events[] = {
+    {3000, "\r"},
+    {3010, "x\n"},     /* LF after another byte: Enter */
+    {3020, "\r\n"},
+    {3030, "\x7f\t"},
+    {3040, "Az09 ~!"},
+    {3050, "\x01"},
+    {3060, "\x1b"},
+};
+
 int main(int argc, char **argv) {
     if (argc != 2) {
         fprintf(stderr, "usage: %s <out_dir>\n", argv[0]);
@@ -59,7 +80,14 @@ int main(int argc, char **argv) {
         perror(path);
         return 2;
     }
+    snprintf(path, sizeof(path), "%s/input_qemu_typed.txt", argv[1]);
+    g_typed = fopen(path, "w");
+    if (!g_typed) {
+        perror(path);
+        return 2;
+    }
     const uint32_t start = 0xffffffffu - 1000u;
+    g_start = start;
     size_t next = 0;
     const size_t count = sizeof(k_events) / sizeof(k_events[0]);
     for (uint32_t t = 0; t <= 2600u; t += 10u) {
@@ -73,5 +101,19 @@ int main(int argc, char **argv) {
         fprintf(out, "%u %03x\n", (unsigned)t, (unsigned)prg32_qemu_input_read());
     }
     fclose(out);
-    return next == count ? 0 : 4;
+    /* Text-only bytes: typed characters, not part of the button trace. */
+    size_t next_text = 0;
+    const size_t text_count = sizeof(k_text_events) / sizeof(k_text_events[0]);
+    for (uint32_t t = 2610; t <= 3200u; t += 10u) {
+        g_now = start + t;
+        while (next_text < text_count && k_text_events[next_text].at == t) {
+            for (const char *b = k_text_events[next_text].bytes; *b; ++b) {
+                prg32_qemu_input_feed((uint8_t)*b);
+            }
+            ++next_text;
+        }
+        (void)prg32_qemu_input_read();
+    }
+    fclose(g_typed);
+    return next == count && next_text == text_count ? 0 : 4;
 }

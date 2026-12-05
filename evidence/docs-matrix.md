@@ -647,4 +647,35 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | HTTP status codes entry after increment 18 | NET-01 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | `tests/test_http_status_codes.py` | DOC-01 | Review | Structure stays current |
 | `.gitignore` | Except `components/prg32_audio/selftest/*.mod` from the Fortran `*.mod` rule; the two self-test songs committed | AUD-02 | Fresh-clone unit test (`checks.txt`) | A clean checkout must build and pass the self-test vectors |
+
+## 2026-12-05: Phase E increment 2 (USB keyboards and mice on the ESP32-P4, ABI unchanged)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/usb_keyboard_mouse.md` | New: key table (the QEMU keys), key array and bitmap, rollover, mouse movement windows and buttons, several devices, boot protocol, files, limits (what was and was not checked on the board) | IN-01, IN-02, DOC-01 | `tests/test_hid_keyboard_mouse.py`, board check ([checks](p4-usb-kbm-2026-12-05/checks.txt)) | One home for the feature; says what the board check covered |
+| `docs/hardware/usb_gamepad.md` | Descriptor walker file, keyboards and mice read by their own decoders, new console lines, four HID interfaces, limit replaced by a link | IN-01 | Console strings checked against `prg32_usb_hid.c` | The ignore rule and log lines changed |
+| `docs/usage/qemu.md` | The USB keyboard presses the same keys | IN-02 | `test_usb_letters_match_qemu` | QEMU keys are authoritative for the USB keyboard |
+| `docs/software/framework_manual.md`, `docs/software/platform_port.md`, `docs/hardware/external_controllers.md` | Keyboards and mice join the input register and axes; which input rules they use | IN-01, IN-02 | Review | Input API pages |
+| `docs/usage/esp32p4.md`, `docs/hardware/profiles/p4devkit1.md` | Status row and USB-A row: a mouse and a wireless receiver work in port 1, not every key tried | IN-01 | P4 build, board check | Status tables |
+| `docs/README.md`, `docs/hardware/README.md` | Index rows for the new page; the gamepad row no longer says "not tried on the board" | DOC-01 | Relative-link check | Index |
+| `docs/roadmap/README.md` | Phase E row and a new Phase E Progress section (increments 1 and 2, not-done list) | IN-01, IN-02 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | Three new firmware files, the new page, the new test | DOC-01 | Review | Structure stays current |
+| `components/prg32/Kconfig` | `CONFIG_PRG32_USB_HID` prompt and help name keyboards and mice | IN-01 | P4 build | Menuconfig text |
+| `docs/software/abi.md`, `docs/software/usb_protocol.md` | Unchanged | — | `abi check` | No ABI, key, or protocol change |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-05: Phase E increment 3 (ABI 1.16: `prg32_read_key` and `prg32_read_mouse`)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/abi.md` | ABI minor 16 (indices 179 and 180, features `read_key` bit 19 and `read_mouse` bit 20, hash `0x61cd4735`, 1.15 compatible); input table rows; new "Typed Keys" and "Mouse" sections (values, queue, sources per target, examples, required feature) | IN-01, IN-02, COMP-02 | `prg32 abi check`, `tests/test_prg32_abi_gen.py`, `tests/test_hid_keyboard_mouse.py`, QEMU probe | The contract is stated once, here |
+| `docs/software/framework_manual.md` | "Typed keys and the mouse" subsection linking the contract; "no text or pointer API" removed | DOC-01 | Review | Cartridge-author entry point |
+| `docs/hardware/usb_keyboard_mouse.md` | Typed characters from USB keyboards, "Reading the Mouse", wheel read for the call, files and tests rows, limits | IN-01 | Host tests | Device page says where the values come from |
+| `docs/usage/qemu.md` | Typed characters from the computer's keyboard (CR LF, Delete, lone ESC), no mouse | IN-02 | Golden `input_qemu_typed.txt`, QEMU probe | QEMU behaviour |
+| `docs/software/platform_port.md` | Key queue and mouse total in the input rules; what a new port (Qt, iOS) provides | ARCH-01, IN-02 | Review | Portable contract for the other targets |
+| `docs/software/golden_vectors.md` | `harness_input.c` row: `input_qemu_typed.txt` | QA-01 | `python3 tests/golden/golden.py` (104 vectors) | New fixture |
+| `docs/roadmap/README.md` | Phase E row and increment 3, not-done list (board check, Qt and iOS, protocol typing, Python binding) | IN-01, IN-02 | Evidence below | Status stays current |
+| `docs/repository_structure.md` | Controller, input rules, keyboard and mouse decoders, page, and test entries | DOC-01 | Review | Structure stays current |
+| `docs/software/usb_protocol.md` | Unchanged: KEY still presses buttons only; typing over the protocol is not added | — | Review | Recorded as not done |
+| `docs/software/abi.md`, `include/prg32.h`, `prg32_abi.json` notes (after the P4 run) | Wheel in the mouse's own counts, not notches; a wheel click may not be button 3 | IN-01 | P4 logging build (`p4_receiver_mouse_console.txt`); `abi check` (hash unchanged) | The board showed several counts per turn |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

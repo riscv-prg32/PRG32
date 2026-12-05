@@ -209,6 +209,13 @@ feature bit `PRG32_FEATURE_AUDIO_HANDLES` (`1 << 18`)
 The hash is `0x202d7587`; ABI 1.14 cartridges (hash `0xe9738f6c`, the
 unchanged 170-entry prefix) remain loadable.
 
+ABI minor `16` appends index 179, `prg32_read_key`, with the feature bit
+`PRG32_FEATURE_READ_KEY` (`1 << 19`), and index 180, `prg32_read_mouse`, with
+`PRG32_FEATURE_READ_MOUSE` (`1 << 20`) (Phase E:
+[typed keys](#typed-keys), [mouse](#mouse)). The hash is `0x61cd4735`; ABI
+1.15 cartridges (hash `0x202d7587`, the unchanged 179-entry prefix) remain
+loadable.
+
 `python3 -m prg32 abi gen` and `abi check` reject a function without a note,
 and `tests/test_prg32_abi_gen.py` fails when a JSON signature differs from the
 declaration in the public headers.
@@ -442,6 +449,8 @@ Setup screens and cartridge programs use the same button bitmasks:
 | `prg32_input_read_player` | read player 1 normalized to low bits; player 2 returns `0` |
 | `prg32_input_read_menu` | read local joystick input for setup/menu navigation |
 | `prg32_input_wait_released` | wait until selected menu bits are released |
+| `prg32_read_key` | take the next typed character, or `0` (ABI 1.16, [typed keys](#typed-keys)) |
+| `prg32_read_mouse` | take the mouse movement since the last call and its buttons (ABI 1.16, [mouse](#mouse)) |
 | `prg32_wifi_current_mode` | return the active Wi-Fi mode enum |
 | `prg32_wifi_current_ip` | return the current IP display string |
 | `prg32_wifi_current_ssid` | return the current AP or infrastructure SSID |
@@ -481,3 +490,109 @@ Setup screens and cartridge programs use the same button bitmasks:
 
 `PRG32_BTN_SELECT` is the classroom-facing name for the select button.
 `PRG32_BTN_START` remains an alias for existing code.
+
+## Typed Keys
+
+`uint16_t prg32_read_key(void)` returns the next character typed on a
+keyboard, oldest first, or `PRG32_KEY_NONE` (0) when none is waiting. It never
+blocks, so a cartridge reads every waiting key once per frame:
+
+```c
+uint16_t key;
+while ((key = prg32_read_key()) != PRG32_KEY_NONE) {
+    if (key == PRG32_KEY_BACKSPACE) {
+        /* remove the last character */
+    } else if (key == PRG32_KEY_ENTER) {
+        /* accept the line */
+    } else if (key >= 32 && key < 127) {
+        /* append the character */
+    }
+}
+```
+
+| Value | Key |
+|---|---|
+| 32..126 | printable ASCII, with Shift and Caps Lock applied (US layout) |
+| `PRG32_KEY_ENTER` (10) | Enter, Return, keypad Enter |
+| `PRG32_KEY_BACKSPACE` (8) | Backspace |
+| `PRG32_KEY_TAB` (9) | Tab |
+| `PRG32_KEY_ESCAPE` (27) | Escape |
+| `PRG32_KEY_DELETE` (127) | Delete (forward delete) |
+
+Values above 127 are reserved. A key types once when pressed, with no repeat.
+Keys that type nothing (arrows, function keys, the modifiers alone) are not
+returned, but every key still presses its button in `prg32_input_read()`, so
+a game can read both. Up to 32 characters wait; when a cartridge does not
+read them, later ones are dropped. Keys typed before a cartridge starts (in a
+menu or for the last cartridge) are dropped when it loads.
+
+| Target | Source |
+|---|---|
+| QEMU | the computer's keyboard in the terminal ([QEMU input](../usage/qemu.md#input-and-controls)) |
+| ESP32-P4 (bring-up) | a USB keyboard ([USB keyboards and mice](../hardware/usb_keyboard_mouse.md#typed-characters)) |
+| ESP32-C6 | none: always `0` |
+
+Build a cartridge that calls it with `--required-feature read_key`: firmware
+older than ABI 1.16 then refuses to load it instead of jumping past its table.
+
+## Mouse
+
+`int prg32_read_mouse(prg32_mouse_t *mouse)` fills `*mouse` and returns 1
+while a mouse is connected; without one it returns 0 and zeroes `*mouse`.
+
+```c
+typedef struct {
+    int16_t dx;      /* counts moved right since the last call (- left) */
+    int16_t dy;      /* counts moved toward you, down the screen (- up) */
+    int8_t wheel;    /* wheel counts away from you, scrolling up (- down) */
+    uint8_t buttons; /* PRG32_MOUSE_LEFT | _RIGHT | _MIDDLE | _BACK | _FORWARD */
+} prg32_mouse_t;
+```
+
+`dx`, `dy`, and `wheel` are the movement since the last call, added up over
+every report the mouse sent in between, so a cartridge that calls it once a
+frame loses none. Movement beyond the field's range (±32767, ±127) stays for
+the next call. The wheel counts are the mouse's own: most mice send one per
+notch, but some send several (a wireless receiver checked on the ESP32-P4
+sends 5 to 11 counts in a burst for each turn), so scale them, or act on
+the sign. `buttons` is the buttons down now, as the mouse reports them: on
+some mice the wheel click is not button 3 (that receiver sends button 2).
+With several mice the movement of all of them adds up and their buttons
+combine. `prg32_read_mouse(NULL)`
+only tells whether a mouse is connected and takes no movement. Movement made
+before a cartridge starts is dropped when it loads.
+
+A cursor that follows the mouse:
+
+```c
+static int cursor_x = 160, cursor_y = 120;
+
+void game_update(void) {
+    prg32_mouse_t mouse;
+    if (prg32_read_mouse(&mouse)) {
+        cursor_x += mouse.dx;
+        cursor_y += mouse.dy;
+        /* keep the cursor on the screen */
+        if (cursor_x < 0) cursor_x = 0;
+        if (cursor_x >= PRG32_LCD_W) cursor_x = PRG32_LCD_W - 1;
+        if (cursor_y < 0) cursor_y = 0;
+        if (cursor_y >= PRG32_LCD_H) cursor_y = PRG32_LCD_H - 1;
+        if (mouse.buttons & PRG32_MOUSE_LEFT) {
+            /* click at the cursor */
+        }
+    }
+}
+```
+
+The counts are the mouse's own: how far one count is depends on its
+resolution (on an 800 dpi mouse, about 0.03 mm). Scale them for the game.
+The mouse also keeps moving the stick axes and pressing its
+[buttons](../hardware/usb_keyboard_mouse.md#mouse) in `prg32_input_read()`,
+so menus and games without mouse code still work with it.
+
+| Target | Source |
+|---|---|
+| ESP32-P4 (bring-up) | a USB mouse ([USB keyboards and mice](../hardware/usb_keyboard_mouse.md#mouse)) |
+| ESP32-C6, QEMU | none: always `0` |
+
+Build a cartridge that calls it with `--required-feature read_mouse`.

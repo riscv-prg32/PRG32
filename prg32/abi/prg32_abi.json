@@ -1,8 +1,8 @@
 {
   "name": "prg32-cart-abi",
   "major": 1,
-  "minor": 15,
-  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7", "0x544d8242", "0x22f1daae", "0xe9738f6c"],
+  "minor": 16,
+  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7", "0x544d8242", "0x22f1daae", "0xe9738f6c", "0x202d7587"],
   "functions": [
     {
       "name": "prg32_ticks_ms",
@@ -1256,6 +1256,20 @@
       "args": ["uint16_t"],
       "feature": "audio_handles",
       "notes": "Stop every voice playing sample sample_id and forget the sample, so the engine never reads its memory again; return the voices stopped, or -1 for a sample number past the table."
+    },
+    {
+      "name": "prg32_read_key",
+      "return": "uint16_t",
+      "args": [],
+      "feature": "read_key",
+      "notes": "Return the next character typed on a keyboard (ASCII: 32..126, Enter 10, Backspace 8, Tab 9, Escape 27, Delete 127), oldest first, or 0 when none is waiting; never blocks."
+    },
+    {
+      "name": "prg32_read_mouse",
+      "return": "int",
+      "args": ["prg32_mouse_t *"],
+      "feature": "read_mouse",
+      "notes": "Fill *mouse with the movement since the last call (dx, dy counts, +y down; wheel counts, + away from the user; any excess kept for the next call) and the PRG32_MOUSE_* buttons down; return 1 while a mouse is connected, 0 (and *mouse zeroed) otherwise; NULL only tests for a mouse."
     }
   ]
 }

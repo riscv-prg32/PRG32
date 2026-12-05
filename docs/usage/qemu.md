@@ -329,6 +329,18 @@ from PWM duty, and sends PCM through the UART audio path.
 | L bumper | `Q` |
 | R bumper | `E` |
 
+A USB keyboard on the ESP32-P4 bring-up board presses the same keys
+([USB keyboards and mice](../hardware/usb_keyboard_mouse.md#keyboard)).
+
+**Typed characters**: the same bytes are also characters for
+[`prg32_read_key()`](../software/abi.md#typed-keys) (ABI 1.16). Printable
+ASCII is passed as it is, Return as `PRG32_KEY_ENTER` (a `\r\n` pair counts
+once), Delete (0x7f) and Ctrl-H as `PRG32_KEY_BACKSPACE`, Tab as itself, and
+a lone Escape as `PRG32_KEY_ESCAPE` once its 40 ms wait shows it does not start
+an arrow key. Arrow keys type nothing. The emulator has no mouse:
+`prg32_read_mouse()` returns 0. Both are checked by
+[`evidence/read-key-2026-12-05`](../../evidence/read-key-2026-12-05/checks.txt).
+
 **Key commands**: `python3 -m prg32 qemu key UP A` presses the same buttons as
 the keyboard through the framed protocol, including START; see
 [Key messages](../software/usb_protocol.md#key-messages). Prefer it in test

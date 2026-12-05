@@ -220,8 +220,8 @@
       "bytes": 35280
     },
     "cart_storage.txt": {
-      "sha256": "f5e19b385ad56c44b8658f15939d22d577e4225faac84ec306bcacef9b8cf7f7",
-      "bytes": 24799
+      "sha256": "c6f0a699490067fbfcc0d5e5a411bca01c0fb14cccce2e6972756f353fae1a0e",
+      "bytes": 25420
     },
     "display_ili9341_bands.rgb565": {
       "sha256": "1c42aa5c1f8b5fc90d87907284410a47cd701ab12415f37337205dc06a9de362",
@@ -346,6 +346,10 @@
     "input_qemu_keys.txt": {
       "sha256": "872641faabcee1b4c829c68070e020a3fdff08802b2df9aed7c4479c056d35dc",
       "bytes": 2238
+    },
+    "input_qemu_typed.txt": {
+      "sha256": "c02c06b40e86d942dad14e89ae4b151056962ffe5991a0fea388d5f68a35b7fd",
+      "bytes": 282
     },
     "present_aspect_1024x600.rgb565": {
       "sha256": "d845772782dbeb83016b66d9f687976f8324adc1703bbfc7352cdd14c51f87b7",

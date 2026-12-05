@@ -63,4 +63,50 @@ uint32_t prg32_input_direction_bits(int x, int y, uint32_t held, int threshold);
  * directions, or neither, gives 0. */
 int32_t prg32_input_digital_axis(uint32_t buttons, uint32_t negative, uint32_t positive);
 
+/* ---- Typed keys (prg32_read_key) ----------------------------------------- */
+
+/* Characters typed and not yet read, oldest first. A full queue drops new
+ * characters and counts them: a cartridge that never reads keys loses
+ * nothing it wanted, and one that reads every frame never fills it. */
+#define PRG32_INPUT_KEY_QUEUE 32
+
+typedef struct {
+    uint16_t keys[PRG32_INPUT_KEY_QUEUE];
+    uint8_t head;           /* index of the oldest key */
+    uint8_t count;
+    uint32_t dropped;       /* keys lost to a full queue */
+} prg32_input_key_queue_t;
+
+/* Add a key; returns 0 when the queue was full and the key was dropped.
+ * Key 0 is not a key and is ignored. */
+int prg32_input_key_push(prg32_input_key_queue_t *queue, uint16_t key);
+
+/* Take the oldest key, or 0 when the queue is empty. */
+uint16_t prg32_input_key_pop(prg32_input_key_queue_t *queue);
+
+/* Forget every key not yet read. */
+void prg32_input_key_clear(prg32_input_key_queue_t *queue);
+
+/* ---- Mouse movement (prg32_read_mouse) ----------------------------------- */
+
+/* Movement added and not yet taken. Each total saturates at
+ * PRG32_INPUT_MOUSE_LIMIT counts, far more than a mouse moves between two
+ * frames, so the sums never overflow. */
+#define PRG32_INPUT_MOUSE_LIMIT 1000000
+
+typedef struct {
+    int32_t dx;
+    int32_t dy;
+    int32_t wheel;
+} prg32_input_mouse_motion_t;
+
+/* Add the movement of one report. */
+void prg32_input_mouse_add(prg32_input_mouse_motion_t *motion,
+                           int32_t dx, int32_t dy, int32_t wheel);
+
+/* Take the movement: as much as fits in -32767..32767 (dx, dy) and
+ * -127..127 (wheel); the rest stays for the next take. */
+void prg32_input_mouse_take(prg32_input_mouse_motion_t *motion,
+                            int16_t *dx, int16_t *dy, int8_t *wheel);
+
 #endif

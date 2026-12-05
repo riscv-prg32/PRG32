@@ -1,8 +1,8 @@
 """Check the USB HID game controller mapping on a computer.
 
-tests/hid_gamepad_test.c links the firmware's own prg32_hid_gamepad.c (the
-report descriptor parser and report decoder that prg32_usb_hid.c uses on the
-ESP32-P4) and prg32_input_common.c. It runs with AddressSanitizer when the
+tests/hid_gamepad_test.c links the firmware's own prg32_hid_gamepad.c and
+prg32_hid_descriptor.c (the report descriptor parser and report decoder that
+prg32_usb_hid.c uses on the ESP32-P4) and prg32_input_common.c. It runs with AddressSanitizer when the
 compiler has it, so a descriptor read past its end fails the test. Skipped
 when no C compiler is available. See docs/hardware/usb_gamepad.md.
 """
@@ -29,6 +29,7 @@ class HidGamepadHostTest(unittest.TestCase):
             f"-I{ROOT / 'components' / 'prg32_audio' / 'include'}",
             str(ROOT / "tests" / "hid_gamepad_test.c"),
             str(COMPONENT / "prg32_hid_gamepad.c"),
+            str(COMPONENT / "prg32_hid_descriptor.c"),
             str(COMPONENT / "prg32_input_common.c"),
             "-o", str(directory / "hid_gamepad"),
         ]

@@ -56,6 +56,7 @@ SELFTEST_DATA = {
 # Text outputs are also kept in expected/ so that a change shows as a diff.
 TEXT_OUTPUTS = (
     "input_qemu_keys.txt",
+    "input_qemu_typed.txt",
     *[f"input_{profile}_controller.txt" for profile in (
         "qemu", "breadboard1", "breadboard2", "pcb1")],
     "display_qemu_rgb_palette.txt",

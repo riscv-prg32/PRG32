@@ -20,6 +20,8 @@ static const prg32_any_fn_t g_prg32_cart_abi_exports[] = {
     (prg32_any_fn_t)prg32_input_axis_y,
     (prg32_any_fn_t)prg32_input_axes_raw,
     (prg32_any_fn_t)prg32_input_has_analog,
+    (prg32_any_fn_t)prg32_read_key,
+    (prg32_any_fn_t)prg32_read_mouse,
     (prg32_any_fn_t)prg32_save_write,
     (prg32_any_fn_t)prg32_save_read,
     (prg32_any_fn_t)prg32_save_exists,

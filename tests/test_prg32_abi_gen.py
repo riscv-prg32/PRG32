@@ -212,12 +212,30 @@ class AbiGeneratorTests(unittest.TestCase):
              "prg32_audio_voice_set_pan", "prg32_audio_voice_set_pitch",
              "prg32_audio_release_sample"],
         )
-        self.assertEqual((abi["major"], abi["minor"]), (1, 15))
+        self.assertEqual(abi["major"], 1)
+        self.assertGreaterEqual(abi["minor"], 15)
         self.assertTrue(all(fn["feature"] == "audio_handles"
                             for fn in abi["functions"][170:179]))
         prefix = dict(abi, minor=14, functions=abi["functions"][:170])
         self.assertEqual(abi_hash(prefix), 0xE9738F6C)
         self.assertIn("0xe9738f6c", abi["compatible_hashes"])
+
+    def test_read_key_and_mouse_are_appended_as_abi_1_16(self) -> None:
+        """Phase E. The first 179 entries with minor 15 are ABI 1.15 exactly,
+        so its cartridges (0x202d7587) stay loadable."""
+        abi = load_abi(ABI_JSON)
+        names = [fn["name"] for fn in abi["functions"]]
+        self.assertEqual(names[179:181], ["prg32_read_key", "prg32_read_mouse"])
+        self.assertEqual((abi["major"], abi["minor"]), (1, 16))
+        entry = abi["functions"][179]
+        self.assertEqual((entry["return"], entry["args"], entry["feature"]),
+                         ("uint16_t", [], "read_key"))
+        entry = abi["functions"][180]
+        self.assertEqual((entry["return"], entry["args"], entry["feature"]),
+                         ("int", ["prg32_mouse_t *"], "read_mouse"))
+        prefix = dict(abi, minor=15, functions=abi["functions"][:179])
+        self.assertEqual(abi_hash(prefix), 0x202D7587)
+        self.assertIn("0x202d7587", abi["compatible_hashes"])
 
 
 if __name__ == "__main__":
