@@ -87,11 +87,19 @@ Bach demo upload over the native USB port                              FAILS ("d
                                                                        line (docs/hardware/profiles/pcb1.md)
 esptool write_flash 0x2f0000 bach.prg32 over the UART bridge (a slot   0; read back, equal byte for byte; the setup menu lists
   holds the raw .prg32 image from offset 0), then RUN CARTRIDGE        it. First run: the user heard no audio. After a reset the
-  from the setup menu                                                  user heard the boot chime and the Bach demo "ok"
+  from the setup menu                                                  user heard the boot chime and the Bach demo "ok". Asked
+                                                                       again: "just a persisting noise while playing bach demo",
+                                                                       a steady hiss or hum (not the first board's buzz that
+                                                                       follows the music), and only one speaker plays
 #
-# Conclusion: with the same firmware (b0e303b) and the same cartridge, the second pcb1 board plays the
-# Bach demo without the first board's buzz, which confirms the first board's fault is in its hardware.
-# The silent first run was not explained (no log was captured during it). Whether both speakers play
-# on the second board was not asked.
+# Conclusion (corrected; commit 9881de2 first recorded this board as playing without noise): the
+# second pcb1 board is not clean either. With the same firmware (b0e303b) and cartridge it plays with
+# a steady hiss or hum, and, like the first board, only one of its two MAX98357A speakers plays. Two
+# boards each with one silent speaker point to something they share (the pcb1 amplifier circuit or
+# how the boards were assembled, the speakers, the 5 V supply) rather than one faulty board. In mono
+# the firmware writes the same sample to both I2S slots (audio_i2s.c), so both amplifiers receive the
+# same data. Which speaker is silent, and the channel-select (SD/MODE) voltage of each amplifier, were
+# not checked (needs a meter). The user then reported that the board "has an issue on the stereo
+# configuration" (no details recorded). The silent first run was not explained (no log was captured during it).
 # Slots: the second board's cart7 (empty before) holds the Bach demo; no other slot was written or
 # erased. git checkout -- dependencies.lock after the flash.

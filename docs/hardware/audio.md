@@ -94,7 +94,9 @@ sounds the same; and scaling the output down to 28 % did not remove the buzz.
 When a board sounds like this, check the amplifiers' 5 V supply and ground,
 each amplifier's SD/MODE channel selection, and the speaker leads before
 changing the firmware. A second `pcb1` board with the same firmware and
-cartridge played the music without the buzz
+cartridge also plays through only one speaker, with a steady hiss or hum
+under the music; the user reports an issue in the board's stereo
+configuration, so check the two amplifiers' channel selection first
 ([evidence](../../evidence/listening-2026-12-05/checks.txt)).
 
 1. **Speaker Connections Only**: Never connect MAX98357A outputs to headphones, auxiliary jacks, or line inputs of an external amplifier. The MAX98357A uses bridge-tied load (BTL) Class-D outputs where neither speaker terminal is ground. Connecting speaker `-` to ground or line-in will damage the amplifier and host device.
