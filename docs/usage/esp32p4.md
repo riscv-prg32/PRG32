@@ -90,10 +90,12 @@ python3 -m prg32 esp32p4 key START --port PORT
 python3 -m prg32 esp32p4 save-list --port PORT
 python3 -m prg32 esp32p4 audio-selftest --port PORT
 python3 -m prg32 esp32p4 audio-stress --port PORT --seconds 60
+python3 -m prg32 esp32p4 soak --url http://<board> --minutes 30
 ```
 
 These are the [`esp32c6`](tooling.md#esp32c6-soc-tasks-esp32c6) device
-protocol commands with `--port` required; `upload` reads the window size from
+protocol commands with `--port` required (`soak` uses the board's HTTP server
+instead, see [Board Soak Test](../software/audio_engine.md#board-soak-test)); `upload` reads the window size from
 `build-esp32p4/sdkconfig`. The board has no START button: menus accept with A,
 and START can be pressed remotely as above.
 

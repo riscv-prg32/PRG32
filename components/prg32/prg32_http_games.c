@@ -3,6 +3,7 @@
 #include "prg32_audio_stats.h"
 #include "prg32_audio_selftest_report.h"
 #include "prg32_audio_stress_report.h"
+#include "prg32_key_request.h"
 
 #if PRG32_WIFI_ENABLE
 
@@ -11,6 +12,7 @@
 #include "esp_heap_caps.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_vfs.h"
 
@@ -93,7 +95,8 @@ static esp_err_t send_api_index(httpd_req_t *req) {
                        "{\"method\":\"GET\",\"path\":\"/api/memory\",\"available\":true},"
                        "{\"method\":\"POST\",\"path\":\"/api/audio/selftest\",\"available\":true},"
                        "{\"method\":\"POST\",\"path\":\"/api/audio/stress\",\"available\":true},"
-                       "{\"method\":\"GET\",\"path\":\"/api/audio/stress\",\"available\":true}"
+                       "{\"method\":\"GET\",\"path\":\"/api/audio/stress\",\"available\":true},"
+                       "{\"method\":\"POST\",\"path\":\"/api/key\",\"available\":true}"
                        "]}");
     return ESP_OK;
 }
@@ -128,6 +131,9 @@ static esp_err_t send_runtime(httpd_req_t *req) {
                            "\"cart_ram_size\":%lu,"
                            "\"cart_loaded\":%s,"
                            "\"qemu\":%s,"
+                           "\"uptime_ms\":%lu,"
+                           "\"heap_free\":%lu,"
+                           "\"heap_min\":%lu,"
                            "\"cart\":{"
                            "\"name\":\"%s\","
                            "\"loaded\":%s,"
@@ -175,6 +181,9 @@ static esp_err_t send_runtime(httpd_req_t *req) {
                            (unsigned long)(uint32_t)prg32_cart_ram_size(),
                            have_cart && info.loaded ? "true" : "false",
                            qemu ? "true" : "false",
+                           (unsigned long)(esp_timer_get_time() / 1000),
+                           (unsigned long)esp_get_free_heap_size(),
+                           (unsigned long)esp_get_minimum_free_heap_size(),
                            have_cart ? info.name : "",
                            have_cart && info.loaded ? "true" : "false",
                            have_cart && info.stored ? "true" : "false",
@@ -297,6 +306,56 @@ static esp_err_t post_audio_stress(httpd_req_t *req) {
 
 static esp_err_t get_audio_stress(httpd_req_t *req) {
     return send_json_reply(req, prg32_audio_stress_report_json());
+}
+
+/* POST /api/key (Phase D increment 18): press or release controller keys, as
+ * the device protocol's KEY message does, for a host that reaches the device
+ * only over the network (the soak test, `prg32 ... soak`). The same JSON and
+ * the same errors (prg32_key_request.c):
+ * {"action":"press","keys":["UP","A"],"hold_ms":200}. The reply lists the
+ * remote keys still down; a refused request is HTTP 400 with its error text
+ * (docs/software/api.md#controller-keys). The httpd_err_code_t names give
+ * the real status: a bare number such as 400 is not one of them, and the
+ * server then answers 500, as the older handlers here still do. */
+static esp_err_t post_key(httpd_req_t *req) {
+    char body[192];
+    int length = 0;
+    if (req->content_len >= sizeof(body)) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "key request too long");
+        return ESP_FAIL;
+    }
+    while (length < (int)req->content_len) {
+        int n = httpd_req_recv(req, body + length, req->content_len - (size_t)length);
+        if (n <= 0) {
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "key request not received");
+            return ESP_FAIL;
+        }
+        length += n;
+    }
+    body[length] = '\0';
+    char reason[32];
+    const char *error = prg32_key_request_apply(body, (size_t)length, reason, sizeof(reason));
+    if (error) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, error);
+        return ESP_FAIL;
+    }
+    cJSON *root = cJSON_CreateObject();
+    if (!root) {
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "out of memory");
+        return ESP_ERR_NO_MEM;
+    }
+    cJSON_AddBoolToObject(root, "ok", true);
+    prg32_key_request_add_active(root);
+    char *json = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json) {
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "out of memory");
+        return ESP_ERR_NO_MEM;
+    }
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, json);
+    cJSON_free(json);
+    return ESP_OK;
 }
 
 static esp_err_t get_memory(httpd_req_t *req) {
@@ -761,8 +820,8 @@ void prg32_scores_api_start(void) {
         return;
     }
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    /* 14 handlers are registered (with the two of prg32_http_scores.c); 16
-     * leaves room for the next ones. */
+    /* 15 handlers are registered (with the two of prg32_http_scores.c); 16
+     * leaves room for one more. */
     cfg.max_uri_handlers = 16;
     cfg.recv_wait_timeout = 10;
     cfg.send_wait_timeout = 60;
@@ -845,6 +904,12 @@ void prg32_scores_api_start(void) {
     };
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &audio_stress_post));
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &audio_stress_get));
+    httpd_uri_t key_post = {
+        .uri = "/api/key",
+        .method = HTTP_POST,
+        .handler = post_key
+    };
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &key_post));
 
     prg32_http_register_score_handlers(server);
 }

@@ -3,6 +3,7 @@
 #include "prg32_save_host.h"
 #include "prg32_audio_selftest_report.h"
 #include "prg32_audio_stress_report.h"
+#include "prg32_key_request.h"
 
 #include "cJSON.h"
 #include "driver/uart.h"
@@ -82,12 +83,6 @@
 #define PROTOCOL_WIFI_CAPABILITY ""
 #define PROTOCOL_HAS_WIFI 0
 #endif
-
-/* KEY: a press lasts this long unless the request sets hold_ms. A full-screen
- * present takes about 150 ms, so the default outlasts one slow frame. The
- * maximum releases a key whose host disappeared without sending a release. */
-#define PROTOCOL_KEY_HOLD_DEFAULT_MS 200u
-#define PROTOCOL_KEY_HOLD_MAX_MS 60000u
 
 /* Header flag bit 0: final chunk on responses, restart on PERFORMANCE_GET. */
 #define PROTOCOL_FLAG_FINAL 0x0001u
@@ -764,37 +759,6 @@ static void handle_wifi_forget(uint32_t request_id, const uint8_t *payload,
 }
 
 /* Add every remote key that is currently down, by name, to a reply. */
-static void add_active_keys(cJSON *root) {
-  uint32_t active = prg32_controller_remote_active();
-  cJSON *list = cJSON_AddArrayToObject(root, "active");
-  for (int i = 0; list && i < PRG32_REMOTE_KEY_COUNT; ++i) {
-    const char *name = prg32_controller_remote_name(i);
-    if (active & prg32_controller_remote_bit(name)) {
-      cJSON_AddItemToArray(list, cJSON_CreateString(name));
-    }
-  }
-}
-
-/* Convert the "keys" array to a button mask. An unknown name refuses the
- * whole request, so a typing mistake never presses half a chord. */
-static bool key_mask_from_json(cJSON *keys, uint32_t *mask, char *reason,
-                               size_t reason_size) {
-  *mask = 0;
-  cJSON *key = NULL;
-  cJSON_ArrayForEach(key, keys) {
-    uint32_t bit = cJSON_IsString(key)
-                       ? prg32_controller_remote_bit(key->valuestring)
-                       : 0;
-    if (bit == 0) {
-      snprintf(reason, reason_size, "unknown key %.16s",
-               cJSON_IsString(key) ? key->valuestring : "(not a string)");
-      return false;
-    }
-    *mask |= bit;
-  }
-  return true;
-}
-
 static void handle_key(uint32_t request_id, const uint8_t *payload,
                        size_t payload_size) {
   /* The main loop is paused during an upload, so nothing would read the key. */
@@ -802,42 +766,14 @@ static void handle_key(uint32_t request_id, const uint8_t *payload,
     send_status(request_id, false, "upload in progress");
     return;
   }
-  cJSON *request = cJSON_ParseWithLength((const char *)payload, payload_size);
-  const char *action = request ? json_string(request, "action") : NULL;
-  cJSON *keys = request ? cJSON_GetObjectItemCaseSensitive(request, "keys") : NULL;
-  bool release = action && strcmp(action, "release") == 0;
-  const char *error = NULL;
+  /* The parser is shared with POST /api/key (prg32_key_request.c). */
   char reason[32];
-  uint32_t mask = 0;
-  uint32_t hold_ms = PROTOCOL_KEY_HOLD_DEFAULT_MS;
-
-  if (!request) {
-    error = "invalid key request";
-  } else if (action && !release && strcmp(action, "press") != 0) {
-    error = "invalid key action";
-  } else if (keys && !cJSON_IsArray(keys)) {
-    error = "keys must be an array";
-  } else if (keys && !key_mask_from_json(keys, &mask, reason, sizeof(reason))) {
-    error = reason;
-  } else if (!release && mask == 0) {
-    error = "missing keys";
-  } else if (cJSON_GetObjectItemCaseSensitive(request, "hold_ms") &&
-             (!json_u32(request, "hold_ms", &hold_ms) || hold_ms == 0 ||
-              hold_ms > PROTOCOL_KEY_HOLD_MAX_MS)) {
-    error = "invalid hold_ms";
-  }
+  const char *error = prg32_key_request_apply((const char *)payload,
+                                              payload_size, reason,
+                                              sizeof(reason));
   if (error) {
     send_status(request_id, false, error);
-    cJSON_Delete(request);
     return;
-  }
-  cJSON_Delete(request);
-
-  if (release) {
-    /* A release that names no key releases all of them. */
-    prg32_controller_remote_release(mask ? mask : UINT32_MAX);
-  } else {
-    prg32_controller_remote_press(mask, hold_ms);
   }
 
   cJSON *root = cJSON_CreateObject();
@@ -846,7 +782,7 @@ static void handle_key(uint32_t request_id, const uint8_t *payload,
     return;
   }
   cJSON_AddBoolToObject(root, "ok", true);
-  add_active_keys(root);
+  prg32_key_request_add_active(root);
   char *json = cJSON_PrintUnformatted(root);
   cJSON_Delete(root);
   if (json) {

@@ -140,6 +140,7 @@ class KeyConsistencyTests(unittest.TestCase):
         self.header = (ROOT / "components/prg32/include/prg32.h").read_text(encoding="utf-8")
         self.controller = (ROOT / "components/prg32/prg32_controller.c").read_text(encoding="utf-8")
         self.protocol = (ROOT / "components/prg32/prg32_usb_protocol.c").read_text(encoding="utf-8")
+        self.key_request = (ROOT / "components/prg32/prg32_key_request.h").read_text(encoding="utf-8")
 
     def test_firmware_table_covers_every_player_one_button(self) -> None:
         buttons = set(re.findall(r"#define PRG32_BTN_(\w+) \(1u << \d+\)", self.header))
@@ -150,8 +151,10 @@ class KeyConsistencyTests(unittest.TestCase):
 
     def test_message_number_and_limits_match_the_firmware(self) -> None:
         self.assertEqual(int(re.search(r"MESSAGE_KEY = (0x[0-9A-Fa-f]+)", self.protocol).group(1), 16), KEY)
-        self.assertIn(f"#define PROTOCOL_KEY_HOLD_DEFAULT_MS {KEY_HOLD_DEFAULT_MS}u", self.protocol)
-        self.assertIn(f"#define PROTOCOL_KEY_HOLD_MAX_MS {KEY_HOLD_MAX_MS}u", self.protocol)
+        # The KEY message and POST /api/key share one parser (Phase D increment 18).
+        self.assertIn("prg32_key_request_apply(", self.protocol)
+        self.assertIn(f"#define PRG32_KEY_HOLD_DEFAULT_MS {KEY_HOLD_DEFAULT_MS}u", self.key_request)
+        self.assertIn(f"#define PRG32_KEY_HOLD_MAX_MS {KEY_HOLD_MAX_MS}u", self.key_request)
 
     def test_remote_keys_are_not_in_the_cartridge_abi(self) -> None:
         abi = (ROOT / "prg32/abi/prg32_abi.json").read_text(encoding="utf-8")

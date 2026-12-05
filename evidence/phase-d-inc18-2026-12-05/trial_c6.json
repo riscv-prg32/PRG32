@@ -1,0 +1,211 @@
+{
+  "cartridge": "MODDemo",
+  "slot": "cart1",
+  "minutes": 2.0,
+  "first": {
+    "name": "PRG32",
+    "firmware_version": "v1.8.1-47-gf794ac8-dirty",
+    "cart_magic": "PRG2",
+    "cart_abi_major": 1,
+    "cart_abi_minor": 1,
+    "cart_abi_hash": 539850119,
+    "cart_abi_features": 524287,
+    "cart_load_addr": 1082139552,
+    "cart_max_size": 131072,
+    "cart_ram_size": 131072,
+    "cart_loaded": true,
+    "qemu": false,
+    "uptime_ms": 50156,
+    "heap_free": 107308,
+    "heap_min": 97120,
+    "cart": {
+      "name": "MODDemo",
+      "loaded": true,
+      "stored": true,
+      "code_size": 18128,
+      "mem_size": 18140,
+      "audio_size": 0,
+      "audio": false,
+      "generation": 1
+    },
+    "diag": {
+      "frame_count": 82,
+      "input_state": 0
+    },
+    "audio": {
+      "running": true,
+      "engine_rate": 22050,
+      "output_rate": 22050,
+      "engine_frames": 1076352,
+      "output_buffers": 8408,
+      "underruns": 25,
+      "voices_stolen": 0,
+      "voices_overridden": 0,
+      "notes_dropped": 0,
+      "scheduled_late": 0,
+      "scheduled_refused": 0,
+      "voices": 8,
+      "reserve_refused": 0,
+      "mod_position": 41,
+      "render_us": 2224020,
+      "render_max_us": 2516,
+      "task_core": -1,
+      "mix_mode": 0,
+      "stale_handles": 0
+    }
+  },
+  "last": {
+    "name": "PRG32",
+    "firmware_version": "v1.8.1-47-gf794ac8-dirty",
+    "cart_magic": "PRG2",
+    "cart_abi_major": 1,
+    "cart_abi_minor": 1,
+    "cart_abi_hash": 539850119,
+    "cart_abi_features": 524287,
+    "cart_load_addr": 1082139552,
+    "cart_max_size": 131072,
+    "cart_ram_size": 131072,
+    "cart_loaded": true,
+    "qemu": false,
+    "uptime_ms": 171010,
+    "heap_free": 107776,
+    "heap_min": 86372,
+    "cart": {
+      "name": "MODDemo",
+      "loaded": true,
+      "stored": true,
+      "code_size": 18128,
+      "mem_size": 18140,
+      "audio_size": 0,
+      "audio": false,
+      "generation": 1
+    },
+    "diag": {
+      "frame_count": 621,
+      "input_state": 0
+    },
+    "audio": {
+      "running": true,
+      "engine_rate": 22050,
+      "output_rate": 22050,
+      "engine_frames": 3741184,
+      "output_buffers": 29227,
+      "underruns": 25,
+      "voices_stolen": 0,
+      "voices_overridden": 0,
+      "notes_dropped": 0,
+      "scheduled_late": 0,
+      "scheduled_refused": 0,
+      "voices": 8,
+      "reserve_refused": 0,
+      "mod_position": 39,
+      "render_us": 31808973,
+      "render_max_us": 10974,
+      "task_core": -1,
+      "mix_mode": 0,
+      "stale_handles": 0
+    }
+  },
+  "heap_end": 108176.0,
+  "fps": {
+    "median": 4.52,
+    "min": 3.71,
+    "max": 5.26
+  },
+  "polls_failed": 0,
+  "keys": {
+    "keys": [
+      "START",
+      "LEFT",
+      "RIGHT",
+      "UP",
+      "DOWN",
+      "B"
+    ],
+    "interval_s": 3.0,
+    "hold_ms": 200,
+    "accepted": 32,
+    "errors": 0,
+    "last_error": ""
+  },
+  "http_load": {
+    "url": "<board>/api/screenshot.bmp",
+    "requests": 128,
+    "errors": 0,
+    "bytes": 29498112
+  },
+  "rows": [
+    {
+      "name": "run time s",
+      "value": 120.9,
+      "limit": ">= 120",
+      "ok": true
+    },
+    {
+      "name": "no restart",
+      "value": "none",
+      "limit": "uptime and frames always grow",
+      "ok": true
+    },
+    {
+      "name": "cartridge ran throughout",
+      "value": "MODDemo",
+      "limit": "MODDemo, loaded, one generation",
+      "ok": true
+    },
+    {
+      "name": "underruns",
+      "value": 0,
+      "limit": "<= 0",
+      "ok": true
+    },
+    {
+      "name": "engine frames/s",
+      "value": 22050.0,
+      "limit": "22050 +/- 0.5%",
+      "ok": true
+    },
+    {
+      "name": "audio running",
+      "value": true,
+      "limit": "every poll",
+      "ok": true
+    },
+    {
+      "name": "lowest frames/s",
+      "value": 3.71,
+      "limit": ">= 50% of median 4.52",
+      "ok": true
+    },
+    {
+      "name": "heap after",
+      "value": 108176,
+      "limit": ">= start 107308 - 4096",
+      "ok": true
+    },
+    {
+      "name": "heap minimum",
+      "value": 86372,
+      "limit": ">= 8192",
+      "ok": true
+    },
+    {
+      "name": "polls",
+      "value": "13 ok, 0 failed",
+      "limit": "failed <= 5%, gap <= 60 s",
+      "ok": true
+    },
+    {
+      "name": "keys",
+      "value": "32 accepted, 0 failed",
+      "limit": "every press accepted",
+      "ok": true
+    },
+    {
+      "name": "HTTP load",
+      "value": "128 screenshots, 0 errors",
+      "limit": "errors <= 5%, >= 1 per minute",
+      "ok": true
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+HELLO keys: ['LEFT', 'RIGHT', 'UP', 'DOWN', 'A', 'B', 'START', 'C', 'D', 'L', 'R']
+{'keys': ['UP'], 'hold_ms': 300} -> {'ok': True, 'active': ['UP']}
+{'action': 'release'} -> {'ok': True, 'active': []}
+{'keys': ['X']} -> refused: unknown key X
+{'keys': ['A'], 'hold_ms': 0} -> refused: invalid hold_ms
+{'keys': 'A'} -> refused: keys must be an array
+{'action': 'hold', 'keys': ['A']} -> refused: invalid key action
+{'action': 'press'} -> refused: missing keys
+{'keys': ['LEFT', 'B'], 'hold_ms': 200.7} -> {'ok': True, 'active': ['LEFT', 'B']}
+{'keys': ['A'], 'hold_ms': 60001} -> refused: invalid hold_ms

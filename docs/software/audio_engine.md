@@ -1350,12 +1350,89 @@ first run). On QEMU a cartridge uploaded with `RUN` during a run ended it as
 to 0x19fc70) and 7 KiB to the P4's (0x191150 to 0x192cf0). Evidence:
 [`evidence/phase-d-inc17-2026-12-05/`](../../evidence/phase-d-inc17-2026-12-05/checks.txt).
 
+## Board Soak Test
+
+Increment 18 (2026-12-05) runs the plan's stress validation: a board plays a
+real cartridge for 30 minutes with graphics, audio, network and input at
+once, and the host checks that nothing ran dry, stalled, leaked or restarted.
+`python3 -m prg32 esp32c6 soak --url http://<board>` (or `esp32p4`,
+`prg32/esp32c6/soak_esp32c6.py`):
+
+- **Cartridge.** It selects a stored slot (`POST /api/games/select`; no slot
+  is written), MODDemo by default: the 8-channel MOD song through the engine
+  and the [MOD player](#mod-playback), and a screen redrawn every frame. The
+  cartridge's own calls compete with the audio task, which the
+  [stress driver](#board-stress-test) only stands in for. The two do not run
+  together: the stress driver saves and restores the engine state and uses
+  its slots, and refuses to start while a cartridge is loaded.
+- **Input.** It presses a key every 3 s over
+  [`POST /api/key`](api.md#controller-keys), in turn `START`, `LEFT`, `RIGHT`,
+  `UP`, `DOWN`, `B` (MODDemo stops its song on `A`, so the default leaves it
+  out; `START` plays the song from the beginning, which the MOD position in
+  the log shows). The route is new in this increment, because the C6 `pcb1`
+  board can be reached only over the network; the device protocol's KEY
+  message uses the same parser.
+- **Network.** It fetches `/api/screenshot.bmp` back to back in a thread, the
+  heaviest request the board's HTTP server serves.
+- **Measurements.** It polls `/api/runtime` every 10 s: the frame count, the
+  engine frames and underruns, and, new in this increment, `uptime_ms`,
+  `heap_free` and `heap_min` (the least free heap since boot). `--log` keeps
+  every poll.
+
+The limits, checked at the end (exit 1 when one is not met):
+
+| Check | Limit | Why |
+|---|---|---|
+| Run time | the requested minutes | the run was not cut short |
+| No restart | uptime and frame count grow at every poll | a reset or a crash starts both again |
+| Cartridge | the same one, loaded, one generation, at every poll | it was not unloaded or reloaded |
+| Underruns | none added during the run | the output never ran dry |
+| Engine rate | engine frames over the run within 0.5 % of 22,050/s | the audio clock kept time |
+| Audio running | at every poll | |
+| Frame rate | no 10 s window under half the run's median | the main loop never stalled |
+| Heap after | free heap 2 s after the load stops, at least the first poll's minus 4 KiB | no leak |
+| Heap minimum | at least 8 KiB since boot | it never ran low |
+| Polls | at most 5 % failed, no gap over 60 s | the board kept answering |
+| Keys | every press accepted | input kept getting through |
+| HTTP load | at most 5 % failed, at least one screenshot a minute | the network kept serving |
+
+The frame-rate check compares the run with itself, so it finds a stall but
+not a steady slowdown: the frame rate with and without load is in the results.
+
+### Board Soak Test Results
+
+Increment 18 (2026-12-05), MODDemo from a stored slot, a key every 3 s:
+
+| Board | HTTP load | Time | Underruns | Frames/s median (lowest) | Heap first poll / after / least since boot | Audio task CPU | Keys | Screenshots | Result |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| ESP32-P4 (bring-up) | screenshots | 30 min | 0 | 17.5 (17.2) | 156,060 / 154,952 / 136,292 | not measured | 455 | 1,355 | every limit met |
+| ESP32-C6 `pcb1` | screenshots | 30 min | **1** | 5.5 (3.9) | 108,156 / 108,168 / 82,732 | 24.2 % | 515 | 1,717 | **underruns failed** |
+| ESP32-C6 `pcb1` | none | 30 min | 0 | 16.5 (16.4) | 108,168 / 108,168 / 82,732 | 18.7 % | 592 | - | every limit met |
+
+No board restarted, the cartridge stayed loaded, the engine kept 22,050.0
+frames/s, every poll and key got through and no screenshot failed. Without
+load MODDemo draws 16.5 frames/s on the C6 and 20.0 on the P4; the
+screenshot load takes the C6 to a third (5.5), the P4 to 17.5.
+
+The C6's underrun: its longest buffer (`render_max_us`, a maximum since boot)
+was 11.0 ms when the loaded run started, 16.9 ms after 2.5 minutes, and at
+18.3 minutes 27.9 ms, longer than its 23.2 ms DMA queue, with the underrun.
+The audio task's average share of the core was 24 %, so one buffer was held
+up, not slow to render: on the single-core C6 every task above the audio
+task's priority (Wi-Fi, the network stack, timers) runs first. The same 30
+minutes without load added no underrun; one event against none points at the
+network load without proving it. The P4, whose audio task has core 1 to
+itself, kept a longest buffer of 2.4 ms all run. Not fixed in this
+increment: a deeper C6 DMA queue (each buffer 5.8 ms of latency) or other
+task priorities is a design choice, and `/api/runtime` would need a
+resettable longest buffer for a soak to see each run's own. Evidence:
+[`evidence/phase-d-inc18-2026-12-05/`](../../evidence/phase-d-inc18-2026-12-05/checks.txt).
+
 ## Not Done Yet
 
-The rest of Phase D: external I2S stereo on the boards, the plan's
-30-minute [stress runs](#board-stress-test) per board with graphics, network
-and input at once and a cartridge's own frames competing (the driver stands
-in for one), and the host engines (PRG32-QT, PRG32-iOS), which should render
+The rest of Phase D: external I2S stereo on the boards; the ESP32-C6's one
+underrun in the 30-minute [soak](#board-soak-test-results) under network
+load (the P4 met every limit); and the host engines (PRG32-QT, PRG32-iOS), which should render
 the same [self-test scenarios](#board-pcm-self-test) to show the same hashes. Done in the common
 engine: sample-accurate events (increment 4), 16-bit samples and
 interpolation (increment 5), buses with counted voice losses (increment 6),
@@ -1366,7 +1443,8 @@ the ESP32-P4 with per-bus reserves (increment 8), 4-channel MOD playback
 and scheduled volume, pan, bus volume and tempo calls (increment 13), and
 voice handles, sample release and a safe cartridge load and unload
 (increment 14). The board PCM self-test is done: the six legacy scenarios
-(increment 15), then every audio PCM vector (increment 16), and so is the
-board stress test (increment 17). The SDK's
+(increment 15), then every audio PCM vector (increment 16), and so are the
+board stress test (increment 17) and the 30-minute board soak test with a
+cartridge, keys and network load (increment 18). The SDK's
 [WAV import](../tools/audio.md#wav-import) is done (increment 3).
 Status: [roadmap](../roadmap/README.md#phase-d-progress).

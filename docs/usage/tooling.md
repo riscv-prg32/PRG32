@@ -111,9 +111,23 @@ python3 -m prg32 esp32c6 save-import saves/name_Pong.slot0.prg32sav
   No cartridge may be running. See
   [Board Stress Test](../software/audio_engine.md#board-stress-test).
 
+- `soak`: runs a stored cartridge (`--cartridge NAME`, MODDemo by default, or
+  `--slot cartN`) for `--minutes` (default 30) while it presses keys over
+  [`POST /api/key`](../software/api.md#controller-keys) (`--keys`, default
+  `START,LEFT,RIGHT,UP,DOWN,B`, one every `--key-interval` seconds), fetches
+  `/api/screenshot.bmp` back to back (`--no-load` turns it off), and polls
+  `/api/runtime` every `--poll` seconds. It checks underruns, the engine rate,
+  the frame rate, the heap, restarts, and that every key and nearly every
+  request got through, and exits 1 when a limit is not met. `--log FILE`
+  keeps every poll (JSON lines), `--out FILE` the summary and the checks.
+  HTTP only (`--url`); selecting the slot writes none; the cartridge keeps
+  running afterwards. See
+  [Board Soak Test](../software/audio_engine.md#board-soak-test).
+
 ```bash
 python3 -m prg32 esp32c6 audio-selftest --url http://<board>
 python3 -m prg32 esp32c6 audio-stress --url http://<board> --load-url http://<board> --seconds 120
+python3 -m prg32 esp32c6 soak --url http://<board> --minutes 30 --log soak.jsonl --out soak.json
 ```
 ## ESP32-P4 Bring-Up Tasks (`esp32p4`)
 The ESP32-P4 is in bring-up and not supported yet; what works is listed in
@@ -132,6 +146,7 @@ The ESP32-P4 is in bring-up and not supported yet; what works is listed in
   required because the bridge cannot be found automatically.
 - `audio-selftest`, `audio-stress`: as on `esp32c6`, with `--port PORT` or
   `--url`.
+- `soak`: the soak test of `esp32c6`, over HTTP (`--url`).
 
 ```bash
 python3 -m prg32 esp32p4 build

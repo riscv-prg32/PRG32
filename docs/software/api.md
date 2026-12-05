@@ -73,6 +73,15 @@ Most JSON endpoints return a `2xx` status for success and a `4xx` or `5xx`
 status with a short text or JSON body for errors. Firmware endpoints keep error
 bodies compact because they run on constrained hardware.
 
+On the board, the firmware's HTTP handlers answer every refused request with
+status **500** and the error text, whatever the cause: they pass a bare number
+such as 400 where ESP-IDF expects one of its `httpd_err_code_t` names, and
+the server turns a number it does not know into 500. Read the body for the
+reason. [`POST /api/key`](#controller-keys) (Phase D increment 18) is the
+first to answer 400 for a bad request. Found on 2026-12-05; correcting the
+other handlers changes what existing hosts see and is left for its own
+change.
+
 ## Board-Local Firmware API
 
 The board API is served by the PRG32 firmware when Wi-Fi support is enabled.
@@ -126,7 +135,8 @@ Response:
     {"method":"GET","path":"/api/memory","available":true},
     {"method":"POST","path":"/api/audio/selftest","available":true},
     {"method":"POST","path":"/api/audio/stress","available":true},
-    {"method":"GET","path":"/api/audio/stress","available":true}
+    {"method":"GET","path":"/api/audio/stress","available":true},
+    {"method":"POST","path":"/api/key","available":true}
   ]
 }
 ```
@@ -171,6 +181,9 @@ Typical response fields:
   "cart_ram_size": 131072,
   "cart_loaded": true,
   "qemu": false,
+  "uptime_ms": 754210,
+  "heap_free": 105344,
+  "heap_min": 86372,
   "cart": {
     "name": "pong",
     "loaded": true,
@@ -230,6 +243,13 @@ cartridge's [channel mix](audio_engine.md#channel-mix-per-bus): 0 shared, 1 one
 mix per bus (increment 13). `stale_handles` counts the running cartridge's
 [voice handle](audio_engine.md#voice-handles) calls that found their sound
 ended or replaced (increment 14).
+
+`uptime_ms` is the time since the firmware started (32-bit, it wraps after
+49.7 days), `heap_free` the free heap in bytes now, and `heap_min` the least
+free heap since boot (Phase D increment 18). The
+[soak test](audio_engine.md#board-soak-test) reads them to see a restart
+(uptime going back), a leak, or the heap running low; firmware before
+increment 18 does not send them.
 
 Expected behavior:
 
@@ -391,7 +411,8 @@ Expected behavior:
 - the selected slot becomes the active cartridge;
 - when the setup menu is open, a successful remote selection closes it so the
   resident main loop can initialize and execute the cartridge;
-- invalid or empty slots return `400` with the cartridge error message.
+- invalid or empty slots are refused with the cartridge error message (status
+  500, see [common conventions](#common-conventions)).
 
 ### Capture A Screenshot
 
@@ -512,13 +533,51 @@ Expected behavior:
 
 - `{"ok":false,"error":"a cartridge is running: stop it before the audio stress test"}`
   while a cartridge runs; `seconds must be 1 to 600`, and the other errors of
-  AUDIO_STRESS; HTTP 400 for a body that is not JSON or longer than 95 bytes;
+  AUDIO_STRESS; an error status (500, see
+  [common conventions](#common-conventions)) with a text body for a body that
+  is not JSON or longer than 95 bytes;
 - the console plays the workload's notes, samples and MOD song for the whole
   run;
 - the engine's state before the run (the sound playing, the counters in
   `/api/runtime`) comes back at the end; `/api/runtime` read during the run
   shows the workload's counters;
 - loading a cartridge ends the run as `aborted`.
+
+### Controller Keys
+
+```http
+POST /api/key
+```
+
+Added on 2026-12-05 (Phase D increment 18). Presses or releases controller
+keys on the running device, as the device protocol's
+[KEY message](usb_protocol.md#key-messages) does, for a host that reaches the
+board only over the network: the [soak test](audio_engine.md#board-soak-test)
+uses it. The body is the KEY message's JSON, and the firmware parses both
+with the same code (`components/prg32/prg32_key_request.c`), so the fields,
+the hold rule and the errors are the same.
+
+```bash
+curl -X POST -d '{"action":"press","keys":["UP","A"],"hold_ms":200}' http://<board>/api/key
+```
+
+Success response, the remote keys still down:
+
+```json
+{"ok":true,"active":["UP","A"]}
+```
+
+Expected behavior:
+
+- every press is released by the firmware after `hold_ms` (1 to 60000, 200
+  when missing) and once the game has read it; `{"action":"release"}` with no
+  `keys` releases all remote keys;
+- a refused request is status 400 with the error text and changes no key:
+  `invalid key request`, `invalid key action`, `keys must be an array`,
+  `unknown key NAME`, `missing keys`, `invalid hold_ms`, `key request too long`
+  (191 bytes at most);
+- unlike the KEY message, it is not refused while a cartridge upload over the
+  device protocol is in progress: the press waits for the next input read.
 
 ## Score API
 

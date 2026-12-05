@@ -243,6 +243,11 @@ Errors, each with no key changed: `invalid key request`, `invalid key action`,
 whole request), `missing keys` (a press with none), `invalid hold_ms`, and
 `upload in progress` (the main loop is paused, so nothing would read the key).
 
+Since Phase D increment 18 the firmware parses KEY with the same code as
+[`POST /api/key`](api.md#controller-keys) (`prg32_key_request.c`), so a host
+on the board's network can press keys with the same JSON and get the same
+errors; only `upload in progress` is the protocol's own.
+
 Remote keys are released when an upload begins and on every `RUN`, so a key does
 not reach the next cartridge. A+B+DOWN is the
 [restart hotkey](framework_manual.md#input) whatever the source of the keys: a
@@ -532,6 +537,22 @@ work, was tested over HTTP only. Evidence:
 [`evidence/phase-d-inc15-2026-12-05/`](../../evidence/phase-d-inc15-2026-12-05/checks.txt).
 No cartridge slot was written on a board; in QEMU's flash `cart0` held the
 increment 14 probe for the refusal check.
+
+### 2026-12-05: KEY parser shared with HTTP
+
+Phase D increment 18 moved the KEY request parser to
+`components/prg32/prg32_key_request.c`, shared with
+[`POST /api/key`](api.md#controller-keys); the message, its fields and its
+errors did not change, and `prg32-io-1.0` is kept. On Espressif QEMU
+(ESP32-C3 machine) over the socket: HELLO listed the eleven keys; a press, a
+release of all keys, `unknown key X`, `invalid hold_ms` for 0 and 60001,
+`keys must be an array`, `invalid key action`, `missing keys`, and a
+fractional `hold_ms` (200.7, accepted) answered as before. The same requests
+over HTTP on the ESP32-C6 `pcb1` and the ESP32-P4 (bring-up) gave the same
+answers, refusals as status 400. `tests/test_key_protocol.py` and
+`tests/test_prg32_soak.py` check the shared parser. Evidence:
+[`evidence/phase-d-inc18-2026-12-05/`](../../evidence/phase-d-inc18-2026-12-05/checks.txt).
+No cartridge slot was written.
 
 ### 2026-12-05: audio stress test
 

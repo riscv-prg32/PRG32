@@ -1,0 +1,92 @@
+# Phase D increment 18: board soak test (ABI unchanged)
+# Date: 2026-12-05. Base commit f794ac8 (development); changes uncommitted at the run.
+# Request: "proceed with the next Phase D increment", then the choice "30-min soak": the
+# plan's stress validation, 30 minutes per physical board with graphics, audio, network and
+# input at once, a real cartridge running; key presses from the host; HTTP load; underruns,
+# heap and frame rate logged over the run.
+# Host: macOS (Darwin 25.6.0), ESP-IDF v5.4 from $HOME/esp-idf, patched source-built Espressif
+# QEMU 9.2.2 (PRG32_QEMU). The ESP32-P4 is in bring-up, not a supported target. Board network
+# addresses are written as <board>.
+#
+# Change (docs/software/audio_engine.md#board-soak-test):
+# - components/prg32/prg32_key_request.c/.h: the KEY request parser, moved out of
+#   prg32_usb_protocol.c unchanged (same fields, hold rule, errors; a fractional hold_ms still
+#   cut off), shared by the protocol's KEY message and the new POST /api/key.
+# - prg32_http_games.c: POST /api/key (15 of 16 URI handlers, API index); refusals are HTTP 400
+#   through HTTPD_400_BAD_REQUEST. /api/runtime adds uptime_ms, heap_free, heap_min (widest
+#   reply about 1,100 of 1,536 bytes; 946 bytes measured).
+# - prg32/esp32c6/soak_esp32c6.py, prg32 {esp32c6,esp32p4} soak: selects a stored cartridge
+#   (MODDemo by default), presses START,LEFT,RIGHT,UP,DOWN,B in turn every 3 s, fetches
+#   /api/screenshot.bmp back to back, polls /api/runtime every 10 s, checks the limits.
+# - tests/test_prg32_soak.py (13 tests); tests/test_key_protocol.py reads the hold limits from
+#   prg32_key_request.h.
+#
+# Limits (host): run time reached; uptime and frame count grow at every poll; the same
+# cartridge loaded, one generation; underruns added 0; engine frames/s within 0.5 % of 22050;
+# audio running at every poll; no 10 s window under 50 % of the median frame rate; free heap
+# 2 s after the load stops >= first poll - 4096; heap_min >= 8192; polls failed <= 5 %, gap
+# <= 60 s; every key accepted; screenshots failed <= 5 %, >= 1 a minute.
+#
+# command                                                              exit  result
+python3 -m prg32 esp32c6 build -p pcb1 -s -k (final)                     0   PRG32.bin 0x19ffa0 (inc. 17: 0x19fc70)
+idf.py --ccache -B build-esp32c6 ... -p /dev/cu.usbserial-110 flash      0   C6 pcb1 flashed (UART bridge), twice (see the 400 fix)
+python3 -m prg32 esp32p4 build -s -k (final)                             0   PRG32.bin 0x193020 (inc. 17: 0x192cf0)
+python3 -m prg32 esp32p4 flash --port /dev/cu.usbmodem5B610972351        0   P4 flashed, twice
+git checkout -- dependencies.lock (after every build and flash)          0
+#
+# POST /api/key on both boards (key_http_boards.txt): presses, release, and every refusal.
+#   The first build answered every refusal with HTTP 500: httpd_resp_send_err(req, 400, ...)
+#   is not an httpd_err_code_t, which the server turns into 500. Every older handler in
+#   prg32_http_games.c and prg32_http_scores.c does the same (34 calls; docs/software/api.md
+#   common conventions). POST /api/key now passes HTTPD_400_BAD_REQUEST: 400 on both boards.
+# KEY over the device protocol on QEMU (ESP32-C3 machine, key_qemu_protocol.txt): HELLO keys,
+#   press, release, unknown key, hold_ms 0 and 60001, keys not an array, invalid action,
+#   missing keys, hold_ms 200.7 accepted: the same answers as before the parser moved.
+#
+# Soak runs, MODDemo from a stored slot (C6 cart1, P4 cart4), selected, not written:
+#   trial, 2 min, load on (trial_*.json, .txt, .jsonl)                0   every limit met on both
+#   reference, 1 min, no load (ref1min_noload_*)                       0   C6 16.5 frames/s, P4 20.0 frames/s
+python3 -m prg32 esp32p4 soak --url http://<board> --minutes 30          0   every limit met (soak30_p4.*): 0 underruns, 22050.0 frames/s,
+                                                                             17.5 frames/s median (17.2 lowest), heap 154952 after
+                                                                             >= 156060 - 4096, heap_min 136292, 171 polls, 455 keys,
+                                                                             1355 screenshots, 0 errors; longest buffer 2.4 ms all run
+python3 -m prg32 esp32c6 soak --url http://<board> --minutes 30          1   FAILED underruns: 1 (soak30_c6.*). Every other limit met:
+                                                                             22050.0 frames/s, 5.5 frames/s median (3.9 lowest),
+                                                                             heap 108168 after >= 108156 - 4096, heap_min 82732, 172
+                                                                             polls, 515 keys, 1717 screenshots, 0 errors. Longest buffer
+                                                                             (render_max_us, since boot): 11.0 ms at the start, 14.5 at
+                                                                             1.9 min, 16.9 at 2.5 min, 20.8 at 18.2 min, 27.9 ms at
+                                                                             18.3 min, with the underrun; the DMA queue is 23.2 ms. Audio
+                                                                             task CPU over the run 24.2 %.
+python3 -m prg32 esp32c6 soak --url http://<board> --minutes 30 --no-load 0  every limit met (soak30_c6_noload.*): 0 underruns,
+                                                                             16.5 frames/s median, heap unchanged, 181 polls, 592 keys;
+                                                                             audio task CPU 18.7 %. render_max_us stayed at the 27.9 ms
+                                                                             of the run before (a maximum since boot): this run's own
+                                                                             longest buffer is unknown, below 27.9 ms.
+#   Reading: on the single-core C6 a buffer was held up past the queue once in 30 min with
+#   screenshot load and not in 30 min without, and the load cuts MODDemo from 16.5 to 5.5
+#   frames/s. One event against none suggests the network load, not proves it. Not fixed
+#   here: a deeper C6 DMA queue (more latency) or a change to task priorities is a design
+#   choice. The P4 renders on core 1 and stayed at 2.4 ms.
+#
+# Unit tests and AGENTS checks (final tree):
+python3 tests/test_prg32_soak.py                                         0   13 tests OK
+python3 tests/test_key_protocol.py, tests/test_prg32_audio_stress.py     0   15 and 18 tests OK
+PRG32_CONSTRUCTION_KIT=/nonexistent PRG32_QEMU=... python3 -m prg32 test 0   461 tests OK (1 skipped: the Kit parity test, failing
+                                                                             since b90b28c as recorded in increment 17), QEMU smoke
+                                                                             test passed, 3 existing compiler warnings
+python3 tests/golden/golden.py                                           0   103 vectors, 0 mismatches
+git diff --check                                                         0
+python3 -m compileall prg32 tests tools                                  0
+python3 -m prg32 doctor                                                  0
+python3 -m prg32 abi check                                               0
+cartridges/devicedemo/tests/check_source.sh                              0
+cartridges/bachdemo/scripts/test.sh                                      0
+cartridges/poing/tests/run.sh                                            0
+cartridges/poingwall/tests/run.sh                                        0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules              0
+sha256sum --check cartridges/blackjack/SHA256SUMS                        0   OK
+#
+# Cartridge slots: none written or erased on the C6 or the P4 (selecting a stored slot loads
+# it; flashing the application keeps them). MODDemo is left running on both boards. QEMU's
+# flash image: cart0 holds pong (prg32 test's smoke test).

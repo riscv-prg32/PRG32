@@ -23,6 +23,7 @@ from prg32.esp32c6.key_esp32c6 import key_esp32c6
 from prg32.esp32c6.saves_esp32c6 import save_list_cli, save_export_cli, save_import_cli, save_delete_cli
 from prg32.esp32c6.audio_selftest_esp32c6 import audio_selftest_cli
 from prg32.esp32c6.audio_stress_esp32c6 import audio_stress_cli
+from prg32.esp32c6.soak_esp32c6 import DEFAULT_CARTRIDGE, DEFAULT_KEYS, soak_cli
 from prg32.esp32c6.find_port import list_ports_esp32c6
 from prg32.esp32p4.build_esp32p4 import build_esp32p4, flash_esp32p4, list_ports_esp32p4
 
@@ -294,8 +295,31 @@ def main(argv: list[str]) -> int:
         p.set_defaults(func=audio_stress_cli)
         return p
 
+    def add_soak_command(subparsers, target):
+        p = subparsers.add_parser(
+            "soak",
+            help=f"run a stored cartridge on the {target} for a long time with key presses and HTTP load, "
+                 "and check frames, underruns, heap and restarts")
+        p.add_argument("--url", required=True, help="Device HTTP URL (/api/runtime, /api/key, /api/games/select)")
+        p.add_argument("--minutes", type=float, default=30.0, help="Run length in minutes (default 30)")
+        p.add_argument("--cartridge", default=DEFAULT_CARTRIDGE,
+                       help=f"Name of the stored cartridge to run (default {DEFAULT_CARTRIDGE})")
+        p.add_argument("--slot", help="Slot to run instead, for example cart1")
+        p.add_argument("--keys", default=",".join(DEFAULT_KEYS),
+                       help="Keys pressed in turn, comma-separated; empty for none "
+                            f"(default {','.join(DEFAULT_KEYS)})")
+        p.add_argument("--key-interval", type=float, default=3.0, help="Seconds between key presses (default 3)")
+        p.add_argument("--hold-ms", type=int, default=KEY_HOLD_DEFAULT_MS, help="How long each press lasts")
+        p.add_argument("--poll", type=float, default=10.0, help="Seconds between /api/runtime polls (default 10)")
+        p.add_argument("--no-load", action="store_true", help="Do not load the HTTP server with screenshot requests")
+        p.add_argument("--log", help="Write every /api/runtime reply to this file, one JSON object per line")
+        p.add_argument("--out", help="Write the summary and the checks as JSON to this file")
+        p.set_defaults(func=soak_cli)
+        return p
+
     add_audio_selftest_command(esp32c6_sub, "board", None, True)
     add_audio_stress_command(esp32c6_sub, "board", None, True)
+    add_soak_command(esp32c6_sub, "board")
 
     p = esp32c6_sub.add_parser("screenshot", help="Get screenshot of ESP32C6 over HTTP")
     p.add_argument("--url", required=True, help="URL of the ESP32C6 device (must include scheme, e.g., http://192.168.4.1)")
@@ -399,6 +423,7 @@ def main(argv: list[str]) -> int:
     for action in p._actions:
         if action.dest == "port":
             action.help = p4_port_help + " Or --url for HTTP."
+    add_soak_command(esp32p4_sub, "ESP32-P4")
     for name in ("save-list", "save-export", "save-import", "save-delete"):
         require_port(esp32p4_sub.choices[name])
 

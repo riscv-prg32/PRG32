@@ -1,0 +1,27 @@
+[INFO] soak: MODDemo from cart1 for 2 min; keys START,LEFT,RIGHT,UP,DOWN,B every 3 s; HTTP load on
+     0.2 min    5.26 frames/s  underruns +0  heap 100668 (min 87388)
+     0.4 min    3.71 frames/s  underruns +0  heap 103780 (min 87388)
+     0.5 min    4.30 frames/s  underruns +0  heap 105344 (min 87388)
+     0.7 min    4.44 frames/s  underruns +0  heap 105000 (min 87388)
+     0.9 min    4.73 frames/s  underruns +0  heap 105352 (min 87388)
+     1.1 min    4.67 frames/s  underruns +0  heap 105012 (min 87140)
+     1.2 min    4.05 frames/s  underruns +0  heap 103788 (min 87140)
+     1.4 min    4.16 frames/s  underruns +0  heap 102244 (min 87140)
+     1.6 min    4.76 frames/s  underruns +0  heap 103816 (min 87140)
+     1.8 min    4.60 frames/s  underruns +0  heap 106212 (min 87140)
+     2.0 min    4.19 frames/s  underruns +0  heap 107764 (min 86372)
+     2.0 min    5.01 frames/s  underruns +0  heap 107776 (min 86372)
+  run time s                                        120.9  >= 120                                   ok
+  no restart                                         none  uptime and frames always grow            ok
+  cartridge ran throughout                        MODDemo  MODDemo, loaded, one generation          ok
+  underruns                                             0  <= 0                                     ok
+  engine frames/s                                 22050.0  22050 +/- 0.5%                           ok
+  audio running                                      True  every poll                               ok
+  lowest frames/s                                    3.71  >= 50% of median 4.52                    ok
+  heap after                                       108176  >= start 107308 - 4096                   ok
+  heap minimum                                      86372  >= 8192                                  ok
+  polls                                   13 ok, 0 failed  failed <= 5%, gap <= 60 s                ok
+  keys                              32 accepted, 0 failed  every press accepted                     ok
+  HTTP load                     128 screenshots, 0 errors  errors <= 5%, >= 1 per minute            ok
+[OK] soak test: every limit met over 2 min
+exit 0

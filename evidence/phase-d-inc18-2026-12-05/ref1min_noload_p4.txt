@@ -1,0 +1,21 @@
+[INFO] soak: MODDemo from cart4 for 1 min; keys START,LEFT,RIGHT,UP,DOWN,B every 3 s; HTTP load off
+     0.2 min   20.01 frames/s  underruns +0  heap 150896 (min 137972)
+     0.3 min   20.02 frames/s  underruns +0  heap 156020 (min 137972)
+     0.5 min   20.03 frames/s  underruns +0  heap 150912 (min 137972)
+     0.7 min   20.03 frames/s  underruns +0  heap 156036 (min 137972)
+     0.8 min   19.93 frames/s  underruns +0  heap 150912 (min 137972)
+     1.0 min   20.01 frames/s  underruns +0  heap 150912 (min 137972)
+  run time s                                         60.0  >= 60                                    ok
+  no restart                                         none  uptime and frames always grow            ok
+  cartridge ran throughout                        MODDemo  MODDemo, loaded, one generation          ok
+  underruns                                             0  <= 0                                     ok
+  engine frames/s                                 22050.4  22050 +/- 0.5%                           ok
+  audio running                                      True  every poll                               ok
+  lowest frames/s                                   19.93  >= 50% of median 20.015                  ok
+  heap after                                       150912  >= start 150896 - 4096                   ok
+  heap minimum                                     137972  >= 8192                                  ok
+  polls                                    7 ok, 0 failed  failed <= 5%, gap <= 60 s                ok
+  keys                              19 accepted, 0 failed  every press accepted                     ok
+  HTTP load                                             -  errors <= 5%                             n/a
+[OK] soak test: every limit met over 1 min
+exit 0

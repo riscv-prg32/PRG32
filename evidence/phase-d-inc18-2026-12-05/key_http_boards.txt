@@ -1,0 +1,20 @@
+# POST /api/key on the ESP32-C6 pcb1 and the ESP32-P4 (bring-up), 2026-12-05,
+# with curl -X POST -d '<body>' http://<board>/api/key, code from -w %{http_code}.
+# First build: every refusal came back as 500 (httpd_resp_send_err(req, 400, ...):
+# a bare number is not an httpd_err_code_t, the server answers 500). The handler
+# now passes HTTPD_400_BAD_REQUEST; the second build, on both boards:
+#
+# body                                    C6 pcb1                               ESP32-P4
+{"keys":["UP"],"hold_ms":300}             200 {"ok":true,"active":["UP"]}       200 {"ok":true,"active":["UP"]}
+{"action":"release"}                      200 {"ok":true,"active":[]}           200 {"ok":true,"active":[]}
+{"keys":["X"]}                            400 unknown key X                     400 unknown key X
+{"keys":["A"],"hold_ms":60001}            400 invalid hold_ms                   400 invalid hold_ms
+{"keys":"A"}                              400 keys must be an array             400 keys must be an array
+{"action":"press"}                        400 missing keys                      400 missing keys
+{"keys":["LEFT","B"],"hold_ms":500}       200 {"ok":true,"active":["LEFT","B"]} 200 {"ok":true,"active":["LEFT","B"]}
+# (first build, same answers with 500: {"keys":["A"],"hold_ms":0} invalid hold_ms,
+#  "nope" invalid key request, {"action":"hold","keys":["A"]} invalid key action)
+#
+# GET /api lists {"method":"POST","path":"/api/key","available":true} on both.
+# GET /api/runtime after boot: C6 uptime_ms 35166, heap_free 108240, heap_min 102696
+# (946 bytes); P4 uptime_ms 12741, heap_free 153392, heap_min 148084 (944 bytes).

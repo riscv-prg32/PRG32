@@ -625,3 +625,15 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase D row and increment 17 progress, not-done list (30-minute plan stress still open) | AUD-03 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | `audio_stress.c`, `prg32_audio_stress_report.c`, `audio_stress_esp32c6.py`, the new test | DOC-01 | Review | Structure stays current |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-05: Phase D increment 18 (board soak test, ABI unchanged)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | Board Soak Test: cartridge, input, network, measurements, limits; results on the C6 `pcb1` (with and without load) and the P4; Not Done Yet | AUD-03 | `tests/test_prg32_soak.py`, 30-minute board runs | The plan's stress validation and its result, the C6 underrun included |
+| `docs/software/api.md` | `POST /api/key` (Controller Keys), API index, `/api/runtime` `uptime_ms`, `heap_free`, `heap_min`; common conventions: the older handlers answer every refusal with 500; select and stress refusals corrected from 400 to 500 | AUD-03 | Board HTTP checks (`key_http_boards.txt`) | Hosts know the route, and the documented status codes match the firmware |
+| `docs/software/usb_protocol.md` | Key messages: the parser shared with `POST /api/key`; dated validation record | AUD-03 | QEMU KEY checks, `tests/test_key_protocol.py` | Protocol changes are documented with a dated record |
+| `docs/usage/tooling.md`, `docs/usage/esp32p4.md` | `soak` on both boards | AUD-03 | CLI unit test, board runs | Commands are documented where users look |
+| `docs/roadmap/README.md` | Phase D row and increment 18 progress, not-done list (C6 underrun under load, resettable longest buffer, HTTP status codes) | AUD-03 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `prg32_key_request.c`, `soak_esp32c6.py`, the new test | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
