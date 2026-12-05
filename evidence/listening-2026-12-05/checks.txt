@@ -1,0 +1,77 @@
+# Listening session on the ESP32-P4 (bring-up) and an ESP32-C6 pcb1, Phase D
+# Date: 2026-12-04/05. Firmware a57e6dc (Phase D increment 11) on both boards unless stated.
+# Request: "Proceed as suggested" (the suggested next step after increment 11: a listening session on
+# both boards). Every hearing below is the user's, reported in chat; the board counters and the host
+# peaks are measured.
+#
+# Cartridges, built in a scratch folder from the repository at a57e6dc:
+#   Bach demo: cartridges/bachdemo/scripts/generate_audio.py, tools/prg32audio_pack.py, then
+#     python3 -m prg32 cartridge build cartridges/bachdemo/src/bach_stereo.c --portable
+#       --entry-prefix bach_stereo --name bach-stereo-showcase --audio-block <block>
+#   noise_probe.c, level_probe.c, chord_probe.c (this folder): --portable --entry-prefix <name>
+#
+# step                                                                 result
+Bach demo on both boards (P4 cart4 over the protocol, C6 cart7 over    P4 at 48000 Hz: CLEAN (first listening at 48 kHz). C6 at
+  HTTP), default master volume 192                                     22050 Hz: NOISY, a buzz or ticking that follows the music,
+                                                                       not heard in silence; "it used to be clean". C6 counters
+                                                                       over 10 s while noisy: 22,048 engine frames per second, 0
+                                                                       new underruns, the audio task 29.5 % of the core
+C6 with the firmware before Phase D (3ed7ff3, end of Phase C), its     SAME BUZZ: not introduced by Phase D
+  own build of the Bach demo
+C6 with the baseline firmware (3ff460a, v1.8.1, 2026-11-15, before     SAME BUZZ: not introduced by the unified-platform work.
+  the unified-platform work), its own Bach demo; the partition table   The P4 unplugged during these runs: no change. The boot
+  only gained `saves` since, which the old firmware ignores            chime (one default-instrument voice) plays clean
+C6 back on a57e6dc; Bach demo started at master volume 64 (a copy      Still noisy, the music faint behind the noise. The user:
+  with only the start volume changed)                                  pcb1 has two MAX98357A amplifiers as a stereo pair and only
+                                                                       one speaker works. In mono the firmware writes the same
+                                                                       sample to both I2S slots, so the silent side is a fault of
+                                                                       that amplifier, its speaker, or its SD/MODE channel select
+noise_probe.c: one steady tone; 5 s each with the screen frozen, the   A constant, very low tone, clean in all three phases: not
+  whole screen redrawn every frame, a 4x4 square toggled every frame   the SPI display traffic or the shared LED latch on GPIO8
+  (the last two flush the panel and latch the shared LED on GPIO8)
+level_probe.c: one tone at master 64, 128, 255, then a 4-voice chord   Noisy only on the chord. (A first build printed "?????":
+  at 255                                                               its labels were a pointer table, which a portable cartridge
+                                                                       cannot relocate; the probe here uses literals)
+chord_probe.c: the 4-voice chord at master 48, 64, 96, 128, 160, 192,  Clean up to 160, NOISY FROM 192. The C6's frames advanced
+  224, 255, 5 s each                                                   (two /api/screenshot.bmp reads 6 s apart differ)
+chord_peaks.c (host, the firmware engine; chord_peaks_result.txt)      The chord peaks at 9,527 at master 160 and 11,433 at 192
+                                                                       (no sample clipped at any step; 15,183 at 255). One tone
+                                                                       peaks at 1,009 to 4,017
+bach_peaks.c (host; bach_peaks_result.txt)                             Bach demo track 0, mono: peak 22,740 at master 96 and full
+                                                                       scale from 160 (0.19 % of samples clipped at 192); 15,160
+                                                                       expected at 64 (peaks scale with the master volume)
+#
+# A level limit fitted the probes so far, so an output gain was tried (not kept):
+Kconfig PRG32_AUDIO_OUTPUT_GAIN_PCT, pcb1 at 28 % (every sample x 28 /  Built and checked (prg32 test 383 tests OK and SMOKE TEST
+  100 on the way to I2S, full scale -> 9,174, under the chord's clean   PASSED; C6 pcb1 and P4 builds 0 warnings), flashed to both
+  9,527); Bach demo on the C6 at master 192                            boards (C6 /api/runtime output_gain_pct 28). STILL NOISY:
+                                                                       the level explanation is wrong. Removed at the user's
+                                                                       request ("Remove the cap"); nothing of it is committed
+bach_wav.c (host, the firmware engine): the first 30 s of the Bach     The user played the WAV on a computer: no noise. The same
+  demo exactly as the C6 renders it (mono, 22050 Hz, master 192,       samples are noisy only on the C6 board
+  128-frame blocks, no gain) to bach_c6_master192.wav (not kept)
+#
+# Conclusion: the samples the C6 pcb1 outputs are clean (a WAV of them plays clean on a computer) and
+# on time (no underrun, the full engine rate), firmware back to 2026-11-15 sounds the same, display
+# activity does not matter, and lowering the level does not help: the buzz comes from that board's
+# audio hardware, on which only one of the two MAX98357A speakers plays. Why the chord probe turned
+# noisy only at its loudest steps while the Bach demo stays noisy when quieter is not explained; it
+# fits a fault that reacts to the signal's content and level. "It used to be clean" with every
+# firmware sounding the same now points to a change on the board, such as the silent amplifier
+# failing; not checked. The P4's ES8311 path at 48 kHz is clean with the same cartridge.
+#
+# Slots: fresh backups with esptool before the session (C6 0x2f0000-0x3b0000, P4 0x290000-0x3b0000),
+# equal byte for byte to the backups of increment 11. The C6's cart7 held each cartridge in turn;
+# the P4's cart4 the Bach demo. C6: region written back from its backup and read back, equal byte for
+# byte; the C6 runs a57e6dc again (the old firmware was flashed with app-flash only). After the
+# output-gain trial: see the end of this file.
+# P4: unplugged for the test above; once plugged back in, its region was written back from its
+# backup and read back, equal byte for byte. No other slot was written or erased.
+#
+# NOT RUN: measurements on the C6 board (the amplifiers' 5 V supply and ground with music playing, the
+# silent amplifier's SD/MODE and speaker leads: needs a meter and the user's hands); the P4's MAX98357A option; the MOD demo by ear.
+# After the output-gain trial: the code returned to a57e6dc, the C6 pcb1 and P4 firmware rebuilt in
+# full (0 warnings, the same sizes as a57e6dc's builds: 0x1945f0 and 0x1876b0) and flashed; neither
+# reports output_gain_pct. The trial had rewritten the C6's cart7 (the Bach demo); its region was
+# written back from the session's backup and read back, equal byte for byte. git checkout --
+# dependencies.lock after every build and flash.

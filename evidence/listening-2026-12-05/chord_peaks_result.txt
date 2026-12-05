@@ -1,0 +1,11 @@
+master  64, 1 voice(s): peak  1009, clipped 0.00%
+master 128, 1 voice(s): peak  2017, clipped 0.00%
+master 255, 1 voice(s): peak  4017, clipped 0.00%
+master  48, 4 voice(s): peak  2858, clipped 0.00%
+master  64, 4 voice(s): peak  3811, clipped 0.00%
+master  96, 4 voice(s): peak  5716, clipped 0.00%
+master 128, 4 voice(s): peak  7622, clipped 0.00%
+master 160, 4 voice(s): peak  9527, clipped 0.00%
+master 192, 4 voice(s): peak 11433, clipped 0.00%
+master 224, 4 voice(s): peak 13338, clipped 0.00%
+master 255, 4 voice(s): peak 15183, clipped 0.00%

@@ -526,3 +526,13 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | Output stage rate, DMA queue and core pinning in `prg32_audio/`; P4 defaults; `tests/test_prg32_audio_p4_rate.py`; harness note | DOC-01 | Review | Required after every change |
 | `docs/roadmap/unified_platform_plan.md` | Unchanged: the plan text is the requirement; its status lives in the roadmap | — | Review | Governing plan |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-05: Listening session (P4 at 48 kHz, C6 pcb1 headroom)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/audio.md` | A noisy `pcb1` board: firmware ruled out (clean WAV of the same samples, no underruns, old firmware the same, a 28 % output scale tried and removed), what to check on the board | AUD-03 | Listening probes, host WAV | Hardware finding |
+| `docs/usage/esp32p4.md` | ES8311 row: heard clean at 48 kHz (bring-up, nothing called supported) | AUD-03 | Listening | Bring-up status |
+| `docs/roadmap/README.md` | Phase D row and a Listening paragraph; open items | DOC-01 | Review | Status |
+| `docs/software/audio_engine.md` | Unchanged: no engine behaviour changed | — | Review | Still accurate |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

@@ -85,6 +85,16 @@ The firmware contains legacy support for a passive square-wave buzzer. In all mo
 
 ## Safety and Power Notes
 
+**A noisy `pcb1` board (2026-12-05).** On one PCB with two MAX98357A
+amplifiers, music played with a loud buzz and only one of the two speakers
+worked, while the boot chime and a single steady tone sounded clean. The
+firmware was not the cause: the same samples, saved to a WAV file, play clean
+on a computer; the board counted no underrun; firmware back to 2026-11-15
+sounds the same; and scaling the output down to 28 % did not remove the buzz.
+When a board sounds like this, check the amplifiers' 5 V supply and ground,
+each amplifier's SD/MODE channel selection, and the speaker leads before
+changing the firmware ([evidence](../../evidence/listening-2026-12-05/checks.txt)).
+
 1. **Speaker Connections Only**: Never connect MAX98357A outputs to headphones, auxiliary jacks, or line inputs of an external amplifier. The MAX98357A uses bridge-tied load (BTL) Class-D outputs where neither speaker terminal is ground. Connecting speaker `-` to ground or line-in will damage the amplifier and host device.
 2. **Wire Lengths**: Keep breadboard jumper wires between the ESP32-C6 and the amplifier under 10 cm (4 inches) to minimize high-speed SPI/I2S EMI and ground bounce.
 3. **Power Rails**:

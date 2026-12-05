@@ -1,0 +1,10 @@
+mono   master  96: peak 22740, clipped 0 of 1323008 samples (0.000%), above half scale 0.19%
+mono   master 128: peak 30321, clipped 0 of 1323008 samples (0.000%), above half scale 2.64%
+mono   master 160: peak 32767, clipped 122 of 1323008 samples (0.009%), above half scale 8.96%
+mono   master 192: peak 32768, clipped 2477 of 1323008 samples (0.187%), above half scale 16.73%
+mono   master 224: peak 32768, clipped 12439 of 1323008 samples (0.940%), above half scale 24.32%
+stereo master  96: peak 18529, clipped 0 of 2646016 samples (0.000%), above half scale 0.00%
+stereo master 128: peak 24706, clipped 0 of 2646016 samples (0.000%), above half scale 0.38%
+stereo master 160: peak 30884, clipped 0 of 2646016 samples (0.000%), above half scale 2.75%
+stereo master 192: peak 32768, clipped 98 of 2646016 samples (0.004%), above half scale 7.78%
+stereo master 224: peak 32768, clipped 1552 of 2646016 samples (0.059%), above half scale 14.21%
