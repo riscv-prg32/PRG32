@@ -646,4 +646,5 @@ file reviewed; unchanged files say why.
 | `docs/software/web_usb_deployment.md` | Status: the hosts that read these codes, no companion follow-up | NET-01 | Read-only review of the SDK, Construction-Kit and CartridgeStore | Companion repositories are not edited from here |
 | `docs/roadmap/README.md` | HTTP status codes entry after increment 18 | NET-01 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | `tests/test_http_status_codes.py` | DOC-01 | Review | Structure stays current |
+| `.gitignore` | Except `components/prg32_audio/selftest/*.mod` from the Fortran `*.mod` rule; the two self-test songs committed | AUD-02 | Fresh-clone unit test (`checks.txt`) | A clean checkout must build and pass the self-test vectors |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

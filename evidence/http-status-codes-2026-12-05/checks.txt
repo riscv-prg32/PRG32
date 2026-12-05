@@ -58,10 +58,15 @@ curl checks on both boards                                             -     htt
 # check before prg32_cart_stream_begin(); the cart9/nope requests are refused at the slot check.
 # Flashing writes only the bootloader, partition table and application.
 #
-# Found, out of scope: components/prg32_audio/selftest/mod_demo.mod and mod8_song.mod are matched by
-# .gitignore (*.mod) and were never committed, so a fresh clone fails
-# test_prg32_audio_selftest.ScenarioTest.test_firmware_data_equals_the_vectors and cannot build the
-# firmware. They were copied from the main checkout (sha256 of mod_demo.mod
-# 63b7062bd75c573b...) to run the checks above; still untracked here.
+# Found and fixed in a follow-up commit (same day, at the user's request): the self-test songs
+# components/prg32_audio/selftest/mod_demo.mod and mod8_song.mod (Phase D increments 16 and 12) were
+# matched by .gitignore (*.mod, meant for Fortran modules) and never committed, so a fresh clone failed
+# test_prg32_audio_selftest.ScenarioTest.test_firmware_data_equals_the_vectors and could not build the
+# firmware (components/prg32_audio/CMakeLists.txt embeds them). .gitignore now excepts
+# components/prg32_audio/selftest/*.mod and both files are committed, byte-identical to the main
+# checkout's copies used for every board run since increment 16 (they match the golden vectors'
+# sha256, which the test checks). Checked in a fresh clone of the commit:
+git clone . <scratch> && python3 -m unittest discover -s tests \
+  -p test_prg32_audio_selftest.py                                     0     14 tests OK (both songs present)
 #
 # dependencies.lock restored with git checkout after the builds.
