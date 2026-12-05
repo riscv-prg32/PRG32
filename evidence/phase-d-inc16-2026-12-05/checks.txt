@@ -74,3 +74,10 @@ python3 tests/golden/golden.py                                           0   103
 # the self-test in PRG32-Qt and PRG32-iOS; board stress tests and external I2S stereo.
 # Rollback: revert the change's commit; no ABI, partition or saved-data change. A host on
 # firmware of increment 15 gets 12 outputs, all still equal to their vectors.
+#
+# After the commit (85db7ae), on request "Test on C6":
+C6: prg32 esp32c6 build -p pcb1 -s -k; idf.py --ccache ... flash          0   0 warnings; firmware v1.8.1-45-g85db7ae, no cartridge
+C6: python3 -m prg32 esp32c6 audio-selftest --url <board>                0   35 of 35 equal; 39.8 s; stack_free 4,536
+                                                                             (selftest_c6_http_commit.*)
+C6: /api/runtime over the next 20 s                                      0   underruns 25 -> 25; 22,048 engine frames per host s
+# No slot or save written (application flash only).
