@@ -24,7 +24,7 @@ info slot=0 cart0 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 
   flash find cart7 -> none
   perf abort
   multiplayer leave
-  audio stop_all
+  audio clear_assets
 prg32_cart_select_stored() -> -1 "no stored cartridge"
 > prg32_cart_select_default()
   nvs init
@@ -33,7 +33,7 @@ prg32_cart_select_default() -> -1 "no default cartridge"
 > prg32_cart_load_stored()
   perf abort
   multiplayer leave
-  audio stop_all
+  audio clear_assets
 prg32_cart_load_stored() -> -1 "no stored cartridge in cart0"
 > prg32_cart_call_init()
 prg32_cart_call_init() -> -1 "no stored cartridge in cart0"
@@ -90,7 +90,7 @@ store_slot -> -1 "unsupported cartridge ABI major=9 expected=1"
 > store_slot(5, header size)
 store_slot -> -1 "invalid cartridge header size"
 > store_slot(5, ABI hash)
-store_slot -> -1 "cartridge ABI hash mismatch expected=0xe9738f6c got=0x12345678"
+store_slot -> -1 "cartridge ABI hash mismatch expected=0x202d7587 got=0x12345678"
 > store_slot(5, missing feature)
 store_slot -> -1 "cartridge requires missing feature bits 0x40000000"
 > store_slot(5, import model)
@@ -145,6 +145,7 @@ prg32_cart_erase_slot(5) -> -1 "failed to erase cartridge slot: host"
   flash mmap cart1 0x00000+2748 -> map1
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+2048
   audio load_block 600
 prg32_cart_select_slot(1) -> 0 "ok"
@@ -153,6 +154,7 @@ info slot=1 cart1 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 
   flash mmap cart0 0x00000+1100 -> map2
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+1000
   audio clear_assets
   flash munmap map1
@@ -162,6 +164,7 @@ info slot=0 cart0 name="with-meta" code=1000 mem=2048 audio_size=0 flags=0x4 loa
   flash mmap cart4 0x00000+200 -> map3
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+128
   audio clear_assets
   flash munmap map2
@@ -169,7 +172,7 @@ prg32_cart_select_slot(4) -> 0 "ok"
 > prg32_cart_select_slot(2)
   perf abort
   multiplayer leave
-  audio stop_all
+  audio clear_assets
 prg32_cart_select_slot(2) -> -1 "no stored cartridge in cart2"
 info slot=2 cart2 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=6 exec=yes
 > prg32_cart_select_slot(8)
@@ -181,6 +184,7 @@ prg32_cart_select_slot(1) -> -1 "failed to map stored cartridge: host"
   flash mmap cart0 0x00000+1100 -> map4
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+1000
   audio clear_assets
   flash munmap map3
@@ -206,6 +210,7 @@ slot_info slot=7 cart7 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stor
   flash mmap cart1 0x00000+2748 -> map5
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+2048
   audio load_block 600
   flash munmap map4
@@ -217,6 +222,7 @@ prg32_cart_select_slot(1) -> 0 "ok"
   flash mmap cart1 0x00000+2748 -> map6
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+2048
   audio load_block 600
 prg32_cart_select_slot(1) -> 0 "ok"
@@ -230,6 +236,7 @@ info slot=1 cart1 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 
   flash mmap cart1 0x00000+2748 -> map7
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+2048
   audio load_block 600
 prg32_cart_select_slot(1) -> 0 "ok"
@@ -386,6 +393,7 @@ default_slot -> 2
   flash mmap cart2 0x00000+1100 -> map11
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+1000
   audio clear_assets
 prg32_cart_select_default() -> 0 "ok"
@@ -463,6 +471,7 @@ loaded=1 generation=11 live_maps=1
 > prg32_cart_install(g_image, size, 0)
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+64
   audio clear_assets
   flash munmap map11
@@ -471,6 +480,7 @@ info slot=2 cart2 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 s
 > prg32_cart_install_slot(3, g_image, size, 1)
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+2048
   audio load_block 600
   flash erase cart3 0x00000+0x20000
@@ -491,6 +501,7 @@ info slot=3 cart3 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 
 > prg32_cart_install_slot(6, g_image, size, 1)
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+64
   audio clear_assets
   flash erase cart6 0x00000+0x20000 -> FAIL
@@ -499,6 +510,7 @@ info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 s
 > prg32_cart_install_slot(6, g_image, size, 1)
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+64
   audio clear_assets
   flash erase cart6 0x00000+0x20000
@@ -528,7 +540,7 @@ loaded=1 generation=15 live_maps=0
 > prg32_cart_select_slot(5)
   perf abort
   multiplayer leave
-  audio stop_all
+  audio clear_assets
 prg32_cart_select_slot(5) -> -1 "no stored cartridge in cart5"
 > prg32_cart_set_default_slot(5)
   nvs init
@@ -538,7 +550,7 @@ prg32_cart_set_default_slot(5) -> -1 "default cartridge slot is empty"
 > prg32_cart_unload()
   perf abort
   multiplayer leave
-  audio stop_all
+  audio clear_assets
 prg32_cart_unload() -> 0 "default cartridge slot is empty"
 info slot=5 cart5 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=17 exec=yes
 > prg32_cart_call_init()
@@ -560,12 +572,12 @@ slot_info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loade
   flash find cart7 -> none
 slot_info slot=7 cart7 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=17 exec=yes
 flash cart0 fnv1a=472cf8acb0eecbb9 last_written=0
-flash cart1 fnv1a=86df7cd5d9d7a7f5 last_written=164
-flash cart2 fnv1a=aa9c0ec15c0728d4 last_written=60100
-flash cart3 fnv1a=4b007cbaa40bf71d last_written=2796
+flash cart1 fnv1a=58ad45ae15f5a085 last_written=164
+flash cart2 fnv1a=d28a9cd7e2513f60 last_written=60100
+flash cart3 fnv1a=12ea2c8c4c2d0e99 last_written=2796
 flash cart4 fnv1a=5861598b3e2f20f3 last_written=200
-flash cart5 fnv1a=1414fcdffc1d853c last_written=1164
-flash cart6 fnv1a=86df7cd5d9d7a7f5 last_written=164
+flash cart5 fnv1a=083a6af9dceb7900 last_written=1164
+flash cart6 fnv1a=58ad45ae15f5a085 last_written=164
 flash cart7 fnv1a=472cf8acb0eecbb9 last_written=0
 
 == application identity for saves
@@ -573,6 +585,7 @@ flash cart7 fnv1a=472cf8acb0eecbb9 last_written=0
 > prg32_cart_install(g_image, size, 0)
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+64
   audio clear_assets
 prg32_cart_install(g_image, size, 0) -> 0 "ok"
@@ -580,6 +593,7 @@ prg32_cart_install(g_image, size, 0) -> 0 "ok"
 > install, META with nested ids
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+64
   audio clear_assets
 prg32_cart_install -> 0 "ok"
@@ -587,6 +601,7 @@ prg32_cart_install -> 0 "ok"
 > install, META with spaces and an escaped title
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+64
   audio clear_assets
 prg32_cart_install -> 0 "ok"
@@ -594,6 +609,7 @@ prg32_cart_install -> 0 "ok"
 > install, META id with an escape
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+64
   audio clear_assets
 prg32_cart_install -> 0 "ok"
@@ -601,6 +617,7 @@ prg32_cart_install -> 0 "ok"
 > install, META empty id
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+64
   audio clear_assets
 prg32_cart_install -> 0 "ok"
@@ -608,6 +625,7 @@ prg32_cart_install -> 0 "ok"
 > install, META numeric id
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+64
   audio clear_assets
 prg32_cart_install -> 0 "ok"
@@ -615,6 +633,7 @@ prg32_cart_install -> 0 "ok"
 > install, META no id
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+64
   audio clear_assets
 prg32_cart_install -> 0 "ok"
@@ -622,6 +641,7 @@ prg32_cart_install -> 0 "ok"
 > install, META 63-byte id
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+64
   audio clear_assets
 prg32_cart_install -> 0 "ok"
@@ -629,6 +649,7 @@ prg32_cart_install -> 0 "ok"
 > install, META 64-byte id
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+64
   audio clear_assets
 prg32_cart_install -> 0 "ok"
@@ -636,6 +657,7 @@ prg32_cart_install -> 0 "ok"
 > install, META not JSON
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+64
   audio clear_assets
 prg32_cart_install -> 0 "ok"
@@ -648,6 +670,7 @@ prg32_cart_store_slot -> 0 "ok"
   flash mmap cart2 0x00000+164 -> map12
   perf abort
   multiplayer leave
+  audio clear_assets
   port exec_sync exec+64
   audio clear_assets
 prg32_cart_select_slot(2) -> 0 "ok"
@@ -655,5 +678,5 @@ prg32_cart_select_slot(2) -> 0 "ok"
 > prg32_cart_unload()
   perf abort
   multiplayer leave
-  audio stop_all
+  audio clear_assets
   app_id -> -1 ''

@@ -1,0 +1,128 @@
+# Phase D increment 14: voice handles, sample lifetime and safe unload (ABI 1.15)
+# Date: 2026-12-05. Base commit d4836b3 (development); changes uncommitted at the run.
+# Request: "Continue with the next increment of phase D", then the choice "Voice handles +
+# unload": play calls return a handle naming that one start, so stop, release, volume, pan and
+# pitch cannot reach a sound that took the voice later; a defined sample lifetime and a safe
+# unload (opt-in, legacy calls kept).
+# Host: macOS (Darwin 25.6.0), ESP-IDF v5.4 from $HOME/esp-idf, patched source-built Espressif
+# QEMU (PRG32_QEMU). The ESP32-P4 is in bring-up, not a supported target.
+#
+# Change (docs/software/audio_engine.md#voice-handles, #sample-lifetime-and-unload):
+# - Each voice keeps a generation (audio_internal.h, PRG32_AUDIO_VOICE_GENERATION_MASK
+#   0x7fffff, 0 skipped), advanced by every start (cartridge, tracker, MOD) through
+#   voice_clear_for_start. A handle is (generation << 8) | voice, always above 0.
+# - prg32_audio_play_sample_handle, prg32_audio_note_handle (duration 0: until released; no
+#   timer when the note did not start, so finding 3 is avoidable), prg32_audio_voice_playing,
+#   _stop, _release, _set_volume, _set_pan (clamped), _set_pitch. A call whose sound ended
+#   returns -1 (PRG32_AUDIO_VOICE_ERR_STALE) and counts loss kind 6 (PRG32_AUDIO_LOSS_STALE,
+#   /api/runtime "stale_handles"); voice_playing returns 0 and counts nothing. -2: a reserve
+#   refused the start; -3: set_pitch on a synth or MOD voice.
+# - prg32_audio_release_sample: stops the sample's voices and clears the slot; returns the
+#   voices stopped, -1 past the table.
+# - prg32_cart.c: prg32_audio_clear_assets() before the execution window is overwritten by the
+#   next cartridge, and at unload instead of prg32_audio_stop_all (which leaves the tracker
+#   running over the freed memory). audio_mod.c: an order past the module's patterns stops
+#   the module (read_row), and mod_play refuses such a module (ERR_FORMAT).
+# - ABI 1.15 (hash 0x202d7587; 1.14's 0xe9738f6c in compatible_hashes), indices 170-178,
+#   feature audio_handles (1 << 18); firmware feature mask 524287.
+# - Golden harness: audio_handles.txt, audio_handles_{mono,stereo}.pcm.
+#   tests/test_prg32_audio_handles.py.
+#
+# command                                                              exit  result
+python3 tests/golden/golden.py (before recording)                        1   103 vectors, 4 mismatches: the 3 new outputs and
+                                                                             cart_storage.txt (ABI hash, the flash hashes that
+                                                                             depend on it, and the clear_assets lines at each load
+                                                                             and at unload) (golden_before_update.txt)
+python3 tests/golden/golden.py --update, then golden.py                  0   103 vectors, 0 mismatches; no earlier audio vector changed
+audio_handles.txt (harness checks, exit 4 on any failure)                0   handles of samples, timed and synth notes; a sample, a
+                                                                             track note and a MOD taking the voice leave the handle
+                                                                             stale and their sound unchanged; finding 3; the
+                                                                             generation wrap; release_sample and a re-registration
+                                                                             render the same with the old memory scribbled over (0
+                                                                             samples differ); an overwritten MOD order table stops
+                                                                             the module; stop_all leaves a looping track running,
+                                                                             clear_assets stops it
+python3 evidence/phase-d-inc14-2026-12-05/golden_sanitized.py            0   103 outputs under ASan + UBSan, 0 mismatches
+python3 evidence/phase-d-inc14-2026-12-05/mutate.py                      0   18 mutations, 18 caught (mutations.txt)
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test (PRG32_QEMU,   0   416 tests OK, SMOKE TEST PASSED; 3 build warnings, all
+  full QEMU build)                                                           pre-existing
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                             0   0 warnings; PRG32.bin 0x195ae0
+python3 -m prg32 esp32p4 build -s -k (bring-up, not supported)           0   0 warnings; PRG32.bin 0x188680
+g_prg32_audio (nm -S)                                                    -   6,088 bytes on the C6 and QEMU (6,080 before), 9,232 on
+                                                                             the P4 (9,224 before)
+git checkout -- dependencies.lock                                        0   after every build and flash
+#
+# Probe: handle_probe.c + handle_probe.json (samples from make_samples.py: click.raw,
+# loop.raw), built with prg32audio_pack.py and prg32 cartridge build --portable --entry-prefix
+# handle_probe --name handle-probe --required-feature audio_handles --audio-block; sha256
+# f03036d8... Results in handle_probe_{qemu,c6,p4}_result.txt (board_probe.py; no addresses
+# recorded). Expected on every target (board_probe.py EXPECTED): handle above 0, playing 1,
+# set results 0, stop 0, playing after stop 0, 5 stale calls summing -5 and counted 5,
+# release_sample 2 voices, unused 0, past the table -1, reserve refusal -2, the voice reused by
+# the next start with the old handle stale and the new sound kept, a 200 ms timed note ended
+# at +200 ms plus up to one cartridge frame and one output buffer, an unregistered sample -1.
+QEMU: probe uploaded and run over the device protocol (cart0 of the      0   all fields as expected; note_end_ms 200
+  build-qemu flash image), save exported, decoded, deleted
+#
+# Boards (firmware of this change on both):
+esptool read_flash 0x210000 0x1a0000 on each board (cart slots and       0   backups kept outside the repository; identical to the
+  saves)                                                                     increment 13 backups taken after their restore
+P4: python3 -m prg32 esp32p4 flash --port <P4 port>                      0   features 524287
+P4: board_probe.py --protocol <P4 port> --slot cart5 (upload+run),       0   32 voices, all fields as expected, note_end_ms 203;
+  --http for 20 s                                                            stale_handles 6, 7, 8, 9 (one refused call every ~6 s);
+                                                                             22,040 engine frames per host s; 0 underruns;
+                                                                             render_max 19,645 us (during the upload's flash
+                                                                             write); save deleted
+C6: idf.py --ccache ... -p <C6 UART port> flash (pcb1)                   0   ABI hash 0x202d7587, features 524287
+C6: esptool write_flash 0x250000 handle_probe.prg32 (cart2), verified;   0   stale_handles 6, 7, 8, 9; 22,056 engine frames per host
+  board_probe.py --http, slot cart2, 20 s                                    s; 0 new underruns (25 counted, all before the run);
+                                                                             render_max 5,870 us
+C6: esptool read_flash of the saves partition, board_probe.py --decode   0   8 voices, all fields as expected, note_end_ms 203
+C6: esptool write_flash 0x330000 (the saves partition from the backup)   0   restored, verified
+#
+# Second probe build (after the user heard only the effect on the P4): step 2's
+# play_sample(1, 120, ...) lands on voice 1 and, in the shared mix (finding 4), leaves channel
+# 1, the melody's, at volume 120; with the synth's sustain 160 the melody played at about 0.14
+# of full scale under an effect at 0.78, masked on the speaker. The engine is right: the
+# checks are unchanged. handle_probe.c now sets channel 1 back to 255 before the track and
+# keeps the effect at most 140 (EFFECT_PEAK). sha256 ed89e04b...
+host replay of the probe's calls through the engine sources (scratchpad,  0   melody voice playing in both builds; left RMS over 100 ms
+  441-frame buffers, 8 voices)                                               while the effect is near 0: about 520-600 before,
+                                                                             about 2,340 after
+P4: board_probe.py --protocol <P4 port> --slot cart5 (upload+run),       0   all fields as expected, note_end_ms 244 (+44: one
+  --http for 20 s                                                            cartridge frame and buffer); stale_handles 6, 7, 8, 9;
+                                                                             22,046 engine frames per host s; 0 underruns; save
+                                                                             deleted
+C6: esptool write_flash 0x250000 (cart2), verified; board_probe.py       0   stale_handles 6, 7, 8, 9; 22,053 engine frames per host
+  --http, slot cart2, 20 s                                                   s; 0 new underruns (25 total); render_max 3,255 us
+QEMU: the second build not run (its checks are the first build's code)   -   NOT RUN
+Listening by the user (second build, both boards)                        -   the melody heard on the P4 and the C6 `pcb1`, with
+                                                                             the effect fading by its handle
+C6: esptool read_flash of the saves partition, board_probe.py --decode   0   8 voices, all fields as expected, note_end_ms 220 (+20)
+C6: esptool write_flash 0x330000 (the saves partition from the backup)   0   restored, verified
+P4: esptool write_flash 0x210000 (cart0-7 and saves from the backup),    0   verified; read back: the same sha256 as the backup
+  then read_flash 0x210000 0x1a0000                                          (7013f81f...), cart5 empty again
+#
+# Final fast checks (AGENTS.md list, after the docs edits, ESP-IDF sourced;
+# PRG32_CONSTRUCTION_KIT=/nonexistent):
+git diff --check                                                         0   clean
+python3 -m compileall -q prg32 tests tools                               0   -
+python3 -m prg32 doctor                                                  0   -
+python3 -m prg32 test --unit-only                                        0   416 tests OK (2 skipped)
+python3 -m prg32 abi check                                               0   -
+devicedemo, bachdemo, poing, poingwall, moddemo checks                   0   all passed
+blackjack rules test, shasum -a 256 --check SHA256SUMS                   0   passed, OK
+python3 tests/golden/golden.py                                           0   103 vectors, 0 mismatches
+#
+# Slots: C6 cart2 (empty before) now holds handle-probe (second build); the C6 saves
+# partition was restored from the backup after each run (the second after the listening).
+# P4 cart5 (empty before) held handle-probe until the P4's slots and saves were restored from
+# the backup after the listening (cart5 empty again); both of its P4 saves were written and
+# deleted over the protocol. No other slot was written or erased (the app flashes keep the
+# slots). Both boards restarted at their restores.
+# NOT RUN: an on-target observation of the unload fix (the runtime does not report the tracker
+# state; covered by the harness and tests/test_prg32_audio_handles.py); the Qt and
+# iOS engines (PRG32-QT and PRG32-iOS must add the nine calls, the generations and the feature
+# bit).
+# Rollback: revert the change's commit; firmware before it refuses the probe (required feature
+# audio_handles), and cartridges built for ABI 1.14 keep loading on this firmware.

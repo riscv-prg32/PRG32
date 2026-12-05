@@ -18,7 +18,8 @@ const prg32_abi_table_t prg32_abi_table = {
                          PRG32_FEATURE_AUDIO_PCM16 | PRG32_FEATURE_AUDIO_BUSES |
                          PRG32_FEATURE_AUDIO_SCHEDULE | PRG32_FEATURE_AUDIO_VOICES |
                          PRG32_FEATURE_AUDIO_MOD | PRG32_FEATURE_AUDIO_LONG_SAMPLES |
-                         PRG32_FEATURE_AUDIO_MOD_EXTENDED | PRG32_FEATURE_AUDIO_MIX,
+                         PRG32_FEATURE_AUDIO_MOD_EXTENDED | PRG32_FEATURE_AUDIO_MIX |
+                         PRG32_FEATURE_AUDIO_HANDLES,
     .functions = {
         [PRG32_ABI_FN_PRG32_TICKS_MS] = (const void *)prg32_ticks_ms,
         [PRG32_ABI_FN_PRG32_INPUT_READ] = (const void *)prg32_input_read,
@@ -190,5 +191,14 @@ const prg32_abi_table_t prg32_abi_table = {
         [PRG32_ABI_FN_PRG32_AUDIO_SET_CHANNEL_PAN_AT] = (const void *)prg32_audio_set_channel_pan_at,
         [PRG32_ABI_FN_PRG32_AUDIO_SET_BUS_VOLUME_AT] = (const void *)prg32_audio_set_bus_volume_at,
         [PRG32_ABI_FN_PRG32_AUDIO_SET_TEMPO_AT] = (const void *)prg32_audio_set_tempo_at,
+        [PRG32_ABI_FN_PRG32_AUDIO_PLAY_SAMPLE_HANDLE] = (const void *)prg32_audio_play_sample_handle,
+        [PRG32_ABI_FN_PRG32_AUDIO_NOTE_HANDLE] = (const void *)prg32_audio_note_handle,
+        [PRG32_ABI_FN_PRG32_AUDIO_VOICE_PLAYING] = (const void *)prg32_audio_voice_playing,
+        [PRG32_ABI_FN_PRG32_AUDIO_VOICE_STOP] = (const void *)prg32_audio_voice_stop,
+        [PRG32_ABI_FN_PRG32_AUDIO_VOICE_RELEASE] = (const void *)prg32_audio_voice_release,
+        [PRG32_ABI_FN_PRG32_AUDIO_VOICE_SET_VOLUME] = (const void *)prg32_audio_voice_set_volume,
+        [PRG32_ABI_FN_PRG32_AUDIO_VOICE_SET_PAN] = (const void *)prg32_audio_voice_set_pan,
+        [PRG32_ABI_FN_PRG32_AUDIO_VOICE_SET_PITCH] = (const void *)prg32_audio_voice_set_pitch,
+        [PRG32_ABI_FN_PRG32_AUDIO_RELEASE_SAMPLE] = (const void *)prg32_audio_release_sample,
     },
 };

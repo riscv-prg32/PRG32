@@ -1,0 +1,20 @@
+unmutated: passes
+a start keeps the voice's generation: caught: exit 4 audio harness check failed: a stale handle reaches the sound that took its voice
+the wrap gives generation 0: caught: exit 4 audio harness check failed: voice generations do not wrap as specified
+a MOD start keeps the voice's generation: caught: exit 4 audio harness check failed: an effect's handle changes the MOD voice that took its voice
+a handle ignores its generation: caught: exit 4 audio harness check failed: a stale handle reaches the sound that took its voice
+a handle of an ended voice still acts: caught: exit 4 audio harness check failed: a voice handle call returned the wrong result
+a stale handle not counted: caught: exit 4 audio harness check failed: stale handles are not refused and counted
+the query counts a stale handle: caught: exit 4 audio harness check failed: stale handles are not refused and counted
+a refused start returns -1: caught: exit 4 audio harness check failed: a start refused for a reserve does not return -2
+note_handle sets a timer for a note that did not start: caught: exit 4 audio harness check failed: note_handle sets a timer for a note that did not start
+voice_stop releases a synth note instead: caught: exit 4 audio harness check failed: voice_stop lets a synth note play its release
+voice_release stops a synth note at once: caught: exit 4 audio harness check failed: a synth note's handle does not follow its release
+voice_set_volume sets the channel's mix: caught: exit 4 audio harness check failed: a handle call does not change its voice alone
+voice_set_pan does not clamp: caught: exit 4 audio harness check failed: a handle call does not change its voice alone
+voice_set_pitch changes a synth voice: caught: exit 4 audio harness check failed: a synth note's handle does not follow its release
+voice_set_pitch ignores the pitch: caught: exit 4 audio harness check failed: a handle call does not change its voice alone
+release_sample leaves its voices playing: caught: exit 4 audio harness check failed: release_sample leaves the sample's voices playing
+release_sample keeps the sample: caught: exit 4 audio harness check failed: release_sample does not end the sample's use
+the MOD reads an order past its patterns: caught: exit 4 audio harness check failed: a MOD reads a pattern past its end
+18 mutations, 18 caught, 0 survived

@@ -60,7 +60,9 @@ class AbiTest(unittest.TestCase):
     def test_reserved_loss_kind(self) -> None:
         header = read("components/prg32_audio/include/prg32_audio.h")
         self.assertRegex(header, r"#define PRG32_AUDIO_LOSS_RESERVED\s+5u\b")
-        self.assertRegex(header, r"#define PRG32_AUDIO_LOSS_KINDS\s+6u\b")
+        # Later kinds are appended (increment 14: STALE), never renumbered.
+        kinds = int(re.search(r"#define PRG32_AUDIO_LOSS_KINDS\s+(\d+)u\b", header).group(1))
+        self.assertGreater(kinds, 5)
 
 
 class VoiceCountTest(unittest.TestCase):

@@ -52,6 +52,11 @@
  * prg32_audio_set_channel_pan_at, prg32_audio_set_bus_volume_at,
  * prg32_audio_set_tempo_at. */
 #define PRG32_FEATURE_AUDIO_MIX (1u << 17)
+/* Voice handles and sample release (Phase D increment 14, ABI 1.15):
+ * prg32_audio_play_sample_handle, prg32_audio_note_handle,
+ * prg32_audio_voice_playing, _stop, _release, _set_volume, _set_pan,
+ * _set_pitch, and prg32_audio_release_sample. */
+#define PRG32_FEATURE_AUDIO_HANDLES (1u << 18)
 
 typedef struct prg32_abi_table {
     uint32_t magic;

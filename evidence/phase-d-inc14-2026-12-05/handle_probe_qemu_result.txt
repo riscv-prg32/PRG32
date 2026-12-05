@@ -1,0 +1,4 @@
+upload+run over the protocol: running=True slot=cart0
+save: magic 34444e48 voices 8 handle_positive 1 playing_after_start 1 set_results 0 stop_result 0 playing_after_stop 0 stale_results -5 stale_count 5 release_count 2 release_unused 0 release_past -1 refused -2 reuse_same_voice 1 reuse_stop -1 reuse_kept 1 note_handle_ok 1 note_end_ms 200 unregistered -1
+expected values: all as expected; note_end_ms - 200 = 0 ms (the cartridge sees the end at its next frame and reads the clock a buffer at a time)
+save deleted: True

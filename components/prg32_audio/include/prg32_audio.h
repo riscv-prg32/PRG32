@@ -220,7 +220,10 @@ void prg32_audio_set_channel_pan(uint8_t channel, int8_t pan);
 /* Increment 8 (voice reserves): a start refused because it would take a
  * voice the other bus has reserved. */
 #define PRG32_AUDIO_LOSS_RESERVED   5u
-#define PRG32_AUDIO_LOSS_KINDS      6u
+/* Increment 14 (voice handles): a handle call on a voice that has ended or
+ * now plays another sound; the call does nothing. */
+#define PRG32_AUDIO_LOSS_STALE      6u
+#define PRG32_AUDIO_LOSS_KINDS      7u
 
 void prg32_audio_set_bus_volume(uint8_t bus, uint8_t volume);
 void prg32_audio_set_channel_bus(uint8_t channel, uint8_t bus);
@@ -282,6 +285,41 @@ int prg32_audio_set_channel_volume_at(uint32_t at_ms, uint8_t channel, uint8_t v
 int prg32_audio_set_channel_pan_at(uint32_t at_ms, uint8_t channel, int8_t pan);
 int prg32_audio_set_bus_volume_at(uint32_t at_ms, uint8_t bus, uint8_t volume);
 int prg32_audio_set_tempo_at(uint32_t at_ms, uint16_t bpm);
+
+/* Voice handles and sample release (Phase D increment 14, feature
+ * PRG32_FEATURE_AUDIO_HANDLES; docs/software/audio_engine.md#voice-handles).
+ * play_sample and note_on name a voice by its number, and that number soon
+ * plays something else: the sample ends and the voice starts another sound,
+ * or the tracker takes it. A handle names one start of one voice: each voice
+ * counts its starts (its generation), and a handle is
+ * (generation << 8) | voice, always above 0. A handle call acts only while
+ * that voice still plays that start (a synth note's release included);
+ * otherwise it does nothing, returns PRG32_AUDIO_VOICE_ERR_STALE and counts
+ * PRG32_AUDIO_LOSS_STALE. prg32_audio_voice_playing asks without counting.
+ * The volume and pan calls change the voice alone, never its channel's mix.
+ * prg32_audio_play_sample_handle is play_sample_pan; prg32_audio_note_handle
+ * is prg32_audio_note (duration_ms 0: until released), except that a note
+ * that does not start sets no timer (finding 3). Both return the handle, or
+ * -1 (nothing started) or -2 (refused for the other bus's reserve).
+ * prg32_audio_release_sample stops every voice playing a registered sample
+ * and forgets it; once it returns, the engine never reads the sample's
+ * memory again, so the cartridge may reuse it. It returns the number of
+ * voices it stopped, or -1 for a sample number past the table. */
+#define PRG32_AUDIO_VOICE_ERR_STALE    (-1)
+#define PRG32_AUDIO_VOICE_ERR_RESERVED (-2)
+#define PRG32_AUDIO_VOICE_ERR_KIND     (-3)
+
+int prg32_audio_play_sample_handle(uint16_t sample_id, uint8_t volume,
+                                   uint16_t pitch, int8_t pan);
+int prg32_audio_note_handle(uint8_t channel, uint8_t instrument, uint8_t note,
+                            uint8_t volume, uint32_t duration_ms);
+int prg32_audio_voice_playing(int handle);
+int prg32_audio_voice_stop(int handle);
+int prg32_audio_voice_release(int handle);
+int prg32_audio_voice_set_volume(int handle, uint8_t volume);
+int prg32_audio_voice_set_pan(int handle, int8_t pan);
+int prg32_audio_voice_set_pitch(int handle, uint16_t pitch);
+int prg32_audio_release_sample(uint16_t sample_id);
 
 /* MOD playback (Phase D increment 9, feature PRG32_FEATURE_AUDIO_MOD;
  * docs/software/audio_engine.md#mod-playback). A 4-channel ProTracker module

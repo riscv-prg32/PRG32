@@ -72,7 +72,14 @@ typedef struct {
      * of its one-pole low-pass, or the last sample while the filter is off. */
     int32_t mod_lowpass;
     prg32_audio_synth_voice_t synth_state;
+    /* Starts of this voice, 1 to PRG32_AUDIO_VOICE_GENERATION_MASK, then 1
+     * again (increment 14): every start advances it, whoever starts the
+     * voice, and a handle names one generation. Kept across cartridge loads,
+     * so a handle of the previous cartridge stays stale. */
+    uint32_t generation;
 } prg32_audio_voice_t;
+
+#define PRG32_AUDIO_VOICE_GENERATION_MASK 0x7fffffu
 
 /* The MOD player (audio_mod.c, increment 9): a ProTracker module read in
  * place from the cartridge's memory. Fixed size, no allocation. Since

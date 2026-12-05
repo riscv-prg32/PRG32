@@ -756,6 +756,13 @@ Useful calls:
   pan, bus volume and tempo calls queued for engine millisecond `at_ms`, for
   fades and tempo changes that land on the same frame on every target
   ([scheduled commands](audio_engine.md#scheduled-commands), ABI 1.14).
+- `prg32_audio_play_sample_handle`, `prg32_audio_note_handle`, and the
+  `prg32_audio_voice_*` calls (`playing`, `stop`, `release`, `set_volume`,
+  `set_pan`, `set_pitch`): start a sound and keep a handle to it, then change
+  or stop that sound alone; once it has ended the calls do nothing, even if
+  its voice plays another sound ([voice handles](audio_engine.md#voice-handles),
+  ABI 1.15). `prg32_audio_release_sample(sample)` stops every voice of a
+  sample and forgets it until the next load.
 
 Pitch `1024` means natural sample speed. Volumes use `0..255`. Pan uses
 `-64..+63`; mono mode accepts pan calls but outputs mono.

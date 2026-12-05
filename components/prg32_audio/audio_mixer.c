@@ -333,6 +333,16 @@ static bool channel_allowed(uint8_t chosen, uint8_t bus) {
   return may_cut_locked(chosen, bus);
 }
 
+/* Clear `voice` for a new start and advance its generation (increment 14),
+ * skipping 0, so that a handle of an earlier start no longer matches. Every
+ * start goes through here: a cartridge's, the tracker's, the MOD player's. */
+static void voice_clear_for_start(prg32_audio_voice_t *voice) {
+  uint32_t generation =
+      (voice->generation + 1u) & PRG32_AUDIO_VOICE_GENERATION_MASK;
+  memset(voice, 0, sizeof(*voice));
+  voice->generation = generation ? generation : 1u;
+}
+
 /* Start a voice on `channel`, or on a free one when `channel` is -1. Call
  * with the lock held. Every start that does not happen counts as dropped, and
  * a start that cuts a sounding voice as stolen (no free voice) or overridden
@@ -381,7 +391,7 @@ static int start_voice(int channel, uint16_t sample_id, uint8_t volume,
   } else if (voice->active && voice->bus != bus) {
     g_prg32_audio.loss[PRG32_AUDIO_LOSS_OVERRIDDEN]++;
   }
-  memset(voice, 0, sizeof(*voice));
+  voice_clear_for_start(voice);
   voice->active = true;
   voice->bus = bus;
   voice->sample_id = sample_id;
@@ -494,7 +504,7 @@ int prg32_audio_mod_voice_start_locked(uint8_t channel,
   if (voice->active && voice->bus != bus) {
     g_prg32_audio.loss[PRG32_AUDIO_LOSS_OVERRIDDEN]++;
   }
-  memset(voice, 0, sizeof(*voice));
+  voice_clear_for_start(voice);
   /* A 9xx offset at or past the end plays nothing, as on the Amiga's
    * ProTracker when the offset passes a one-shot sample. */
   if (offset >= sample->desc.length) {
@@ -550,17 +560,15 @@ void prg32_audio_note_on_bus(uint8_t channel, uint8_t instrument, uint8_t note,
                         channel_pan_for(channel, bus), bus);
 }
 
-/* Returns the channel, -1 when the note did not start, or
- * START_REFUSED_RESERVED. */
-static int note_on_pan_bus(uint8_t channel, uint8_t instrument, uint8_t note,
-                           uint8_t volume, int8_t pan, uint8_t bus) {
+/* Start a note with the lock held. Returns the channel, -1 when the note did
+ * not start, or START_REFUSED_RESERVED. */
+static int note_start_locked(uint8_t channel, uint8_t instrument, uint8_t note,
+                             uint8_t volume, int8_t pan, uint8_t bus) {
   if (instrument >= PRG32_AUDIO_MAX_INSTRUMENTS ||
       !g_prg32_audio.instruments[instrument].present) {
-    prg32_audio_lock();
     if (g_prg32_audio.initialized) {
       g_prg32_audio.loss[PRG32_AUDIO_LOSS_DROPPED]++;
     }
-    prg32_audio_unlock();
     return -1;
   }
   prg32_audio_instrument_slot_t *inst = &g_prg32_audio.instruments[instrument];
@@ -575,10 +583,17 @@ static int note_on_pan_bus(uint8_t channel, uint8_t instrument, uint8_t note,
       g_prg32_audio.samples[sample_id].present) {
     base_note = g_prg32_audio.samples[sample_id].desc.base_note;
   }
+  return start_voice(channel, sample_id, final_volume,
+                     note_pitch(note, base_note), final_pan, &inst->desc, note,
+                     bus);
+}
+
+/* Returns the channel, -1 when the note did not start, or
+ * START_REFUSED_RESERVED. */
+static int note_on_pan_bus(uint8_t channel, uint8_t instrument, uint8_t note,
+                           uint8_t volume, int8_t pan, uint8_t bus) {
   prg32_audio_lock();
-  int started = start_voice(channel, sample_id, final_volume,
-                            note_pitch(note, base_note), final_pan, &inst->desc,
-                            note, bus);
+  int started = note_start_locked(channel, instrument, note, volume, pan, bus);
   prg32_audio_unlock();
   return started;
 }
@@ -649,6 +664,151 @@ void prg32_audio_notes(uint8_t channel, uint8_t instrument, uint8_t volume,
     }
     prg32_audio_wait_ms(notes[i].duration_ms);
   }
+}
+
+/* ---- Voice handles (Phase D increment 14) -------------------------------- */
+
+/* The handle of the start voice `index` plays now. Lock held. */
+static int handle_of(uint8_t index) {
+  return (int)((g_prg32_audio.voices[index].generation << 8) | index);
+}
+
+/* The voice a handle names while it still plays that start, else NULL. A
+ * voice ends by clearing `active` and keeps its generation, so a handle of
+ * an ended voice stays stale until the voice starts again, and then names
+ * nothing: the new start has another generation. Lock held. */
+static prg32_audio_voice_t *voice_of_handle(int handle) {
+  if (handle <= 0) {
+    return NULL;
+  }
+  uint32_t index = (uint32_t)handle & 0xffu;
+  uint32_t generation = (uint32_t)handle >> 8;
+  if (index >= g_prg32_audio.max_voices) {
+    return NULL;
+  }
+  prg32_audio_voice_t *voice = &g_prg32_audio.voices[index];
+  if (!voice->active || voice->generation != generation) {
+    return NULL;
+  }
+  return voice;
+}
+
+/* As voice_of_handle, counting a stale handle. Lock held. */
+static prg32_audio_voice_t *voice_for_call(int handle) {
+  prg32_audio_voice_t *voice = voice_of_handle(handle);
+  if (!voice && g_prg32_audio.initialized) {
+    g_prg32_audio.loss[PRG32_AUDIO_LOSS_STALE]++;
+  }
+  return voice;
+}
+
+static int handle_result(int started) {
+  if (started >= 0) {
+    return handle_of((uint8_t)started);
+  }
+  return started == START_REFUSED_RESERVED ? PRG32_AUDIO_VOICE_ERR_RESERVED
+                                           : PRG32_AUDIO_VOICE_ERR_STALE;
+}
+
+/* The start and its handle are read under one lock: between two locks the
+ * tracker could restart the voice, and the handle would name its note. */
+int prg32_audio_play_sample_handle(uint16_t sample_id, uint8_t volume,
+                                   uint16_t pitch, int8_t pan) {
+  prg32_audio_lock();
+  int result = handle_result(start_voice(-1, sample_id, volume, pitch, pan,
+                                         NULL, 60, PRG32_AUDIO_BUS_SFX));
+  prg32_audio_unlock();
+  return result;
+}
+
+int prg32_audio_note_handle(uint8_t channel, uint8_t instrument, uint8_t note,
+                            uint8_t volume, uint32_t duration_ms) {
+  prg32_audio_lock();
+  uint8_t bus = cartridge_bus(channel);
+  int started = note_start_locked(channel, instrument, note, volume,
+                                  channel_pan_for(channel, bus), bus);
+  if (started >= 0 && duration_ms != 0) {
+    g_prg32_audio.voices[started].duration_left_ms =
+        duration_ms > (uint32_t)INT32_MAX ? INT32_MAX : (int32_t)duration_ms;
+  }
+  int result = handle_result(started);
+  prg32_audio_unlock();
+  return result;
+}
+
+int prg32_audio_voice_playing(int handle) {
+  prg32_audio_lock();
+  int playing = voice_of_handle(handle) != NULL;
+  prg32_audio_unlock();
+  return playing;
+}
+
+int prg32_audio_voice_stop(int handle) {
+  prg32_audio_lock();
+  prg32_audio_voice_t *voice = voice_for_call(handle);
+  if (voice) {
+    voice->active = false;
+  }
+  prg32_audio_unlock();
+  return voice ? 0 : PRG32_AUDIO_VOICE_ERR_STALE;
+}
+
+int prg32_audio_voice_release(int handle) {
+  prg32_audio_lock();
+  prg32_audio_voice_t *voice = voice_for_call(handle);
+  if (voice) {
+    if (voice->synth) {
+      prg32_audio_synth_release(voice, g_prg32_audio.config.sample_rate);
+    } else {
+      voice->active = false;
+    }
+  }
+  prg32_audio_unlock();
+  return voice ? 0 : PRG32_AUDIO_VOICE_ERR_STALE;
+}
+
+int prg32_audio_voice_set_volume(int handle, uint8_t volume) {
+  prg32_audio_lock();
+  prg32_audio_voice_t *voice = voice_for_call(handle);
+  if (voice) {
+    voice->volume = volume;
+  }
+  prg32_audio_unlock();
+  return voice ? 0 : PRG32_AUDIO_VOICE_ERR_STALE;
+}
+
+int prg32_audio_voice_set_pan(int handle, int8_t pan) {
+  if (pan < PRG32_AUDIO_PAN_LEFT) {
+    pan = PRG32_AUDIO_PAN_LEFT;
+  }
+  if (pan > PRG32_AUDIO_PAN_RIGHT) {
+    pan = PRG32_AUDIO_PAN_RIGHT;
+  }
+  prg32_audio_lock();
+  prg32_audio_voice_t *voice = voice_for_call(handle);
+  if (voice) {
+    voice->pan = pan;
+  }
+  prg32_audio_unlock();
+  return voice ? 0 : PRG32_AUDIO_VOICE_ERR_STALE;
+}
+
+/* A sample voice's step, as play_sample computes it. A synth voice's pitch
+ * comes from its note through the oscillator, and a MOD voice's from the
+ * module at every tick: both refuse it. */
+int prg32_audio_voice_set_pitch(int handle, uint16_t pitch) {
+  int result = 0;
+  prg32_audio_lock();
+  prg32_audio_voice_t *voice = voice_for_call(handle);
+  if (!voice) {
+    result = PRG32_AUDIO_VOICE_ERR_STALE;
+  } else if (voice->synth || voice->mod_sample) {
+    result = PRG32_AUDIO_VOICE_ERR_KIND;
+  } else {
+    voice->step_fp = pitch_to_step(pitch);
+  }
+  prg32_audio_unlock();
+  return result;
 }
 
 void prg32_audio_voices_step(uint32_t elapsed_ms) {

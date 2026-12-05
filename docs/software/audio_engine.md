@@ -14,8 +14,11 @@ with an [output stage](#output-stage) that resamples and counts underruns
 (increment 5), [buses and lost voices](#buses-and-lost-voices)
 (increment 6), [scheduled commands](#scheduled-commands) (increment 7),
 [voices and reserves](#voices-and-reserves) (increment 8),
-[MOD playback](#mod-playback) (increment 9), and
-[long samples](#long-samples) (increment 10).
+[MOD playback](#mod-playback) (increment 9, completed in increment 12),
+[long samples](#long-samples) (increment 10), the
+[channel mix per bus](#channel-mix-per-bus) (increment 13), and
+[voice handles](#voice-handles) with
+[sample lifetime and unload](#sample-lifetime-and-unload) (increment 14).
 
 For how to use the API, read [audio polyphony](audio_polyphony.md),
 [notes and instruments](audio_note_internals.md), and the
@@ -476,6 +479,7 @@ ignores pan.
 | Lost voices | Counted, never refused: see [buses and lost voices](#buses-and-lost-voices) |
 | Voice count | 8 on the ESP32-C6 and QEMU, 32 on the ESP32-P4 (`CONFIG_PRG32_AUDIO_MAX_VOICES`, `prg32_audio_voice_count()`) |
 | `note_at`, `note_off_at`, `play_sample_at` | Queued with an engine millisecond, then as the call above at the first frame of it: see [scheduled commands](#scheduled-commands) |
+| `play_sample_handle`, `note_handle`, `voice_*` | As `play_sample_pan` and `prg32_audio_note`, returning a handle that names that one start; the `voice_*` calls act on it only while it plays: see [voice handles](#voice-handles) |
 
 ## Buses and Lost Voices
 
@@ -740,6 +744,112 @@ against a reference and hand-worked times, a late call, ignored and clamped
 arguments, a full queue and `stop_all`. Every legacy vector is unchanged, so
 the shared mode is the legacy engine. 23 mutations stop the harness.
 
+## Voice Handles
+
+Added in Phase D increment 14 (2026-12-05), ABI 1.15 with the feature bit
+`PRG32_FEATURE_AUDIO_HANDLES` (`1 << 18`). `play_sample` returns a voice
+number and `note_on` takes one, but a voice number names whatever plays on
+that voice now: once a sound ends, the voice starts the next sound that needs
+one, a track note, a MOD row or another effect, and a cartridge that keeps
+the number stops or changes that sound instead. A handle names one start.
+
+Every voice counts its starts, whoever makes them (a cartridge, the tracker,
+the MOD player): its generation, 1 to 2^23 - 1, then 1 again (0 is skipped).
+A handle is `(generation << 8) | voice`, always above 0. A handle call acts
+only while that voice is still playing that start, a synth note's release
+included; otherwise the call does nothing, returns
+`PRG32_AUDIO_VOICE_ERR_STALE` (-1), and adds one to the loss counter
+`PRG32_AUDIO_LOSS_STALE` (6), which `/api/runtime` shows as
+`stale_handles` ([HTTP API](api.md)). Generations are kept across cartridge
+loads, so a handle of the previous cartridge never names a new sound.
+
+| Call | Effect |
+|---|---|
+| `prg32_audio_play_sample_handle(sample, volume, pitch, pan)` | `prg32_audio_play_sample_pan` (SFX bus, same voice choice, same channel mix written); returns the handle, -1 when nothing started, `PRG32_AUDIO_VOICE_ERR_RESERVED` (-2) when the music bus's [reserve](#voices-and-reserves) refused it |
+| `prg32_audio_note_handle(channel, instrument, note, volume, duration_ms)` | `prg32_audio_note` on the channel's bus, `duration_ms` 0 meaning until released; a note that does not start sets no timer ([finding 3](#findings-in-the-legacy-engine)); returns as above |
+| `prg32_audio_voice_playing(handle)` | 1 while the start plays, 0 otherwise; never counted |
+| `prg32_audio_voice_stop(handle)` | Silence at once, no release |
+| `prg32_audio_voice_release(handle)` | As `note_off`: a synth voice plays its release, a sample stops |
+| `prg32_audio_voice_set_volume(handle, volume)` | The voice's own volume (the first gain in [mixing](#mixing)); the channel's mix is not touched |
+| `prg32_audio_voice_set_pan(handle, pan)` | The voice's pan, clamped to -64..63; the channel's mix is not touched |
+| `prg32_audio_voice_set_pitch(handle, pitch)` | A sample voice's step, as `play_sample`'s pitch (1024 = the sample's rate, 0 = 1024); `PRG32_AUDIO_VOICE_ERR_KIND` (-3), not counted, for a synth voice (its pitch is its note's) or a MOD voice (the module sets it at every tick) |
+| `prg32_audio_release_sample(sample)` | See [sample lifetime and unload](#sample-lifetime-and-unload) |
+
+The `voice_*` calls return 0 when they act. The start and its handle are read
+under one lock, so the tracker cannot take the voice in between. Handles
+change nothing for a cartridge that does not use them: every legacy vector is
+unchanged.
+
+```c
+/* An engine hum that follows the player's speed, then stops: never another
+ * sound, even if the hum ended and its voice now plays something else. */
+int hum = prg32_audio_play_sample_handle(SFX_HUM, 160, 1024, 0);
+...
+prg32_audio_voice_set_pitch(hum, 768 + speed * 8);
+prg32_audio_voice_set_volume(hum, 100 + speed);
+...
+prg32_audio_voice_stop(hum);   /* -1, and nothing stopped, if it had ended */
+```
+
+## Sample Lifetime and Unload
+
+Added in Phase D increment 14. The engine reads sound data in place and
+copies none of it: an `AUD0` block's samples, instruments and tracks, and a
+MOD module. What it reads, and until when:
+
+| Data | Where it is | Read until |
+|---|---|---|
+| A cartridge's `AUD0` block | The cartridge image: the slot's flash, mapped while the cartridge is loaded | The next cartridge load or unload (both clear it, below), or a write to that slot ([memory: no heap copy](../hardware/memory.md#maximizing-free-heap)) |
+| A MOD module | The cartridge's own RAM, passed to `prg32_audio_mod_play` | `prg32_audio_mod_stop`, `stop_all`, a track start, the end of a module played once, or a load or unload |
+| A sample registered by firmware code (`prg32_audio_register_sample`, not in the cartridge ABI) | Wherever that code keeps it | `prg32_audio_release_sample`, registering the slot again, or a load or unload |
+
+The mixer reads each sample through its table slot at every frame, under the
+audio lock. So once `prg32_audio_release_sample(sample)` returns, no voice
+plays that sample and no later frame reads its memory. It stops every voice
+playing the sample, at once, and forgets it; MOD voices (which play the
+module's own samples) and synth voices are left alone. It returns the number
+of voices stopped, 0 for a sample not registered, or -1 for a number past the
+table. Notes of instruments that use the sample, and scheduled calls that
+play it, are dropped from then on and counted as `PRG32_AUDIO_LOSS_DROPPED`.
+Registering a sample slot again while a voice plays it moves that voice to
+the new memory from the next frame, as before; the old memory is not read
+again. For a cartridge, whose samples all come from its `AUDIO` block,
+`release_sample` is the way to stop every instance of a sound at once and to
+keep it from playing again until the next load.
+
+**Firmware load and unload.** Before increment 14 the firmware copied a new
+cartridge's code into the execution window while the old cartridge's sound
+went on: a MOD playing from the old cartridge's RAM read the bytes being
+replaced, and its order table could then name a pattern far past the module.
+`prg32_cart.c` now calls `prg32_audio_clear_assets()` before it touches the
+window, and at an unload, where it called `prg32_audio_stop_all()`. That
+call stopped the voices and the MOD but not a playing track, which went on
+starting notes from the unloaded cartridge's events (`stop_all` from a
+cartridge keeps that legacy behaviour). `clear_assets` stops the voices, the
+track, the MOD and the scheduled calls, forgets the samples, instruments and
+tracks, and registers the default instrument again.
+
+**MOD order table.** `prg32_audio_mod_play` checks the whole module once. A
+cartridge can still overwrite its module while it plays; the player now
+checks each order's pattern number when it reads a row, and an order that
+names a pattern past those found at the start stops the module (as
+`prg32_audio_mod_stop`) instead of reading past its end. A module left as it
+was never stops there.
+
+The golden harness (`audio_handles.txt`) checks a handle's calls against its
+voice and its channel mix, every call on a stopped handle (refused and
+counted, the query not counted), the case handles are for (a click's voice
+taken by `play_sample`, by a track note and by a MOD: the handle reaches none
+of them, where `stop_channel` stops the new sound), timed and synth notes,
+finding 3 with and without handles, a reserve refusal, 1000 starts of one
+voice, the generation wrap and a cartridge load between two starts. It
+renders `release_sample` and a re-registration twice, the second time
+scribbling over the old memory, and finds 0 samples changed; it overwrites a
+playing module's order table (the module stops) and shows a track running on
+after `stop_all` and nothing after `clear_assets`. A pattern of handle calls
+over a track renders `audio_handles_*.pcm`. 18 mutations stop the harness;
+`cart_storage.txt` records the firmware's new load and unload order.
+
 ## MOD Playback
 
 Added in Phase D increment 9 (2026-12-04), ABI 1.13 with the feature bit
@@ -972,7 +1082,9 @@ change will be a visible, documented decision.
    nothing.
 3. **`prg32_audio_note` with an unregistered instrument** still sets the
    timer on its channel, so the note already playing there stops when the
-   timer ends.
+   timer ends. **Avoidable since increment 14:**
+   [`prg32_audio_note_handle`](#voice-handles) sets no timer for a note
+   that did not start.
 4. **`play_sample` changes the channel's mix.** It writes its volume and pan
    into the channel it takes, and later tracker notes on that channel use
    them. **Avoidable since increment 13:** in the
@@ -1006,16 +1118,17 @@ change will be a visible, documented decision.
 
 ## Not Done Yet
 
-The rest of Phase D: the common engine (resource handles; the engine's
-own events are sample-accurate since increment 4, 16-bit samples and
-interpolation exist since increment 5, buses with counted voice losses since
-increment 6, time-stamped cartridge calls with a counted queue since
-increment 7, 32 voices on the ESP32-P4 with per-bus reserves since
-increment 8, 4-channel MOD playback since increment 9, samples of any
-length since increment 10, every MOD effect but `EFx` with 1 to 32
-channels and a demo cartridge since increment 12, and a mix per bus and
-scheduled volume, pan, bus volume and tempo calls since increment 13),
-external I2S stereo on the boards, and the host engines
-(PRG32-QT, PRG32-iOS). The SDK's
+The rest of Phase D: the engine's PCM rendered on the boards and compared
+with the golden hashes, stress tests on the boards, external I2S stereo on
+the boards, and the host engines (PRG32-QT, PRG32-iOS). Done in the common
+engine: sample-accurate events (increment 4), 16-bit samples and
+interpolation (increment 5), buses with counted voice losses (increment 6),
+time-stamped cartridge calls with a counted queue (increment 7), 32 voices on
+the ESP32-P4 with per-bus reserves (increment 8), 4-channel MOD playback
+(increment 9), samples of any length (increment 10), every MOD effect but
+`EFx` with 1 to 32 channels and a demo cartridge (increment 12), a mix per bus
+and scheduled volume, pan, bus volume and tempo calls (increment 13), and
+voice handles, sample release and a safe cartridge load and unload
+(increment 14). The SDK's
 [WAV import](../tools/audio.md#wav-import) is done (increment 3).
 Status: [roadmap](../roadmap/README.md#phase-d-progress).

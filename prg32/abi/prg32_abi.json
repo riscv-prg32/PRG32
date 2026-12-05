@@ -1,8 +1,8 @@
 {
   "name": "prg32-cart-abi",
   "major": 1,
-  "minor": 14,
-  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7", "0x544d8242", "0x22f1daae"],
+  "minor": 15,
+  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7", "0x544d8242", "0x22f1daae", "0xe9738f6c"],
   "functions": [
     {
       "name": "prg32_ticks_ms",
@@ -1193,6 +1193,69 @@
       "args": ["uint32_t", "uint16_t"],
       "feature": "audio_mix",
       "notes": "Queue prg32_audio_set_tempo(bpm) for engine millisecond at_ms; return 0, or -1 when the queue is full."
+    },
+    {
+      "name": "prg32_audio_play_sample_handle",
+      "return": "int",
+      "args": ["uint16_t", "uint8_t", "uint16_t", "int8_t"],
+      "feature": "audio_handles",
+      "notes": "As prg32_audio_play_sample_pan on the SFX bus; return the voice's handle (above 0), -1 when nothing started, or -2 when the music bus's reserve refused it."
+    },
+    {
+      "name": "prg32_audio_note_handle",
+      "return": "int",
+      "args": ["uint8_t", "uint8_t", "uint8_t", "uint8_t", "uint32_t"],
+      "feature": "audio_handles",
+      "notes": "Start a note on channel with instrument, note and volume (0 = the instrument's) on the channel's bus, for duration_ms (0 = until released); return its handle (above 0), -1 when it did not start, or -2 when the other bus's reserve refused it."
+    },
+    {
+      "name": "prg32_audio_voice_playing",
+      "return": "int",
+      "args": ["int"],
+      "feature": "audio_handles",
+      "notes": "Return 1 while the voice a handle names still plays the sound it was started for (its release included), 0 otherwise."
+    },
+    {
+      "name": "prg32_audio_voice_stop",
+      "return": "int",
+      "args": ["int"],
+      "feature": "audio_handles",
+      "notes": "Silence the voice of a handle at once; return 0, or -1 when the handle no longer names a playing voice (counted as PRG32_AUDIO_LOSS_STALE)."
+    },
+    {
+      "name": "prg32_audio_voice_release",
+      "return": "int",
+      "args": ["int"],
+      "feature": "audio_handles",
+      "notes": "Release the voice of a handle as a note-off does (a synth voice fades out, a sample stops); return 0, or -1 for a stale handle (counted)."
+    },
+    {
+      "name": "prg32_audio_voice_set_volume",
+      "return": "int",
+      "args": ["int", "uint8_t"],
+      "feature": "audio_handles",
+      "notes": "Set the volume of the voice of a handle alone, not its channel's mix; return 0, or -1 for a stale handle (counted)."
+    },
+    {
+      "name": "prg32_audio_voice_set_pan",
+      "return": "int",
+      "args": ["int", "int8_t"],
+      "feature": "audio_handles",
+      "notes": "Set the pan (-64..63, clamped) of the voice of a handle alone, not its channel's mix; return 0, or -1 for a stale handle (counted)."
+    },
+    {
+      "name": "prg32_audio_voice_set_pitch",
+      "return": "int",
+      "args": ["int", "uint16_t"],
+      "feature": "audio_handles",
+      "notes": "Set the pitch (1024 = the sample's own rate, 0 = 1024) of the sample voice of a handle; return 0, -1 for a stale handle (counted), or -3 for a synth voice."
+    },
+    {
+      "name": "prg32_audio_release_sample",
+      "return": "int",
+      "args": ["uint16_t"],
+      "feature": "audio_handles",
+      "notes": "Stop every voice playing sample sample_id and forget the sample, so the engine never reads its memory again; return the voices stopped, or -1 for a sample number past the table."
     }
   ]
 }

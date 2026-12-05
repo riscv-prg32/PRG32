@@ -1,0 +1,20 @@
+firmware ABI hash 0x202d7587; features 524287; stale_handles 0
+run over HTTP: exit 0
+stale_handles changes (host s, count): 0.0 6, 4.8 7, 10.7 8, 16.6 9
+runtime: cart handle-probe loaded True; scheduled_late 0 scheduled_refused 0 voices_stolen 0 voices_overridden 0 notes_dropped 1
+20.32 s: 22056 engine frames per host second; output buffers +3502; underruns +0 (total 25); render_max_us 5870
+saves partition read with esptool, then: board_probe.py --decode
+magic 34444e48 voices 8 handle_positive 1 playing_after_start 1 set_results 0 stop_result 0 playing_after_stop 0 stale_results -5 stale_count 5 release_count 2 release_unused 0 release_past -1 refused -2 reuse_same_voice 1 reuse_stop -1 reuse_kept 1 note_handle_ok 1 note_end_ms 203 unregistered -1
+expected values: all as expected; note_end_ms - 200 = 3 ms (the cartridge sees the end at its next frame and reads the clock a buffer at a time)
+
+# second probe build (sha256 ed89e04b...), the listening loop with the melody restored; the save is
+# left on the board until the listening ends (reading it resets the board):
+firmware ABI hash 0x202d7587; features 524287; stale_handles 0
+run over HTTP: exit 0
+stale_handles changes (host s, count): 0.0 6, 4.8 7, 10.8 8, 16.6 9
+runtime: cart handle-probe loaded True; scheduled_late 0 scheduled_refused 0 voices_stolen 0 voices_overridden 0 notes_dropped 1
+20.37 s: 22053 engine frames per host second; output buffers +3509; underruns +0 (total 25); render_max_us 3255
+saves partition read with esptool after the listening, then: board_probe.py --decode
+magic 34444e48 voices 8 handle_positive 1 playing_after_start 1 set_results 0 stop_result 0 playing_after_stop 0 stale_results -5 stale_count 5 release_count 2 release_unused 0 release_past -1 refused -2 reuse_same_voice 1 reuse_stop -1 reuse_kept 1 note_handle_ok 1 note_end_ms 220 unregistered -1
+expected values: all as expected; note_end_ms - 200 = 20 ms (the cartridge sees the end at its next frame and reads the clock a buffer at a time)
+saves partition restored from the backup (write_flash 0x330000, verified)

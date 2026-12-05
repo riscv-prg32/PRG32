@@ -4055,6 +4055,435 @@ static void scenario_mix_checks(const char *dir) {
     fclose(text);
 }
 
+/* ---- Voice handles, sample lifetime and unload (Phase D increment 14) ----- */
+
+#define HANDLE(generation, voice) ((int)(((uint32_t)(generation) << 8) | (voice)))
+
+static void handle_expect(int got, int want, const char *what) {
+    if (got != want) {
+        fprintf(stderr, "%s: got %d, expected %d\n", what, got, want);
+        fail("a voice handle call returned the wrong result");
+    }
+}
+
+/* A handle names its voice: the volume and pan calls change that voice and
+ * never its channel's mix; after the voice stops, every call is refused and
+ * counted, and the query is not. */
+static void handle_basics(FILE *text) {
+    engine_start(PRG32_AUDIO_MODE_STEREO);
+    int h = prg32_audio_play_sample_handle(62, 200, 1024, -20);
+    handle_expect(h, HANDLE(1, 0), "first handle: generation 1, voice 0");
+    handle_expect(prg32_audio_voice_playing(h), 1, "playing");
+    handle_expect(prg32_audio_voice_set_volume(h, 50), 0, "set_volume");
+    handle_expect(prg32_audio_voice_set_pan(h, 100), 0, "set_pan");
+    handle_expect(prg32_audio_voice_set_pitch(h, 2048), 0, "set_pitch");
+    const prg32_audio_voice_t *v = &g_prg32_audio.voices[0];
+    fprintf(text, "handle 0x%x: voice volume %u, pan %d (100 clamped), step 0x%x; channel 0 "
+            "mix still %u/%d\n", (unsigned)h, v->volume, v->pan, (unsigned)v->step_fp,
+            g_prg32_audio.channel_volume[0], g_prg32_audio.channel_pan[0]);
+    if (v->volume != 50 || v->pan != 63 || v->step_fp != (2u << 16) ||
+        g_prg32_audio.channel_volume[0] != 200 || g_prg32_audio.channel_pan[0] != -20) {
+        fail("a handle call does not change its voice alone");
+    }
+    handle_expect(prg32_audio_voice_stop(h), 0, "stop");
+    handle_expect(prg32_audio_voice_playing(h), 0, "playing after stop");
+    int stale = prg32_audio_voice_stop(h) + prg32_audio_voice_release(h) +
+                prg32_audio_voice_set_volume(h, 1) + prg32_audio_voice_set_pan(h, 1) +
+                prg32_audio_voice_set_pitch(h, 1);
+    int never = prg32_audio_voice_playing(0) + prg32_audio_voice_playing(-5) +
+                prg32_audio_voice_playing(HANDLE(1, g_prg32_audio.max_voices));
+    stale += prg32_audio_voice_stop(0) + prg32_audio_voice_stop(-1) +
+             prg32_audio_voice_stop(HANDLE(1, 200));
+    fprintf(text, "after stop: 8 calls return %d in all, the query %d; stale counted %u\n",
+            stale, never, (unsigned)prg32_audio_loss_count(PRG32_AUDIO_LOSS_STALE));
+    if (stale != -8 || never != 0 || prg32_audio_loss_count(PRG32_AUDIO_LOSS_STALE) != 8) {
+        fail("stale handles are not refused and counted");
+    }
+}
+
+/* The case handles are for: the voice a sound played on now plays another. */
+static uint8_t g_handle_click[200];
+
+static void handle_reuse(FILE *text) {
+    for (uint32_t i = 0; i < sizeof(g_handle_click); ++i) {
+        g_handle_click[i] = (uint8_t)(128 + ((i & 8u) ? 90 : -90) * (int)(200u - i) / 200);
+    }
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    prg32_audio_register_sample(10, g_handle_click, sizeof(g_handle_click), 60, 0, 0, 0);
+    int h = prg32_audio_play_sample_handle(10, 200, 1024, 0);
+    render_frames(NULL, 441, 441); /* the click ends after 200 frames */
+    int other = prg32_audio_play_sample(62, 150, 1024);
+    int refused = prg32_audio_voice_stop(h);
+    int still = g_prg32_audio.voices[0].active;
+    prg32_audio_stop_channel(other);
+    fprintf(text, "a click's handle 0x%x, then play_sample takes voice %d: voice_stop(handle) "
+            "-> %d, the new sound plays on %d; stop_channel(%d), the legacy way, stops it: "
+            "%d\n", (unsigned)h, other, refused, still, other,
+            g_prg32_audio.voices[0].active);
+    if (other != 0 || refused != -1 || still != 1 || g_prg32_audio.voices[0].active) {
+        fail("a stale handle reaches the sound that took its voice");
+    }
+
+    /* The tracker takes the voice of an effect. */
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    h = prg32_audio_play_sample_handle(62, 200, 1024, 0);
+    prg32_audio_register_track(0, k_mix_note_track, 2);
+    prg32_audio_play_track(0);
+    render_frames(NULL, 441, 441);
+    uint8_t note_volume = g_prg32_audio.voices[0].volume;
+    refused = prg32_audio_voice_set_volume(h, 10);
+    fprintf(text, "the track's note takes voice 0 (overridden %u): voice_set_volume(effect's "
+            "handle) -> %d, the note's volume stays %u\n",
+            (unsigned)prg32_audio_loss_count(PRG32_AUDIO_LOSS_OVERRIDDEN), refused,
+            g_prg32_audio.voices[0].volume);
+    if (refused != -1 || g_prg32_audio.voices[0].volume != note_volume) {
+        fail("an effect's handle changes the note that took its voice");
+    }
+
+    /* A MOD takes the voice of an effect. */
+    static modb_t m;
+    const uint8_t order = 0;
+    mod_samples_fill();
+    modb_init(&m, 1, &order, 1);
+    modb_sample(&m, 1, g_mod_square, 64, 0, 64, 0, 64);
+    modb_cell(&m, 0, 0, 0, 1, k_mod_period[MOD_C2], 0x0, 0x00);
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    h = prg32_audio_play_sample_handle(62, 200, 1024, 0);
+    handle_expect(prg32_audio_mod_play(m.data, m.size, 0), 0, "mod_play");
+    refused = prg32_audio_voice_set_volume(h, 10);
+    fprintf(text, "a MOD takes voice 0: voice_set_volume(effect's handle) -> %d, the MOD "
+            "voice's volume %u\n", refused, g_prg32_audio.voices[0].volume);
+    if (refused != -1 || g_prg32_audio.voices[0].volume == 10) {
+        fail("an effect's handle changes the MOD voice that took its voice");
+    }
+}
+
+static const prg32_instrument_desc_t k_handle_pad = {
+    PRG32_AUDIO_SYNTH_TRI(15, 0), 180, 0, 2, 10, 200, 60,
+};
+
+static void handle_notes(FILE *text) {
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    int h = prg32_audio_note_handle(2, PRG32_DEFAULT_INSTRUMENT_ID, 60, 100, 50);
+    handle_expect(h, HANDLE(1, 2), "note handle on channel 2");
+    int32_t timer = g_prg32_audio.voices[2].duration_left_ms;
+    render_frames(NULL, 1323, 441); /* 60 ms */
+    fprintf(text, "note_handle(2, ..., 50 ms) -> 0x%x, timer %ld; 60 ms later playing %d\n",
+            (unsigned)h, (long)timer, prg32_audio_voice_playing(h));
+    if (timer != 50 || prg32_audio_voice_playing(h)) {
+        fail("a timed note's handle does not end with its note");
+    }
+
+    /* Finding 3: prg32_audio_note with an unregistered instrument puts a
+     * timer on the note already playing; note_handle does not. */
+    prg32_audio_note_on(3, PRG32_DEFAULT_INSTRUMENT_ID, 64, 120);
+    int r = prg32_audio_note_handle(3, 20, 64, 120, 50);
+    render_frames(NULL, 4410, 441); /* 200 ms */
+    int kept = g_prg32_audio.voices[3].active;
+    prg32_audio_note(3, 20, 64, 120, 50);
+    render_frames(NULL, 4410, 441);
+    fprintf(text, "unregistered instrument on channel 3: note_handle -> %d, the playing note "
+            "goes on %d; prg32_audio_note (finding 3) stops it 200 ms later: %d; dropped %u\n",
+            r, kept, g_prg32_audio.voices[3].active,
+            (unsigned)prg32_audio_loss_count(PRG32_AUDIO_LOSS_DROPPED));
+    if (r != -1 || kept != 1 || g_prg32_audio.voices[3].active ||
+        prg32_audio_loss_count(PRG32_AUDIO_LOSS_DROPPED) != 2) {
+        fail("note_handle sets a timer for a note that did not start");
+    }
+
+    /* A synth note: released, it plays its release out under its handle;
+     * its pitch is the oscillator's. */
+    prg32_audio_register_instrument(5, &k_handle_pad);
+    int hs = prg32_audio_note_handle(4, 5, 60, 0, 0);
+    uint8_t volume = g_prg32_audio.voices[4].volume;
+    render_frames(NULL, 2205, 441);
+    handle_expect(prg32_audio_voice_release(hs), 0, "release a synth note");
+    uint32_t released_at = prg32_audio_clock_ms();
+    int in_release = prg32_audio_voice_playing(hs);
+    int pitch = prg32_audio_voice_set_pitch(hs, 2048);
+    uint32_t ms = 0;
+    while (prg32_audio_voice_playing(hs) && ms < 5000u) {
+        render_frames(NULL, 22, 22);
+        ms = prg32_audio_clock_ms() - released_at;
+    }
+    fprintf(text, "synth note_handle(4) volume %u (the instrument's); after release playing %d, "
+            "set_pitch -> %d, silent %lu ms after the release (to the next millisecond); "
+            "stale %u\n", volume, in_release, pitch, (unsigned long)ms,
+            (unsigned)prg32_audio_loss_count(PRG32_AUDIO_LOSS_STALE));
+    if (volume != 180 || in_release != 1 || pitch != PRG32_AUDIO_VOICE_ERR_KIND ||
+        prg32_audio_voice_playing(hs) || prg32_audio_loss_count(PRG32_AUDIO_LOSS_STALE) != 0) {
+        fail("a synth note's handle does not follow its release");
+    }
+    hs = prg32_audio_note_handle(4, 5, 60, 0, 0);
+    render_frames(NULL, 441, 441);
+    handle_expect(prg32_audio_voice_stop(hs), 0, "stop a synth note");
+    fprintf(text, "voice_stop of a synth note: playing %d at once (no release)\n",
+            prg32_audio_voice_playing(hs));
+    if (prg32_audio_voice_playing(hs) || g_prg32_audio.voices[4].active) {
+        fail("voice_stop lets a synth note play its release");
+    }
+
+    /* Refused for the other bus's reserve. */
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    handle_expect(prg32_audio_reserve_voices(PRG32_AUDIO_BUS_MUSIC, g_prg32_audio.max_voices),
+                  0, "reserve every voice for the music");
+    int a = prg32_audio_play_sample_handle(62, 100, 1024, 0);
+    int b = prg32_audio_note_handle(0, PRG32_DEFAULT_INSTRUMENT_ID, 60, 100, 0);
+    fprintf(text, "every voice reserved for the music: play_sample_handle -> %d, note_handle "
+            "-> %d (reserved %u)\n", a, b,
+            (unsigned)prg32_audio_loss_count(PRG32_AUDIO_LOSS_RESERVED));
+    if (a != -2 || b != -2 || prg32_audio_loss_count(PRG32_AUDIO_LOSS_RESERVED) != 2) {
+        fail("a start refused for a reserve does not return -2");
+    }
+}
+
+/* Generations: every start advances them, 0 is skipped at the wrap, and a
+ * cartridge load keeps them, so an old handle never names a new sound. */
+static void handle_generations(FILE *text) {
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    int h = 0;
+    for (int i = 0; i < 1000; ++i) {
+        h = prg32_audio_note_handle(0, PRG32_DEFAULT_INSTRUMENT_ID, 60, 100, 0);
+    }
+    handle_expect(h, HANDLE(1000, 0), "the 1000th start of voice 0");
+    g_prg32_audio.voices[0].generation = PRG32_AUDIO_VOICE_GENERATION_MASK - 1u;
+    int top = prg32_audio_note_handle(0, PRG32_DEFAULT_INSTRUMENT_ID, 60, 100, 0);
+    int wrapped = prg32_audio_note_handle(0, PRG32_DEFAULT_INSTRUMENT_ID, 60, 100, 0);
+    fprintf(text, "voice 0: start 1000 -> 0x%x; the last generation -> 0x%x, the next -> 0x%x "
+            "(0 skipped), the older now playing %d\n", (unsigned)h, (unsigned)top,
+            (unsigned)wrapped, prg32_audio_voice_playing(top));
+    if (top != HANDLE(PRG32_AUDIO_VOICE_GENERATION_MASK, 0) || top <= 0 ||
+        wrapped != HANDLE(1, 0) || prg32_audio_voice_playing(top)) {
+        fail("voice generations do not wrap as specified");
+    }
+    int before = prg32_audio_note_handle(1, PRG32_DEFAULT_INSTRUMENT_ID, 62, 100, 0);
+    prg32_audio_clear_assets(); /* a cartridge load */
+    int after = prg32_audio_note_handle(1, PRG32_DEFAULT_INSTRUMENT_ID, 62, 100, 0);
+    fprintf(text, "a cartridge load between two starts of voice 1: 0x%x then 0x%x; the first "
+            "playing %d\n", (unsigned)before, (unsigned)after,
+            prg32_audio_voice_playing(before));
+    if (after != HANDLE(2, 1) || prg32_audio_voice_playing(before)) {
+        fail("a cartridge load gives old handles back to new sounds");
+    }
+}
+
+/* Sample lifetime: once release_sample or a re-registration returns, the
+ * engine never reads the old memory. Each check renders the same calls
+ * twice, the second time scribbling over the old memory: the PCM must not
+ * change. */
+static uint8_t g_rel_a[256];
+static uint8_t g_rel_b[256];
+
+static void rel_fill(void) {
+    for (uint32_t i = 0; i < 256u; ++i) {
+        g_rel_a[i] = (uint8_t)(i < 128u ? i * 2u : 511u - i * 2u);
+        g_rel_b[i] = (uint8_t)(128 + ((i & 32u) ? 70 : -70));
+    }
+}
+
+static void rel_scribble(uint8_t *bytes) {
+    uint32_t seed = 0x2545f491u;
+    for (uint32_t i = 0; i < 256u; ++i) {
+        seed = seed * 1664525u + 1013904223u;
+        bytes[i] = (uint8_t)(seed >> 24);
+    }
+}
+
+static void handle_release_sample(FILE *text) {
+    static const prg32_instrument_desc_t uses5 = {5, 200, 0, 0, 0, 255, 0};
+    int stopped[2] = {0, 0};
+    for (int scribble = 0; scribble < 2; ++scribble) {
+        rel_fill();
+        engine_start(PRG32_AUDIO_MODE_STEREO);
+        prg32_audio_register_sample(5, g_rel_a, 256, 60, PRG32_AUDIO_SAMPLE_LOOP, 0, 256);
+        prg32_audio_register_instrument(6, &uses5);
+        prg32_audio_register_instrument(5, &k_handle_pad);
+        prg32_audio_play_sample(5, 180, 1024);
+        prg32_audio_play_sample_pan(5, 150, 1536, 30);
+        prg32_audio_note_on(2, PRG32_DEFAULT_INSTRUMENT_ID, 67, 140);
+        prg32_audio_note_on(3, 5, 55, 160);
+        render_frames(NULL, 441, 441);
+        stopped[scribble] = prg32_audio_release_sample(5);
+        if (g_prg32_audio.voices[0].active || g_prg32_audio.voices[1].active) {
+            fail("release_sample leaves the sample's voices playing");
+        }
+        if (scribble) {
+            rel_scribble(g_rel_a);
+        }
+        prg32_audio_note_on(4, 6, 60, 200);
+        prg32_audio_play_sample_at(prg32_audio_clock_ms() + 5u, 5, 100, 1024, 0);
+        render_frames(scribble ? g_mix_b : g_mix_a, MIX_FRAMES, 441);
+    }
+    uint64_t differ = pcm_differ(g_mix_a, g_mix_b, MIX_FRAMES * 2u);
+    fprintf(text, "release_sample(5) with two voices on it -> %d and %d; voices 2 (sample 62) "
+            "and 3 (synth) play on %d %d; then a note and a scheduled play of it dropped %u; "
+            "the old memory scribbled over changes %llu samples\n", stopped[0], stopped[1],
+            g_prg32_audio.voices[2].active, g_prg32_audio.voices[3].active,
+            (unsigned)prg32_audio_loss_count(PRG32_AUDIO_LOSS_DROPPED),
+            (unsigned long long)differ);
+    if (stopped[0] != 2 || stopped[1] != 2 || !g_prg32_audio.voices[2].active ||
+        !g_prg32_audio.voices[3].active || g_prg32_audio.samples[5].present ||
+        prg32_audio_loss_count(PRG32_AUDIO_LOSS_DROPPED) != 2 || differ != 0) {
+        fail("release_sample does not end the sample's use");
+    }
+    int past = prg32_audio_release_sample(PRG32_AUDIO_MAX_SAMPLES);
+    int unused = prg32_audio_release_sample(7);
+    fprintf(text, "release_sample(%u) -> %d; of a sample never registered -> %d\n",
+            (unsigned)PRG32_AUDIO_MAX_SAMPLES, past, unused);
+    if (past != -1 || unused != 0) {
+        fail("release_sample's edges");
+    }
+
+    /* Registering a sample again while it plays: the voice plays the new
+     * memory from the next frame, and the old one is never read again. */
+    for (int scribble = 0; scribble < 2; ++scribble) {
+        rel_fill();
+        engine_start(PRG32_AUDIO_MODE_STEREO);
+        prg32_audio_register_sample(5, g_rel_a, 256, 60, PRG32_AUDIO_SAMPLE_LOOP, 0, 256);
+        prg32_audio_play_sample_pan(5, 180, 1280, -30);
+        render_frames(NULL, 441, 441);
+        prg32_audio_register_sample(5, g_rel_b, 256, 60, PRG32_AUDIO_SAMPLE_LOOP, 64, 192);
+        if (scribble) {
+            rel_scribble(g_rel_a);
+        }
+        render_frames(scribble ? g_mix_b : g_mix_a, MIX_FRAMES, 441);
+    }
+    differ = pcm_differ(g_mix_a, g_mix_b, MIX_FRAMES * 2u);
+    fprintf(text, "sample 5 registered again while it plays: the old memory scribbled over "
+            "changes %llu samples; the voice still plays %d\n", (unsigned long long)differ,
+            g_prg32_audio.voices[0].active);
+    if (differ != 0 || !g_prg32_audio.voices[0].active) {
+        fail("a re-registered sample is still read from its old memory");
+    }
+}
+
+/* The MOD player reads its order table at every row: an entry past the
+ * patterns parse() found means the cartridge overwrote its module while it
+ * played. The module stops instead of reading past its end. */
+static void handle_mod_orders(FILE *text) {
+    static modb_t m;
+    const uint8_t orders[2] = {0, 1};
+    mod_samples_fill();
+    uint32_t position[2] = {0, 0};
+    int active[2] = {0, 0};
+    for (int overwrite = 0; overwrite < 2; ++overwrite) {
+        modb_init(&m, 2, orders, 2);
+        modb_sample(&m, 1, g_mod_square, 64, 0, 64, 0, 64);
+        modb_cell(&m, 0, 0, 0, 1, k_mod_period[MOD_C2], 0xD, 0x00);
+        modb_cell(&m, 1, 0, 0, 1, k_mod_period[MOD_C3], 0x0, 0x00);
+        engine_start(PRG32_AUDIO_MODE_MONO);
+        handle_expect(prg32_audio_mod_play(m.data, m.size, PRG32_AUDIO_MOD_LOOP), 0, "mod_play");
+        if (overwrite) {
+            m.data[953] = 100; /* order 1 now names pattern 100 of 2 */
+        }
+        render_frames(NULL, MIX_FRAMES, 441);
+        position[overwrite] = prg32_audio_mod_position();
+        active[overwrite] = g_prg32_audio.voices[0].active;
+    }
+    fprintf(text, "MOD after 1 s: position 0x%x, voice 0 %d; with order 1 overwritten to "
+            "pattern 100 of 2 while it plays: position 0x%x, voice 0 %d\n",
+            (unsigned)position[0], active[0], (unsigned)position[1], active[1]);
+    if (position[0] == PRG32_AUDIO_MOD_STOPPED || !active[0] ||
+        position[1] != PRG32_AUDIO_MOD_STOPPED || active[1]) {
+        fail("a MOD reads a pattern past its end");
+    }
+}
+
+/* Unload: prg32_audio_stop_all, which the firmware called at an unload,
+ * leaves a track running (a cartridge's stop_all keeps that legacy
+ * behaviour); prg32_audio_clear_assets, which it calls now, stops
+ * everything. */
+/* A delta is the wait after its event: the note sounds from 0 to 500 ms, then
+ * from 1000 to 1500 ms, and so on. */
+static const prg32_audio_event_t k_handle_loop_track[] = {
+    {4, PRG32_AUDIO_CMD_NOTE_ON, 0, 60},
+    {4, PRG32_AUDIO_CMD_NOTE_OFF, 0, 0},
+    {0, PRG32_AUDIO_CMD_JUMP, 0, 0},
+};
+
+static void handle_unload(FILE *text) {
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    prg32_audio_register_track(0, k_handle_loop_track, 3);
+    prg32_audio_play_track(0);
+    render_frames(NULL, 441, 441);
+    prg32_audio_stop_all();
+    render_frames(NULL, 26460, 441); /* 1.2 s: the track's next NOTE_ON is at 1 s */
+    int tracker = g_prg32_audio.tracker.active;
+    int sounding = g_prg32_audio.voices[0].active;
+    prg32_audio_note_at(prg32_audio_clock_ms() + 50u, 1, 0, 70, 100, 0);
+    prg32_audio_clear_assets();
+    render_frames(NULL, 4410, 441);
+    uint8_t playing = 0;
+    for (uint8_t i = 0; i < g_prg32_audio.max_voices; ++i) {
+        playing += g_prg32_audio.voices[i].active;
+    }
+    fprintf(text, "a looped track: 1.2 s after stop_all the track runs %d, voice 0 sounds %d; "
+            "200 ms after clear_assets: track %d, voices %u, queued %u, MOD %d\n", tracker,
+            sounding, g_prg32_audio.tracker.active, playing,
+            (unsigned)g_prg32_audio.scheduled_count, g_prg32_audio.mod.active);
+    if (tracker != 1 || sounding != 1 || g_prg32_audio.tracker.active || playing != 0 ||
+        g_prg32_audio.scheduled_count != 0) {
+        fail("clear_assets leaves something of the cartridge playing");
+    }
+}
+
+/* PCM of handle calls between buffers, over a track on the music bus. */
+static void handle_pcm(const char *dir, FILE *text, prg32_audio_mode_t mode,
+                       const char *mode_name) {
+    static int16_t out[MIX_FRAMES * 2];
+    size_t channels = mode == PRG32_AUDIO_MODE_STEREO ? 2u : 1u;
+    static const prg32_instrument_desc_t pluck = {
+        PRG32_AUDIO_SYNTH_PULSE(6, 11, 1), 190, -10, 1, 30, 120, 25,
+    };
+    engine_start(mode);
+    prg32_audio_register_instrument(1, &pluck); /* the track's channel 1 */
+    prg32_audio_register_instrument(5, &k_handle_pad);
+    prg32_audio_register_track(0, k_mix_pattern_track, 7);
+    prg32_audio_play_track(0);
+    render_frames(out, 441, 441);
+    int h1 = prg32_audio_play_sample_handle(62, 180, 1024, -40);
+    int h2 = prg32_audio_note_handle(5, 5, 72, 160, 600);
+    int h3 = prg32_audio_play_sample_handle(62, 120, 1536, 40);
+    int results = 0;
+    for (size_t k = 1; k < MIX_FRAMES / 441u; ++k) {
+        switch (k) {
+        case 5: results += prg32_audio_voice_set_volume(h1, 60); break;
+        case 8: results += prg32_audio_voice_set_pan(h1, 50); break;
+        case 10: results += prg32_audio_voice_set_pitch(h3, 768); break;
+        case 15: results += prg32_audio_voice_release(h2); break;
+        case 20: results += prg32_audio_voice_stop(h3); break;
+        case 25: results += prg32_audio_voice_set_volume(h3, 255); break; /* stale */
+        case 30: results += prg32_audio_voice_set_pan(h1, -64); break;
+        default: break;
+        }
+        render_frames(&out[k * 441u * channels], 441, 441);
+    }
+    FILE *pcm = open_out(dir, "handles", mode_name);
+    write_pcm(pcm, out, MIX_FRAMES * channels);
+    fclose(pcm);
+    fprintf(text, "%s: handles 0x%x 0x%x 0x%x; the seven calls return %d in all (one stale), "
+            "stale %u\n", mode_name, (unsigned)h1, (unsigned)h2, (unsigned)h3, results,
+            (unsigned)prg32_audio_loss_count(PRG32_AUDIO_LOSS_STALE));
+    if (h1 <= 0 || h2 <= 0 || h3 <= 0 || results != -1 ||
+        prg32_audio_loss_count(PRG32_AUDIO_LOSS_STALE) != 1) {
+        fail("the handle pattern's calls returned the wrong results");
+    }
+}
+
+static void scenario_handle_checks(const char *dir) {
+    FILE *text = open_text(dir, "audio_handles.txt");
+    handle_basics(text);
+    handle_reuse(text);
+    handle_notes(text);
+    handle_generations(text);
+    handle_release_sample(text);
+    handle_mod_orders(text);
+    handle_unload(text);
+    handle_pcm(dir, text, PRG32_AUDIO_MODE_MONO, "mono");
+    handle_pcm(dir, text, PRG32_AUDIO_MODE_STEREO, "stereo");
+    fclose(text);
+}
+
 int main(int argc, char **argv) {
     if (argc < 2 || (argc % 2) != 0) {
         fprintf(stderr, "usage: %s <out_dir> [<name> <block>]...\n", argv[0]);
@@ -4083,6 +4512,7 @@ int main(int argc, char **argv) {
     scenario_mod_ext_checks(dir);
     scenario_long_checks(dir);
     scenario_mix_checks(dir);
+    scenario_handle_checks(dir);
     for (int i = 2; i + 1 < argc; i += 2) {
         size_t size = 0;
         uint8_t *block = read_file(argv[i + 1], &size);

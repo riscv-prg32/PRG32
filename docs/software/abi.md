@@ -197,6 +197,18 @@ feature bit `PRG32_FEATURE_AUDIO_MIX` (`1 << 17`)
 prefix, with or without the feature bits of increments 10 and 12) remain
 loadable.
 
+ABI minor `15` appends indices 170 through 178 for voice handles and sample
+release (Phase D increment 14): `prg32_audio_play_sample_handle`,
+`prg32_audio_note_handle`, `prg32_audio_voice_playing`,
+`prg32_audio_voice_stop`, `prg32_audio_voice_release`,
+`prg32_audio_voice_set_volume`, `prg32_audio_voice_set_pan`,
+`prg32_audio_voice_set_pitch`, and `prg32_audio_release_sample`, with the
+feature bit `PRG32_FEATURE_AUDIO_HANDLES` (`1 << 18`)
+([voice handles](audio_engine.md#voice-handles),
+[sample lifetime and unload](audio_engine.md#sample-lifetime-and-unload)).
+The hash is `0x202d7587`; ABI 1.14 cartridges (hash `0xe9738f6c`, the
+unchanged 170-entry prefix) remain loadable.
+
 `python3 -m prg32 abi gen` and `abi check` reject a function without a note,
 and `tests/test_prg32_abi_gen.py` fails when a JSON signature differs from the
 declaration in the public headers.

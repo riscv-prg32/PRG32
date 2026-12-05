@@ -1,0 +1,16 @@
+upload+run over the protocol: running=True slot=cart5
+stale_handles changes (host s, count): 0.0 6, 4.8 7, 10.6 8, 16.6 9
+runtime: cart handle-probe loaded True; scheduled_late 0 scheduled_refused 0 voices_stolen 0 voices_overridden 0 notes_dropped 1
+20.26 s: 22040 engine frames per host second; output buffers +7593; underruns +0 (total 0); render_max_us 19645
+save: magic 34444e48 voices 32 handle_positive 1 playing_after_start 1 set_results 0 stop_result 0 playing_after_stop 0 stale_results -5 stale_count 5 release_count 2 release_unused 0 release_past -1 refused -2 reuse_same_voice 1 reuse_stop -1 reuse_kept 1 note_handle_ok 1 note_end_ms 203 unregistered -1
+expected values: all as expected; note_end_ms - 200 = 3 ms (the cartridge sees the end at its next frame and reads the clock a buffer at a time)
+save deleted: True
+
+# second probe build (sha256 ed89e04b...), the listening loop with the melody restored:
+upload+run over the protocol: running=True slot=cart5
+stale_handles changes (host s, count): 0.0 6, 4.9 7, 10.8 8, 16.7 9
+runtime: cart handle-probe loaded True; scheduled_late 0 scheduled_refused 0 voices_stolen 0 voices_overridden 0 notes_dropped 1
+20.46 s: 22046 engine frames per host second; output buffers +7670; underruns +0 (total 0); render_max_us 19645
+save: magic 34444e48 voices 32 handle_positive 1 playing_after_start 1 set_results 0 stop_result 0 playing_after_stop 0 stale_results -5 stale_count 5 release_count 2 release_unused 0 release_past -1 refused -2 reuse_same_voice 1 reuse_stop -1 reuse_kept 1 note_handle_ok 1 note_end_ms 244 unregistered -1
+expected values: all as expected; note_end_ms - 200 = 44 ms (the cartridge sees the end at its next frame and reads the clock a buffer at a time)
+save deleted: True

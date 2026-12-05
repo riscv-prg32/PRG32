@@ -67,6 +67,18 @@
       "sha256": "46419ad7bbbd0b1fa6fbf3fd0b3224b20c04159e211485ebbd5a9c42a8a6697f",
       "bytes": 4428
     },
+    "audio_handles.txt": {
+      "sha256": "7d1804af68ed0cfcbf5c58dad0505f9d3e5f13a69804d0f9c46606543fe68207",
+      "bytes": 2078
+    },
+    "audio_handles_mono.pcm": {
+      "sha256": "56ebec6ede7d17e81d1de4df01589fad1451aa5181107eb262521c3689ce4ece",
+      "bytes": 44100
+    },
+    "audio_handles_stereo.pcm": {
+      "sha256": "f556516b47bee114572bb3214220d9bce4e355d84270a3b45121fc328a57e5d6",
+      "bytes": 88200
+    },
     "audio_long.txt": {
       "sha256": "b96ada656a2117080d3d97b02e2396e5bc6a0271cc883b5a5ed1c8232e87516b",
       "bytes": 1918
@@ -208,8 +220,8 @@
       "bytes": 35280
     },
     "cart_storage.txt": {
-      "sha256": "5f681dde73ad58be8dbddda84b60cf968d669123ad95f4935471d5d293c462d4",
-      "bytes": 24292
+      "sha256": "f5e19b385ad56c44b8658f15939d22d577e4225faac84ec306bcacef9b8cf7f7",
+      "bytes": 24799
     },
     "display_ili9341_bands.rgb565": {
       "sha256": "1c42aa5c1f8b5fc90d87907284410a47cd701ab12415f37337205dc06a9de362",

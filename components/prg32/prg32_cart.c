@@ -615,6 +615,12 @@ static int load_image_locked(const void *image, size_t image_size) {
     prg32_perf_abort();
     prg32_multiplayer_leave();
     g_loaded = false;
+    /* The replaced cartridge's sound may read the memory overwritten below:
+     * samples and tracks it registered from its own data, a MOD playing from
+     * it. Stop it and forget those assets first (Phase D increment 14,
+     * docs/software/audio_engine.md#sample-lifetime-and-unload); before,
+     * the audio task went on mixing them while the new code was copied in. */
+    prg32_audio_clear_assets();
     prg32_port_exec_prepare(prg32_cart_exec, sizeof(prg32_cart_exec));
     memset(prg32_cart_exec, 0, sizeof(prg32_cart_exec));
     memcpy(prg32_cart_exec, payload, h->code_size);
@@ -707,7 +713,10 @@ void prg32_cart_unload(void) {
     g_stored = false;
     g_generation++;
     unlock_cart();
-    prg32_audio_stop_all();
+    /* Nothing of the unloaded cartridge plays on (increment 14): stop_all
+     * left its track running, which kept starting notes from the
+     * cartridge's events after the unload. */
+    prg32_audio_clear_assets();
 }
 
 int prg32_cart_load_stored(void) {

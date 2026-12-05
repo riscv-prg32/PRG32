@@ -1,0 +1,111 @@
+{
+ "samples": [
+  {
+   "file": "click.raw",
+   "loop": false,
+   "base_note": 60
+  },
+  {
+   "file": "loop.raw",
+   "loop": true,
+   "loop_start": 0,
+   "loop_end": 256,
+   "base_note": 60
+  }
+ ],
+ "instruments": [
+  {
+   "sample_id": 62,
+   "default_volume": 255,
+   "default_pan": 0,
+   "sustain": 255
+  },
+  {
+   "sample_id": 34464,
+   "default_volume": 120,
+   "default_pan": 0,
+   "attack": 2,
+   "decay": 20,
+   "sustain": 160,
+   "release": 20
+  }
+ ],
+ "tracks": [
+  {
+   "events": [
+    {
+     "delta": 3,
+     "command": "NOTE_ON",
+     "arg0": 1,
+     "arg1": 60
+    },
+    {
+     "delta": 1,
+     "command": "NOTE_OFF",
+     "arg0": 1
+    },
+    {
+     "delta": 3,
+     "command": "NOTE_ON",
+     "arg0": 1,
+     "arg1": 64
+    },
+    {
+     "delta": 1,
+     "command": "NOTE_OFF",
+     "arg0": 1
+    },
+    {
+     "delta": 3,
+     "command": "NOTE_ON",
+     "arg0": 1,
+     "arg1": 67
+    },
+    {
+     "delta": 1,
+     "command": "NOTE_OFF",
+     "arg0": 1
+    },
+    {
+     "delta": 3,
+     "command": "NOTE_ON",
+     "arg0": 1,
+     "arg1": 72
+    },
+    {
+     "delta": 1,
+     "command": "NOTE_OFF",
+     "arg0": 1
+    },
+    {
+     "delta": 3,
+     "command": "NOTE_ON",
+     "arg0": 1,
+     "arg1": 67
+    },
+    {
+     "delta": 1,
+     "command": "NOTE_OFF",
+     "arg0": 1
+    },
+    {
+     "delta": 3,
+     "command": "NOTE_ON",
+     "arg0": 1,
+     "arg1": 64
+    },
+    {
+     "delta": 1,
+     "command": "NOTE_OFF",
+     "arg0": 1
+    },
+    {
+     "delta": 0,
+     "command": "JUMP",
+     "arg0": 0,
+     "arg1": 0
+    }
+   ]
+  }
+ ]
+}

@@ -243,8 +243,15 @@ static uint16_t arpeggio(const prg32_audio_mod_channel_t *ch) {
 }
 
 /* Read row `M.row` of the current pattern: notes, samples, and the effects of
- * tick 0. */
-static void read_row(void) {
+ * tick 0. Returns false, with the module stopped, when the order table names
+ * a pattern past those parse() found (increment 14): the cartridge's memory
+ * changed under a playing module, and that pattern would be read past the
+ * module's end. A module that stays as it was never stops here. */
+static bool read_row(void) {
+  if (M.orders[M.order] >= M.pattern_count) {
+    prg32_audio_mod_stop_locked();
+    return false;
+  }
   uint32_t row_size = (uint32_t)M.channels * MOD_CELL_SIZE;
   const uint8_t *row = M.patterns +
                        (uint32_t)M.orders[M.order] * row_size * MOD_ROWS +
@@ -414,6 +421,7 @@ static void read_row(void) {
     ch->out_period = ch->effect == 0x0 && ch->param ? arpeggio(ch) : ch->period;
     ch->out_volume = ch->volume;
   }
+  return true;
 }
 
 /* The effects of a tick after the first of a row (and of every tick of a row
@@ -538,7 +546,9 @@ static void do_tick(void) {
     }
   }
   if (M.tick == 0 && !M.repeat_row) {
-    read_row();
+    if (!read_row()) {
+      return;
+    }
   } else {
     tick_effects();
   }
@@ -691,7 +701,12 @@ int prg32_audio_mod_play(const uint8_t *mod, uint32_t size, uint8_t flags) {
   M.active = true;
   /* Row 0 is read now: the song starts with the next frame the engine mixes,
    * as an immediate call does. */
-  read_row();
+  if (!read_row()) {
+    /* The module changed between parse() and here: nothing plays. */
+    memset(&M, 0, sizeof(M));
+    prg32_audio_unlock();
+    return PRG32_AUDIO_MOD_ERR_FORMAT;
+  }
   update_voices();
   prg32_audio_unlock();
   return 0;

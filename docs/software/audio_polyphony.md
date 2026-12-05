@@ -80,6 +80,14 @@ To use the advanced API, you must have instruments registered. The engine provid
 *   `int prg32_audio_set_mix_mode(uint8_t mode);`
     *   **Description:** `PRG32_AUDIO_MIX_SHARED` (the default at every load): one volume and pan per channel, shared by the music and your effects. `PRG32_AUDIO_MIX_PER_BUS`: the music bus and the SFX bus each keep their own, so the track's volume and pan changes leave your effects alone and the other way round. Returns -1 for another value ([channel mix per bus](audio_engine.md#channel-mix-per-bus)).
 
+### Voice Handles
+*   `int prg32_audio_play_sample_handle(uint16_t sample_id, uint8_t volume, uint16_t pitch, int8_t pan);`, `int prg32_audio_note_handle(uint8_t channel, uint8_t instrument, uint8_t note, uint8_t volume, uint32_t duration_ms);`
+    *   **Description:** `play_sample_pan` and `prg32_audio_note` (`duration_ms` 0: until released) that return a handle (above 0) naming that one sound, -1 when nothing started, or -2 when a reserve refused it (ABI 1.15).
+*   `int prg32_audio_voice_playing(int handle);`, `int prg32_audio_voice_stop(int handle);`, `int prg32_audio_voice_release(int handle);`, `int prg32_audio_voice_set_volume(int handle, uint8_t volume);`, `int prg32_audio_voice_set_pan(int handle, int8_t pan);`, `int prg32_audio_voice_set_pitch(int handle, uint16_t pitch);`
+    *   **Description:** Ask about, stop, release, or change that sound alone (its own volume and pan, not the channel's). Once the sound has ended, even if its voice now plays something else, they do nothing and return -1 ([voice handles](audio_engine.md#voice-handles)).
+*   `int prg32_audio_release_sample(uint16_t sample_id);`
+    *   **Description:** Stop every voice playing a sample and forget the sample until the next load; returns the voices stopped ([sample lifetime](audio_engine.md#sample-lifetime-and-unload)).
+
 ### MOD Playback
 *   `int prg32_audio_mod_play(const uint8_t *mod, uint32_t size, uint8_t flags);`
     *   **Description:** Plays a ProTracker module kept in your cartridge on the music bus, channel c on voice c (4 channels; 1 to 32, up to the voice count, with the `audio_mod_extended` feature of increment 12); `PRG32_AUDIO_MOD_LOOP` repeats the song. Returns 0, or a negative `PRG32_AUDIO_MOD_ERR_*` value and plays nothing. It replaces a playing track, and `prg32_audio_play_track` replaces it ([MOD playback](audio_engine.md#mod-playback)).

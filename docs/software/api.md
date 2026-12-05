@@ -201,7 +201,8 @@ Typical response fields:
     "render_us": 968036,
     "render_max_us": 1953,
     "task_core": -1,
-    "mix_mode": 0
+    "mix_mode": 0,
+    "stale_handles": 0
   }
 }
 ```
@@ -222,7 +223,9 @@ two reads modulo 2^32 over the time between them for its share of a core),
 to, -1 on single-core chips ([audio task core](audio_engine.md#audio-task-core),
 increment 11). QEMU reports 0 for both times. `mix_mode` is the running
 cartridge's [channel mix](audio_engine.md#channel-mix-per-bus): 0 shared, 1 one
-mix per bus (increment 13).
+mix per bus (increment 13). `stale_handles` counts the running cartridge's
+[voice handle](audio_engine.md#voice-handles) calls that found their sound
+ended or replaced (increment 14).
 
 Expected behavior:
 

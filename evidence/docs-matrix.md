@@ -573,3 +573,16 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase D row and increment 13 progress, not-done list | AUD-01, AUD-02 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | Audio component and `test_prg32_audio_mix.py` | DOC-01 | Review | Structure stays current |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-05: Phase D increment 14 (voice handles, sample lifetime and unload, ABI 1.15)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | New Voice Handles and Sample Lifetime and Unload sections (handles, generations, stale calls, the errors, `release_sample`, what a load and an unload clear, the MOD order check, checks, board results); finding 3 avoidable since increment 14; Not Done Yet | AUD-01, AUD-02 | `tests/golden/golden.py` (103 vectors), `mutate.py`, sanitizer run | The specification the engine and harness follow |
+| `docs/software/abi.md` | ABI 1.15: nine calls at indices 170-178, feature `audio_handles`, 1.14 hash compatible | AUD-02 | `tests/test_prg32_audio_handles.py`, `tests/test_prg32_abi_gen.py`, `prg32 abi check` | Cartridges discover the calls |
+| `docs/software/framework_manual.md`, `docs/software/audio_polyphony.md` | The handle calls and `release_sample` in the API summaries | AUD-02 | Review | The summaries match the engine |
+| `docs/software/api.md` | `stale_handles` in `/api/runtime` | AUD-02 | `tests/test_prg32_audio_handles.py`, board probe | Host tools read the count |
+| `docs/software/golden_vectors.md` | `audio_handles.txt`, `audio_handles_*.pcm`, the new stop conditions | AUD-01 | `golden.py` | The vector list stays current |
+| `docs/roadmap/README.md` | Phase D row and increment 14 progress, not-done list | AUD-01, AUD-02 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | Audio component (handles, `release_sample`, MOD order check) and `test_prg32_audio_handles.py` | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

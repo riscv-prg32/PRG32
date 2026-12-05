@@ -419,6 +419,7 @@ void prg32_audio_get_stats(prg32_audio_stats_t *stats) {
       position == PRG32_AUDIO_MOD_STOPPED ? -1 : (int32_t)position;
   stats->task_core = CONFIG_PRG32_AUDIO_TASK_CORE;
   stats->mix_mode = g_prg32_audio.mix_mode;
+  stats->stale_handles = g_prg32_audio.loss[PRG32_AUDIO_LOSS_STALE];
 #if !PRG32_QEMU_AUDIO_REDIRECT
   prg32_audio_i2s_counters(&stats->output_buffers, &stats->underruns);
   stats->render_us = g_render_us;

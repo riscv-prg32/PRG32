@@ -81,6 +81,31 @@ int prg32_audio_register_sample(uint16_t sample_id,
     return 0;
 }
 
+/* Sample lifetime (increment 14). The mixer reads a sample's slot at every
+ * frame, under the lock, so once this returns no voice plays the sample and
+ * no later frame reads its memory: the cartridge may reuse it. A MOD voice
+ * plays the module's own samples, never the table's, and a synth voice none,
+ * so neither is stopped. Notes of instruments that use the sample, and
+ * scheduled calls that play it, are dropped from now on and counted. */
+int prg32_audio_release_sample(uint16_t sample_id) {
+    if (sample_id >= PRG32_AUDIO_MAX_SAMPLES) {
+        return -1;
+    }
+    int stopped = 0;
+    prg32_audio_lock();
+    for (uint8_t i = 0; i < CONFIG_PRG32_AUDIO_MAX_VOICES; ++i) {
+        prg32_audio_voice_t *voice = &g_prg32_audio.voices[i];
+        if (voice->active && !voice->synth && !voice->mod_sample &&
+            voice->sample_id == sample_id) {
+            voice->active = false;
+            stopped++;
+        }
+    }
+    memset(&g_prg32_audio.samples[sample_id], 0, sizeof(g_prg32_audio.samples[sample_id]));
+    prg32_audio_unlock();
+    return stopped;
+}
+
 int prg32_audio_register_instrument(uint16_t instrument_id,
                                     const prg32_instrument_desc_t *instrument) {
     if (instrument_id >= PRG32_AUDIO_MAX_INSTRUMENTS || !instrument ||

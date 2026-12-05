@@ -57,6 +57,9 @@ typedef struct {
     /* Channel mix (increment 13): PRG32_AUDIO_MIX_SHARED (0) or
      * PRG32_AUDIO_MIX_PER_BUS (1), as the running cartridge chose. */
     uint32_t mix_mode;
+    /* Voice handles (increment 14): handle calls that found their voice ended
+     * or playing another sound (PRG32_AUDIO_LOSS_STALE). */
+    uint32_t stale_handles;
 } prg32_audio_stats_t;
 
 void prg32_audio_get_stats(prg32_audio_stats_t *stats);
