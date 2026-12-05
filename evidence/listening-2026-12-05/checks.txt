@@ -75,3 +75,23 @@ bach_wav.c (host, the firmware engine): the first 30 s of the Bach     The user 
 # reports output_gain_pct. The trial had rewritten the C6's cart7 (the Bach demo); its region was
 # written back from the session's backup and read back, equal byte for byte. git checkout --
 # dependencies.lock after every build and flash.
+#
+# A second pcb1 board (2026-12-05): the user replaced the noisy C6 with another pcb1 board (ESP32-C6
+# rev v0.2, 8 MB flash). It came with older firmware and no `saves` partition, all eight slots empty.
+# step                                                                 result
+esptool read_flash 0x0 0x3b0000 (full backup, kept outside the repo)   0; sha256 c9323f39...
+idf.py ... -p <C6 UART port> flash (b0e303b, pcb1; writes the          0; boots b0e303b, audio=mono rate=22050, no audio error
+  partition table with `saves`)                                        in the boot log; its saved Wi-Fi network is out of range
+Bach demo upload over the native USB port                              FAILS ("did not answer protocol request 1"), as
+                                                                       documented: pcb1 wires DOWN to GPIO13, the native USB D+
+                                                                       line (docs/hardware/profiles/pcb1.md)
+esptool write_flash 0x2f0000 bach.prg32 over the UART bridge (a slot   0; read back, equal byte for byte; the setup menu lists
+  holds the raw .prg32 image from offset 0), then RUN CARTRIDGE        it. First run: the user heard no audio. After a reset the
+  from the setup menu                                                  user heard the boot chime and the Bach demo "ok"
+#
+# Conclusion: with the same firmware (b0e303b) and the same cartridge, the second pcb1 board plays the
+# Bach demo without the first board's buzz, which confirms the first board's fault is in its hardware.
+# The silent first run was not explained (no log was captured during it). Whether both speakers play
+# on the second board was not asked.
+# Slots: the second board's cart7 (empty before) holds the Bach demo; no other slot was written or
+# erased. git checkout -- dependencies.lock after the flash.

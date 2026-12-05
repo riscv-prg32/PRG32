@@ -93,7 +93,9 @@ on a computer; the board counted no underrun; firmware back to 2026-11-15
 sounds the same; and scaling the output down to 28 % did not remove the buzz.
 When a board sounds like this, check the amplifiers' 5 V supply and ground,
 each amplifier's SD/MODE channel selection, and the speaker leads before
-changing the firmware ([evidence](../../evidence/listening-2026-12-05/checks.txt)).
+changing the firmware. A second `pcb1` board with the same firmware and
+cartridge played the music without the buzz
+([evidence](../../evidence/listening-2026-12-05/checks.txt)).
 
 1. **Speaker Connections Only**: Never connect MAX98357A outputs to headphones, auxiliary jacks, or line inputs of an external amplifier. The MAX98357A uses bridge-tied load (BTL) Class-D outputs where neither speaker terminal is ground. Connecting speaker `-` to ground or line-in will damage the amplifier and host device.
 2. **Wire Lengths**: Keep breadboard jumper wires between the ESP32-C6 and the amplifier under 10 cm (4 inches) to minimize high-speed SPI/I2S EMI and ground bounce.
