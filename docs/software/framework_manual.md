@@ -457,6 +457,20 @@ exercises display, input, audio, sprites, scrolling, playfield rendering,
 status bands, and small classroom sketches through the same cartridge ABI used
 by student games.
 
+Every setup screen shows a way on, back, or continue: menus list **BACK** (the
+[getting started navigation](../usage/getting_started.md) lists the keys),
+and the key hints are drawn on the row `PRG32_SETUP_HINT_Y` (y=188, in
+`main/prg32_config.h`). Text is drawn only inside the 320x200 game area on
+every target and `prg32_gfx_set_fullscreen()` does not enlarge it, so a row at
+y=200 or below never reaches the screen. A message screen ends with
+`prg32_setup_wait_continue(timeout_ms)`, which shows **A/B CONTINUE** and
+waits for A, SELECT or B (a confirmation also continues after `timeout_ms`; a
+problem passes 0), then waits for the key to be released so it does not act on
+the next screen. Leaving setup with B or `EXIT SETUP` when no cartridge can
+start shows `PRG32 READY: NO CARTRIDGE LOADED`, where A or START opens setup
+again (`main/main.c`). `tests/test_setup_back.py` checks all of this in the
+source.
+
 Normal images autoload their only stored cartridge, or the saved default when
 multiple cartridges are present. `PRG32_BOOT_SETUP_MODE` in `idf.py menuconfig`
 (`PRG32 Firmware Features -> Boot Setup Mode`) can force setup on every boot for custom classroom

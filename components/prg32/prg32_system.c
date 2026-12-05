@@ -168,16 +168,16 @@ static int stored_slots(uint8_t *slots, int max_slots) {
   return count;
 }
 
+/* A message screen that ends with A/B CONTINUE. A confirmation passes the
+ * time it stays up (it also continues on a key); a problem passes 0 and waits
+ * for the player. */
 static void show_setup_message(const char *title, const char *line,
                                uint16_t color, uint32_t ms) {
   prg32_gfx_clear(PRG32_COLOR_BLACK);
   prg32_gfx_text8(8, 8, title ? title : "PRG32 SETUP", PRG32_COLOR_WHITE, 0);
   prg32_gfx_text8(8, 40, line ? line : "", color, 0);
   draw_setup_status(96);
-  prg32_gfx_present();
-  if (ms > 0) {
-    vTaskDelay(pdMS_TO_TICKS(ms));
-  }
+  prg32_setup_wait_continue(ms);
 }
 
 static int draw_cartridge_status(int y) {
@@ -261,7 +261,7 @@ static cart_action_result_t cartridge_context_menu(uint8_t slot) {
         return CART_ACTION_REFRESH;
       }
       show_setup_message("RUN CARTRIDGE", prg32_cart_last_error(),
-                         PRG32_COLOR_RED, 1400);
+                         PRG32_COLOR_RED, 0);
       return CART_ACTION_NONE;
     }
 
@@ -275,7 +275,7 @@ static cart_action_result_t cartridge_context_menu(uint8_t slot) {
       prg32_gfx_text8(24, y, actions[i], PRG32_COLOR_WHITE, 0);
       prg32_gfx_text8(8, y, i == choice ? ">" : " ", PRG32_COLOR_GREEN, 0);
     }
-    prg32_gfx_text8(8, 216, "UP/DOWN CHOOSE  SELECT/A OK  B BACK",
+    prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "UP/DOWN CHOOSE  SELECT/A OK  B BACK",
                     PRG32_COLOR_CYAN, 0);
     prg32_gfx_present();
     last = input;
@@ -292,8 +292,7 @@ static int cartridge_picker(const char *title, bool force_choice) {
     prg32_gfx_text8(8, 40, "NO CARTRIDGE AVAILABLE", PRG32_COLOR_YELLOW, 0);
     prg32_gfx_text8(8, 64, "UPLOAD A GAME OVER WIFI", PRG32_COLOR_CYAN, 0);
     draw_setup_status(104);
-    prg32_gfx_present();
-    vTaskDelay(pdMS_TO_TICKS(1200));
+    prg32_setup_wait_continue(0);
     return -1;
   }
 
@@ -350,21 +349,23 @@ static int cartridge_picker(const char *title, bool force_choice) {
     prg32_gfx_clear(PRG32_COLOR_BLACK);
     prg32_gfx_text8(8, 8, title ? title : "SELECT CARTRIDGE", PRG32_COLOR_WHITE,
                     0);
-    /* Eight slots and BACK fit at 16 pixels per row above the status. */
+    /* Eight slots and BACK fit at 14 pixels per row above the status and
+     * the hint row (BACK at y=142 with eight slots, status from y=158). */
     for (int i = 0; i < count; ++i) {
       prg32_cart_info_t info;
       prg32_cart_get_slot_info(slots[i], &info);
-      int y = 30 + i * 16;
+      int y = 30 + i * 14;
       prg32_gfx_text8(8, y, i == choice ? ">" : " ", PRG32_COLOR_GREEN, 0);
       prg32_gfx_text8(24, y, info.slot_name, PRG32_COLOR_CYAN, 0);
       prg32_gfx_text8(80, y, info.name[0] ? info.name : "(unnamed)",
                       PRG32_COLOR_WHITE, 0);
     }
-    prg32_gfx_text8(8, 30 + count * 16, choice == count ? ">" : " ",
+    prg32_gfx_text8(8, 30 + count * 14, choice == count ? ">" : " ",
                     PRG32_COLOR_GREEN, 0);
-    prg32_gfx_text8(24, 30 + count * 16, "BACK", PRG32_COLOR_WHITE, 0);
-    draw_setup_status(180);
-    prg32_gfx_text8(8, 216, "A RUN  SELECT MENU  B BACK", PRG32_COLOR_CYAN, 0);
+    prg32_gfx_text8(24, 30 + count * 14, "BACK", PRG32_COLOR_WHITE, 0);
+    draw_setup_status(158);
+    prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "A RUN  SELECT MENU  B BACK",
+                    PRG32_COLOR_CYAN, 0);
     prg32_gfx_present();
     last = input;
     vTaskDelay(pdMS_TO_TICKS(80));
@@ -376,7 +377,7 @@ static int default_cartridge_picker(void) {
   int count = stored_slots(slots, PRG32_CART_SLOT_COUNT);
   if (count <= 0) {
     show_setup_message("DEFAULT CARTRIDGE", "NO CARTRIDGE AVAILABLE",
-                       PRG32_COLOR_YELLOW, 1000);
+                       PRG32_COLOR_YELLOW, 0);
     return -1;
   }
 
@@ -415,17 +416,19 @@ static int default_cartridge_picker(void) {
                               : prg32_cart_set_default_slot(-1);
       show_setup_message("DEFAULT CARTRIDGE",
                          rc == 0 ? "DEFAULT SAVED" : prg32_cart_last_error(),
-                         rc == 0 ? PRG32_COLOR_GREEN : PRG32_COLOR_RED, 900);
+                         rc == 0 ? PRG32_COLOR_GREEN : PRG32_COLOR_RED,
+                         rc == 0 ? 900 : 0);
       return rc;
     }
 
     prg32_gfx_clear(PRG32_COLOR_BLACK);
     prg32_gfx_text8(8, 8, "DEFAULT CARTRIDGE", PRG32_COLOR_WHITE, 0);
-    /* Eight slots, NO DEFAULT, and BACK fit at 16 pixels per row. */
+    /* Eight slots, NO DEFAULT, and BACK fit at 14 pixels per row (BACK at
+     * y=156 with eight slots, status from y=168, then the hint row). */
     for (int i = 0; i < count; ++i) {
       prg32_cart_info_t info;
       prg32_cart_get_slot_info(slots[i], &info);
-      int y = 30 + i * 16;
+      int y = 30 + i * 14;
       prg32_gfx_text8(8, y, i == choice ? ">" : " ", PRG32_COLOR_GREEN, 0);
       prg32_gfx_text8(24, y, slots[i] == default_slot ? "*" : " ",
                       PRG32_COLOR_YELLOW, 0);
@@ -433,15 +436,16 @@ static int default_cartridge_picker(void) {
       prg32_gfx_text8(96, y, info.name[0] ? info.name : "(unnamed)",
                       PRG32_COLOR_WHITE, 0);
     }
-    int clear_y = 30 + count * 16;
+    int clear_y = 30 + count * 14;
     prg32_gfx_text8(8, clear_y, choice == count ? ">" : " ", PRG32_COLOR_GREEN,
                     0);
     prg32_gfx_text8(40, clear_y, "NO DEFAULT", PRG32_COLOR_WHITE, 0);
-    prg32_gfx_text8(8, clear_y + 16, choice == count + 1 ? ">" : " ",
+    prg32_gfx_text8(8, clear_y + 14, choice == count + 1 ? ">" : " ",
                     PRG32_COLOR_GREEN, 0);
-    prg32_gfx_text8(40, clear_y + 16, "BACK", PRG32_COLOR_WHITE, 0);
-    draw_setup_status(188);
-    prg32_gfx_text8(8, 216, "SELECT/A SAVE  B BACK", PRG32_COLOR_CYAN, 0);
+    prg32_gfx_text8(40, clear_y + 14, "BACK", PRG32_COLOR_WHITE, 0);
+    draw_setup_status(168);
+    prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "SELECT/A SAVE  B BACK",
+                    PRG32_COLOR_CYAN, 0);
     prg32_gfx_present();
     last = input;
     vTaskDelay(pdMS_TO_TICKS(80));
@@ -804,7 +808,7 @@ static void audio_menu(void) {
     prg32_gfx_text8(24, 148, "PLAY TEST TUNE", PRG32_COLOR_WHITE, 0);
     prg32_gfx_text8(8, 170, choice == 4 ? ">" : " ", PRG32_COLOR_GREEN, 0);
     prg32_gfx_text8(24, 170, "BACK", PRG32_COLOR_WHITE, 0);
-    prg32_gfx_text8(8, 216, "LEFT/RIGHT VOLUME  SELECT/A OK  B BACK",
+    prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "LEFT/RIGHT VOLUME  SELECT/A OK  B BACK",
                     PRG32_COLOR_CYAN, 0);
     prg32_gfx_present();
     last = input;
@@ -939,7 +943,6 @@ static void about_menu(void) {
     /* The game area ends at y=200, so BACK is the last line drawn. */
     prg32_gfx_text8(8, 191, ">", PRG32_COLOR_GREEN, 0);
     prg32_gfx_text8(24, 191, "BACK", PRG32_COLOR_WHITE, 0);
-    prg32_gfx_text8(8, 224, "A / SELECT / B BACK", PRG32_COLOR_CYAN, 0);
     prg32_gfx_present();
     last = input;
     vTaskDelay(pdMS_TO_TICKS(80));
@@ -1007,7 +1010,7 @@ static void joystick_calibration_menu(void) {
       } else {
         show_setup_message("JOYSTICK CALIBRATION",
                            "MOVE THE STICK FURTHER TO EACH EDGE",
-                           PRG32_COLOR_YELLOW, 1500);
+                           PRG32_COLOR_YELLOW, 0);
       }
       input = 0;
     }
@@ -1032,7 +1035,7 @@ static void joystick_calibration_menu(void) {
     }
     snprintf(line, sizeof(line), "RAW X %4d  Y %4d", x, y);
     prg32_gfx_text8(8, 88, line, PRG32_COLOR_WHITE, 0);
-    prg32_gfx_text8(8, 216, "A NEXT  B CANCEL", PRG32_COLOR_CYAN, 0);
+    prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "A NEXT  B CANCEL", PRG32_COLOR_CYAN, 0);
     prg32_gfx_present();
     last = input;
     vTaskDelay(pdMS_TO_TICKS(20));
@@ -1101,7 +1104,7 @@ static void settings_menu(void) {
       prg32_gfx_text8(8, y, i == choice ? ">" : " ", PRG32_COLOR_GREEN, 0);
       prg32_gfx_text8(24, y, options[i], PRG32_COLOR_WHITE, 0);
     }
-    prg32_gfx_text8(8, 216, "UP/DOWN MOVE  SELECT/A OK  B BACK",
+    prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "UP/DOWN MOVE  SELECT/A OK  B BACK",
                     PRG32_COLOR_CYAN, 0);
     prg32_gfx_present();
     last = input;
@@ -1234,7 +1237,9 @@ static int setup_menu(void) {
         prg32_gfx_text8(8, y, i == choice ? ">" : " ", PRG32_COLOR_GREEN, 0);
         prg32_gfx_text8(24, y, options[i].label, PRG32_COLOR_WHITE, 0);
       }
-      prg32_gfx_text8(8, 228, "UP/DOWN MOVE  SELECT/A OK  B BACK",
+      /* B leaves setup like EXIT SETUP: the game runs, or the READY screen
+       * waits for A or START to open setup again. */
+      prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "UP/DOWN MOVE  SELECT/A OK  B EXIT",
                       PRG32_COLOR_CYAN, 0);
       printf("setup_menu => prg32_gfx_present()\n");
       prg32_gfx_present();
@@ -1263,6 +1268,24 @@ bool prg32_setup_interrupted(void) {
     return true;
   }
   return g_setup_open && (prg32_usb_protocol_busy() || prg32_cart_is_loaded());
+}
+
+void prg32_setup_wait_continue(uint32_t timeout_ms) {
+  prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "A/B CONTINUE", PRG32_COLOR_CYAN, 0);
+  prg32_gfx_present();
+  /* A key still held from the screen before is not a choice here. */
+  prg32_input_wait_released(MENU_ACCEPT | MENU_CANCEL);
+  uint32_t start = prg32_ticks_ms();
+  while (!prg32_setup_interrupted()) {
+    if (prg32_input_read_menu() & (MENU_ACCEPT | MENU_CANCEL)) {
+      break;
+    }
+    if (timeout_ms > 0 && prg32_ticks_ms() - start >= timeout_ms) {
+      break;
+    }
+    vTaskDelay(pdMS_TO_TICKS(20));
+  }
+  prg32_input_wait_released(MENU_ACCEPT | MENU_CANCEL);
 }
 
 void prg32_setup_request(void) { g_setup_requested = true; }

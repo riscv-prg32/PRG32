@@ -588,6 +588,11 @@ int prg32_save_caps(prg32_save_caps_t *caps);
 void prg32_setup_request(void);
 int prg32_setup_take_request(void);
 bool prg32_setup_interrupted(void);
+/** Ends a setup message screen: draws "A/B CONTINUE" on the hint row, then
+ * waits for A, SELECT, or B (or for an upload or RUN to take over). With
+ * timeout_ms > 0 the screen also continues by itself after that time. The key
+ * is released before it returns, so it never acts on the next screen. */
+void prg32_setup_wait_continue(uint32_t timeout_ms);
 /** True while another task waits to unload or replace the running cartridge
  * (an upload, RUN, or /api/games/select). */
 bool prg32_cart_takeover_pending(void);

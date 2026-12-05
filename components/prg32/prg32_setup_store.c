@@ -1,6 +1,7 @@
 #include "esp_heap_caps.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
+#include "esp_netif.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -76,12 +77,22 @@ static void store_buffers_free(void) {
   game_count = 0;
 }
 
+/* A progress line (CONNECTING..., DOWNLOADING...) shown while work runs. */
 static void wait_and_show(const char *line, uint32_t ms) {
   prg32_gfx_clear(PRG32_COLOR_BLACK);
   prg32_gfx_text8(8, 8, "CARTRIDGE STORE", PRG32_COLOR_WHITE, 0);
   prg32_gfx_text8(8, 48, line, PRG32_COLOR_CYAN, 0);
   prg32_gfx_present();
   vTaskDelay(pdMS_TO_TICKS(ms));
+}
+
+/* A result the player reads, ended with A/B CONTINUE: a confirmation passes
+ * the time it stays up, a problem passes 0 and waits for a key. */
+static void store_notice(const char *line, uint32_t timeout_ms) {
+  prg32_gfx_clear(PRG32_COLOR_BLACK);
+  prg32_gfx_text8(8, 8, "CARTRIDGE STORE", PRG32_COLOR_WHITE, 0);
+  prg32_gfx_text8(8, 48, line, PRG32_COLOR_CYAN, 0);
+  prg32_setup_wait_continue(timeout_ms);
 }
 
 static void normalize_store_url(char *url, size_t cap) {
@@ -685,14 +696,15 @@ static void draw_store_list(int selected, int page, const char *note) {
     /* The row has room for 24 characters of title. */
     snprintf(line, sizeof(line), "%c %-24.24s %.8s", idx == selected ? '>' : ' ',
              g->title, g->version ? g->version : "");
+    /* Eight 16-pixel rows end at y=164, above the note and the hint row. */
     prg32_gfx_text8(
-        8, 46 + i * 18, line,
+        8, 44 + i * 16, line,
         game_is_compatible(g) ? PRG32_COLOR_WHITE : PRG32_COLOR_YELLOW, 0);
   }
   if (note && note[0]) {
-    prg32_gfx_text8(8, 190, note, PRG32_COLOR_YELLOW, 0);
+    prg32_gfx_text8(8, 172, note, PRG32_COLOR_YELLOW, 0);
   }
-  prg32_gfx_text8(8, 216, "U/D SCROLL L/R PAGE SELECT DETAILS B BACK",
+  prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "U/D MOVE L/R PAGE SELECT/A OPEN B BACK",
                   PRG32_COLOR_CYAN, 0);
   prg32_gfx_present();
 }
@@ -725,7 +737,7 @@ static int run_detail(const char *base_url, int index) {
       prg32_gfx_text8(8, 154, "NOT COMPATIBLE WITH THIS FIRMWARE",
                       PRG32_COLOR_YELLOW, 0);
     }
-    prg32_gfx_text8(8, 216, "U/D SLOT SELECT DOWNLOAD  B BACK", action_color,
+    prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "U/D SLOT SELECT DOWNLOAD  B BACK", action_color,
                     0);
     prg32_gfx_present();
     uint32_t input = prg32_input_read_menu();
@@ -742,7 +754,7 @@ static int run_detail(const char *base_url, int index) {
       char status[48];
       wait_and_show("DOWNLOADING...", 10);
       if (stream_download(base_url, g, slot, status, sizeof(status)) == 0) {
-        wait_and_show("INSTALLED", 2000);
+        store_notice("INSTALLED", 2000);
         /* Wait for the DOWNLOAD press to end, so it cannot count as a choice
          * on this screen. */
         prg32_input_wait_released(MENU_ACCEPT | MENU_CANCEL);
@@ -782,7 +794,7 @@ static int run_detail(const char *base_url, int index) {
       } else {
         char msg[64];
         snprintf(msg, sizeof(msg), "FAILED: %s", status);
-        wait_and_show(msg, 3000);
+        store_notice(msg, 0);
       }
     }
     vTaskDelay(pdMS_TO_TICKS(10));
@@ -832,13 +844,13 @@ void prg32_setup_store_run(void) {
               prg32_gfx_text8(8, 8, "CARTRIDGE STORE", PRG32_COLOR_WHITE, 0);
               prg32_gfx_text8(8, 40, "FOUND:", PRG32_COLOR_GREEN, 0);
               prg32_gfx_text8(8, 58, found, PRG32_COLOR_WHITE, 0);
-              prg32_gfx_text8(8, 216, "SELECT SAVE  B DISCARD",
+              prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "SELECT SAVE  B DISCARD",
                               PRG32_COLOR_CYAN, 0);
               prg32_gfx_present();
               if (save_input & PRG32_BTN_SELECT) {
                 prg32_store_url_set(found);
                 prg32_input_wait_released(MENU_ACCEPT);
-                wait_and_show("SAVED", 1000);
+                store_notice("SAVED", 1000);
                 break;
               }
               if (save_input & MENU_CANCEL) {
@@ -848,7 +860,7 @@ void prg32_setup_store_run(void) {
               vTaskDelay(pdMS_TO_TICKS(10));
             }
           } else {
-            wait_and_show("NOT FOUND", 2000);
+            store_notice("NOT FOUND", 0);
           }
           break;
         }
@@ -857,16 +869,16 @@ void prg32_setup_store_run(void) {
           if (prg32_text_input(url, sizeof(url), "STORE URL") >= 0 && url[0]) {
             normalize_store_url(url, sizeof(url));
             if (prg32_store_url_set(url) == 0) {
-              wait_and_show("SAVED", 1000);
+              store_notice("SAVED", 1000);
             } else {
-              wait_and_show("SAVE FAILED", 1000);
+              store_notice("SAVE FAILED", 0);
             }
           }
           break;
         }
         if (choice == 2) {
           prg32_store_url_clear();
-          wait_and_show("CLEARED", 1000);
+          store_notice("CLEARED", 1000);
           break;
         }
         return;
@@ -881,7 +893,7 @@ void prg32_setup_store_run(void) {
       prg32_gfx_text8(8, 144, "CURRENT:", PRG32_COLOR_YELLOW, 0);
       prg32_gfx_text8(8, 162, has_current ? current : "(not configured)",
                       PRG32_COLOR_CYAN, 0);
-      prg32_gfx_text8(8, 216, "UP/DOWN MOVE  SELECT/A OK  B BACK",
+      prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "UP/DOWN MOVE  SELECT/A OK  B BACK",
                       PRG32_COLOR_CYAN, 0);
       prg32_gfx_present();
       last = input;
@@ -899,26 +911,33 @@ void prg32_setup_store_browse_run(void) {
     snprintf(url, sizeof(url), "%s", PRG32_STORE_SERVER_URL);
     prg32_store_url_set(url);
 #else
-    wait_and_show("CONFIGURE STORE FIRST", 2000);
+    store_notice("CONFIGURE STORE FIRST", 0);
     return;
 #endif
+  }
+  /* No network interface yet (QEMU starts its Ethernet only when a game joins
+   * multiplayer): an HTTP request would reach a TCP/IP stack that was never
+   * started and abort the firmware. */
+  if (esp_netif_get_nr_of_ifs() == 0) {
+    store_notice("UNAVAILABLE: NO NETWORK", 0);
+    return;
   }
   char status[32];
   if (store_buffers_alloc(status, sizeof(status)) != 0) {
     char msg[48];
     snprintf(msg, sizeof(msg), "UNAVAILABLE: %s", status);
-    wait_and_show(msg, 2000);
+    store_notice(msg, 0);
     return;
   }
   wait_and_show("CONNECTING...", 10);
   if (fetch_catalog(url, NULL, status, sizeof(status)) != 0) {
     char msg[48];
     snprintf(msg, sizeof(msg), "UNAVAILABLE: %s", status);
-    wait_and_show(msg, 2000);
+    store_notice(msg, 0);
     goto done;
   }
   if (game_count == 0) {
-    wait_and_show("NO GAMES", 2000);
+    store_notice("NO GAMES", 0);
     goto done;
   }
   int selected = 0;

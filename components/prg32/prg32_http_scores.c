@@ -400,7 +400,7 @@ int prg32_scoreboard_show(const char *game, const char *title) {
             prg32_gfx_text8(8, 48 + row * 18, line, PRG32_COLOR_WHITE, 0);
         }
 
-        prg32_gfx_text8(8, 224, "A / B / SELECT BACK", PRG32_COLOR_CYAN, 0);
+        prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "A / B / SELECT BACK", PRG32_COLOR_CYAN, 0);
         prg32_gfx_present();
         vTaskDelay(pdMS_TO_TICKS(80));
     }

@@ -343,4 +343,9 @@
 #define MENU_ACCEPT (PRG32_BTN_SELECT | PRG32_BTN_A)
 #define MENU_CANCEL PRG32_BTN_B
 
+/* Row of the key hints at the foot of every setup screen. Text is drawn only
+ * inside the 320x200 game area (PRG32_GAME_H) on every target, so an 8-pixel
+ * row must start at y <= 192; content above it ends by y = 186. */
+#define PRG32_SETUP_HINT_Y 188
+
 #endif

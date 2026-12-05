@@ -45,8 +45,9 @@ static void show_message(const char *line1, const char *line2, uint16_t color,
   if (line2) {
     prg32_gfx_text8(8, 66, line2, PRG32_COLOR_CYAN, 0);
   }
-  prg32_gfx_present();
-  vTaskDelay(pdMS_TO_TICKS(ms));
+  /* Ends with A/B CONTINUE: a confirmation also continues after ms, a
+   * problem (ms 0) waits for the player. */
+  prg32_setup_wait_continue(ms);
 }
 
 /* Draws a URL over at most `max_lines` lines, and returns the next free y. */
@@ -119,7 +120,7 @@ static void enter_server_url(void) {
     }
     if (!prg32_mp_valid_port(port)) {
       show_message("NOT A PORT", "USE A NUMBER FROM 1 TO 65535",
-                   PRG32_COLOR_YELLOW, 2500);
+                   PRG32_COLOR_YELLOW, 0);
       return;
     }
     snprintf(typed, sizeof(typed), "%s:%s", host, port);
@@ -130,7 +131,7 @@ static void enter_server_url(void) {
     show_message("SAVED", NULL, PRG32_COLOR_GREEN, 1000);
   } else {
     show_message("NOT A SERVER ADDRESS", "USE IP, IP:PORT OR ws://...",
-                 PRG32_COLOR_YELLOW, 2500);
+                 PRG32_COLOR_YELLOW, 0);
   }
 }
 
@@ -140,12 +141,12 @@ static void enter_server_url(void) {
 static void search_local_network(void) {
   if (CONFIG_PRG32_DISPLAY_QEMU_RGB) {
     show_message("LOCAL SEARCH NOT AVAILABLE", "QEMU HAS NO LAN BROADCASTS",
-                 PRG32_COLOR_YELLOW, 2500);
+                 PRG32_COLOR_YELLOW, 0);
     return;
   }
   if (!prg32_multiplayer_local_server_enabled() &&
       prg32_multiplayer_set_local_server_enabled(true) != 0) {
-    show_message("SAVE FAILED", NULL, PRG32_COLOR_YELLOW, 1500);
+    show_message("SAVE FAILED", NULL, PRG32_COLOR_YELLOW, 0);
     return;
   }
   char found[PRG32_MP_URL_LEN];
@@ -157,7 +158,7 @@ static void search_local_network(void) {
     if (prg32_input_read_menu() & MENU_CANCEL) {
       prg32_input_wait_released(MENU_CANCEL);
       show_message("SEARCH STOPPED", "SEARCHES AGAIN AT BOOT AND ON JOIN",
-                   PRG32_COLOR_YELLOW, 2000);
+                   PRG32_COLOR_YELLOW, 0);
       return;
     }
     char progress[MP_SETUP_LINE_CHARS + 1];
@@ -166,7 +167,7 @@ static void search_local_network(void) {
     prg32_gfx_clear(PRG32_COLOR_BLACK);
     prg32_gfx_text8(8, 8, MP_SETUP_TITLE, PRG32_COLOR_WHITE, 0);
     prg32_gfx_text8(8, 48, progress, PRG32_COLOR_CYAN, 0);
-    prg32_gfx_text8(8, 216, "HOLD B TO STOP", PRG32_COLOR_CYAN, 0);
+    prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "HOLD B TO STOP", PRG32_COLOR_CYAN, 0);
     prg32_gfx_present();
     if (prg32_multiplayer_discover_mdns(found, sizeof(found)) == 0 ||
         prg32_multiplayer_discover_lan(found, sizeof(found), MP_SEARCH_TRY_MS) == 0) {
@@ -177,13 +178,13 @@ static void search_local_network(void) {
     tries++;
   }
   show_message("NO SERVER FOUND", "SEARCHES AGAIN AT BOOT AND ON JOIN",
-               PRG32_COLOR_YELLOW, 2500);
+               PRG32_COLOR_YELLOW, 0);
 }
 
 void prg32_setup_multiplayer_run(void) {
   if (!prg32_multiplayer_available()) {
     show_message("MULTIPLAYER IS OFF", "IN THIS FIRMWARE BUILD",
-                 PRG32_COLOR_YELLOW, 2000);
+                 PRG32_COLOR_YELLOW, 0);
     return;
   }
   enum { MANUAL, SEARCH, LOCAL_TOGGLE, RESET, BACK, ITEM_COUNT };
@@ -222,7 +223,7 @@ void prg32_setup_multiplayer_run(void) {
       } else if (choice == LOCAL_TOGGLE) {
         bool on = !prg32_multiplayer_local_server_enabled();
         if (prg32_multiplayer_set_local_server_enabled(on) != 0) {
-          show_message("SAVE FAILED", NULL, PRG32_COLOR_YELLOW, 1500);
+          show_message("SAVE FAILED", NULL, PRG32_COLOR_YELLOW, 0);
         }
       } else if (choice == RESET) {
         prg32_multiplayer_server_url_clear();
@@ -236,7 +237,7 @@ void prg32_setup_multiplayer_run(void) {
     prg32_gfx_clear(PRG32_COLOR_BLACK);
     prg32_gfx_text8(8, 8, MP_SETUP_TITLE, PRG32_COLOR_WHITE, 0);
     for (int i = 0; i < ITEM_COUNT; ++i) {
-      int y = 36 + i * 18;
+      int y = 36 + i * 16; /* five rows end at y=108 */
       prg32_gfx_text8(8, y, i == choice ? ">" : " ", PRG32_COLOR_GREEN, 0);
       const char *label = items[i];
       if (i == LOCAL_TOGGLE) {
@@ -245,8 +246,9 @@ void prg32_setup_multiplayer_run(void) {
       }
       prg32_gfx_text8(24, y, label, PRG32_COLOR_WHITE, 0);
     }
-    draw_current_setting(140);
-    prg32_gfx_text8(8, 216, "UP/DOWN MOVE  SELECT/A OK  B BACK",
+    /* At most six lines from y=116, ending by y=178 above the hint row. */
+    draw_current_setting(116);
+    prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "UP/DOWN MOVE  SELECT/A OK  B BACK",
                     PRG32_COLOR_CYAN, 0);
     prg32_gfx_present();
     last = input;

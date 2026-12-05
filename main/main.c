@@ -171,6 +171,25 @@ static void prg32_boot_signal(void) {
 }
 #endif
 
+/* The screen shown while no cartridge is loaded (no game stored yet, or the
+ * player left setup without running one). It always names the way back. */
+static void prg32_show_ready_screen(void) {
+  prg32_console_clear();
+  prg32_console_write("PRG32 READY: NO CARTRIDGE LOADED\n\n");
+  prg32_console_write("PRESS A OR START TO OPEN SETUP\n");
+  prg32_console_write("THEN RUN, DOWNLOAD OR UPLOAD A GAME\n");
+  prg32_gfx_present();
+}
+
+/* True once A, START or SELECT goes down on the READY screen. A key still held
+ * from leaving setup does not count until it is released. */
+static bool prg32_ready_screen_wants_setup(uint32_t *last_keys) {
+  uint32_t keys = prg32_input_read_menu() & MENU_ACCEPT;
+  bool pressed = (keys & ~*last_keys) != 0;
+  *last_keys = keys;
+  return pressed;
+}
+
 void app_main(void) {
   esp_rom_printf("PRG32 ROM: app_main entered\n");
 #if PRG32_BOOT_SIGNAL_ENABLE
@@ -185,8 +204,7 @@ void app_main(void) {
   prg32_init();
 
   if (!prg32_cart_is_loaded()) {
-    prg32_console_clear();
-    prg32_console_write("PRG32 READY: use setup to upload a cartridge\n");
+    prg32_show_ready_screen();
   }
   ESP_LOGI(TAG, "PRG32 runtime initialized");
 #if PRG32_DEBUG
@@ -195,6 +213,9 @@ void app_main(void) {
 
   uint32_t cart_generation = 0;
   uint32_t last_idle_log_ms = 0;
+  /* Keys held when the READY screen appears must be released first. */
+  uint32_t ready_last_keys = MENU_ACCEPT;
+  bool ready_screen_shown = !prg32_cart_is_loaded();
   uint32_t next_frame_ms = prg32_ticks_ms();
   while (1) {
     if (prg32_usb_protocol_busy()) {
@@ -205,11 +226,13 @@ void app_main(void) {
     if (prg32_setup_take_request()) {
       prg32_setup_run();
       cart_generation = 0;
+      ready_screen_shown = false;
       next_frame_ms = prg32_ticks_ms();
     }
     uint32_t input_snapshot = prg32_controller_read();
 
     if (prg32_cart_is_loaded()) {
+      ready_screen_shown = false;
       uint32_t current_generation = prg32_cart_generation();
       if (current_generation != cart_generation) {
         cart_generation = current_generation;
@@ -257,8 +280,18 @@ void app_main(void) {
       prg32_audio_cartridge_frame(PRG32_FRAME_MS);
       prg32_wait_for_frame_target(&next_frame_ms);
     } else {
-      prg32_audio_cartridge_stop();
-      prg32_stop_metrics_run();
+      if (!ready_screen_shown) {
+        prg32_audio_cartridge_stop();
+        prg32_stop_metrics_run();
+        prg32_show_ready_screen();
+        ready_last_keys = MENU_ACCEPT;
+        ready_screen_shown = true;
+      }
+      if (prg32_ready_screen_wants_setup(&ready_last_keys)) {
+        /* The same path as the return-to-setup request of an upload. */
+        prg32_setup_request();
+        continue;
+      }
       uint32_t now_ms = prg32_ticks_ms();
       if (now_ms - last_idle_log_ms >= PRG32_IDLE_HEARTBEAT_MS) {
         last_idle_log_ms = now_ms;
@@ -268,7 +301,7 @@ void app_main(void) {
                  input_snapshot);
       }
       prg32_gfx_present();
-      vTaskDelay(pdMS_TO_TICKS(1000));
+      vTaskDelay(pdMS_TO_TICKS(50));
     }
   }
 }

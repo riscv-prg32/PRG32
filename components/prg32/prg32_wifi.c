@@ -693,7 +693,7 @@ static int choose_mode(prg32_wifi_config_t *config) {
                          PRG32_COLOR_WHITE,
                          0);
         draw_status(config);
-        prg32_gfx_text8(8, 204, "UP/DOWN CHOOSE  SELECT/A OK  B BACK", PRG32_COLOR_CYAN, 0);
+        prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "UP/DOWN CHOOSE  SELECT/A OK  B BACK", PRG32_COLOR_CYAN, 0);
         prg32_gfx_present();
         last = input;
         vTaskDelay(pdMS_TO_TICKS(80));
@@ -979,7 +979,7 @@ static int confirm_sta_credentials(const prg32_wifi_config_t *config) {
         prg32_gfx_text8(8, 8, "CONFIRM WIFI", PRG32_COLOR_WHITE, 0);
         prg32_gfx_text8(8, 40, "ENTERPRISE WIFI IS NOT SUPPORTED", PRG32_COLOR_YELLOW, 0);
         prg32_gfx_text8(8, 64, "USE WPA/WPA2 PERSONAL", PRG32_COLOR_CYAN, 0);
-        prg32_gfx_text8(8, 204, "B BACK", PRG32_COLOR_CYAN, 0);
+        prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "B BACK", PRG32_COLOR_CYAN, 0);
         prg32_gfx_present();
         prg32_input_wait_released(MENU_ACCEPT | MENU_CANCEL);
         while ((prg32_input_read_menu() & MENU_CANCEL) == 0 &&
@@ -1021,7 +1021,7 @@ static int confirm_sta_credentials(const prg32_wifi_config_t *config) {
         if (auth_mode_is_enterprise(selected_authmode)) {
             prg32_gfx_text8(8, 152, "ENTERPRISE WIFI IS NOT SUPPORTED", PRG32_COLOR_YELLOW, 0);
         }
-        prg32_gfx_text8(8, 204, "SELECT/A CONNECT  B EDIT", PRG32_COLOR_CYAN, 0);
+        prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "SELECT/A CONNECT  B EDIT", PRG32_COLOR_CYAN, 0);
         prg32_gfx_present();
         last = input;
         vTaskDelay(pdMS_TO_TICKS(80));
@@ -1155,7 +1155,7 @@ static int choose_ssid(char *ssid, size_t ssid_size) {
                              PRG32_COLOR_YELLOW,
                              0);
         }
-        prg32_gfx_text8(8, 184, "UP/DOWN  SELECT/A OK  B BACK", PRG32_COLOR_CYAN, 0);
+        prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "UP/DOWN  SELECT/A OK  B BACK", PRG32_COLOR_CYAN, 0);
         prg32_gfx_present();
         last = input;
         vTaskDelay(pdMS_TO_TICKS(80));
@@ -1167,7 +1167,7 @@ static void show_wifi_message(const char *title, const char *line,
     prg32_gfx_clear(PRG32_COLOR_BLACK);
     prg32_gfx_text8(8, 8, title, PRG32_COLOR_WHITE, 0);
     prg32_gfx_text8(8, 40, line, color, 0);
-    prg32_gfx_text8(8, 204, "B BACK", PRG32_COLOR_CYAN, 0);
+    prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "B BACK", PRG32_COLOR_CYAN, 0);
     prg32_gfx_present();
     prg32_input_wait_released(MENU_ACCEPT | MENU_CANCEL);
     while ((prg32_input_read_menu() & MENU_CANCEL) == 0 &&
@@ -1239,7 +1239,7 @@ static void forget_network_menu(void) {
             prg32_gfx_text8(8, 40, "FORGET THIS NETWORK?", PRG32_COLOR_YELLOW, 0);
             prg32_gfx_text8(8, 60, ssids[choice], PRG32_COLOR_WHITE, 0);
             prg32_gfx_text8(8, 84, "ITS PASSWORD IS ERASED", PRG32_COLOR_CYAN, 0);
-            prg32_gfx_text8(8, 204, "SELECT/A FORGET  B CANCEL",
+            prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "SELECT/A FORGET  B CANCEL",
                              PRG32_COLOR_CYAN, 0);
         } else {
             prg32_gfx_text8(8, 24, "SAVED NETWORKS, NEWEST FIRST",
@@ -1253,7 +1253,7 @@ static void forget_network_menu(void) {
             prg32_gfx_text8(8, 48 + count * 16, choice == count ? ">" : " ",
                              PRG32_COLOR_GREEN, 0);
             prg32_gfx_text8(24, 48 + count * 16, "BACK", PRG32_COLOR_WHITE, 0);
-            prg32_gfx_text8(8, 204, "UP/DOWN  SELECT/A FORGET  B BACK",
+            prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "UP/DOWN  SELECT/A FORGET  B BACK",
                              PRG32_COLOR_CYAN, 0);
         }
         prg32_gfx_present();
@@ -1350,7 +1350,7 @@ int prg32_wifi_setup_run(void) {
             prg32_gfx_text8(8, 8, "WIFI MODE", PRG32_COLOR_WHITE, 0);
             draw_status(&config);
             prg32_gfx_text8(8,
-                             204,
+                             PRG32_SETUP_HINT_Y,
                              rc == 0 ? "B BACK" : "WIFI FAILED",
                              PRG32_COLOR_CYAN,
                              0);
@@ -1666,7 +1666,7 @@ static void wifi_unavailable_screen(void) {
         prg32_gfx_text8(8, 112, "UPLOAD GAMES OVER USB OR SERIAL", PRG32_COLOR_CYAN, 0);
         prg32_gfx_text8(8, 140, ">", PRG32_COLOR_GREEN, 0);
         prg32_gfx_text8(24, 140, "BACK", PRG32_COLOR_WHITE, 0);
-        prg32_gfx_text8(8, 204, "SELECT/A / B BACK", PRG32_COLOR_CYAN, 0);
+        prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "SELECT/A / B BACK", PRG32_COLOR_CYAN, 0);
         prg32_gfx_present();
         last = input;
         vTaskDelay(pdMS_TO_TICKS(80));

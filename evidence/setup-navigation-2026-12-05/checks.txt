@@ -1,0 +1,101 @@
+# Setup navigation: every screen has a way back or on
+# Date: 2026-12-05. Base commit ea80d23 (development); changes uncommitted at the run.
+# Request: "after a clean firmware is flashed, the board boot in setup mode. After connecting the
+# wifi, and selecting "Browse store" it is shown a black screen with the message: "PRG32 READY: use
+# setup to upload a cartridge". But then there is no way to be back to setup (The back option is
+# missing). If selecting "Run Cartridge" it happens the same. Be sure that all screens of the UI has
+# a back or a continue option. Test it on QEMU, C6, and P4."
+# Host: macOS (Darwin 25.6.0), ESP-IDF v5.4 from $HOME/esp-idf, patched source-built Espressif QEMU
+# (PRG32_QEMU). The ESP32-P4 is in bring-up, not a supported target.
+#
+# Causes found in the source:
+# 1. main/main.c drew "PRG32 READY: use setup to upload a cartridge" when setup returned without a
+#    cartridge (B or EXIT SETUP in the main menu) and only an upload's return-to-setup request could
+#    open setup again: no key did.
+# 2. The main menu's hint said "B BACK", but B there leaves setup. The Store and cartridge messages
+#    (CONFIGURE STORE FIRST, UNAVAILABLE, NO GAMES, NO CARTRIDGE AVAILABLE, ...) were timed screens
+#    with no key named, so a B pressed to dismiss one reached the main menu and left setup.
+# 3. Text is drawn only inside the 320x200 game area on every target (prg32_gfx_text8 clips at
+#    PRG32_GAME_H; prg32_gfx_set_fullscreen() only logs). 22 key-hint rows at y=204, 216, 224, 228
+#    were never on the screen, the main menu's among them.
+# 4. Found on QEMU while testing: BROWSE STORE aborted the firmware ("assert failed:
+#    tcpip_send_msg_wait_sem ... (Invalid mbox)") and QEMU restarted, because no network interface
+#    exists there until a game joins multiplayer.
+#
+# Change:
+# - main/main.c: the READY screen reads "PRG32 READY: NO CARTRIDGE LOADED / PRESS A OR START TO OPEN
+#   SETUP" and a new press of A, START or SELECT (MENU_ACCEPT) opens setup through
+#   prg32_setup_request(); keys still held when it appears must be released first. It is drawn
+#   whenever no cartridge is loaded, also after setup returns without one. Idle loop 50 ms (was 1 s).
+# - main/prg32_config.h: PRG32_SETUP_HINT_Y 188, the hint row inside the game area.
+# - prg32_setup_wait_continue(timeout_ms) (prg32.h, firmware service, not in the cartridge ABI):
+#   draws "A/B CONTINUE" on the hint row, waits for A, SELECT or B (or a takeover, or the timeout),
+#   then for the key's release. Used by show_setup_message(), the Store's new store_notice(), the
+#   multiplayer show_message(), and the empty RUN CARTRIDGE screen. Problems wait for a key (0);
+#   confirmations (SAVED, CLEARED, DEFAULT SAVED, INSTALLED, FOUND: LOCAL) also continue after their
+#   former time.
+# - Every hint row moved to PRG32_SETUP_HINT_Y; rows moved up where they met it: the RUN CARTRIDGE
+#   and DEFAULT CARTRIDGE pickers (14-pixel rows), the Store list (16-pixel rows, note at y=172),
+#   MULTIPLAYER SETUP (16-pixel rows, current server from y=116). The main menu hint says B EXIT.
+#   The about screen's invisible hint was removed (its BACK row at y=191 stays).
+# - BROWSE STORE with no network interface (esp_netif_get_nr_of_ifs() == 0) shows
+#   "UNAVAILABLE: NO NETWORK" with A/B CONTINUE instead of calling HTTP.
+# - tests/test_setup_back.py: hint row inside the game area, no literal text row below y=192 in the
+#   screen files, message helpers end with prg32_setup_wait_continue, Store progress lines only,
+#   the network guard before the catalog request, the READY screen opening setup.
+#
+# command                                                              exit  result
+python3 -m unittest test_setup_back test_setup_takeover (in tests/)      0   12 tests OK (then 13 with the network guard test)
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test (PRG32_QEMU     0   382 tests OK (1 skipped), SMOKE TEST PASSED; 3 build
+  set, under script for a TTY; full QEMU build)                               warnings, all pre-existing (prg32_led.c, audio_i2s.c)
+python3 -m prg32 qemu build -s -k (after the network guard)              0   0 warnings
+qemu_nav.py (scratch driver: fresh merged flash, keys with prg32 qemu    0   see the QEMU walk-through below
+  key, the game area read with pmemsave of g_game_fb and g_palette)
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                             0   0 warnings; PRG32.bin 0x194730 (1656624 bytes)
+idf.py ... -p <C6 UART port> flash (app, bootloader, partition table)    0   boots, joins Wi-Fi, opens setup (0 cartridges)
+python3 -m prg32 esp32p4 build -s -k (bring-up, not supported)           0   0 warnings; PRG32.bin 1603552 bytes
+python3 -m prg32 esp32p4 flash --port <P4 port>                          0   boots into setup (6 cartridges, no default)
+git checkout -- dependencies.lock                                        0   after every build and flash
+#
+# QEMU walk-through (ESP32-C3 machine, no cartridge stored, then two staged copies of pong):
+#   setup main menu: hint "UP/DOWN MOVE  SELECT/A OK  B EXIT" visible at the foot.
+#   B -> READY screen with "PRESS A OR START TO OPEN SETUP"; A -> setup again.
+#   BROWSE STORE -> "UNAVAILABLE: NO NETWORK" and "A/B CONTINUE"; B -> back in the main menu with
+#     BROWSE STORE still chosen (before the guard: firmware abort and restart, console captured).
+#   RUN CARTRIDGE (two cartridges) -> list with BACK and "A RUN  SELECT MENU  B BACK"; B -> menu.
+#   SETUP -> WIFI SETUP (no-Wi-Fi screen with BACK), STORE SETUP, MULTIPLAYER SETUP, AUDIO MENU,
+#     DEVELOPER MENU: each shows its BACK row and its hint row; B returns each time.
+# ESP32-C6 pcb1 (the board of this session): /api/screenshot.bmp of the setup main menu shows the
+#   options and the hint row (one read was torn: the HTTP task reads while the menu redraws). Keys
+#   cannot be sent: pcb1 has no device protocol (DOWN on GPIO13, the native USB D+ line) and HTTP
+#   has no key call. Navigation on the C6 by hand: after an erase of the whole flash and a flash of
+#   this build (no cartridge, no saved settings; the earlier contents backed up outside the repo),
+#   the user connected Wi-Fi, used the setup screens, and reported "It works on C6".
+# ESP32-P4 (bring-up), keys with prg32 esp32p4 key --port, screens with /api/screenshot.bmp:
+#   B in the main menu -> READY screen (6 cartridges, no default, so none starts); A -> setup.
+#   RUN CARTRIDGE -> list with BACK and hint; B -> menu. DEFAULT CARTRIDGE -> list with NO DEFAULT,
+#   BACK and hint; B -> menu (nothing saved). BROWSE STORE -> the Store catalog (page 1/5) with BACK
+#   and hint; B -> menu with BROWSE STORE still chosen.
+#
+# Slots: the tests wrote or erased no slot or save (the P4's keys only opened and left screens). At
+# the user's request ("Reflash from scratch the C6") the C6's whole flash was erased afterwards: its
+# eight cartridges, downloaded by the user, and its settings were backed up outside the repo first.
+# NOT RUN by the agent: Wi-Fi setup screens on a board (done by the user on the C6 only); the Store download and INSTALLED screens; starting
+# QEMU's Ethernet for the Store (follow-up: QEMU's openeth starts only in multiplayer).
+# Rollback: revert the change's commit.
+
+# Fast checks (ESP-IDF environment, PRG32_CONSTRUCTION_KIT=/nonexistent), after the documentation;
+# the prg32 test run above came before the Store network guard, which was then built for QEMU (-s -k)
+# and walked through on QEMU.
+git diff --check                                                         0
+python3 -m compileall -q prg32 tests tools                               0
+python3 -m prg32 doctor                                                  0
+python3 -m prg32 test --unit-only                                        0   383 tests OK (1 skipped)
+python3 -m prg32 abi check                                               0
+python3 tests/golden/golden.py                                           0
+cartridges/devicedemo/tests/check_source.sh                              0
+cartridges/bachdemo/scripts/test.sh                                      0
+cartridges/poing/tests/run.sh                                            0
+cartridges/poingwall/tests/run.sh                                        0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules              0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                    0

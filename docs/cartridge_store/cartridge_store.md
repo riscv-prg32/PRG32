@@ -579,10 +579,16 @@ instead of a fixed 48, freed when the store screen closes.
 
 ## Troubleshooting
 
+A message in the Store screens stays until A or B (**A/B CONTINUE**), then
+returns to the screen before it; `SAVED` and `CLEARED` also continue by
+themselves after a second.
+
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `CONFIGURE STORE FIRST` in `BROWSE STORE` | No store URL configured | Use `CARTRIDGE STORE` -> `AUTO-DISCOVER` or `MANUAL ENTRY` |
 | `UNAVAILABLE` in `BROWSE STORE` | Wi-Fi not connected or store down | Check Wi-Fi and ping the store from a PC |
+| `NO GAMES` in `BROWSE STORE` | The store's catalog is empty | Publish a game to the store |
+| `UNAVAILABLE: NO NETWORK` in `BROWSE STORE` | No network interface was started. On QEMU the emulated Ethernet starts only when a game joins multiplayer (before 2026-12-05 the request aborted the firmware and QEMU restarted) | On a board, set up Wi-Fi first. On QEMU, upload games with `prg32 qemu upload` or over the [device protocol](../software/usb_protocol.md) |
 | `UNAVAILABLE: INVALID CATALOG` | Store returned an unknown JSON format, or a single game is too large for the parser. | Verify the store catalog endpoint returns a top-level array, or a JSON object containing a `games`, `items`, or `cartridges` array. Ensure game records are small. |
 | `NOT FOUND` after `AUTO-DISCOVER` | mDNS unreachable across Wi-Fi | Use `MANUAL ENTRY` with the store IP address |
 | `NOT COMPATIBLE WITH THIS FIRMWARE` | No matching architecture in catalog | Publish the matching architecture variant first |

@@ -74,6 +74,8 @@ See the [Performance Test Guide](../performance_test.md).
 - **Button A (SET)**: Confirm selection (QEMU: keyboard 'Z')
 - **Button B (RST)**: Go back (QEMU: keyboard 'X')
 - **BACK row**: every setup menu also lists **BACK** as its last choice (in the Store list, above SEARCH), so a menu can be left with A as well as with B
+- **Key hints**: the last line of every setup screen names its keys. A message (such as `NO CARTRIDGE AVAILABLE` or a Store `UNAVAILABLE`) ends with **A/B CONTINUE**; a confirmation (such as `SAVED`) also continues by itself after a moment
+- **B or `EXIT SETUP` in the main menu**: leaves setup. The game starts if one can (the default cartridge, or the only one stored); otherwise the `PRG32 READY: NO CARTRIDGE LOADED` screen appears, and **A or START** opens setup again
 - **A + B + DOWN (Hold)**: Restart the PRG32 firmware
 - **A + B (Hold during boot)**: Force enter setup (requires `Enable A+B Setup Shortcut` to be enabled in menuconfig)
 

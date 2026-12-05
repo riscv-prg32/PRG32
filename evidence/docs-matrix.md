@@ -536,3 +536,14 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase D row and a Listening paragraph; open items | DOC-01 | Review | Status |
 | `docs/software/audio_engine.md` | Unchanged: no engine behaviour changed | — | Review | Still accurate |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-05: Setup navigation (a way back or on from every screen)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/usage/getting_started.md` | Navigation: key hints on every screen, A/B CONTINUE on messages, B or `EXIT SETUP` leaving setup, the READY screen and A or START | COMP-01 | QEMU and P4 walk-through, `tests/test_setup_back.py` | Players need the way back |
+| `docs/software/framework_manual.md` | Setup paragraph: `PRG32_SETUP_HINT_Y`, the 320x200 drawing limit, `prg32_setup_wait_continue()`, the READY screen | COMP-01 | `tests/test_setup_back.py` | Developers adding a screen |
+| `docs/cartridge_store/cartridge_store.md` | Troubleshooting: A/B CONTINUE, `NO GAMES`, `UNAVAILABLE: NO NETWORK` (QEMU without a network interface) | COMP-01 | QEMU walk-through | New message, old crash |
+| `docs/repository_structure.md` | `main.c` READY screen; `test_setup_back.py` scope | DOC-01 | Review | Structure stays current |
+| `docs/software/usb_protocol.md` | Unchanged: takeover from setup screens behaves as before | — | `tests/test_setup_takeover.py` | Still accurate |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
