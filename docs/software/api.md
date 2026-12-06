@@ -185,6 +185,7 @@ Typical response fields:
   "cart_loaded": true,
   "qemu": false,
   "uptime_ms": 754210,
+  "reset_reason": "POWERON",
   "heap_free": 105344,
   "heap_min": 86372,
   "cart": {
@@ -259,7 +260,13 @@ how long old sound played in all; 0 on QEMU.
 free heap since boot (Phase D increment 18). The
 [soak test](audio_engine.md#board-soak-test) reads them to see a restart
 (uptime going back), a leak, or the heap running low; firmware before
-increment 18 does not send them.
+increment 18 does not send them. `reset_reason` (Phase F increment 14) says
+why the chip last started, as named by the
+[platform primitive](platform_port.md) `prg32_port_reset_reason()`:
+`POWERON` (power on, or the reset line, which flashing pulls), `SW` (the
+firmware restarted itself, such as the A+B+DOWN hotkey), `PANIC`, `INT_WDT`,
+`TASK_WDT`, `WDT`, `BROWNOUT`, and the other ESP-IDF reasons, or `UNKNOWN`.
+`save-wear` and `soak` print it when the board restarted during a run.
 
 Expected behavior:
 

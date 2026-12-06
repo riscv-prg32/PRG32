@@ -1,0 +1,68 @@
+# Phase F increment 14: the ESP32-C6 restarts of increment 12 chased; the reset reason reported (2026-12-06 and
+# 2026-12-07, local time). Base commit d24e17c on development, uncommitted changes; ESP-IDF v5.4; macOS arm64. Boards:
+# the ESP32-C6 pcb1 board over its HTTP API on Wi-Fi (its UART console read through the USB-UART bridge without
+# touching DTR/RTS: record.py), and the ESP32-P4 DEV-KIT (bring-up, not supported) over its CH343 bridge. Addresses,
+# ports and the network name left out; console lines naming the network removed.
+# Request: "Chase the C6 restart" (the next Phase F increment); builds for both boards and QEMU as agreed earlier.
+#
+# Increment 12's record, from that session's commands: the C6 restarted about 30 s after a flash, during the first
+# compaction of a save-wear run (generation 217 -> 218, compactions since boot 0 again), again about 37 s later with
+# nothing running, and about 8 minutes later, a minute after a console recording ended. None was recorded.
+#
+# Change: prg32_port_reset_reason() (prg32_port.c/.h, a platform primitive) names esp_reset_reason(); logged at boot
+# ("last reset: ..."), reported as `reset_reason` in GET /api/runtime and with `uptime_ms` in HELLO's `runtime`
+# (additive, prg32-io-1.0 kept). Host: ProtocolSaves.runtime() and HttpSaves.runtime() (prg32/save/transfer.py);
+# save-wear prints the board's uptime and reset reason before and after, fails a run during which the board
+# restarted, and after a stopped run waits up to 60 s and says whether and why it restarted; soak names the reason in
+# its restart row. No ABI, save store or golden change.
+#
+# Command                                                              exit  result
+record.py <uart> 1500 + wear_loop.sh 12 (save-wear --url http://<board>
+  --timeout 20 --size 1024 --writes 600, twelve times, old firmware)   0   12 of 12 passed, 229 writes between
+                                                                            compactions, 24+ compactions, 45 s a run;
+                                                                            uptime grew throughout (2632 -> 3168 s),
+                                                                            heap_min 98092 -> 92548; console: compaction
+                                                                            logs only (loop.log, console_loop.log)
+python -m unittest discover -s tests -p test_reset_reason.py            0   9 tests: every ESP-IDF reason named (checked
+                                                                            against esp_system.h), the HTTP and HELLO
+                                                                            fields, the widest HELLO in its 704 bytes,
+                                                                            both transports, save-wear and soak on
+                                                                            made-up boards
+script python3 -m prg32 test                                            1   659 tests, 1 failure: the Construction Kit
+                                                                            parity test (pre-existing); QEMU build with
+                                                                            the 3 pre-existing unused-function warnings
+script python3 -m prg32.qemu.smoke_test                                 0   HELLO (firmware v1.8.1-69-gd24e17c-dirty),
+                                                                            upload and run, frames advance
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   incremental (no Kconfig, profile or sdkconfig
+                                                                            change); no compiler warning
+python3 -m prg32 esp32p4 build -s -k                                    0   incremental; no compiler warning
+git checkout -- dependencies.lock                                       0   restored after each build
+esptool write_flash @flash_args (P4)                                    0   hash verified; HTTP and HELLO: uptime 12.3 s,
+                                                                            reset_reason POWERON
+cycle.sh 1..3 (each: esptool write_flash @flash_args on the C6, the
+  console recorded for 420 s from the boot, uptime and reset reason
+  every 10 s, save-wear 1 KiB x 600 at once)                            0   3 of 3: flash verified; up after 9-10 s with
+                                                                            reset_reason POWERON; save-wear passed (229
+                                                                            between compactions); uptime grew to 361-363 s
+                                                                            with no restart; consoles show the boot log
+                                                                            ("prg32_port: last reset: POWERON"), Wi-Fi
+                                                                            power-table warnings and compaction logs, no
+                                                                            error (cycles.log, poll_cycle*.log,
+                                                                            wear_cycle*.*, console_cycle*.log)
+source export.sh; python -m unittest discover -s tests                  1   659 tests, 1 failure: the Construction Kit
+                                                                            parity test, pre-existing
+bash fast_checks.sh (git diff --check, compileall, doctor, abi check,
+  devicedemo, bachdemo, poing, poingwall, blackjack rules, SHA256SUMS)  0   all 0 (abi check: no ABI change)
+python3 tests/golden/golden.py                                          0   107 vectors, 0 mismatches
+#
+# Firmware SHA-256 (machine-dependent; the image embeds its compile time):
+# e0e114641c9bc25e8e2da4916ff5292a0f446cdf89d5941a7d314488e410f022  build-esp32c6/PRG32.bin (pcb1, flashed 3 times)
+# 30295e89e962e3bc3740d628f490bacf030773fcb80f5cc78973979d7d9576c9  build-esp32p4/PRG32.bin (flashed)
+#
+# Result: the increment 12 restarts were NOT reproduced (15 save-wear runs, about 30 compactions, three
+# flash-then-run cycles, about 40 minutes of console); their cause stays open. A restart from now on reports its
+# reason on both links and in save-wear and soak.
+# Cartridge slots: none written or erased; both boards are at the console. Saves: the test save of every run written
+# and deleted (the C6's store about 30 more compactions, about 15 more erases per sector); other saves unchanged.
+# NOT DONE: the HELLO fields on the C6 over the device protocol (its native USB port does not work; HTTP read
+# instead); PRG32-Qt's HELLO (its repository).

@@ -246,6 +246,48 @@ def print_record(record: dict) -> None:
                  f"{record['endurance']:,} cycles in {describe_hours(p['hours_to_endurance'])}")
 
 
+def board_state(saves) -> dict:
+    """The board's uptime and last reset reason, or {} when it does not say
+    (firmware before Phase F increment 14, or no answer)."""
+    try:
+        runtime = saves.runtime()
+    except (SystemExit, OSError, RuntimeError, AttributeError):
+        return {}
+    if "uptime_ms" not in runtime:
+        return {}
+    return {"uptime_ms": int(runtime["uptime_ms"]), "reset_reason": runtime.get("reset_reason", "?")}
+
+
+def restarted_between(before: dict, after: dict, seconds: float) -> bool:
+    """True when the board's uptime grew less than the time that passed."""
+    if not before or not after:
+        return False
+    return after["uptime_ms"] < before["uptime_ms"] + seconds * 1000.0 - 5000.0
+
+
+def wait_for_board(args: argparse.Namespace, seconds: float = 60.0) -> dict:
+    """After a failed run: wait for the board to answer again; its state."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        try:
+            saves = _connect(args)
+        except (SystemExit, OSError, RuntimeError):
+            time.sleep(2.0)
+            continue
+        try:
+            state = board_state(saves)
+        finally:
+            saves.close()
+        if state:
+            return state
+        time.sleep(2.0)
+    return {}
+
+
+def describe_board(state: dict) -> str:
+    return f"up {state['uptime_ms'] / 1000:.1f} s, last reset {state['reset_reason']}"
+
+
 def save_wear_cli(args: argparse.Namespace) -> None:
     if not 0 <= args.size <= MAX_SIZE:
         raise SystemExit(f"--size must be 0 to {MAX_SIZE}")
@@ -253,11 +295,37 @@ def save_wear_cli(args: argparse.Namespace) -> None:
         raise SystemExit("--writes must be at least 1")
     rates = args.rate or list(DEFAULT_RATES)
     saves = _connect(args)
+    started = time.monotonic()
+    before = board_state(saves)
+    if before:
+        log_info(f"board {describe_board(before)}")
     try:
         record = run_wear(saves, args.size, args.writes, rates, int(args.endurance), args.same)
-    finally:
+        after = board_state(saves)
+    except SystemExit:
+        # The run stopped, often because the board did not answer: say
+        # whether it restarted and why (Phase F increment 14). The link is
+        # closed first, so that a serial port can be opened again.
         saves.close()
+        saves = None
+        state = wait_for_board(args)
+        if state:
+            restarted = restarted_between(before, state, time.monotonic() - started)
+            log_error(f"the run stopped; the board answers again, {describe_board(state)}"
+                      + (": it restarted during the run" if restarted else ""))
+        else:
+            log_error("the run stopped and the board did not answer again within 60 s")
+        raise
+    finally:
+        if saves is not None:
+            saves.close()
+    record["board_before"], record["board_after"] = before, after
+    if restarted_between(before, after, time.monotonic() - started):
+        record["errors"].append(f"the board restarted during the run ({describe_board(after)})")
+        record["passed"] = False
     print_record(record)
+    if after:
+        log_info(f"board {describe_board(after)}")
     if args.out:
         Path(args.out).write_text(json.dumps(record, indent=2) + "\n")
     if not record["passed"]:

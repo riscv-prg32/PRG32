@@ -7,6 +7,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_memory_utils.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "soc/soc_caps.h"
 
@@ -86,6 +87,27 @@ void prg32_port_exec_sync(void *code, size_t size) {
 
 uint64_t prg32_port_time_us(void) {
     return (uint64_t)esp_timer_get_time();
+}
+
+const char *prg32_port_reset_reason(void) {
+    switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:    return "POWERON";
+    case ESP_RST_EXT:        return "EXT";
+    case ESP_RST_SW:         return "SW";
+    case ESP_RST_PANIC:      return "PANIC";
+    case ESP_RST_INT_WDT:    return "INT_WDT";
+    case ESP_RST_TASK_WDT:   return "TASK_WDT";
+    case ESP_RST_WDT:        return "WDT";
+    case ESP_RST_DEEPSLEEP:  return "DEEPSLEEP";
+    case ESP_RST_BROWNOUT:   return "BROWNOUT";
+    case ESP_RST_SDIO:       return "SDIO";
+    case ESP_RST_USB:        return "USB";
+    case ESP_RST_JTAG:       return "JTAG";
+    case ESP_RST_EFUSE:      return "EFUSE";
+    case ESP_RST_PWR_GLITCH: return "PWR_GLITCH";
+    case ESP_RST_CPU_LOCKUP: return "CPU_LOCKUP";
+    default:                 return "UNKNOWN";
+    }
 }
 
 /* The cartridge ABI clock (index 0). It was defined, identically, in each
@@ -219,4 +241,5 @@ void prg32_port_log_caps(void) {
              caps.audio_enabled ? (caps.audio_stereo ? "stereo" : "mono") : "off",
              (unsigned)caps.audio_max_voices, (unsigned long)caps.audio_sample_rate,
              (unsigned long)caps.audio_engine_rate);
+    ESP_LOGI(TAG, "last reset: %s", prg32_port_reset_reason());
 }

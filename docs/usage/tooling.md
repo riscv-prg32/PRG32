@@ -177,6 +177,11 @@ python3 -m prg32 esp32c6 save-audio --url http://<board> --cartridge MODDemo --c
 `busy` counter of cartridge writes refused as too soon (increment 12,
 [minimum time between writes](../software/save_abi.md#minimum-time-between-writes));
 `save-wear` writes through host imports, which that limit does not apply to.
+Since Phase F increment 14 it prints the board's uptime and last
+[reset reason](../software/api.md) before and after the run: a run during
+which the board restarted fails and names the reason, and when a run stops
+because the board stopped answering, it waits up to 60 s for the board and
+says whether, and why, it restarted.
 
 ```bash
 python3 -m prg32 esp32c6 save-wear --url http://<board> --out c6_wear.json

@@ -1450,7 +1450,7 @@ The limits, checked at the end (exit 1 when one is not met):
 | Check | Limit | Why |
 |---|---|---|
 | Run time | the requested minutes | the run was not cut short |
-| No restart | uptime and frame count grow at every poll | a reset or a crash starts both again |
+| No restart | uptime and frame count grow at every poll | a reset or a crash starts both again; since Phase F increment 14 the value names the board's `reset_reason` |
 | Cartridge | the same one, loaded, one generation, at every poll | it was not unloaded or reloaded |
 | Underruns | none added during the run | the output never ran dry |
 | Engine rate | engine frames over the run within 0.5 % of 22,050/s | the audio clock kept time |

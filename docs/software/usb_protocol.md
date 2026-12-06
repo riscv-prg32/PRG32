@@ -122,7 +122,8 @@ frame.
  "max_chunk":4096,"max_payload":16384,
  "runtime":{"cart_ram_size":131072,"cart_max_size":131072,
             "cart_abi_major":1,"cart_abi_minor":1,
-            "heap_free":120220,"heap_largest":94208}}
+            "heap_free":120220,"heap_largest":94208,
+            "uptime_ms":12418,"reset_reason":"POWERON"}}
 ```
 
 `firmware`, `target`, `slots`, `max_chunk`, `max_payload` and
@@ -142,6 +143,10 @@ increment 17), and `"type"` when it accepts [TYPE](#type-messages)
 `runtime.heap_largest` (free 8-bit heap and its largest block, in bytes, at
 the time of the reply) were added on 2026-10-29 for memory measurements; see
 [Maximizing free heap](../hardware/memory.md#maximizing-free-heap).
+`runtime.uptime_ms` (milliseconds since the firmware started) and
+`runtime.reset_reason` (why the chip last started, the names of
+[`GET /api/runtime`](api.md)) were added on 2026-12-07 (Phase F increment
+14) so that a host can tell whether, and why, the board restarted.
 
 ### Upload sequence
 
@@ -568,6 +573,19 @@ development uses the running-device protocol and does not require network
 connectivity.
 
 ## Validation record
+
+### 2026-12-07: uptime and reset reason in HELLO
+
+`runtime.uptime_ms` and `runtime.reset_reason` were added to HELLO (Phase F
+increment 14); the change is additive and keeps `prg32-io-1.0`, and hosts
+that do not know the fields ignore them. `tests/test_reset_reason.py` checks
+the fields and that the widest reply fits the 704-byte buffer. On Espressif
+QEMU (ESP32-C3 machine) the smoke test's HELLO, upload and `run` passed. On
+the ESP32-P4 (bring-up) over its UART port HELLO answered
+`"uptime_ms":12418,"reset_reason":"POWERON"` after a flash. The ESP32-C6
+`pcb1` board, whose native USB port does not work, was read over HTTP only
+(`GET /api/runtime`: `POWERON` after each of three flashes). Evidence:
+[`evidence/phase-f-inc14-2026-12-07/`](../../evidence/phase-f-inc14-2026-12-07/checks.txt).
 
 ### 2026-12-06: store counters in SAVE_LIST
 

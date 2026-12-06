@@ -14,6 +14,9 @@ way over both:
 Both return the device's own JSON: ``list()`` gives ``count``, ``capacity``,
 ``used``, the limits, ``saves`` and, since Phase F increment 3, ``store``
 (the store counters, docs/software/save_abi.md#store-counters).
+``runtime()`` gives the board's runtime fields (HELLO's ``runtime`` or
+``GET /api/runtime``); since Phase F increment 14 both have ``uptime_ms``
+and ``reset_reason``, so a test can tell whether and why the board restarted.
 """
 
 from __future__ import annotations
@@ -56,6 +59,12 @@ class ProtocolSaves:
         from prg32.usb_protocol import save_delete
 
         return save_delete(self.client, app, slot)
+
+    def runtime(self) -> dict:
+        from prg32.usb_protocol import hello
+
+        reply = hello(self.client).get("runtime")
+        return reply if isinstance(reply, dict) else {}
 
     def close(self) -> None:
         self.client.close()
@@ -141,6 +150,13 @@ class HttpSaves:
     def delete(self, app: str, slot: int) -> bool:
         reply = self.request_json("/api/saves/delete?" + self._query(app, slot), b"")
         return bool(reply.get("deleted", False))
+
+    def runtime(self) -> dict:
+        try:
+            reply = json.loads(self.request("/api/runtime").decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise SystemExit("/api/runtime: the device returned invalid JSON") from exc
+        return reply if isinstance(reply, dict) else {}
 
     def close(self) -> None:
         pass

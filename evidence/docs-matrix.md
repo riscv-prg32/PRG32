@@ -961,3 +961,19 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `prg32_save_data.h`, `fields.py`, `tests/save_data/`, `test_save_data.py` | DOC-01 | Review | Required after every change |
 | `evidence/*` | New increment folder, traceability SAVE-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-07: Phase F increment 14 (the C6 restarts chased; reset reason reported)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/platform_port.md` | New primitive `prg32_port_reset_reason()` | ARCH-01 | `tests/test_reset_reason.py`; boards report `POWERON` after a flash | Target-specific calls go through the platform primitives |
+| `docs/software/api.md` | `reset_reason` in `GET /api/runtime`, its names | DOC-01 | `tests/test_reset_reason.py`, `tests/test_prg32_soak.py` (reply width) | Additive reply field documented |
+| `docs/software/usb_protocol.md` | HELLO `runtime.uptime_ms` and `runtime.reset_reason`; validation record | DOC-01 | `tests/test_reset_reason.py` (buffer width); QEMU smoke test; P4 HELLO | Protocol rules: additive HELLO fields with a dated record |
+| `docs/software/web_usb_deployment.md` | Companion note: the web client ignores the fields; PRG32-Qt optional follow-up | DOC-01 | Review | Companion repositories are not edited from here |
+| `docs/software/audio_engine.md` | The soak's restart row names the reason | DOC-01 | `tests/test_reset_reason.py` | The check's output changed |
+| `docs/usage/tooling.md` | `save-wear` prints the board's uptime and reset reason and catches a restart | DOC-01 | `tests/test_reset_reason.py`; three board cycles | Commands are documented where users look |
+| `docs/software/save_abi.md` | Status and increment 14 (Qt and iOS now 15) | SAVE-01 | Evidence above | Status stays current |
+| `docs/roadmap/README.md` | Phase F row, increment 14, findings, next increments | QA-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `prg32_port.c`'s reset reason, `transfer.py`'s runtime, `test_reset_reason.py` | DOC-01 | Review | Required after every change |
+| `evidence/*` | New increment folder, traceability SAVE-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

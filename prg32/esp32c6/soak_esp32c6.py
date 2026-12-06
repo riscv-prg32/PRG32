@@ -106,8 +106,14 @@ def evaluate(samples: list[dict], *, minutes: float, cartridge: str, polls_faile
     frames = [_number(s, "diag", "frame_count") for s in samples]
     restarted = any(b <= a for a, b in zip(uptimes, uptimes[1:])) or \
         any(b < a for a, b in zip(frames, frames[1:]))
-    row("no restart", "restarted" if restarted else "none", "uptime and frames always grow",
-        bool(samples) and not restarted)
+    # Since Phase F increment 14 the firmware also reports why it last
+    # started: name it, so that a restart says watchdog, panic or brownout.
+    reasons = [str(b["reset_reason"]) for a, b in zip(samples, samples[1:])
+               if "reset_reason" in b and _number(b, "uptime_ms") <= _number(a, "uptime_ms")]
+    value = "none"
+    if restarted:
+        value = "restarted" + (f" (last reset {reasons[-1]})" if reasons else "")
+    row("no restart", value, "uptime and frames always grow", bool(samples) and not restarted)
 
     names = {str(s.get("cart", {}).get("name", "")) for s in samples}
     loaded = bool(samples) and all(s.get("cart", {}).get("loaded") for s in samples)

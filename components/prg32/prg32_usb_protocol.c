@@ -1,5 +1,6 @@
 #include "prg32.h"
 #include "prg32_config.h"
+#include "prg32_port.h"
 #include "prg32_save_host.h"
 #include "prg32_audio_selftest_report.h"
 #include "prg32_audio_stress_report.h"
@@ -368,7 +369,8 @@ static void handle_hello(uint32_t request_id) {
            "\"slots\":%u,\"max_chunk\":%u,\"max_payload\":%u,"
            "\"runtime\":{\"cart_ram_size\":%lu,\"cart_max_size\":%lu,"
            "\"cart_abi_major\":%u,\"cart_abi_minor\":%u,"
-           "\"heap_free\":%lu,\"heap_largest\":%lu}}",
+           "\"heap_free\":%lu,\"heap_largest\":%lu,"
+           "\"uptime_ms\":%lu,\"reset_reason\":\"%s\"}}",
            keys, PRG32_FIRMWARE_VERSION, CONFIG_IDF_TARGET,
            PRG32_CART_SLOT_COUNT,
            PROTOCOL_CHUNK_MAX, PROTOCOL_MAX_PAYLOAD,
@@ -376,7 +378,9 @@ static void handle_hello(uint32_t request_id) {
            (unsigned long)PRG32_CART_MAX_SIZE, PRG32_CART_ABI_MAJOR,
            PRG32_CART_ABI_MINOR,
            (unsigned long)heap_caps_get_free_size(MALLOC_CAP_8BIT),
-           (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+           (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
+           (unsigned long)(prg32_port_time_us() / 1000u),
+           prg32_port_reset_reason());
   send_frame(MESSAGE_STATUS, PROTOCOL_FLAG_FINAL, request_id, json,
              strlen(json));
 }

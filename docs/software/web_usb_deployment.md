@@ -110,6 +110,11 @@ Firmware from 2026-10-29 onward adds `runtime.heap_free` and
 `runtime.heap_largest` to HELLO ([HELLO response](usb_protocol.md#hello-response)).
 The web client ignores unknown fields and needs no change.
 
+Firmware from 2026-12-07 onward (Phase F increment 14) adds
+`runtime.uptime_ms` and `runtime.reset_reason` to HELLO. The web client
+ignores them and needs no change; PRG32-Qt may report its own uptime and
+`UNKNOWN` (an optional follow-up in that repository).
+
 ## How it works
 
 ```text

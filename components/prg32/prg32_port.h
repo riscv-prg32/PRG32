@@ -84,6 +84,16 @@ void prg32_port_exec_sync(void *code, size_t size);
  * prg32_ticks_ms(), is declared in prg32.h and defined in prg32_port.c. */
 uint64_t prg32_port_time_us(void);
 
+/* ---- Restart reason ----
+ *
+ * Why the chip last started, as a fixed upper-case name: "POWERON", "EXT",
+ * "SW" (esp_restart, such as the A+B+DOWN hotkey), "PANIC", "INT_WDT",
+ * "TASK_WDT", "WDT", "DEEPSLEEP", "BROWNOUT", "SDIO", "USB", "JTAG", "EFUSE",
+ * "PWR_GLITCH", "CPU_LOCKUP", or "UNKNOWN". Reported to hosts in
+ * GET /api/runtime and the HELLO reply so that a test that sees the board
+ * restart can tell why (Phase F increment 14). */
+const char *prg32_port_reset_reason(void);
+
 /* ---- Synchronization ----
  *
  * A short critical section that is safe between tasks and between CPU cores

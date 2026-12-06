@@ -1,7 +1,7 @@
 # Save ABI and `.prg32sav`
 
 **Status (2026-12-06):** ABI 1.9 on ESP32-C6 and QEMU, Phase F increments 1
-to 13 ([roadmap](../roadmap/README.md#phase-f-progress)): the cartridge calls,
+to 14 ([roadmap](../roadmap/README.md#phase-f-progress)): the cartridge calls,
 [export and import](#export-and-import) through the device protocol, the
 board's HTTP API, and the CLI, the store [on real flash](#on-real-flash)
 of an ESP32-C6 `pcb1` board and the ESP32-P4 (bring-up, not supported), and
@@ -717,6 +717,11 @@ Evidence:
 13. Done 2026-12-06: [save data helpers](#save-data-helpers) for
     cartridges (`prg32_save_data.h`) and hosts (`prg32/save/fields.py`);
     the save demo and the manual use them. No ABI or firmware change.
-14. PRG32-QT and PRG32-iOS: a sandbox directory behind the same calls; the
+14. Done 2026-12-07: the boards report why they last restarted
+    (`reset_reason` in `GET /api/runtime` and HELLO), and `save-wear` names
+    it when a board restarted during a run; the ESP32-C6 restarts seen in
+    increment 12 did not come back
+    ([roadmap](../roadmap/README.md#phase-f-progress)).
+15. PRG32-QT and PRG32-iOS: a sandbox directory behind the same calls; the
    Construction Kit (Phase G). These repositories are changed in their own
    projects.

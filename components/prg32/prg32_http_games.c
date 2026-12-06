@@ -4,6 +4,7 @@
 #include "prg32_audio_selftest_report.h"
 #include "prg32_audio_stress_report.h"
 #include "prg32_key_request.h"
+#include "prg32_port.h"
 #include "prg32_save_host.h"
 
 #if PRG32_WIFI_ENABLE
@@ -133,6 +134,7 @@ static esp_err_t send_runtime(httpd_req_t *req) {
                            "\"cart_loaded\":%s,"
                            "\"qemu\":%s,"
                            "\"uptime_ms\":%lu,"
+                           "\"reset_reason\":\"%s\","
                            "\"heap_free\":%lu,"
                            "\"heap_min\":%lu,"
                            "\"cart\":{"
@@ -186,6 +188,7 @@ static esp_err_t send_runtime(httpd_req_t *req) {
                            have_cart && info.loaded ? "true" : "false",
                            qemu ? "true" : "false",
                            (unsigned long)(esp_timer_get_time() / 1000),
+                           prg32_port_reset_reason(),
                            (unsigned long)esp_get_free_heap_size(),
                            (unsigned long)esp_get_minimum_free_heap_size(),
                            have_cart ? info.name : "",
