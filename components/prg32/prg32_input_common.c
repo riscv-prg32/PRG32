@@ -6,6 +6,8 @@
  * were recorded before the move. */
 #include "prg32_input_common.h"
 
+#include <string.h>
+
 /* The hold slots are indexed by button bit. A new controller key raises
  * PRG32_REMOTE_KEY_COUNT and PRG32_INPUT_BUTTONS_MASK together
  * (docs/agents/device_protocol_consistency.md#adding-a-controller-key). */
@@ -151,4 +153,53 @@ void prg32_input_mouse_take(prg32_input_mouse_motion_t *motion,
     *dx = (int16_t)mouse_part(&motion->dx, 32767);
     *dy = (int16_t)mouse_part(&motion->dy, 32767);
     *wheel = (int8_t)mouse_part(&motion->wheel, 127);
+}
+
+void prg32_input_latency_init(prg32_input_latency_t *latency, uint32_t bucket_us) {
+    memset(latency, 0, sizeof(*latency));
+    latency->bucket_us = bucket_us ? bucket_us : 1u;
+}
+
+static void count_one(uint32_t *counter) {
+    if (*counter != UINT32_MAX) {
+        (*counter)++;
+    }
+}
+
+void prg32_input_latency_add(prg32_input_latency_t *latency, uint32_t us) {
+    uint32_t bucket = us / latency->bucket_us;
+    if (bucket < PRG32_INPUT_LATENCY_BUCKETS) {
+        count_one(&latency->counts[bucket]);
+    } else {
+        count_one(&latency->overflow);
+    }
+    count_one(&latency->count);
+    if (us > latency->max_us) {
+        latency->max_us = us;
+    }
+    latency->total_us += us;
+}
+
+uint32_t prg32_input_latency_percentile(const prg32_input_latency_t *latency,
+                                        uint32_t percent) {
+    if (latency->count == 0) {
+        return 0;
+    }
+    if (percent > 100u) {
+        percent = 100u;
+    }
+    /* The rank of the time asked for, 1-based, rounded up. */
+    uint64_t rank = ((uint64_t)latency->count * percent + 99u) / 100u;
+    if (rank == 0) {
+        rank = 1;
+    }
+    uint64_t seen = 0;
+    for (uint32_t i = 0; i < PRG32_INPUT_LATENCY_BUCKETS; ++i) {
+        seen += latency->counts[i];
+        if (seen >= rank) {
+            uint32_t edge = (i + 1u) * latency->bucket_us - 1u;
+            return edge < latency->max_us ? edge : latency->max_us;
+        }
+    }
+    return latency->max_us;
 }

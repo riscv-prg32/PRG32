@@ -401,6 +401,10 @@ int prg32_usb_hid_get_axes(int *out_x, int *out_y);
 /* USB mice connected (0 without CONFIG_PRG32_USB_HID), and the PRG32_MOUSE_*
  * buttons down on any of them into *buttons. For prg32_read_mouse(). */
 int prg32_usb_hid_mouse(uint8_t *buttons);
+/* USB input timing as JSON for GET /api/input/latency
+ * (docs/hardware/usb_keyboard_mouse.md#input-latency): {"usb_hid":false}
+ * without USB HID. The caller frees it; NULL when out of memory. */
+char *prg32_usb_hid_latency_json(void);
 void prg32_joystick_digital_init(void);
 uint32_t prg32_joystick_digital_read(void);
 void prg32_joystick_analog_init(void);

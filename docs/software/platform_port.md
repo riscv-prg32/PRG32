@@ -121,6 +121,7 @@ driver, and `prg32_input.c`:
 | `prg32_input_direction_bits` | LEFT/RIGHT/UP/DOWN at the threshold, off below three fifths of it ([joystick](../hardware/joystick.md#adc-range-and-direction-bits)) | Analog stick, USB HID controller stick; USB mouse movement with no held state, so without hysteresis (`prg32_hid_mouse.c`, [USB keyboards and mice](../hardware/usb_keyboard_mouse.md#mouse)) |
 | `prg32_input_digital_axis` | -127, 0, or 127 from two directions; both pressed gives 0 | `prg32_input_axis_x()`/`_y()` with a centred stick, so opposite USB keyboard keys cancel |
 | `prg32_input_key_push`, `_pop`, `_clear` | Typed characters wait in a 32-entry queue, oldest first; a full queue drops new ones and counts them | `prg32_read_key()` (`prg32_controller.c`), fed by `prg32_key_push()` from the QEMU keyboard and USB keyboards ([typed keys](abi.md#typed-keys)) |
+| `prg32_input_latency_init`, `_add`, `_percentile` | Times in 128 fixed-width buckets with overflow, count, largest and total; percentiles at bucket resolution; counts saturate | USB HID input timing (`prg32_usb_hid.c`, [input latency](../hardware/usb_keyboard_mouse.md#input-latency)) |
 | `prg32_input_mouse_add`, `_take` | Mouse movement adds up, saturating at a million counts; a take hands out what fits in int16 (int8 for the wheel) and keeps the rest | `prg32_read_mouse()` (`prg32_controller.c`), fed by `prg32_mouse_move()` from USB mice ([mouse](abi.md#mouse)) |
 
 The functions do no I/O and take no lock: reading GPIO, the ADC, or a HID

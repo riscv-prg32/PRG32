@@ -26,6 +26,8 @@ from prg32.esp32c6.audio_stress_esp32c6 import audio_stress_cli
 from prg32.esp32c6.soak_esp32c6 import DEFAULT_CARTRIDGE, DEFAULT_KEYS, soak_cli
 from prg32.esp32c6.find_port import list_ports_esp32c6
 from prg32.esp32p4.build_esp32p4 import build_esp32p4, flash_esp32p4, list_ports_esp32p4
+from prg32.esp32p4.input_latency import (DEFAULT_MIN_INTERFACES, DEFAULT_SECONDS,
+                                         input_latency_cli)
 
 from prg32.qemu.launch_qemu import launch_qemu
 from prg32.qemu.upload_qemu import upload_qemu
@@ -424,6 +426,18 @@ def main(argv: list[str]) -> int:
         if action.dest == "port":
             action.help = p4_port_help + " Or --url for HTTP."
     add_soak_command(esp32p4_sub, "ESP32-P4")
+    p = esp32p4_sub.add_parser(
+        "input-latency",
+        help="measure USB HID input timing on the ESP32-P4 while you use the devices "
+             "(decode, time to the first read, report interval)")
+    p.add_argument("--url", required=True, help="Device HTTP URL (/api/input/latency)")
+    p.add_argument("--seconds", type=float, default=DEFAULT_SECONDS,
+                   help=f"How long to use the devices (default {DEFAULT_SECONDS:g})")
+    p.add_argument("--min-interfaces", type=int, default=DEFAULT_MIN_INTERFACES,
+                   help="HID interfaces that must have been open at once "
+                        f"(default {DEFAULT_MIN_INTERFACES})")
+    p.add_argument("--out", help="Also write both readings and the result as JSON to this file")
+    p.set_defaults(func=input_latency_cli)
     for name in ("save-list", "save-export", "save-import", "save-delete"):
         require_port(esp32p4_sub.choices[name])
 

@@ -507,6 +507,47 @@ static void test_mouse_motion(void) {
     CHECK(motion.wheel == PRG32_INPUT_MOUSE_LIMIT);
 }
 
+/* The latency histogram behind GET /api/input/latency. */
+static void test_latency_histogram(void) {
+    prg32_input_latency_t h;
+    prg32_input_latency_init(&h, 10);
+    CHECK(h.bucket_us == 10 && prg32_input_latency_percentile(&h, 95) == 0);
+    prg32_input_latency_init(&h, 0);             /* width 0 becomes 1 */
+    CHECK(h.bucket_us == 1);
+
+    prg32_input_latency_init(&h, 10);
+    for (uint32_t i = 0; i < 100; ++i) {
+        prg32_input_latency_add(&h, i);          /* 0..99: buckets 0..9, ten each */
+    }
+    CHECK(h.count == 100 && h.counts[0] == 10 && h.counts[9] == 10 && h.max_us == 99);
+    CHECK(h.total_us == 4950);
+    CHECK(prg32_input_latency_percentile(&h, 50) == 49);   /* rank 50: bucket 4 */
+    CHECK(prg32_input_latency_percentile(&h, 95) == 99);   /* rank 95: bucket 9 */
+    CHECK(prg32_input_latency_percentile(&h, 1) == 9);
+    CHECK(prg32_input_latency_percentile(&h, 0) == 9);     /* rank at least 1 */
+    CHECK(prg32_input_latency_percentile(&h, 200) == 99);  /* capped at 100 */
+
+    /* The edge never passes the largest time. */
+    prg32_input_latency_init(&h, 100);
+    prg32_input_latency_add(&h, 3);
+    CHECK(prg32_input_latency_percentile(&h, 50) == 3);
+
+    /* Past the last bucket: overflow, and the percentile is max_us. */
+    prg32_input_latency_init(&h, 10);
+    prg32_input_latency_add(&h, 5);
+    prg32_input_latency_add(&h, 10 * PRG32_INPUT_LATENCY_BUCKETS);
+    prg32_input_latency_add(&h, 50000);
+    CHECK(h.overflow == 2 && h.count == 3 && h.max_us == 50000);
+    CHECK(prg32_input_latency_percentile(&h, 33) == 9);    /* bucket 0 edge */
+    CHECK(prg32_input_latency_percentile(&h, 95) == 50000);
+
+    /* Counts saturate instead of wrapping. */
+    h.counts[0] = UINT32_MAX;
+    h.count = UINT32_MAX;
+    prg32_input_latency_add(&h, 1);
+    CHECK(h.counts[0] == UINT32_MAX && h.count == UINT32_MAX);
+}
+
 int main(void) {
     test_key_table();
     test_boot_keyboard();
@@ -519,6 +560,7 @@ int main(void) {
     test_key_queue();
     test_mouse_report();
     test_mouse_motion();
+    test_latency_histogram();
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;

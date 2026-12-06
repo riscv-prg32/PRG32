@@ -147,6 +147,14 @@ The ESP32-P4 is in bring-up and not supported yet; what works is listed in
 - `audio-selftest`, `audio-stress`: as on `esp32c6`, with `--port PORT` or
   `--url`.
 - `soak`: the soak test of `esp32c6`, over HTTP (`--url`).
+- `input-latency --url URL [--seconds 30] [--min-interfaces 3] [--out FILE]`:
+  reads `GET /api/input/latency`, waits while you use the USB devices, reads
+  it again, and prints the window's report decode time, time to the first
+  read, and report interval (count, mean, p50, p95, p99, largest); exits with
+  1 when no report changed the input, the decode p95 is 5 ms or more, or
+  fewer HID interfaces were open at once than asked
+  ([input latency](../hardware/usb_keyboard_mouse.md#input-latency)). ESP32-P4
+  only.
 
 ```bash
 python3 -m prg32 esp32p4 build

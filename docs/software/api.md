@@ -133,7 +133,8 @@ Response:
     {"method":"POST","path":"/api/audio/selftest","available":true},
     {"method":"POST","path":"/api/audio/stress","available":true},
     {"method":"GET","path":"/api/audio/stress","available":true},
-    {"method":"POST","path":"/api/key","available":true}
+    {"method":"POST","path":"/api/key","available":true},
+    {"method":"GET","path":"/api/input/latency","available":true}
   ]
 }
 ```
@@ -574,6 +575,35 @@ Expected behavior:
   (191 bytes at most);
 - unlike the KEY message, it is not refused while a cartridge upload over the
   device protocol is in progress: the press waits for the next input read.
+
+### Input Latency
+
+```http
+GET /api/input/latency
+```
+
+Added on 2026-12-06 (Phase E increment 4). USB HID input timing on the
+ESP32-P4 since boot, for `prg32 esp32p4 input-latency`; what each histogram
+measures is in [USB keyboards and mice: input latency](../hardware/usb_keyboard_mouse.md#input-latency).
+Other targets have no USB HID and answer `{"usb_hid":false}`.
+
+```json
+{"usb_hid":true,"devices":3,"max_devices":3,"reports":5120,"changes":2210,
+ "decode":{"bucket_us":5,"count":5120,"overflow":0,"max_us":41,"total_us":61440,
+           "p50_us":9,"p95_us":19,"buckets":[[1,2400],[2,2550],[3,170]]},
+ "read":{"bucket_us":250,"count":1980,"overflow":0,"max_us":16210,...},
+ "interval":{"bucket_us":125,"count":5110,"overflow":12,"max_us":2900400,...}}
+```
+
+- `devices`: HID interfaces open now (a wireless receiver can open several);
+  `max_devices`: the most open at once since boot; `reports`: input reports
+  received; `changes`: those that changed the input register.
+- Each histogram: `bucket_us` the bucket width, `buckets` the non-empty
+  buckets as `[index, count]` (index `i` holds `i * bucket_us` up to
+  `(i + 1) * bucket_us - 1`), `overflow` the times past the last of 128
+  buckets, `count`, `max_us`, `total_us`, and `p50_us`, `p95_us` at bucket
+  resolution. Counts never decrease, so a client subtracts two readings to
+  see a window.
 
 ## Score API
 

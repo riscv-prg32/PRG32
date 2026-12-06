@@ -78,12 +78,6 @@ static esp_err_t send_api_index(httpd_req_t *req) {
 #else
                        "false"
 #endif
-                       "{\"method\":\"GET\",\"path\":\"/api/scores\",\"available\":"
-#if PRG32_WIFI_SCORES_ENABLE
-                       "true"
-#else
-                       "false"
-#endif
                        "},"
                        "{\"method\":\"POST\",\"path\":\"/api/scores\",\"available\":"
 #if PRG32_WIFI_SCORES_ENABLE
@@ -96,7 +90,8 @@ static esp_err_t send_api_index(httpd_req_t *req) {
                        "{\"method\":\"POST\",\"path\":\"/api/audio/selftest\",\"available\":true},"
                        "{\"method\":\"POST\",\"path\":\"/api/audio/stress\",\"available\":true},"
                        "{\"method\":\"GET\",\"path\":\"/api/audio/stress\",\"available\":true},"
-                       "{\"method\":\"POST\",\"path\":\"/api/key\",\"available\":true}"
+                       "{\"method\":\"POST\",\"path\":\"/api/key\",\"available\":true},"
+                       "{\"method\":\"GET\",\"path\":\"/api/input/latency\",\"available\":true}"
                        "]}");
     return ESP_OK;
 }
@@ -249,6 +244,15 @@ static esp_err_t send_json_reply(httpd_req_t *req, char *json) {
     httpd_resp_sendstr(req, json);
     free(json);
     return ESP_OK;
+}
+
+/* GET /api/input/latency (Phase E increment 4): USB HID input timing since
+ * boot, histograms with their non-empty buckets; `prg32 esp32p4
+ * input-latency` subtracts two readings
+ * (docs/hardware/usb_keyboard_mouse.md#input-latency). {"usb_hid":false}
+ * on targets without USB HID. */
+static esp_err_t get_input_latency(httpd_req_t *req) {
+    return send_json_reply(req, prg32_usb_hid_latency_json());
 }
 
 /* POST /api/audio/stress (Phase D increment 17): {"seconds":n} starts the
@@ -820,9 +824,9 @@ void prg32_scores_api_start(void) {
         return;
     }
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    /* 15 handlers are registered (with the two of prg32_http_scores.c); 16
-     * leaves room for one more. */
-    cfg.max_uri_handlers = 16;
+    /* 16 handlers are registered (with the two of prg32_http_scores.c); 18
+     * leaves room for two more. */
+    cfg.max_uri_handlers = 18;
     cfg.recv_wait_timeout = 10;
     cfg.send_wait_timeout = 60;
     cfg.stack_size = 8192;
@@ -910,6 +914,12 @@ void prg32_scores_api_start(void) {
         .handler = post_key
     };
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &key_post));
+    httpd_uri_t input_latency = {
+        .uri = "/api/input/latency",
+        .method = HTTP_GET,
+        .handler = get_input_latency
+    };
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &input_latency));
 
     prg32_http_register_score_handlers(server);
 }

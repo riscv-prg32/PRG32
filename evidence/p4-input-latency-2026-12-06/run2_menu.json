@@ -1,0 +1,200 @@
+{
+  "before": {
+    "usb_hid": true,
+    "devices": 3,
+    "max_devices": 3,
+    "reports": 1,
+    "changes": 0,
+    "decode": {
+      "bucket_us": 5,
+      "count": 1,
+      "overflow": 0,
+      "max_us": 111,
+      "total_us": 111,
+      "p50_us": 111,
+      "p95_us": 111,
+      "buckets": [
+        [
+          22,
+          1
+        ]
+      ]
+    },
+    "read": {
+      "bucket_us": 1000,
+      "count": 0,
+      "overflow": 0,
+      "max_us": 0,
+      "total_us": 0,
+      "p50_us": 0,
+      "p95_us": 0,
+      "buckets": []
+    },
+    "interval": {
+      "bucket_us": 125,
+      "count": 0,
+      "overflow": 0,
+      "max_us": 0,
+      "total_us": 0,
+      "p50_us": 0,
+      "p95_us": 0,
+      "buckets": []
+    }
+  },
+  "after": {
+    "usb_hid": true,
+    "devices": 3,
+    "max_devices": 3,
+    "reports": 41,
+    "changes": 14,
+    "decode": {
+      "bucket_us": 5,
+      "count": 41,
+      "overflow": 0,
+      "max_us": 159,
+      "total_us": 828,
+      "p50_us": 14,
+      "p95_us": 39,
+      "buckets": [
+        [
+          2,
+          27
+        ],
+        [
+          3,
+          10
+        ],
+        [
+          4,
+          1
+        ],
+        [
+          7,
+          1
+        ],
+        [
+          22,
+          1
+        ],
+        [
+          31,
+          1
+        ]
+      ]
+    },
+    "read": {
+      "bucket_us": 1000,
+      "count": 14,
+      "overflow": 0,
+      "max_us": 114835,
+      "total_us": 934823,
+      "p50_us": 58999,
+      "p95_us": 114835,
+      "buckets": [
+        [
+          2,
+          1
+        ],
+        [
+          18,
+          1
+        ],
+        [
+          34,
+          1
+        ],
+        [
+          42,
+          1
+        ],
+        [
+          50,
+          1
+        ],
+        [
+          58,
+          2
+        ],
+        [
+          66,
+          1
+        ],
+        [
+          90,
+          1
+        ],
+        [
+          98,
+          4
+        ],
+        [
+          114,
+          1
+        ]
+      ]
+    },
+    "interval": {
+      "bucket_us": 125,
+      "count": 39,
+      "overflow": 39,
+      "max_us": 36496170,
+      "total_us": 85719915,
+      "p50_us": 36496170,
+      "p95_us": 36496170,
+      "buckets": []
+    }
+  },
+  "result": {
+    "reports": 40,
+    "changes": 14,
+    "interfaces_now": 3,
+    "interfaces_max_since_boot": 3,
+    "decode": {
+      "count": 40,
+      "overflow": 0,
+      "bucket_us": 5,
+      "mean_us": 17.9,
+      "p50_us": 14,
+      "p95_us": 24,
+      "p99_us": 159,
+      "max_us": 159
+    },
+    "read": {
+      "count": 14,
+      "overflow": 0,
+      "bucket_us": 1000,
+      "mean_us": 66773.1,
+      "p50_us": 58999,
+      "p95_us": 114999,
+      "p99_us": 114999,
+      "max_us": 114835
+    },
+    "interval": {
+      "count": 39,
+      "overflow": 39,
+      "bucket_us": 125,
+      "mean_us": 2197946.5,
+      "p50_us": null,
+      "p95_us": null,
+      "p99_us": null,
+      "max_us": 36496170
+    },
+    "checks": [
+      {
+        "name": "reports changed the input",
+        "ok": true,
+        "detail": "14 of 40 reports"
+      },
+      {
+        "name": "decode p95 under 5000 us",
+        "ok": true,
+        "detail": "p95 24 us (bucket 5 us)"
+      },
+      {
+        "name": "at least 3 HID interfaces open at once",
+        "ok": true,
+        "detail": "3 since boot, 3 now"
+      }
+    ]
+  }
+}

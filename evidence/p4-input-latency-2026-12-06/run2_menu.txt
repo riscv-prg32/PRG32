@@ -1,0 +1,9 @@
+[INFO] input latency: 3 HID interface(s) open. Press buttons and keys and move the mice for the next 75 s.
+reports 40, changing the input 14; HID interfaces now 3, at most 3 since boot
+decode    n=40     mean 17.9 us  p50 14  p95 24  p99 159  max 159 us  (bucket 5 us, over range 0)
+read      n=14     mean 66773.1 us  p50 58999  p95 114999  p99 114999  max 114835 us  (bucket 1000 us, over range 0)
+interval  n=39     mean 2197946.5 us  p50 over range  p95 over range  p99 over range  max 36496170 us  (bucket 125 us, over range 39)
+PASS  reports changed the input: 14 of 40 reports
+PASS  decode p95 under 5000 us: p95 24 us (bucket 5 us)
+PASS  at least 3 HID interfaces open at once: 3 since boot, 3 now
+exit 0

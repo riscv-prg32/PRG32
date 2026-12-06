@@ -1,0 +1,241 @@
+{
+  "before": {
+    "usb_hid": true,
+    "devices": 3,
+    "max_devices": 3,
+    "reports": 1,
+    "changes": 0,
+    "decode": {
+      "bucket_us": 5,
+      "count": 1,
+      "overflow": 0,
+      "max_us": 111,
+      "total_us": 111,
+      "p50_us": 111,
+      "p95_us": 111,
+      "buckets": [
+        [
+          22,
+          1
+        ]
+      ]
+    },
+    "read": {
+      "bucket_us": 250,
+      "count": 0,
+      "overflow": 0,
+      "max_us": 0,
+      "total_us": 0,
+      "p50_us": 0,
+      "p95_us": 0,
+      "buckets": []
+    },
+    "interval": {
+      "bucket_us": 125,
+      "count": 0,
+      "overflow": 0,
+      "max_us": 0,
+      "total_us": 0,
+      "p50_us": 0,
+      "p95_us": 0,
+      "buckets": []
+    }
+  },
+  "after": {
+    "usb_hid": true,
+    "devices": 3,
+    "max_devices": 3,
+    "reports": 1488,
+    "changes": 1439,
+    "decode": {
+      "bucket_us": 5,
+      "count": 1488,
+      "overflow": 0,
+      "max_us": 153,
+      "total_us": 18478,
+      "p50_us": 14,
+      "p95_us": 54,
+      "buckets": [
+        [
+          1,
+          410
+        ],
+        [
+          2,
+          978
+        ],
+        [
+          3,
+          14
+        ],
+        [
+          4,
+          3
+        ],
+        [
+          5,
+          2
+        ],
+        [
+          7,
+          1
+        ],
+        [
+          10,
+          72
+        ],
+        [
+          11,
+          3
+        ],
+        [
+          17,
+          2
+        ],
+        [
+          22,
+          1
+        ],
+        [
+          30,
+          2
+        ]
+      ]
+    },
+    "read": {
+      "bucket_us": 250,
+      "count": 125,
+      "overflow": 112,
+      "max_us": 118743,
+      "total_us": 12665043,
+      "p50_us": 118743,
+      "p95_us": 118743,
+      "buckets": [
+        [
+          3,
+          1
+        ],
+        [
+          11,
+          1
+        ],
+        [
+          19,
+          1
+        ],
+        [
+          27,
+          1
+        ],
+        [
+          43,
+          1
+        ],
+        [
+          51,
+          1
+        ],
+        [
+          59,
+          1
+        ],
+        [
+          67,
+          2
+        ],
+        [
+          75,
+          1
+        ],
+        [
+          83,
+          1
+        ],
+        [
+          98,
+          1
+        ],
+        [
+          99,
+          1
+        ]
+      ]
+    },
+    "interval": {
+      "bucket_us": 125,
+      "count": 1485,
+      "overflow": 79,
+      "max_us": 1041400174,
+      "total_us": 1130135975,
+      "p50_us": 8124,
+      "p95_us": 1041400174,
+      "buckets": [
+        [
+          63,
+          459
+        ],
+        [
+          64,
+          945
+        ],
+        [
+          127,
+          2
+        ]
+      ]
+    }
+  },
+  "result": {
+    "reports": 1487,
+    "changes": 1439,
+    "interfaces_now": 3,
+    "interfaces_max_since_boot": 3,
+    "decode": {
+      "count": 1487,
+      "overflow": 0,
+      "bucket_us": 5,
+      "mean_us": 12.4,
+      "p50_us": 14,
+      "p95_us": 54,
+      "p99_us": 54,
+      "max_us": 153
+    },
+    "read": {
+      "count": 125,
+      "overflow": 112,
+      "bucket_us": 250,
+      "mean_us": 101320.3,
+      "p50_us": null,
+      "p95_us": null,
+      "p99_us": null,
+      "max_us": 118743
+    },
+    "interval": {
+      "count": 1485,
+      "overflow": 79,
+      "bucket_us": 125,
+      "mean_us": 761034.3,
+      "p50_us": 8124,
+      "p95_us": null,
+      "p99_us": null,
+      "max_us": 1041400174
+    },
+    "checks": [
+      {
+        "name": "reports changed the input",
+        "ok": true,
+        "detail": "1439 of 1487 reports"
+      },
+      {
+        "name": "decode p95 under 5000 us",
+        "ok": true,
+        "detail": "p95 54 us (bucket 5 us)"
+      },
+      {
+        "name": "at least 3 HID interfaces open at once",
+        "ok": true,
+        "detail": "3 since boot, 3 now"
+      }
+    ]
+  }
+}

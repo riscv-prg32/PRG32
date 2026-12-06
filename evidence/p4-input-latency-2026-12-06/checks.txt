@@ -1,0 +1,83 @@
+# USB HID input latency on the ESP32-P4 (Phase E, increment 4)
+# Date: 2026-12-06. Base commit 7547864 on development, changes uncommitted.
+# Request: "Proceed with phase E"; increment chosen by the user: "USB latency + 3 devices".
+# Builds agreed by the user for this session: QEMU and ESP32-C6 (pin profile pcb1), plus the
+# ESP32-P4 bring-up build. The P4 was flashed (application only: cartridge slots and saves kept);
+# selecting cart0 ran a stored game; no slot written or erased. The C6 was not flashed.
+# ESP-IDF v5.4. QEMU: Espressif QEMU 9.2.2 built from source (PRG32_QEMU).
+# Device: wireless keyboard+mouse receiver 24ae:1006 in USB-A port 1 (three HID interfaces:
+# mouse, boot keyboard, keyboard). The board's network address is not recorded.
+#
+# What is measured (docs/hardware/usb_keyboard_mouse.md#input-latency), from the moment the
+# ESP-IDF HID driver hands a report to PRG32:
+#   decode    until the report's state is published to the readers (report-to-logical);
+#   read      from a report that changed the input register until the runtime read it;
+#   interval  between two reports of the same interface.
+# Not measured: the device's scan, the USB polling interval, the HID driver's task hop.
+#
+# command                                                               exit  result
+# --- Host checks ------------------------------------------------------------------------------------------------------
+python3 -m unittest discover -s tests -p 'test_input_latency.py'        0   8 tests OK: window arithmetic, percentiles,
+                                                                            overflow, new maxima, the three checks (an empty
+                                                                            window fails the decode check), the route, the
+                                                                            /api index valid JSON with every endpoint once in
+                                                                            both #if variants, the three timed reads
+python3 -m unittest discover -s tests -p 'test_hid_*.py'                0   hid_keyboard_mouse_test.c with the histogram
+                                                                            (buckets, percentiles, edge capped by max, overflow,
+                                                                            saturation) under AddressSanitizer and UBSan
+python3 tests/golden/golden.py                                          0   104 vectors, 0 mismatches (none changed)
+git diff --check; python3 -m compileall -q prg32 tests tools           0
+python3 -m prg32 doctor; python3 -m prg32 abi check                     0   ABI unchanged (1.16, 0x61cd4735)
+cartridges/devicedemo, bachdemo, poing, poingwall scripts; blackjack    0   all pass; SHA256SUMS all OK
+  rules test and SHA256SUMS
+#
+# --- QEMU (ESP32-C3) ----------------------------------------------------------------------------------------------------
+PRG32_QEMU=<9.2.2 source build> PRG32_CONSTRUCTION_KIT=/nonexistent     0   482 tests OK (1 skipped); full QEMU build with
+  script -q <log> python3 -m prg32 test </dev/null                          the same 3 warnings in unchanged files
+                                                                            (prg32_led.c, audio_i2s.c); "SMOKE TEST PASSED"
+#
+# --- ESP32-C6 pcb1 ------------------------------------------------------------------------------------------------------
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   no warnings; PRG32.bin 1704576 bytes;
+                                                                            prg32_cart_exec still at 0x408023a0. Built before
+                                                                            the read bucket width (P4-only code) and a trailing
+                                                                            newline changed; the C6 compiles neither
+#
+# --- ESP32-P4 (bring-up, not supported) ---------------------------------------------------------------------------------
+python3 -m prg32 esp32p4 build -s -k                                    0   no warnings; PRG32.bin 1658976 bytes; g_timing
+                                                                            1624 bytes of RAM
+python3 -m prg32 esp32p4 flash --port <P4 port>                         0   boot: receiver opened 3 HID interfaces
+GET /api/input/latency, GET /api                                        0   usb_hid true, devices 3; the /api index now parses
+                                                                            as JSON (16 endpoints, the new one last)
+input-latency --url <board> --seconds 60 (setup menu)                   1   run0_idle.txt: 0 reports (the devices were not used
+                                                                            in the window); the decode check passed on an empty
+                                                                            window, fixed: it now fails without data
+input-latency --seconds 90 (setup menu, read buckets 250 us)            0   run1_menu_250us.txt: 1487 reports, 1439 changing
+                                                                            the input; decode p50 14 us, p95 54 us, max 153 us;
+                                                                            read: 112 of 125 over the 32 ms range, max 118.7 ms;
+                                                                            interval p50 8.1 ms
+  finding: the setup menu loops read input, draw, and wait 80 ms (prg32_system.c), so it reads
+  about every 100 ms; the read buckets were widened to 1 ms (0 to 128 ms), rebuilt, reflashed
+input-latency --seconds 75 (setup menu, read buckets 1 ms)              0   run2_menu.txt: 40 reports, 14 changing; decode p95
+                                                                            24 us, max 159 us; read p50 59 ms, p95 115 ms, max
+                                                                            114.8 ms (the menu loop); interval all over 16 ms
+                                                                            (the devices were used little)
+POST /api/games/select?slot=cart0 (cockroaches, stored); input-latency  0   run3_game.txt: 1739 reports, 1666 changing; decode
+  --seconds 75 while the user played; frames over 10 s from /api/runtime    p50 14 us, p95 14 us, p99 19 us, max 176 us; read
+                                                                            p50 37 ms, p95 47 ms, p99 59 ms, max 69 ms; interval
+                                                                            p50 8.1 ms; the game ran 24.9 frames/s (40 ms a
+                                                                            frame): it reads input once a frame
+git checkout -- dependencies.lock                                       0   after the QEMU, C6 and P4 builds
+#
+# Results against the plan (Phase E): report-to-logical (decode) p95 14 to 54 us in every run
+# with data, under the 5 ms target by two orders of magnitude, as far as the firmware sees it.
+# The time until a game sees the input is its frame time (40 ms at 25 frames/s) and the menu's
+# 100 ms loop, not the USB path. Three HID interfaces were open and used at once (one receiver).
+#
+# --- Not done / BLOCKED -------------------------------------------------------------------------------------------------
+# - Three physical devices at once: BLOCKED. Only USB-A port 1 reaches the P4, and low- and
+#   full-speed HID devices cannot go through a hub on ESP-IDF 5.4 (no transaction translator on
+#   the P4's high-speed port). PRG32_USB_HID_MAX_DEVICES is 4 interfaces.
+# - The USB polling interval and the driver hand-over (before PRG32 sees a report); an end-to-end
+#   measurement needs an external reference (a switch and a logic analyser, or a USB analyser).
+# - BLE HID latency (no BLE yet).
+# - The game was left running on the board after the test (cart0 selected, not written).

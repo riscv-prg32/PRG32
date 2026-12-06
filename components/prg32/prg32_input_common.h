@@ -109,4 +109,32 @@ void prg32_input_mouse_add(prg32_input_mouse_motion_t *motion,
 void prg32_input_mouse_take(prg32_input_mouse_motion_t *motion,
                             int16_t *dx, int16_t *dy, int8_t *wheel);
 
+/* ---- Latency histograms (input timing) ----------------------------------- */
+
+/* Times in buckets of bucket_us: bucket i holds i * bucket_us up to
+ * (i + 1) * bucket_us - 1; longer times only count as overflow. Counts
+ * saturate. 128 buckets keep one histogram near half a kilobyte. */
+#define PRG32_INPUT_LATENCY_BUCKETS 128
+
+typedef struct {
+    uint32_t bucket_us;
+    uint32_t counts[PRG32_INPUT_LATENCY_BUCKETS];
+    uint32_t overflow;      /* times past the last bucket */
+    uint32_t count;         /* every time added */
+    uint32_t max_us;
+    uint64_t total_us;
+} prg32_input_latency_t;
+
+/* Empty histogram with the given bucket width (1 us or more). */
+void prg32_input_latency_init(prg32_input_latency_t *latency, uint32_t bucket_us);
+
+/* Add one time. */
+void prg32_input_latency_add(prg32_input_latency_t *latency, uint32_t us);
+
+/* The time below which percent (1..100) of the times fall, at bucket
+ * resolution: the upper edge of the bucket that holds it, or max_us when it
+ * falls in the overflow; 0 for an empty histogram. */
+uint32_t prg32_input_latency_percentile(const prg32_input_latency_t *latency,
+                                        uint32_t percent);
+
 #endif

@@ -138,6 +138,51 @@ To see the report bytes of a keyboard or mouse and the PRG32 mask they give,
 set `PRG32_USB_HID_LOG_REPORTS` to 1, as for
 [a new controller](usb_gamepad.md#known-controllers).
 
+## Input Latency
+
+The plan asks to measure USB input latency rather than claim it (target: p95
+report-to-logical under 5 ms). The firmware times its USB HID input in three
+histograms, kept since boot (`prg32_usb_hid.c`):
+
+| Histogram | From | To | Buckets |
+|---|---|---|---|
+| `decode` | the HID driver handing a report to PRG32 | its state published for the readers (decoded, typed keys queued, mouse movement added) | 5 us, up to 640 us |
+| `read` | a report that changed the input register (buttons, axes, mouse movement) | the first read of the register after it: a cartridge or menu calling `prg32_input_read()` or the axes | 1 ms, up to 128 ms |
+| `interval` | one report of an interface | its next report | 125 us, up to 16 ms |
+
+`decode` is the report-to-logical time: once it ends, the next input read
+returns the new state. `read` adds the wait for that read, so it follows the
+reader's loop (a 30 frames-per-second game reads every 33 ms; the setup menu
+reads more often) rather than the USB code. Only the first unread change
+counts: later reports before that read add no time. Not seen by the firmware:
+the device's own scan, the USB polling interval (`bInterval`, up to 10 ms for
+some keyboards), and the ESP-IDF HID driver's hand-over to its task; the
+`interval` histogram shows how often reports actually came.
+
+```bash
+python3 -m prg32 esp32p4 input-latency --url http://<board> --seconds 30
+```
+
+reads [`GET /api/input/latency`](../software/api.md#input-latency) before and
+after you use the devices and prints the window's numbers, with a check of
+the 5 ms target and of how many HID interfaces were open at once
+([command](../usage/tooling.md)).
+
+Measured on 2026-12-06 with the wireless receiver (`24ae:1006`, three HID
+interfaces) in port 1
+([evidence](../../evidence/p4-input-latency-2026-12-06/checks.txt)):
+
+| Run | Reports | `decode` p50 / p95 / max | `read` p50 / p95 / max | `interval` p50 |
+|---|---|---|---|---|
+| Setup menu | 1487 | 14 / 54 / 153 us | over 32 ms (buckets then 250 us), max 119 ms | 8.1 ms |
+| Setup menu | 40 | 14 / 24 / 159 us | 59 / 115 / 115 ms | over 16 ms (little use) |
+| A game at 24.9 frames/s (40 ms a frame) | 1739 | 14 / 14 / 176 us | 37 / 47 / 69 ms | 8.1 ms |
+
+So the firmware's part of the latency is tens of microseconds, far under the
+5 ms target; what a player feels is the reader's loop: one game frame, or the
+setup menu's 80 ms wait between reads (about 100 ms with drawing). The
+receiver sends a report about every 8 ms while in use.
+
 ## How It Is Built
 
 | File | Role |
@@ -147,6 +192,7 @@ set `PRG32_USB_HID_LOG_REPORTS` to 1, as for
 | `components/prg32/prg32_hid_mouse.c` / `.h` | Mouse layout (relative X, Y, and wheel, five buttons), the movement windows, each report's movement, the boot mouse descriptor |
 | `components/prg32/prg32_input_common.c` / `.h`, `prg32_controller.c` | The typed-key queue and the mouse movement total behind `prg32_read_key()` and `prg32_read_mouse()` |
 | `components/prg32/prg32_usb_hid.c` | Opens each HID interface, keeps its game controller, keyboard, and mouse parts, and joins them into `prg32_controller_read()` and the axes |
+| `components/prg32/prg32_input_common.c` / `.h` (`prg32_input_latency_*`), `prg32/esp32p4/input_latency.py`, `tests/test_input_latency.py` | The latency histogram, the `input-latency` command, and their tests |
 | `tests/hid_keyboard_mouse_test.c`, `tests/test_hid_keyboard_mouse.py` | Host tests under AddressSanitizer: boot and n-key-rollover keyboards, rollover, typed characters, Shift and Caps Lock, the key queue, boot and wheel mice, a keyboard-and-mouse receiver with 12-bit axes, the windows and clock wrap, the mouse movement total, truncated and random descriptors |
 
 Like the game controller decoder, the descriptor walker, keyboard, and mouse
@@ -167,7 +213,9 @@ changing it.
   mouse stops, a game. Report-to-input latency is not measured.
 - Port 1 only and no hubs, as for game controllers
   ([limits](usb_gamepad.md#limits)), so a keyboard with a built-in hub may not
-  be seen.
+  be seen, and three separate devices cannot be plugged in at once: up to
+  four HID interfaces of one device are read (a wireless receiver uses
+  three).
 - One key array per keyboard (the first), entries up to 32; key bits for the
   mapped keys only. Reports longer than 64 bytes are cut.
 - Media keys, system control, and vendor interfaces are ignored (logged as

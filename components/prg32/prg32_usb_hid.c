@@ -28,7 +28,10 @@
 #if defined(CONFIG_PRG32_USB_HID) && CONFIG_PRG32_USB_HID
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#include "cJSON.h"
 
 #include "esp_err.h"
 #include "esp_intr_alloc.h"
@@ -42,6 +45,7 @@
 #include "prg32_hid_gamepad.h"
 #include "prg32_hid_keyboard.h"
 #include "prg32_hid_mouse.h"
+#include "prg32_input_common.h"
 #include "prg32_port.h"
 
 /* HID interfaces used at the same time (a keyboard and mouse receiver is
@@ -79,8 +83,10 @@ typedef struct {
     prg32_hid_gamepad_state_t state;
     uint32_t keyboard_buttons;
     prg32_hid_mouse_state_t mouse_state;
-    /* Only the HID task reads and writes it: no lock. */
+    /* Only the HID task reads and writes them: no lock. */
     prg32_hid_keyboard_text_t keyboard_text;
+    uint64_t last_report_us;        /* when its last report arrived */
+    int has_last_report;
 } usb_hid_slot_t;
 
 typedef struct {
@@ -92,6 +98,48 @@ static usb_hid_slot_t g_slots[PRG32_USB_HID_MAX_DEVICES];
 static prg32_port_lock_t g_lock = PRG32_PORT_LOCK_INITIALIZER;
 static QueueHandle_t g_events;
 static volatile int g_ready;
+
+/* ---- Input timing (docs/hardware/usb_keyboard_mouse.md#input-latency) ----
+ *
+ * Measured from the moment the HID driver hands a report to PRG32 (the
+ * start of interface_event); the USB polling interval and the driver's task
+ * hop before that are not seen here. Under g_lock:
+ *
+ *   decode    the report's decode and publication, until its state is in
+ *             the slot for the readers;
+ *   read      from a report that changed the input register (buttons, axes,
+ *             mouse movement) to the first read of it by the runtime
+ *             (prg32_usb_hid_read, _get_axes, _mouse), i.e. a cartridge or
+ *             menu calling prg32_input_read(); the first unread change
+ *             counts, later ones before that read do not;
+ *   interval  between two reports of the same interface, which shows how
+ *             often the device is polled while it sends. */
+#define LATENCY_DECODE_BUCKET_US 5u      /* 0 to 640 us */
+#define LATENCY_READ_BUCKET_US 1000u     /* 0 to 128 ms: a menu or a 30 fps game */
+#define LATENCY_INTERVAL_BUCKET_US 125u  /* 0 to 16 ms */
+
+typedef struct {
+    prg32_input_latency_t decode;
+    prg32_input_latency_t read;
+    prg32_input_latency_t interval;
+    uint32_t reports;           /* reports received */
+    uint32_t changes;           /* reports that changed the input register */
+    uint32_t max_devices;       /* interfaces started at once, at most */
+} usb_hid_timing_t;
+
+static usb_hid_timing_t g_timing;
+static int g_change_pending;
+static uint64_t g_change_us;
+
+/* With g_lock held: a reader saw the input register. */
+static void note_read_locked(void) {
+    if (g_change_pending) {
+        uint64_t waited = prg32_port_time_us() - g_change_us;
+        prg32_input_latency_add(&g_timing.read,
+                                waited > UINT32_MAX ? UINT32_MAX : (uint32_t)waited);
+        g_change_pending = 0;
+    }
+}
 
 /* ---- USB Host Library ---------------------------------------------------- */
 
@@ -214,6 +262,7 @@ static void clear_slot(usb_hid_slot_t *slot) {
     slot->keyboard_buttons = 0;
     memset(&slot->mouse_state, 0, sizeof(slot->mouse_state));
     memset(&slot->keyboard_text, 0, sizeof(slot->keyboard_text));
+    slot->has_last_report = 0;
     prg32_port_unlock(&g_lock);
 }
 
@@ -236,11 +285,13 @@ static void interface_event(hid_host_device_handle_t handle,
         case HID_HOST_INTERFACE_EVENT_INPUT_REPORT: {
             uint8_t report[PRG32_USB_HID_REPORT_MAX];
             size_t length = 0;
+            uint64_t arrived_us = prg32_port_time_us();
             if (hid_host_device_get_raw_input_report_data(handle, report, sizeof(report),
                                                           &length) != ESP_OK) {
                 break;
             }
             uint32_t now_ms = prg32_ticks_ms();
+            int changed = 0;
             /* This task is the only writer of the slot's states, so it may
              * read them without the lock; it publishes new ones under it. A
              * report belongs to one part of the interface: the report ID
@@ -253,6 +304,8 @@ static void interface_event(hid_host_device_handle_t handle,
                     log_report(report, length, state.buttons, state.x, state.y);
                 }
 #endif
+                changed |= state.buttons != slot->state.buttons ||
+                           state.x != slot->state.x || state.y != slot->state.y;
                 prg32_port_lock(&g_lock);
                 slot->state = state;
                 prg32_port_unlock(&g_lock);
@@ -264,6 +317,7 @@ static void interface_event(hid_host_device_handle_t handle,
                     log_report(report, length, keys, 0, 0);
                 }
 #endif
+                changed |= keys != slot->keyboard_buttons;
                 prg32_port_lock(&g_lock);
                 slot->keyboard_buttons = keys;
                 prg32_port_unlock(&g_lock);
@@ -289,6 +343,8 @@ static void interface_event(hid_host_device_handle_t handle,
                          (long)mouse.report_dx, (long)mouse.report_dy,
                          (long)mouse.report_wheel, mouse.mouse_buttons);
 #endif
+                changed |= mouse.buttons != slot->mouse_state.buttons ||
+                           mouse.report_dx != 0 || mouse.report_dy != 0;
                 prg32_port_lock(&g_lock);
                 slot->mouse_state = mouse;
                 prg32_port_unlock(&g_lock);
@@ -296,6 +352,25 @@ static void interface_event(hid_host_device_handle_t handle,
                  * (ABI 1.16). */
                 prg32_mouse_move(mouse.report_dx, mouse.report_dy, mouse.report_wheel);
             }
+            uint64_t published_us = prg32_port_time_us();
+            prg32_port_lock(&g_lock);
+            prg32_input_latency_add(&g_timing.decode, (uint32_t)(published_us - arrived_us));
+            g_timing.reports++;
+            if (changed) {
+                g_timing.changes++;
+                if (!g_change_pending) {
+                    g_change_pending = 1;
+                    g_change_us = arrived_us;
+                }
+            }
+            if (slot->has_last_report) {
+                uint64_t gap = arrived_us - slot->last_report_us;
+                prg32_input_latency_add(&g_timing.interval,
+                                        gap > UINT32_MAX ? UINT32_MAX : (uint32_t)gap);
+            }
+            prg32_port_unlock(&g_lock);
+            slot->last_report_us = arrived_us;
+            slot->has_last_report = 1;
             break;
         }
         case HID_HOST_INTERFACE_EVENT_DISCONNECTED:
@@ -416,6 +491,13 @@ static void open_device(hid_host_device_handle_t handle) {
     }
     prg32_port_lock(&g_lock);
     slot->started = 1;
+    uint32_t started = 0;
+    for (int i = 0; i < PRG32_USB_HID_MAX_DEVICES; ++i) {
+        started += g_slots[i].started ? 1u : 0u;
+    }
+    if (started > g_timing.max_devices) {
+        g_timing.max_devices = started;
+    }
     prg32_port_unlock(&g_lock);
     if (has_pad) {
         ESP_LOGI(TAG, "USB game controller connected: address %d, %s, report ID %d, "
@@ -470,6 +552,9 @@ void prg32_usb_hid_init(void) {
     if (g_ready) {
         return;
     }
+    prg32_input_latency_init(&g_timing.decode, LATENCY_DECODE_BUCKET_US);
+    prg32_input_latency_init(&g_timing.read, LATENCY_READ_BUCKET_US);
+    prg32_input_latency_init(&g_timing.interval, LATENCY_INTERVAL_BUCKET_US);
     g_events = xQueueCreate(8, sizeof(usb_hid_event_t));
     if (g_events == NULL) {
         ESP_LOGE(TAG, "no memory for the USB HID queue");
@@ -517,6 +602,7 @@ uint32_t prg32_usb_hid_read(void) {
     uint32_t now_ms = prg32_ticks_ms();
     uint32_t buttons = 0;
     prg32_port_lock(&g_lock);
+    note_read_locked();
     for (int i = 0; i < PRG32_USB_HID_MAX_DEVICES; ++i) {
         const usb_hid_slot_t *slot = &g_slots[i];
         if (slot->started) {
@@ -536,6 +622,7 @@ int prg32_usb_hid_mouse(uint8_t *buttons) {
     uint8_t down = 0;
     if (g_ready) {
         prg32_port_lock(&g_lock);
+        note_read_locked();
         for (int i = 0; i < PRG32_USB_HID_MAX_DEVICES; ++i) {
             const usb_hid_slot_t *slot = &g_slots[i];
             if (slot->started && slot->mouse.valid) {
@@ -558,6 +645,7 @@ int prg32_usb_hid_get_axes(int *out_x, int *out_y) {
     if (g_ready) {
         uint32_t now_ms = prg32_ticks_ms();
         prg32_port_lock(&g_lock);
+        note_read_locked();
         /* The first device, in slot order, that moves an axis drives it: a
          * controller's stick or a mouse's movement. */
         for (int i = 0; i < PRG32_USB_HID_MAX_DEVICES; ++i) {
@@ -598,7 +686,75 @@ int prg32_usb_hid_get_axes(int *out_x, int *out_y) {
     return has_axes;
 }
 
+/* One histogram as JSON: the totals and the non-empty buckets as
+ * [index, count] pairs, so a client can subtract two readings. */
+static void add_latency(cJSON *root, const char *name, const prg32_input_latency_t *latency) {
+    cJSON *obj = cJSON_AddObjectToObject(root, name);
+    if (obj == NULL) {
+        return;
+    }
+    cJSON_AddNumberToObject(obj, "bucket_us", latency->bucket_us);
+    cJSON_AddNumberToObject(obj, "count", latency->count);
+    cJSON_AddNumberToObject(obj, "overflow", latency->overflow);
+    cJSON_AddNumberToObject(obj, "max_us", latency->max_us);
+    cJSON_AddNumberToObject(obj, "total_us", (double)latency->total_us);
+    cJSON_AddNumberToObject(obj, "p50_us", prg32_input_latency_percentile(latency, 50));
+    cJSON_AddNumberToObject(obj, "p95_us", prg32_input_latency_percentile(latency, 95));
+    cJSON *buckets = cJSON_AddArrayToObject(obj, "buckets");
+    for (uint32_t i = 0; buckets != NULL && i < PRG32_INPUT_LATENCY_BUCKETS; ++i) {
+        if (latency->counts[i] != 0) {
+            cJSON *pair = cJSON_CreateArray();
+            cJSON_AddItemToArray(pair, cJSON_CreateNumber(i));
+            cJSON_AddItemToArray(pair, cJSON_CreateNumber(latency->counts[i]));
+            cJSON_AddItemToArray(buckets, pair);
+        }
+    }
+}
+
+char *prg32_usb_hid_latency_json(void) {
+    /* A copy, so the lock is not held while the JSON is built. */
+    usb_hid_timing_t *copy = malloc(sizeof(*copy));
+    if (copy == NULL) {
+        return NULL;
+    }
+    uint32_t devices = 0;
+    prg32_port_lock(&g_lock);
+    *copy = g_timing;
+    for (int i = 0; i < PRG32_USB_HID_MAX_DEVICES; ++i) {
+        devices += g_slots[i].started ? 1u : 0u;
+    }
+    prg32_port_unlock(&g_lock);
+    cJSON *root = cJSON_CreateObject();
+    char *json = NULL;
+    if (root != NULL) {
+        cJSON_AddBoolToObject(root, "usb_hid", g_ready != 0);
+        cJSON_AddNumberToObject(root, "devices", devices);
+        cJSON_AddNumberToObject(root, "max_devices", copy->max_devices);
+        cJSON_AddNumberToObject(root, "reports", copy->reports);
+        cJSON_AddNumberToObject(root, "changes", copy->changes);
+        add_latency(root, "decode", &copy->decode);
+        add_latency(root, "read", &copy->read);
+        add_latency(root, "interval", &copy->interval);
+        json = cJSON_PrintUnformatted(root);
+        cJSON_Delete(root);
+    }
+    free(copy);
+    return json;
+}
+
 #else /* !CONFIG_PRG32_USB_HID: ESP32-C6, QEMU, and host harnesses */
+
+#include <stdlib.h>
+#include <string.h>
+
+char *prg32_usb_hid_latency_json(void) {
+    static const char NONE[] = "{\"usb_hid\":false}";
+    char *json = malloc(sizeof(NONE));
+    if (json != NULL) {
+        memcpy(json, NONE, sizeof(NONE));
+    }
+    return json;
+}
 
 int prg32_usb_hid_mouse(uint8_t *buttons) {
     if (buttons) {

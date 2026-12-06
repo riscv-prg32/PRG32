@@ -679,3 +679,15 @@ file reviewed; unchanged files say why.
 | `docs/software/usb_protocol.md` | Unchanged: KEY still presses buttons only; typing over the protocol is not added | — | Review | Recorded as not done |
 | `docs/software/abi.md`, `include/prg32.h`, `prg32_abi.json` notes (after the P4 run) | Wheel in the mouse's own counts, not notches; a wheel click may not be button 3 | IN-01 | P4 logging build (`p4_receiver_mouse_console.txt`); `abi check` (hash unchanged) | The board showed several counts per turn |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase E increment 4 (USB input latency on the ESP32-P4, ABI unchanged)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/usb_keyboard_mouse.md` | New "Input Latency" section (what each histogram measures and does not, the command, the measured table); limits: three separate devices cannot be plugged in; files row | IN-01 | P4 runs ([evidence](p4-input-latency-2026-12-06/checks.txt)) | Measure, do not claim |
+| `docs/software/api.md` | `GET /api/input/latency` section; the index example lists it | DOC-01 | Board reply, `tests/test_input_latency.py` | New route |
+| `docs/usage/tooling.md`, `docs/usage/esp32p4.md` | `esp32p4 input-latency` | DOC-01 | CLI test, board runs | Commands are documented where users look |
+| `docs/software/platform_port.md` | Latency histogram in the input rules | ARCH-01, IN-02 | Host test | Shared rule gains a function |
+| `docs/roadmap/README.md` | Phase E row and increment 4, BLOCKED three-device case | IN-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `input_latency.py`, the new test, the input rules line | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
