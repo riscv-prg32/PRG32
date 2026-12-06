@@ -1,13 +1,15 @@
 # Save ABI and `.prg32sav`
 
 **Status (2026-12-06):** ABI 1.9 on ESP32-C6 and QEMU, Phase F increments 1
-to 8 ([roadmap](../roadmap/README.md#phase-f-progress)): the cartridge calls,
+to 9 ([roadmap](../roadmap/README.md#phase-f-progress)): the cartridge calls,
 [export and import](#export-and-import) through the device protocol, the
 board's HTTP API, and the CLI, the store [on real flash](#on-real-flash)
 of an ESP32-C6 `pcb1` board and the ESP32-P4 (bring-up, not supported), and
 [audio during a compaction](#audio-during-a-compaction) (increments 4 to 8),
 which no longer interrupts the sound on either board, with a cartridge's
-music or every voice of the stress test busy. This page fixes the decisions that Phase F of the
+music or every voice of the stress test busy, and
+[every directed transfer](#every-directed-transfer) between the QEMU machines
+and both boards (increment 9). This page fixes the decisions that Phase F of the
 [unified platform plan](../roadmap/unified_platform_plan.md#phase-f-persistence-abi)
 leaves open. The PRG32-QT and PRG32-iOS hosts are not done yet (see
 [Increments](#increments)).
@@ -261,6 +263,33 @@ machines across a QEMU restart, and its saves were exported, deleted, and
 imported there through the protocol. The counter trace checks what each kind
 of flash work adds to the [store counters](#store-counters).
 
+### Every Directed Transfer
+
+The Phase F exit criterion asks for every directed save transfer between
+targets. `save-matrix` ([tooling](../usage/tooling.md#diagnostic-tasks),
+Phase F increment 9) checks it for the running targets it is given: it
+makes one test save per target on the host (application
+`org.prg32.savematrix`, slot = the target's number, the first 16 KiB and
+the second empty), imports it on its own target, and then copies that
+target's export to every other target. Every export must equal what was
+imported except the sequence and the CRC, and every other application's
+saves must be listed as before; the test saves are deleted at the end.
+
+```bash
+python3 -m prg32 save-matrix --target qemu-c3=socket://127.0.0.1:5555 \
+    --target qemu-c6=socket://127.0.0.1:5565 --target c6=http://<board> \
+    --target p4=/dev/cu.usbmodemXXXX
+```
+
+Run 2026-12-06 between the QEMU ESP32-C3 machine, the QEMU ESP32-C6 machine
+(instance 1), an ESP32-C6 `pcb1` board over HTTP, and the ESP32-P4
+(bring-up, not supported) over the device protocol, twice, in two target
+orders: 12 of 12 directed transfers equal each time, with the 16 KiB and the
+empty save starting once from QEMU and once from the boards; the P4's own
+saves unchanged. Evidence:
+[`evidence/phase-f-inc9-2026-12-06/`](../../evidence/phase-f-inc9-2026-12-06/checks.txt).
+PRG32-Qt and PRG32-iOS are not covered yet (their repositories).
+
 ## On Real Flash
 
 Phase F increment 3 (2026-12-06) ran the store on the flash of an ESP32-C6
@@ -469,6 +498,11 @@ Evidence:
    sector erased and each 4 KiB copied: no underrun in twenty compactions
    per board, with no load, MODDemo, or every voice busy; `save-audio`
    fails on underruns.
-7. PRG32-QT and PRG32-iOS: a sandbox directory behind the same calls; the
+9. Done 2026-12-06: [every directed transfer](#every-directed-transfer)
+   between the two QEMU machines and the two boards, 12 of 12 equal, with
+   `save-matrix`. A real power cut during a compaction is BLOCKED: no
+   supply the host can switch off is at hand (a reset keeps the flash
+   powered, so the golden trace stays the only power-cut check).
+10. PRG32-QT and PRG32-iOS: a sandbox directory behind the same calls; the
    Construction Kit and the SDK helpers (Phase G). These repositories are
    changed in their own projects.

@@ -899,3 +899,15 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `prg32_save.c`'s wait, `prg32_audio_output.h` | DOC-01 | Review | Required after every change |
 | `evidence/*` | New increment folder, traceability SAVE-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase F increment 9 (every directed save transfer)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/save_abi.md` | New "Every Directed Transfer" section with the run; status; increment 9 and the power cut BLOCKED; the Qt and iOS item renumbered (it was a second 7) | SAVE-02, SAVE-01 | `save-matrix` on four targets, two orders; `tests/test_save_matrix.py` | Plan Phase F exit: all directed cross-platform save transfers |
+| `docs/usage/tooling.md` | `save-matrix` in the main commands and the diagnostic tasks | DOC-01 | `--help`; `tests/test_save_matrix.py` | Commands are documented where users look |
+| `docs/usage/esp32p4.md` | The saves row: transfers with both QEMU machines and the C6 | SAVE-02 | Board runs | P4 status stays current, not supported |
+| `docs/roadmap/README.md` | Phase F row, increment 9, the power cut BLOCKED, next increments | QA-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `prg32/save/matrix.py`, `tests/test_save_matrix.py` | DOC-01 | Review | Required after every change |
+| `evidence/*` | New increment folder, traceability SAVE-01 and SAVE-02, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

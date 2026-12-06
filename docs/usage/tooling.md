@@ -19,6 +19,7 @@ python3 -m prg32 <command> [subcommand] [options]
 - `store`: CartridgeStore and metadata tasks
 - `doctor`: Check local toolchain prerequisites
 - `test`: Run the Python unit tests and the QEMU smoke test
+- `save-matrix`: Copy a test save along every directed pair of running targets and check each copy
 - `runtime`: Print runtime linker information
 - `debug`: Control an optional PRG32-QT debugger over its device HTTP API
 - `pins`: List available pin setup possibilities
@@ -366,6 +367,27 @@ Interactions with CartridgeStore (metadata attachment, discovery, publishing) ar
   `python3 -m prg32.qemu.smoke_test --chip esp32c6` runs the same smoke test on
   the [ESP32-C6 machine](qemu.md#esp32-c6-machine), and also checks that HELLO
   names the chip.
+- `save-matrix`: checks every directed save transfer between running
+  targets (Phase F increment 9,
+  [every directed transfer](../software/save_abi.md#every-directed-transfer)).
+  Give each target as `--target NAME=ENDPOINT`, two to nine of them: an
+  `http://<board>` URL (the board's HTTP API), `socket://127.0.0.1:5555` (a
+  QEMU machine), or a serial port (the device protocol). It makes one test
+  save per target on the host (application `org.prg32.savematrix`, slot =
+  the target's number; the first holds 16 KiB, the second nothing), imports
+  it on its target and exports it again, then imports that export on every
+  other target and exports it from there. Each export must equal what was
+  imported except the sequence and the CRC, which the receiving console
+  sets. It refuses a target that already holds saves of the test
+  application, deletes the test saves at the end, and fails when another
+  application's saves are not listed exactly as before. `--out FILE` writes
+  every step as JSON. No cartridge slot is written; a running cartridge
+  keeps running.
+
+```bash
+python3 -m prg32 save-matrix --target qemu=socket://127.0.0.1:5555 \
+    --target c6=http://<board> --target p4=/dev/cu.usbmodemXXXX --out matrix.json
+```
 - `debug`: query state or send `enable`, `disable`, `pause`, `step`, `resume`,
   and playback `speed` commands to PRG32-QT. See the
   [Web API reference](../software/api.md#prg32-qt-optional-debugger-api).

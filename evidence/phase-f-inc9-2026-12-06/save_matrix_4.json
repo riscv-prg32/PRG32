@@ -1,0 +1,196 @@
+{
+  "app": "org.prg32.savematrix",
+  "targets": [
+    "qemu-c3",
+    "qemu-c6",
+    "c6",
+    "p4"
+  ],
+  "steps": [
+    {
+      "kind": "seed",
+      "source": "host",
+      "dest": "qemu-c3",
+      "slot": 0,
+      "bytes": 16496,
+      "sequence": 1,
+      "seconds": 1.697,
+      "differences": []
+    },
+    {
+      "kind": "seed",
+      "source": "host",
+      "dest": "qemu-c6",
+      "slot": 1,
+      "bytes": 112,
+      "sequence": 1,
+      "seconds": 0.022,
+      "differences": []
+    },
+    {
+      "kind": "seed",
+      "source": "host",
+      "dest": "c6",
+      "slot": 2,
+      "bytes": 5111,
+      "sequence": 1743,
+      "seconds": 0.096,
+      "differences": []
+    },
+    {
+      "kind": "seed",
+      "source": "host",
+      "dest": "p4",
+      "slot": 3,
+      "bytes": 1073,
+      "sequence": 2258,
+      "seconds": 0.241,
+      "differences": []
+    },
+    {
+      "kind": "copy",
+      "source": "qemu-c3",
+      "dest": "qemu-c6",
+      "slot": 0,
+      "bytes": 16496,
+      "sequence": 2,
+      "seconds": 1.703,
+      "differences": []
+    },
+    {
+      "kind": "copy",
+      "source": "qemu-c3",
+      "dest": "c6",
+      "slot": 0,
+      "bytes": 16496,
+      "sequence": 1744,
+      "seconds": 0.175,
+      "differences": []
+    },
+    {
+      "kind": "copy",
+      "source": "qemu-c3",
+      "dest": "p4",
+      "slot": 0,
+      "bytes": 16496,
+      "sequence": 2259,
+      "seconds": 3.3,
+      "differences": []
+    },
+    {
+      "kind": "copy",
+      "source": "qemu-c6",
+      "dest": "qemu-c3",
+      "slot": 1,
+      "bytes": 112,
+      "sequence": 2,
+      "seconds": 0.039,
+      "differences": []
+    },
+    {
+      "kind": "copy",
+      "source": "qemu-c6",
+      "dest": "c6",
+      "slot": 1,
+      "bytes": 112,
+      "sequence": 1745,
+      "seconds": 0.059,
+      "differences": []
+    },
+    {
+      "kind": "copy",
+      "source": "qemu-c6",
+      "dest": "p4",
+      "slot": 1,
+      "bytes": 112,
+      "sequence": 2260,
+      "seconds": 0.06,
+      "differences": []
+    },
+    {
+      "kind": "copy",
+      "source": "c6",
+      "dest": "qemu-c3",
+      "slot": 2,
+      "bytes": 5111,
+      "sequence": 3,
+      "seconds": 0.543,
+      "differences": []
+    },
+    {
+      "kind": "copy",
+      "source": "c6",
+      "dest": "qemu-c6",
+      "slot": 2,
+      "bytes": 5111,
+      "sequence": 3,
+      "seconds": 0.538,
+      "differences": []
+    },
+    {
+      "kind": "copy",
+      "source": "c6",
+      "dest": "p4",
+      "slot": 2,
+      "bytes": 5111,
+      "sequence": 2261,
+      "seconds": 1.022,
+      "differences": []
+    },
+    {
+      "kind": "copy",
+      "source": "p4",
+      "dest": "qemu-c3",
+      "slot": 3,
+      "bytes": 1073,
+      "sequence": 4,
+      "seconds": 0.124,
+      "differences": []
+    },
+    {
+      "kind": "copy",
+      "source": "p4",
+      "dest": "qemu-c6",
+      "slot": 3,
+      "bytes": 1073,
+      "sequence": 4,
+      "seconds": 0.126,
+      "differences": []
+    },
+    {
+      "kind": "copy",
+      "source": "p4",
+      "dest": "c6",
+      "slot": 3,
+      "bytes": 1073,
+      "sequence": 1746,
+      "seconds": 0.085,
+      "differences": []
+    }
+  ],
+  "isolation": [
+    {
+      "target": "qemu-c3",
+      "other_saves": 0,
+      "unchanged": true
+    },
+    {
+      "target": "qemu-c6",
+      "other_saves": 0,
+      "unchanged": true
+    },
+    {
+      "target": "c6",
+      "other_saves": 0,
+      "unchanged": true
+    },
+    {
+      "target": "p4",
+      "other_saves": 2,
+      "unchanged": true
+    }
+  ],
+  "cleanup": [],
+  "errors": [],
+  "passed": true
+}

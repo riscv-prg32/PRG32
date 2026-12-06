@@ -23,6 +23,7 @@ from prg32.esp32c6.key_esp32c6 import key_esp32c6
 from prg32.esp32c6.type_esp32c6 import type_esp32c6
 from prg32.input_trace import add_input_trace_command
 from prg32.esp32c6.saves_esp32c6 import save_list_cli, save_export_cli, save_import_cli, save_delete_cli
+from prg32.save.matrix import add_save_matrix_command
 from prg32.esp32c6.save_faults_esp32c6 import (DEFAULT_COMPACTIONS, DEFAULT_RESETS, DEFAULT_WINDOW_SCALE,
                                               save_faults_cli)
 from prg32.esp32c6.save_audio_esp32c6 import DEFAULT_IDLE_S, save_audio_cli
@@ -783,6 +784,9 @@ def main(argv: list[str]) -> int:
 
     p = wifi_sub.add_parser("clear", help="Clear local WiFi credentials", description="Remove any local WiFi overrides so the firmware uses its default behavior.")
     p.set_defaults(func=wifi_clear)
+
+    # Every directed save transfer between running targets (Phase F increment 9).
+    add_save_matrix_command(sub)
 
     p = sub.add_parser("doctor", help="check local toolchain prerequisites", usage="%(prog)s [options]")
     p.add_argument("--partitions", default=str(DEFAULT_PARTITION_TABLE), help="Path to the partition table CSV")

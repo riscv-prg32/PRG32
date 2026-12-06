@@ -1,0 +1,54 @@
+# Phase F increment 9: every directed save transfer (2026-12-06). Base commit f5c9b50 on development; ESP-IDF v5.4;
+# macOS arm64. Targets: the QEMU ESP32-C3 machine (build-qemu/, from the increment 8 `prg32 test`), the QEMU ESP32-C6
+# machine (patched source-built QEMU, rebuilt here, instance 1 on port 5565), the ESP32-C6 pcb1 board over its HTTP
+# API on Wi-Fi, and the ESP32-P4 DEV-KIT (bring-up, not supported) over the device protocol on its CH343 USB-UART
+# bridge. The boards run increment 8's firmware (f5c9b50, not reflashed), MODDemo playing on both. Addresses and
+# ports left out.
+# Request: "Proceed with the next Phase F increment". The roadmap's next step, a real power cut during a compaction,
+# needs a supply the host can switch off; asked, the user answered "No switch: skip it", so it is BLOCKED and this
+# increment checks the Phase F exit criterion's transfers instead. Builds as agreed earlier in the session.
+#
+# Change: `python3 -m prg32 save-matrix --target NAME=ENDPOINT ...` (prg32/save/matrix.py, tests/test_save_matrix.py).
+# For target number i it imports a host-made save (org.prg32.savematrix, slot i, schema 100+i; payloads 16,384 /
+# 0 / 4,999 / 961 bytes) and exports it ("seed"), then imports that export on every other target and exports it
+# there ("copy"). Each export must equal what was imported except the sequence and the CRC; other applications'
+# saves must be listed as before; the test saves are deleted. No firmware change, no ABI change.
+#
+# Command                                                              exit  result
+PRG32_QEMU=<patched qemu> python3 -m prg32 qemu build --chip esp32c6    0   full (the build was from 2026-12-03); the 3
+                                                                            pre-existing unused-function warnings only
+git checkout -- dependencies.lock                                       0   restored after the build
+python3 -m prg32 qemu run --no-audio                                    -   ESP32-C3 machine, port 5555
+PRG32_QEMU=<patched qemu> python3 -m prg32 qemu run --no-audio --chip esp32c6 --instance 1
+                                                                        -   ESP32-C6 machine, new instance, port 5565
+python3 -m prg32 save-matrix --target qemu-c3=socket://127.0.0.1:5555 --target qemu-c6=socket://127.0.0.1:5565
+    --target c6=http://<board> --target p4=<ch343> --out save_matrix_4.json      (log: save_matrix_4.log)
+                                                                        0   4 seeds and 12 of 12 directed transfers equal
+                                                                            except sequence and CRC; the 16 KiB save
+                                                                            from the C3 machine, the empty one from the
+                                                                            C6 machine; 0.02-3.30 s per step (the
+                                                                            longest: 16 KiB into the P4 over the
+                                                                            device protocol)
+python3 -m prg32 save-matrix --target p4=<ch343> --target c6=http://<board> --target qemu-c6=... --target qemu-c3=...
+    --out save_matrix_4_reversed.json                                   (log: save_matrix_4_reversed.log)
+                                                                        0   12 of 12 equal; the 16 KiB save from the P4,
+                                                                            the empty one from the C6 board
+python3 -m prg32 esp32c6 save-list --url http://<board>                 0   0 saves, as before
+python3 -m prg32 esp32p4 save-list --port <ch343>                       0   name:SaveDataC slots 0 and 1, sequences 10
+                                                                            and 9, as before
+#
+PYTHONPATH=. python3 -m unittest discover -s tests -p test_save_matrix.py 0 7 tests
+source export.sh; python -m unittest discover -s tests                  1   623 tests, 1 failure: the Construction Kit
+                                                                            parity test, pre-existing (phase-f-inc1 to inc8)
+bash fast_checks.sh (git diff --check, compileall, doctor, abi check,
+  devicedemo, bachdemo, poing, poingwall, blackjack rules, SHA256SUMS)  0   all 0 (abi check: no ABI change)
+python3 -m prg32 test                                                   -   not run: the change is host tooling only
+                                                                            (--unit-only rule); the QEMU firmware is
+                                                                            increment 8's, smoke-tested there
+#
+# Cartridge slots: none written or erased; MODDemo kept running on both boards. Saves: the test application's saves
+# were written and deleted on all four targets (the QEMU ESP32-C6 instance 1 flash is new, under build-qemu-esp32c6/
+# instances/1); every other save unchanged.
+# BLOCKED: a real power cut during a compaction (no switchable supply; a chip reset keeps the flash powered).
+# NOT RUN: PRG32-Qt and PRG32-iOS (their repositories); the C6 board's device protocol (its native USB does not
+# enumerate); listening.
