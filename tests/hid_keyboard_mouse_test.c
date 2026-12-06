@@ -446,6 +446,42 @@ static const uint8_t WHEEL_MOUSE_DESC[] = {
 
 /* What prg32_read_mouse gets from a report: its own movement, the wheel,
  * and the PRG32_MOUSE_* buttons. */
+/* The TYPE message's rules: a text goes in whole or not at all, and only
+ * the characters a keyboard types are accepted. */
+static void test_type_text(void) {
+    CHECK(prg32_input_type_char('a') == 'a' && prg32_input_type_char(' ') == ' ');
+    CHECK(prg32_input_type_char('~') == '~');
+    CHECK(prg32_input_type_char('\n') == PRG32_KEY_ENTER);
+    CHECK(prg32_input_type_char(8) == PRG32_KEY_BACKSPACE);
+    CHECK(prg32_input_type_char('\t') == PRG32_KEY_TAB);
+    CHECK(prg32_input_type_char(27) == PRG32_KEY_ESCAPE);
+    CHECK(prg32_input_type_char(127) == PRG32_KEY_DELETE);
+    CHECK(prg32_input_type_char('\r') == 0);      /* a newline is one key */
+    CHECK(prg32_input_type_char(0) == 0 && prg32_input_type_char(1) == 0);
+    CHECK(prg32_input_type_char(0xC3) == 0);      /* UTF-8 of a non-ASCII letter */
+
+    prg32_input_key_queue_t queue;
+    memset(&queue, 0, sizeof(queue));
+    uint16_t text[PRG32_INPUT_KEY_QUEUE + 1];
+    for (int i = 0; i < PRG32_INPUT_KEY_QUEUE + 1; ++i) {
+        text[i] = (uint16_t)('A' + i % 26);
+    }
+    /* Too long for an empty queue: refused, nothing added, nothing counted. */
+    CHECK(prg32_input_key_push_all(&queue, text, PRG32_INPUT_KEY_QUEUE + 1) == 0);
+    CHECK(queue.count == 0 && queue.dropped == 0);
+    CHECK(prg32_input_key_push_all(&queue, text, 30) == 1 && queue.count == 30);
+    CHECK(prg32_input_key_push_all(&queue, text, 3) == 0 && queue.count == 30);
+    uint16_t two_and_none[3] = {'x', 0, 'y'};      /* 0 needs no room */
+    CHECK(prg32_input_key_push_all(&queue, two_and_none, 3) == 1);
+    CHECK(queue.count == PRG32_INPUT_KEY_QUEUE);
+    for (int i = 0; i < 30; ++i) {
+        CHECK(prg32_input_key_pop(&queue) == (uint16_t)('A' + i % 26));
+    }
+    CHECK(prg32_input_key_pop(&queue) == 'x' && prg32_input_key_pop(&queue) == 'y');
+    CHECK(prg32_input_key_pop(&queue) == 0);
+    CHECK(prg32_input_key_push_all(&queue, text, 0) == 1 && queue.count == 0);
+}
+
 static void test_mouse_report(void) {
     prg32_hid_mouse_layout_t layout;
     CHECK(prg32_hid_mouse_parse(WHEEL_MOUSE_DESC, sizeof(WHEEL_MOUSE_DESC), &layout) == 1);
@@ -558,6 +594,7 @@ int main(void) {
     test_typed_keys();
     test_typed_bitmap();
     test_key_queue();
+    test_type_text();
     test_mouse_report();
     test_mouse_motion();
     test_latency_histogram();

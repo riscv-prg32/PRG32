@@ -69,6 +69,16 @@ needs no change. Open follow-up: PRG32-Qt could drive its own engine the same
 way and report its render time; until then it must keep `audio_stress` out of
 its HELLO capabilities.
 
+Firmware from 2026-12-06 onward (Phase E increment 5) adds the TYPE message
+behind a `type` HELLO capability
+([Type messages](usb_protocol.md#type-messages)). The web client needs no
+change. Open follow-ups: a text box in the Construction-Kit or CartridgeStore
+could send it, in pieces of 32 characters with a resend while the device
+answers `typed keys not read yet`; PRG32-Qt, which must provide
+`prg32_read_key()` before it loads ABI 1.16 cartridges, should then answer
+TYPE from the same queue, and keep `type` out of its HELLO capabilities until
+it does.
+
 Firmware from 2026-12-05 onward answers a refused HTTP request with its real
 status (400 for a bad request, 403 when upload is disabled) instead of 500
 ([common conventions](api.md#common-conventions)). This page's Web Serial

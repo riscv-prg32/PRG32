@@ -62,12 +62,13 @@ Beyond the buttons, ABI 1.16 adds two calls for text and pointers:
 
 - `prg32_read_key()` returns the next character typed (ASCII), or 0 when none
   is waiting: on QEMU from the computer's keyboard, on the ESP32-P4 from a USB
-  keyboard.
+  keyboard, and on every target from text a computer sends with
+  `python3 -m prg32 <target> type` ([TYPE](usb_protocol.md#type-messages)).
 - `prg32_read_mouse(&mouse)` returns 1 while a mouse is connected and fills
   the movement since the last call and the buttons down: on the ESP32-P4 from
   a USB mouse.
 
-Boards without a keyboard or mouse return 0. Contract, values, and examples:
+Without a keyboard, typed text, or a mouse, they return 0. Contract, values, and examples:
 [typed keys](abi.md#typed-keys) and [mouse](abi.md#mouse).
 
 Menu/setup helpers call `prg32_input_read_menu()` to read the local joystick in

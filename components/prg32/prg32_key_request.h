@@ -36,6 +36,26 @@ const char *prg32_key_request_apply(const char *json, size_t size, char *reason,
 /* Add "active": the names of the remote keys still down. */
 void prg32_key_request_add_active(cJSON *root);
 
+/*
+ * TYPE requests (Phase E increment 5): text for prg32_read_key().
+ *
+ *   {"text":"hello\n"}
+ *
+ * The text is typed whole or refused with no key added: at most
+ * PRG32_TYPE_MAX_CHARS characters, each one prg32_input_type_char() accepts,
+ * and only when the typed-key queue has room for all of them. See
+ * docs/software/usb_protocol.md#type-messages.
+ */
+#define PRG32_TYPE_MAX_CHARS 32u
+
+/* Parse a TYPE request of `size` bytes and queue its characters. Returns NULL
+ * when they were queued, with *typed the number of characters and *pending
+ * the keys now waiting to be read, or the error text when it was refused. An
+ * error that names a character is written into `reason`. */
+const char *prg32_type_request_apply(const char *json, size_t size, char *reason,
+                                     size_t reason_size, unsigned *typed,
+                                     unsigned *pending);
+
 #ifdef __cplusplus
 }
 #endif

@@ -1,0 +1,74 @@
+# Typed text over the device protocol: the TYPE message (Phase E, increment 5)
+# Date: 2026-12-06. Base commit e51fd9f on development, changes uncommitted.
+# Request: "Proceed with phase E"; increment chosen by the user: "Typing via protocol".
+# Builds agreed by the user for this session: QEMU and ESP32-C6 (pin profile pcb1), plus the
+# ESP32-P4 bring-up build. The user agreed to flash the P4 ("Yes, flash the P4").
+# ESP-IDF v5.4. QEMU: Espressif QEMU 9.2.2 built from source (PRG32_QEMU).
+#
+# What changed: message TYPE (0x12, HELLO capability "type") with {"text":"..."} queues 1 to 32
+# characters for prg32_read_key() on every target, whole or refused (no key typed). Printable
+# ASCII, newline (Enter), tab, backspace, escape, delete. It presses no button. ABI unchanged
+# (1.16, 0x61cd4735). Host side: type_text() in prg32/usb_protocol.py and
+# `prg32 {esp32c6,esp32p4,qemu} type`.
+#
+# command                                                               exit  result
+# --- Host checks ------------------------------------------------------------------------------------------------------
+python3 -m unittest discover -s tests -p 'test_type_protocol.py'        0   18 tests OK: pieces of 32, CR LF to one newline,
+                                                                            refused characters, the resend while the queue
+                                                                            is full, giving up with the count typed, other
+                                                                            refusals at once, the capability, the CLI (joined
+                                                                            arguments, --enter, -e escapes), registered on
+                                                                            every target; message number, capability, limit,
+                                                                            refusal text and characters against the firmware
+python3 -m unittest discover -s tests -p 'test_hid_keyboard_mouse.py'   0   hid_keyboard_mouse_test.c: test_type_text (the
+                                                                            accepted characters, a text longer than the queue
+                                                                            refused with nothing added or counted, a text
+                                                                            that does not fit refused, keys 0 need no room)
+                                                                            under AddressSanitizer and UBSan
+python3 -m unittest discover -s tests -p 'test_key_protocol.py'         0   KEY unchanged
+#
+# --- QEMU (ESP32-C3) ----------------------------------------------------------------------------------------------------
+PRG32_QEMU=<9.2.2 source build> PRG32_CONSTRUCTION_KIT=/nonexistent     0   500 tests OK (2 skipped); full QEMU build with
+  script -q <log> python3 -m prg32 test </dev/null                          the same 3 warnings in unchanged files
+                                                                            (prg32_led.c, audio_i2s.c); "SMOKE TEST PASSED"
+python3 -m prg32 cartridge build read_key_probe.c --out ... --name      0   the increment 3 probe
+  read-key-probe --entry-prefix read_key_probe --portable                   (evidence/read-key-2026-12-05/read_key_probe.c),
+  --required-feature read_key --required-feature read_mouse                 unchanged: sha256 10d1e31e..., as then
+python3 -m prg32 qemu run --no-audio; type_probe.py --cartridge         0   type_probe_qemu_result.txt: HELLO lists "type";
+  read_key_probe.prg32 (cart0 of the build-qemu image)                      with the setup menu in front 32 characters were
+                                                                            accepted and the 33rd refused ("typed keys not
+                                                                            read yet"); the probe loaded (queue emptied), 7
+                                                                            malformed requests refused with their errors, 62
+                                                                            characters typed in 3 requests (one text split in
+                                                                            two) read in order, control keys included
+python3 -m prg32 qemu type -e 'hi\tthere' --enter                       0   "typed 9 character(s)"; the probe's count went from
+                                                                            62 to 71
+python3 -m prg32 qemu type 'café'                                       1   refused by the host before sending: "cannot type
+                                                                            'é' (character 4)"
+#
+# --- ESP32-C6 pcb1 ------------------------------------------------------------------------------------------------------
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   no warnings; PRG32.bin 1706608 bytes;
+                                                                            prg32_cart_exec still at 0x408023a0
+# Not run on a C6 board: the attached C6 runs pcb1 firmware and its native USB port, which
+# carries the device protocol, does not answer; its USB-UART bridge does not speak the protocol.
+#
+# --- ESP32-P4 (bring-up, not supported) ---------------------------------------------------------------------------------
+python3 -m prg32 esp32p4 build -s -k                                    0   no warnings; PRG32.bin 1660976 bytes
+esptool read_flash 0x210000 0x1a0000 (cart slots and saves)             0   backup outside the repository; cart5 empty
+python3 -m prg32 esp32p4 flash --port <P4 port>                         0   application only; slots and saves kept
+type_probe.py --protocol <P4 port> --slot cart5                         0   type_probe_p4_result.txt: the same results as on
+                                                                            QEMU (32 accepted and the 33rd refused while the
+                                                                            stored game that was running read no keys, 7
+                                                                            refusals, 62 characters read in order)
+esptool write_flash 0x210000 <backup>; read_flash; cmp                  0   identical: cart5 empty again, saves as before
+git checkout -- dependencies.lock                                       0   after the QEMU, C6 and P4 builds
+#
+# Slots: the P4's cart5 was written (the probe) and restored to empty from the backup; its save
+# was deleted by the script. QEMU's cart0 (the build-qemu image) holds the probe. No C6 slot
+# was touched. The restore reset the P4, so the game it ran before is no longer running.
+#
+# --- Not done ------------------------------------------------------------------------------------------------------------
+# - TYPE on an ESP32-C6 board (see above).
+# - An HTTP route for text, like POST /api/key for buttons.
+# - The browser client and PRG32-Qt (docs/software/web_usb_deployment.md).
+# - The five-target input trace (Phase E exit), for which TYPE is one of the tools.

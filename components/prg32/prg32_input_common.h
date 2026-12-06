@@ -10,6 +10,7 @@
  * the ADC, or a HID report stays in the drivers; locking stays with the
  * caller. */
 
+#include <stddef.h>
 #include <stdint.h>
 #include "prg32.h"
 
@@ -86,6 +87,19 @@ uint16_t prg32_input_key_pop(prg32_input_key_queue_t *queue);
 
 /* Forget every key not yet read. */
 void prg32_input_key_clear(prg32_input_key_queue_t *queue);
+
+/* Add `count` keys in order, or none of them when they do not all fit (the
+ * device protocol's TYPE message: a text is typed whole or refused, never
+ * cut). Returns 1 when they were added and 0 when the queue had too little
+ * room; a refusal is not counted in `dropped`. Keys 0 are skipped. */
+int prg32_input_key_push_all(prg32_input_key_queue_t *queue, const uint16_t *keys,
+                             size_t count);
+
+/* A byte of a TYPE text as a typed key: printable ASCII (32 to 126) as it is,
+ * newline as PRG32_KEY_ENTER, and backspace (8), tab (9), escape (27), and
+ * delete (127) as their keys. Any other byte, carriage return and bytes of
+ * non-ASCII UTF-8 included, cannot be typed and gives 0. */
+uint16_t prg32_input_type_char(uint8_t byte);
 
 /* ---- Mouse movement (prg32_read_mouse) ----------------------------------- */
 

@@ -130,6 +130,16 @@ void prg32_key_push(uint16_t key) {
     prg32_port_unlock(&g_keys_lock);
 }
 
+int prg32_key_push_all(const uint16_t *keys, size_t count, unsigned *pending) {
+    prg32_port_lock(&g_keys_lock);
+    int added = prg32_input_key_push_all(&g_keys, keys, count);
+    if (pending) {
+        *pending = g_keys.count;
+    }
+    prg32_port_unlock(&g_keys_lock);
+    return added;
+}
+
 void prg32_key_clear(void) {
     prg32_port_lock(&g_keys_lock);
     prg32_input_key_clear(&g_keys);

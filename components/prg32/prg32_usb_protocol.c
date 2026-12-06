@@ -109,6 +109,7 @@ enum {
   MESSAGE_SAVE_DELETE = 0x0F,
   MESSAGE_AUDIO_SELFTEST = 0x10,
   MESSAGE_AUDIO_STRESS = 0x11,
+  MESSAGE_TYPE = 0x12,
   MESSAGE_STATUS = 0x80,
   MESSAGE_RESULT_DATA = 0x81,
   MESSAGE_SAVE_DATA = 0x82,
@@ -362,7 +363,7 @@ static void handle_hello(uint32_t request_id) {
   snprintf(json, sizeof(json),
            "{\"ok\":true,\"protocol\":\"prg32-io-1.0\","
            "\"capabilities\":[\"upload\",\"run\",\"performance\",\"keys\","
-           "\"saves\",\"audio_selftest\",\"audio_stress\"" PROTOCOL_WIFI_CAPABILITY "],\"keys\":[%s],"
+           "\"saves\",\"audio_selftest\",\"audio_stress\",\"type\"" PROTOCOL_WIFI_CAPABILITY "],\"keys\":[%s],"
            "\"debug_supported\":false,\"firmware\":\"%s\",\"target\":\"%s\","
            "\"slots\":%u,\"max_chunk\":%u,\"max_payload\":%u,"
            "\"runtime\":{\"cart_ram_size\":%lu,\"cart_max_size\":%lu,"
@@ -792,6 +793,33 @@ static void handle_key(uint32_t request_id, const uint8_t *payload,
   } else {
     send_status(request_id, true, "key accepted");
   }
+}
+
+/* TYPE (Phase E increment 5, docs/software/usb_protocol.md#type-messages):
+ * {"text":"..."} queues characters for prg32_read_key(), whole or not at
+ * all; the parser is in prg32_key_request.c. Unlike KEY it presses no
+ * button, and the keys wait in the queue until a cartridge reads them. */
+static void handle_type(uint32_t request_id, const uint8_t *payload,
+                        size_t payload_size) {
+  if (g_upload.active) {
+    send_status(request_id, false, "upload in progress");
+    return;
+  }
+  char reason[32];
+  unsigned typed = 0;
+  unsigned pending = 0;
+  const char *error = prg32_type_request_apply(
+      (const char *)payload, payload_size, reason, sizeof(reason), &typed,
+      &pending);
+  if (error) {
+    send_status(request_id, false, error);
+    return;
+  }
+  char json[64];
+  snprintf(json, sizeof(json), "{\"ok\":true,\"typed\":%u,\"pending\":%u}",
+           typed, pending);
+  send_frame(MESSAGE_STATUS, PROTOCOL_FLAG_FINAL, request_id, json,
+             strlen(json));
 }
 
 /* ---- Saves (docs/software/usb_protocol.md, "Save messages") ---- */
@@ -1248,6 +1276,9 @@ static void dispatch_frame(const protocol_header_t *header,
     break;
   case MESSAGE_AUDIO_STRESS:
     handle_audio_stress(header->request_id, payload, header->payload_size);
+    break;
+  case MESSAGE_TYPE:
+    handle_type(header->request_id, payload, header->payload_size);
     break;
   default:
     send_status(header->request_id, false, "unsupported protocol message");

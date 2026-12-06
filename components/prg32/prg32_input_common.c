@@ -118,6 +118,41 @@ void prg32_input_key_clear(prg32_input_key_queue_t *queue) {
     queue->count = 0;
 }
 
+int prg32_input_key_push_all(prg32_input_key_queue_t *queue, const uint16_t *keys,
+                             size_t count) {
+    size_t needed = 0;
+    for (size_t i = 0; i < count; ++i) {
+        needed += keys[i] != 0;
+    }
+    if (needed > (size_t)(PRG32_INPUT_KEY_QUEUE - queue->count)) {
+        return 0;
+    }
+    for (size_t i = 0; i < count; ++i) {
+        prg32_input_key_push(queue, keys[i]);
+    }
+    return 1;
+}
+
+uint16_t prg32_input_type_char(uint8_t byte) {
+    if (byte >= 32 && byte <= 126) {
+        return byte;
+    }
+    switch (byte) {
+    case '\n':
+        return PRG32_KEY_ENTER;
+    case 8:
+        return PRG32_KEY_BACKSPACE;
+    case '\t':
+        return PRG32_KEY_TAB;
+    case 27:
+        return PRG32_KEY_ESCAPE;
+    case 127:
+        return PRG32_KEY_DELETE;
+    default:
+        return 0;
+    }
+}
+
 static int32_t mouse_sum(int32_t total, int32_t delta) {
     int64_t sum = (int64_t)total + delta;
     if (sum > PRG32_INPUT_MOUSE_LIMIT) {

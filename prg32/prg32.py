@@ -20,6 +20,7 @@ from prg32.esp32c6.screenshot_esp32c6 import screenshot_esp32c6
 from prg32.esp32c6.performance_esp32c6 import get_performance_esp32c6
 from prg32.esp32c6.wifi_esp32c6 import wifi_scan_esp32c6, wifi_set_esp32c6, wifi_forget_esp32c6
 from prg32.esp32c6.key_esp32c6 import key_esp32c6
+from prg32.esp32c6.type_esp32c6 import type_esp32c6
 from prg32.esp32c6.saves_esp32c6 import save_list_cli, save_export_cli, save_import_cli, save_delete_cli
 from prg32.esp32c6.audio_selftest_esp32c6 import audio_selftest_cli
 from prg32.esp32c6.audio_stress_esp32c6 import audio_stress_cli
@@ -214,6 +215,28 @@ def main(argv: list[str]) -> int:
 
     p = esp32c6_sub.add_parser("key", help="press controller keys on a running board over the device protocol")
     add_key_command(p, None)
+
+    # Typed text through the device protocol (TYPE), shared by every target.
+    def add_type_command(parser, default_port):
+        parser.add_argument("text", nargs="*", metavar="TEXT",
+                            help="Text for prg32_read_key(); several arguments are joined with spaces. "
+                                 "Printable ASCII, plus newline, tab, backspace, escape, and delete")
+        parser.add_argument("--enter", action="store_true", help="Type Enter after the text")
+        parser.add_argument("-e", "--escapes", action="store_true",
+                            help=r"Read \n, \t, \b, \e (Escape), \\ and \xHH in TEXT")
+        if default_port:
+            parser.add_argument("--port", default=default_port, help="Device protocol endpoint of the running emulator")
+        else:
+            parser.add_argument("--port", help="Running-device USB serial port, or socket://HOST:PORT for an emulator "
+                                "(default: the only connected ESP32-C6)")
+        parser.add_argument("--baud", default="115200", help="Device protocol baud rate")
+        parser.add_argument("--timeout", type=float, default=10.0, help="Protocol response timeout")
+        parser.add_argument("--wait", type=float, default=10.0,
+                            help="Seconds to wait for the cartridge to read a full queue before giving up")
+        parser.set_defaults(func=type_esp32c6)
+
+    p = esp32c6_sub.add_parser("type", help="type text for prg32_read_key() on a running board over the device protocol")
+    add_type_command(p, None)
 
     # Save transfers through the device protocol, shared by both targets.
     def add_save_commands(subparsers, target, default_port):
@@ -416,6 +439,10 @@ def main(argv: list[str]) -> int:
     add_key_command(p, None)
     require_port(p)
 
+    p = esp32p4_sub.add_parser("type", help="type text for prg32_read_key() on a running ESP32-P4 over the device protocol")
+    add_type_command(p, None)
+    require_port(p)
+
     add_save_commands(esp32p4_sub, "ESP32-P4", None)
     p = add_audio_selftest_command(esp32p4_sub, "ESP32-P4", None, True)
     for action in p._actions:
@@ -484,6 +511,9 @@ def main(argv: list[str]) -> int:
 
     p = qemu_sub.add_parser("key", help="press controller keys on the running emulator over the device protocol")
     add_key_command(p, "socket://127.0.0.1:5555")
+
+    p = qemu_sub.add_parser("type", help="type text for prg32_read_key() on the running emulator over the device protocol")
+    add_type_command(p, "socket://127.0.0.1:5555")
 
     add_save_commands(qemu_sub, "emulator", "socket://127.0.0.1:5555")
     add_audio_selftest_command(qemu_sub, "emulator", "socket://127.0.0.1:5555", False)

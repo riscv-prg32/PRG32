@@ -530,7 +530,10 @@ menu or for the last cartridge) are dropped when it loads.
 |---|---|
 | QEMU | the computer's keyboard in the terminal ([QEMU input](../usage/qemu.md#input-and-controls)) |
 | ESP32-P4 (bring-up) | a USB keyboard ([USB keyboards and mice](../hardware/usb_keyboard_mouse.md#typed-characters)) |
-| ESP32-C6 | none: always `0` |
+| ESP32-C6 | no keyboard |
+| Every target | text sent by a host with the device protocol's [TYPE message](usb_protocol.md#type-messages) (`prg32 ... type`), since 2026-12-06; it presses no button |
+
+Without a source the call returns `0`.
 
 Build a cartridge that calls it with `--required-feature read_key`: firmware
 older than ABI 1.16 then refuses to load it instead of jumping past its table.

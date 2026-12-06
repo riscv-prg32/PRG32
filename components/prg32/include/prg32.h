@@ -339,9 +339,11 @@ int prg32_input_has_analog(void);
  * printable characters 32..126 with Shift and Caps Lock applied (US layout),
  * PRG32_KEY_ENTER, PRG32_KEY_BACKSPACE, PRG32_KEY_TAB, PRG32_KEY_ESCAPE, and
  * PRG32_KEY_DELETE. Values above 127 are reserved. Keys still press their
- * buttons in prg32_input_read(). Sources: a USB keyboard on the ESP32-P4 and
- * the QEMU keyboard; boards without a keyboard always return 0. Keys typed
- * before a cartridge starts are dropped. See docs/software/abi.md#typed-keys. */
+ * buttons in prg32_input_read(). Sources: a USB keyboard on the ESP32-P4,
+ * the QEMU keyboard, and on every target text sent with the device
+ * protocol's TYPE message (which presses no buttons); with none of them it
+ * returns 0. Keys typed before a cartridge starts are dropped. See
+ * docs/software/abi.md#typed-keys. */
 uint16_t prg32_read_key(void);
 #define PRG32_KEY_NONE 0u
 #define PRG32_KEY_BACKSPACE 8u
@@ -350,8 +352,11 @@ uint16_t prg32_read_key(void);
 #define PRG32_KEY_ESCAPE 27u
 #define PRG32_KEY_DELETE 127u
 /* Firmware only, not cartridge ABI: keyboard drivers add typed keys, and a
- * cartridge load clears them. */
+ * cartridge load clears them. prg32_key_push_all adds several keys or none
+ * (the device protocol's TYPE message) and returns 1 when it added them;
+ * *pending, when not NULL, is then the number of keys waiting to be read. */
 void prg32_key_push(uint16_t key);
+int prg32_key_push_all(const uint16_t *keys, size_t count, unsigned *pending);
 void prg32_key_clear(void);
 /* Mouse movement and buttons (ABI 1.16, feature PRG32_FEATURE_READ_MOUSE).
  * dx and dy are the counts the mouse moved since the last call (+x right, +y

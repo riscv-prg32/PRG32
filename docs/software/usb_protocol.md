@@ -106,6 +106,7 @@ frame.
 | `0x0F` | SAVE_DELETE | JSON with `app`, `slot` |
 | `0x10` | AUDIO_SELFTEST | empty; runs the audio engine's self-test, returns each output's SHA-256 ([audio self-test](#audio-self-test)) |
 | `0x11` | AUDIO_STRESS | `{"seconds":n}` starts the audio stress test, `{"stop":true}` stops it, empty reads it; returns the run's status ([audio stress test](#audio-stress-test)) |
+| `0x12` | TYPE | JSON with `text`; queues up to 32 characters for `prg32_read_key()` ([Type messages](#type-messages)) |
 | `0x80` | STATUS | response JSON |
 | `0x81` | RESULT_DATA | performance JSON; flag bit 0 marks the final chunk |
 | `0x82` | SAVE_DATA | 12-byte prefix and up to 960 bytes of a save container; flag bit 0 marks the last piece |
@@ -136,7 +137,8 @@ sending a [Wi-Fi message](#wi-fi-messages). `capabilities` contains
 [save messages](#save-messages) (2026-12-03), `"audio_selftest"` when it
 accepts [AUDIO_SELFTEST](#audio-self-test) (2026-12-05), and `"audio_stress"`
 when it accepts [AUDIO_STRESS](#audio-stress-test) (2026-12-05, Phase D
-increment 17). `runtime.heap_free` and
+increment 17), and `"type"` when it accepts [TYPE](#type-messages)
+(2026-12-06, Phase E increment 5). `runtime.heap_free` and
 `runtime.heap_largest` (free 8-bit heap and its largest block, in bytes, at
 the time of the reply) were added on 2026-10-29 for memory measurements; see
 [Maximizing free heap](../hardware/memory.md#maximizing-free-heap).
@@ -256,6 +258,52 @@ host that presses the three together restarts the firmware.
 Hosts check for the `keys` capability first; firmware without it replies
 `unsupported protocol message`. Adding a button is described in
 [device protocol consistency](../agents/device_protocol_consistency.md#adding-a-controller-key).
+
+### Type messages
+
+Added on 2026-12-06 (Phase E increment 5). **TYPE** types text for
+[`prg32_read_key()`](abi.md#typed-keys) on any target, as a keyboard would:
+the characters join the same queue as the QEMU keyboard and the ESP32-P4's
+USB keyboards. Unlike KEY it presses no button, so `prg32_input_read()` does
+not see it; to move or select, use [KEY](#key-messages).
+
+```json
+{"text":"hello\n"}
+```
+
+| Field | Meaning |
+|---|---|
+| `text` | 1 to 32 characters: printable ASCII (32 to 126), and newline (Enter), tab, backspace (8), escape (27), and delete (127), written as JSON escapes (`\n`, `\t`, `\b`, `\u001b`, `\u007f`) |
+
+A text is typed whole or refused, never cut: the firmware checks every
+character first, and queues them only when the queue (32 keys, shared with
+the keyboards) has room for all of them. The reply gives the characters typed
+and the keys now waiting:
+
+```json
+{"ok":true,"typed":6,"pending":6}
+```
+
+Errors, each with no key typed: `invalid type request`, `missing text` (no
+`text`, not a string, or empty), `text too long` (over 32 bytes), `cannot type
+character 0xNN` (the first byte that cannot be typed: a carriage return, a
+control character, or a byte of non-ASCII UTF-8), `typed keys not read yet`
+(the queue has too little room), and `upload in progress`.
+
+Keys wait until a cartridge reads them and are dropped when a cartridge loads,
+as typed keys always are ([typed keys](abi.md#typed-keys)): a text typed in a
+menu, or before `RUN`, does not reach the next cartridge. With the setup menu
+or a cartridge that never calls `prg32_read_key()` in front, the queue fills
+after 32 characters and later requests are refused with `typed keys not read
+yet`. Hosts send longer texts in pieces of at most 32 characters and resend a
+refused piece until the cartridge has read the queue. `type_text()` in
+`prg32/usb_protocol.py` does this and gives up after 10 s without progress;
+it also turns `\r\n` and `\r` into one newline. `prg32 {esp32c6,esp32p4,qemu}
+type` uses it ([tooling](../usage/tooling.md)).
+
+Hosts check for the `type` capability first; firmware without it replies
+`unsupported protocol message`. The parser is in
+`components/prg32/prg32_key_request.c`, next to KEY's.
 
 ### Save messages
 
@@ -515,6 +563,26 @@ development uses the running-device protocol and does not require network
 connectivity.
 
 ## Validation record
+
+### 2026-12-06: TYPE message
+
+TYPE and the `type` capability were added, with `prg32
+{esp32c6,esp32p4,qemu} type`; the change is additive and keeps `prg32-io-1.0`.
+`tests/test_type_protocol.py` runs the SDK client against a model of the
+firmware queue (pieces of 32, the retry while the queue is full, giving up)
+and checks the message number, capability, limit, and refusal text against
+the firmware source; `tests/hid_keyboard_mouse_test.c` checks the firmware's
+whole-or-nothing queueing and the characters it types. The
+`evidence/type-text-2026-12-06/type_probe.py` script ran the same steps on
+Espressif QEMU (ESP32-C3 machine) over the socket and on the ESP32-P4
+(bring-up) over its UART port: 32 characters filled the queue with no reader
+and the 33rd was refused; the read-key probe cartridge then read 62
+characters typed in three requests, control keys included, in order; seven
+malformed requests were refused with the errors above and typed nothing.
+HELLO, uploads, `RUN`, and save export and delete behaved as before. The
+ESP32-C6 `pcb1` firmware built; the attached C6 board's native USB port does
+not answer, so it was not tested on hardware. Evidence:
+[`evidence/type-text-2026-12-06/`](../../evidence/type-text-2026-12-06/checks.txt).
 
 ### 2026-12-05: audio self-test
 

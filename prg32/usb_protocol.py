@@ -38,6 +38,7 @@ SAVE_IMPORT = 0x0E
 SAVE_DELETE = 0x0F
 AUDIO_SELFTEST = 0x10
 AUDIO_STRESS = 0x11
+TYPE = 0x12
 STATUS = 0x80
 RESULT_DATA = 0x81
 SAVE_DATA = 0x82
@@ -57,6 +58,13 @@ KEYS = ("LEFT", "RIGHT", "UP", "DOWN", "A", "B", "START", "C", "D", "L", "R")
 KEY_ALIASES = {"SELECT": "START"}
 KEY_HOLD_DEFAULT_MS = 200
 KEY_HOLD_MAX_MS = 60000
+# TYPE (docs/software/usb_protocol.md#type-messages): characters per request,
+# the firmware's PRG32_TYPE_MAX_CHARS, and the characters it types besides
+# printable ASCII (32 to 126). Carriage returns are sent as newlines.
+TYPE_MAX_CHARS = 32
+TYPE_CONTROL_CHARS = {"\n": "Enter", "\b": "Backspace", "\t": "Tab", "\x1b": "Escape", "\x7f": "Delete"}
+# The refusal while the typed-key queue has no room for a request's text.
+TYPE_QUEUE_FULL = "typed keys not read yet"
 
 # SAVE_DATA payloads start with offset, total size, and sequence.
 SAVE_DATA_PREFIX = struct.Struct("<III")
@@ -391,6 +399,62 @@ def key_sequence(
         key_press(client, keys, hold_ms)
         if index + 1 < len(steps):
             time.sleep((hold_ms + gap_ms) / 1000.0)
+
+
+# ---- Typed text (docs/software/usb_protocol.md, "Type messages") ----
+
+def require_type(client: ProtocolClient) -> dict:
+    """Return HELLO, or stop when the firmware has no TYPE message."""
+    info = hello(client)
+    if "type" not in info.get("capabilities", []):
+        raise SystemExit(
+            "this PRG32 firmware does not accept typed text over the device "
+            "protocol (firmware before Phase E increment 5 and PRG32-Qt do not)"
+        )
+    return info
+
+
+def type_chunks(text: str) -> list[str]:
+    """Split text into TYPE requests, refusing characters the firmware cannot
+    type. A carriage return, alone or before a newline, becomes one newline."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    for index, char in enumerate(text):
+        if not (" " <= char <= "~" or char in TYPE_CONTROL_CHARS):
+            raise SystemExit(
+                f"cannot type {char!r} (character {index + 1}): only printable ASCII, "
+                "newline, tab, backspace, escape, and delete")
+    return [text[i:i + TYPE_MAX_CHARS] for i in range(0, len(text), TYPE_MAX_CHARS)]
+
+
+def type_text(client: ProtocolClient, text: str, *, wait: float = 10.0,
+              poll: float = 0.05) -> int:
+    """Type text for prg32_read_key(), in requests of up to TYPE_MAX_CHARS
+    characters. When the device's queue is full, wait for the cartridge to read
+    it, for at most ``wait`` seconds without progress. Returns the characters
+    typed."""
+    chunks = type_chunks(text)
+    total = sum(len(chunk) for chunk in chunks)
+    typed = 0
+    for chunk in chunks:
+        deadline = time.monotonic() + wait
+        while True:
+            frame = client.request(TYPE, json.dumps({"text": chunk}, separators=(",", ":")).encode("utf-8"))
+            try:
+                reply = json.loads(frame.payload.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise SystemExit("device returned an invalid protocol JSON response") from exc
+            if reply.get("ok"):
+                typed += int(reply.get("typed", len(chunk)))
+                break
+            error = reply.get("error", "device rejected protocol request")
+            if error != TYPE_QUEUE_FULL:
+                raise SystemExit(error)
+            if time.monotonic() >= deadline:
+                raise SystemExit(
+                    f"typed {typed} of {total} characters: nothing read the rest within "
+                    f"{wait:g} s (is a cartridge that calls prg32_read_key() running?)")
+            time.sleep(poll)
+    return typed
 
 
 # ---- Saves (docs/software/usb_protocol.md, "Save messages") ----

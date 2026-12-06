@@ -77,6 +77,14 @@ These scripts are used to prepare and flashing single-file firmwares. They are u
   three keys in turn, `key A+B` presses two together, `--hold-ms` and `--gap-ms`
   set the timing, and `--release` ends a long press early. See
   [Key messages](../software/usb_protocol.md#key-messages).
+- `type TEXT [--enter] [-e]`: type text for
+  [`prg32_read_key()`](../software/abi.md#typed-keys) on a running board over
+  `--port`, as a keyboard would; several arguments are joined with spaces.
+  `--enter` types Enter afterwards, `-e` reads `\n`, `\t`, `\b`, `\e`
+  (Escape), `\\` and `\xHH`. Long texts go in pieces of 32 characters;
+  the command waits up to `--wait` seconds (10) for the cartridge to read a
+  full queue. Presses no button. See
+  [Type messages](../software/usb_protocol.md#type-messages).
 - `save-list`, `save-export`, `save-import`, `save-delete`: copy cartridge
   saves between a running board and `.prg32sav` files over `--port`, whether
   or not a cartridge is running. `save-list` shows every save with its
@@ -141,7 +149,7 @@ The ESP32-P4 is in bring-up and not supported yet; what works is listed in
   the board's USB-UART bridge (`--flash-baud`, default 921600; `--monitor`).
   Cartridge slots, scores, and saves are kept.
 - `ports`: list serial ports, marking WCH CH343 bridges like the DEV-KIT's.
-- `upload`, `run`, `key`, `save-list`, `save-export`, `save-import`,
+- `upload`, `run`, `key`, `type`, `save-list`, `save-export`, `save-import`,
   `save-delete`: the `esp32c6` device protocol commands, with `--port`
   required because the bridge cannot be found automatically.
 - `audio-selftest`, `audio-stress`: as on `esp32c6`, with `--port PORT` or
@@ -175,6 +183,8 @@ python3 -m prg32 esp32p4 upload game.prg32 --port /dev/cu.usbmodemXXXX --command
   [ESP32-C6 machine](qemu.md#esp32-c6-machine).
 - `key`: press controller keys on the running emulator, like `esp32c6 key`;
   `--port` defaults to `socket://127.0.0.1:5555`.
+- `type`: type text for `prg32_read_key()` on the running emulator, like
+  `esp32c6 type`; `--port` defaults to `socket://127.0.0.1:5555`.
 - `save-list`, `save-export`, `save-import`, `save-delete`: the save commands
   of `esp32c6` for the running emulator, `--port` defaulting to
   `socket://127.0.0.1:5555`. Saves exported from QEMU import on a board and

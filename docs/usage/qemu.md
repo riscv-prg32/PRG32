@@ -340,6 +340,9 @@ a lone Escape as `PRG32_KEY_ESCAPE` once its 40 ms wait shows it does not start
 an arrow key. Arrow keys type nothing. The emulator has no mouse:
 `prg32_read_mouse()` returns 0. Both are checked by
 [`evidence/read-key-2026-12-05`](../../evidence/read-key-2026-12-05/checks.txt).
+`python3 -m prg32 qemu type "text"` types characters through the framed
+protocol instead, without pressing buttons
+([TYPE](../software/usb_protocol.md#type-messages)).
 
 **Key commands**: `python3 -m prg32 qemu key UP A` presses the same buttons as
 the keyboard through the framed protocol, including START; see

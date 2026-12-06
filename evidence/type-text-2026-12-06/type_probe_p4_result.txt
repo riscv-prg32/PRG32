@@ -1,0 +1,17 @@
+HELLO target=esp32p4 firmware=v1.8.1-52-ge51fd9f-dirty type capability: True
+queue without a reader: 32 accepted (pending 32), 33rd refused: 'typed keys not read yet'
+upload+run over the protocol: running=True slot=cart5
+refused b'not json'                  -> 'invalid type request' ok
+refused b'{}'                        -> 'missing text' ok
+refused b'{"text": ""}'              -> 'missing text' ok
+refused b'{"text": 5}'               -> 'missing text' ok
+refused b'{"text": "xxxxxxxxxxxxxx'  -> 'text too long' ok
+refused b'{"text": "caf\\u00e9"}'    -> 'cannot type character 0xc3' ok
+refused b'{"text": "a\\rb"}'         -> 'cannot type character 0x0d' ok
+typed 22 characters: 'Hello, PRG32!\n\t\x08\x1b\x7f~ 09'
+typed 40 characters: 'The quick brown fox jumps over 13 dogs.\n'
+magic 31594b52 count 62
+read:     72 101 108 108 111 44 32 80 82 71 51 50 33 10 9 8 27 127 126 32 48 57 84 104 101 32 113 117 105 99 107 32 98 114 111 119 110 32 102 111 120 32 106 117 109 112 115 32 111 118 101 114 32 49 51 32 100 111 103 115 46 10
+expected: 72 101 108 108 111 44 32 80 82 71 51 50 33 10 9 8 27 127 126 32 48 57 84 104 101 32 113 117 105 99 107 32 98 114 111 119 110 32 102 111 120 32 106 117 109 112 115 32 111 118 101 114 32 49 51 32 100 111 103 115 46 10
+RESULT: all as expected
+save deleted: True

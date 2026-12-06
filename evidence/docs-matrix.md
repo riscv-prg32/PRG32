@@ -691,3 +691,16 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase E row and increment 4, BLOCKED three-device case | IN-01 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | `input_latency.py`, the new test, the input rules line | DOC-01 | Review | Structure stays current |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase E increment 5 (typed text over the device protocol, ABI unchanged)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/usb_protocol.md` | TYPE in the message table, the `type` HELLO capability, new "Type messages" section, validation record | IN-01, DOC-01 | `tests/test_type_protocol.py`, QEMU and P4 runs ([evidence](type-text-2026-12-06/checks.txt)) | The wire format has one reference |
+| `docs/software/abi.md`, `docs/software/framework_manual.md` | Typed keys: TYPE as a source on every target; the C6 no longer "always 0" | IN-01 | Same | Cartridge authors see where keys come from |
+| `docs/usage/tooling.md`, `docs/usage/esp32p4.md`, `docs/usage/qemu.md` | `type` on every target | DOC-01 | CLI tests, QEMU run | Commands are documented where users look |
+| `docs/software/platform_port.md` | Whole-or-nothing push and the TYPE characters in the input rules | ARCH-01, IN-02 | `tests/hid_keyboard_mouse_test.c` | Shared rule gains functions |
+| `docs/software/web_usb_deployment.md` | Browser client and PRG32-Qt follow-ups for TYPE | IN-02 | Review | Companion repositories are not edited here |
+| `docs/roadmap/README.md` | Phase E row and increment 5 | IN-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `type_esp32c6.py`, `test_type_protocol.py`, the input rules and key request lines | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
