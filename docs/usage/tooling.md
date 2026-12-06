@@ -171,6 +171,12 @@ The ESP32-P4 is in bring-up and not supported yet; what works is listed in
   fewer HID interfaces were open at once than asked
   ([input latency](../hardware/usb_keyboard_mouse.md#input-latency)). ESP32-P4
   only.
+- `input-hotplug --url URL [--slot cart7] [--cycles 3] [--step-seconds 120]`:
+  runs the input trace cartridge in `--slot` (overwriting it) and prompts you
+  to hold a button, unplug the USB device while holding it, plug it back in,
+  and press a button; checks that the unplug released the button and nothing
+  else, that the same interfaces opened again, and that no open failed
+  ([hotplug](../hardware/usb_keyboard_mouse.md#hotplug)). ESP32-P4 only.
 
 ```bash
 python3 -m prg32 esp32p4 build

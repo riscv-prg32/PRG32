@@ -87,6 +87,9 @@ typedef struct {
     prg32_hid_keyboard_text_t keyboard_text;
     uint64_t last_report_us;        /* when its last report arrived */
     int has_last_report;
+    /* For the hotplug listing in /api/input/latency; under g_lock. */
+    uint8_t address;
+    uint8_t interface_number;
 } usb_hid_slot_t;
 
 typedef struct {
@@ -127,6 +130,13 @@ typedef struct {
     uint32_t reports;           /* reports received */
     uint32_t changes;           /* reports that changed the input register */
     uint32_t max_devices;       /* interfaces started at once, at most */
+    /* Hotplug (Phase E increment 11): every interface started, every
+     * disconnection of an opened one, interfaces left out for want of a
+     * slot, and opens or starts that failed. */
+    uint32_t connects;
+    uint32_t disconnects;
+    uint32_t ignored;
+    uint32_t failed;
 } usb_hid_timing_t;
 
 static usb_hid_timing_t g_timing;
@@ -265,7 +275,29 @@ static void clear_slot(usb_hid_slot_t *slot) {
     memset(&slot->mouse_state, 0, sizeof(slot->mouse_state));
     memset(&slot->keyboard_text, 0, sizeof(slot->keyboard_text));
     slot->has_last_report = 0;
+    slot->address = 0;
+    slot->interface_number = 0;
     prg32_port_unlock(&g_lock);
+}
+
+/* Whether the slot still belongs to this interface. A device unplugged while
+ * usb_hid_task opens it is closed and its slot cleared by interface_event on
+ * the HID task; the open must then leave the slot alone (and not close the
+ * handle twice), or a slot would stay started with no device. */
+static int slot_owns(usb_hid_slot_t *slot, hid_host_device_handle_t handle) {
+    prg32_port_lock(&g_lock);
+    int owns = slot->in_use && slot->handle == handle;
+    prg32_port_unlock(&g_lock);
+    return owns;
+}
+
+/* An open or start failed: close the interface and free its slot, unless a
+ * disconnection already did both. */
+static void give_up_slot(usb_hid_slot_t *slot, hid_host_device_handle_t handle) {
+    if (slot_owns(slot, handle)) {
+        hid_host_device_close(handle);
+        clear_slot(slot);
+    }
 }
 
 #if PRG32_USB_HID_LOG_REPORTS
@@ -380,6 +412,9 @@ static void interface_event(hid_host_device_handle_t handle,
             ESP_LOGI(TAG, "USB HID device disconnected");
             hid_host_device_close(handle);
             clear_slot(slot);
+            prg32_port_lock(&g_lock);
+            g_timing.disconnects++;
+            prg32_port_unlock(&g_lock);
             break;
         case HID_HOST_INTERFACE_EVENT_TRANSFER_ERROR:
             ESP_LOGW(TAG, "USB HID transfer error");
@@ -414,8 +449,18 @@ static void open_device(hid_host_device_handle_t handle) {
     if (slot == NULL) {
         ESP_LOGW(TAG, "USB HID interface at address %d ignored: %d interfaces in use",
                  params.addr, PRG32_USB_HID_MAX_DEVICES);
+        prg32_port_lock(&g_lock);
+        g_timing.ignored++;
+        prg32_port_unlock(&g_lock);
         return;
     }
+    /* The slot is the interface's from now on: a disconnection during the
+     * open finds it by its handle (slot_owns). */
+    prg32_port_lock(&g_lock);
+    slot->handle = handle;
+    slot->address = params.addr;
+    slot->interface_number = params.iface_num;
+    prg32_port_unlock(&g_lock);
     const hid_host_device_config_t config = {
         .callback = interface_event,
         .callback_arg = slot,
@@ -424,6 +469,14 @@ static void open_device(hid_host_device_handle_t handle) {
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "USB HID open failed: %s", esp_err_to_name(err));
         clear_slot(slot);
+        prg32_port_lock(&g_lock);
+        g_timing.failed++;
+        prg32_port_unlock(&g_lock);
+        return;
+    }
+    if (!slot_owns(slot, handle)) {
+        /* Unplugged during the open: interface_event closed it. Only this
+         * task takes slots, so none was reused meanwhile. */
         return;
     }
 
@@ -471,8 +524,7 @@ static void open_device(hid_host_device_handle_t handle) {
         ESP_LOGI(TAG, "USB HID interface %d at address %d is not a game controller, "
                  "keyboard, or mouse (protocol %d), ignored",
                  params.iface_num, params.addr, params.proto);
-        hid_host_device_close(handle);
-        clear_slot(slot);
+        give_up_slot(slot, handle);
         return;
     }
 
@@ -483,16 +535,24 @@ static void open_device(hid_host_device_handle_t handle) {
         known = prg32_hid_gamepad_use_device(&slot->layout, info.VID, info.PID);
     }
 
-    slot->handle = handle;
     err = hid_host_device_start(handle);
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "USB HID start failed: %s", esp_err_to_name(err));
-        hid_host_device_close(handle);
-        clear_slot(slot);
+        give_up_slot(slot, handle);
+        prg32_port_lock(&g_lock);
+        g_timing.failed++;
+        prg32_port_unlock(&g_lock);
         return;
     }
     prg32_port_lock(&g_lock);
+    if (!slot->in_use || slot->handle != handle) {
+        /* Unplugged while it was opened: interface_event has closed it. */
+        prg32_port_unlock(&g_lock);
+        ESP_LOGI(TAG, "USB HID interface at address %d left before it started", params.addr);
+        return;
+    }
     slot->started = 1;
+    g_timing.connects++;
     uint32_t started = 0;
     for (int i = 0; i < PRG32_USB_HID_MAX_DEVICES; ++i) {
         started += g_slots[i].started ? 1u : 0u;
@@ -719,10 +779,27 @@ char *prg32_usb_hid_latency_json(void) {
         return NULL;
     }
     uint32_t devices = 0;
+    /* The started interfaces, in slot order: address, interface number, and
+     * which parts it has. */
+    struct {
+        uint8_t address;
+        uint8_t interface_number;
+        uint8_t controller;
+        uint8_t keyboard;
+        uint8_t mouse;
+    } open[PRG32_USB_HID_MAX_DEVICES];
     prg32_port_lock(&g_lock);
     *copy = g_timing;
     for (int i = 0; i < PRG32_USB_HID_MAX_DEVICES; ++i) {
-        devices += g_slots[i].started ? 1u : 0u;
+        const usb_hid_slot_t *slot = &g_slots[i];
+        if (slot->started) {
+            open[devices].address = slot->address;
+            open[devices].interface_number = slot->interface_number;
+            open[devices].controller = slot->layout.valid ? 1u : 0u;
+            open[devices].keyboard = slot->keyboard.valid ? 1u : 0u;
+            open[devices].mouse = slot->mouse.valid ? 1u : 0u;
+            devices++;
+        }
     }
     prg32_port_unlock(&g_lock);
     cJSON *root = cJSON_CreateObject();
@@ -733,6 +810,23 @@ char *prg32_usb_hid_latency_json(void) {
         cJSON_AddNumberToObject(root, "max_devices", copy->max_devices);
         cJSON_AddNumberToObject(root, "reports", copy->reports);
         cJSON_AddNumberToObject(root, "changes", copy->changes);
+        cJSON_AddNumberToObject(root, "connects", copy->connects);
+        cJSON_AddNumberToObject(root, "disconnects", copy->disconnects);
+        cJSON_AddNumberToObject(root, "ignored", copy->ignored);
+        cJSON_AddNumberToObject(root, "failed", copy->failed);
+        cJSON *list = cJSON_AddArrayToObject(root, "interfaces");
+        for (uint32_t i = 0; list != NULL && i < devices; ++i) {
+            cJSON *item = cJSON_CreateObject();
+            if (item == NULL) {
+                break;
+            }
+            cJSON_AddNumberToObject(item, "address", open[i].address);
+            cJSON_AddNumberToObject(item, "interface", open[i].interface_number);
+            cJSON_AddBoolToObject(item, "controller", open[i].controller);
+            cJSON_AddBoolToObject(item, "keyboard", open[i].keyboard);
+            cJSON_AddBoolToObject(item, "mouse", open[i].mouse);
+            cJSON_AddItemToArray(list, item);
+        }
         add_latency(root, "decode", &copy->decode);
         add_latency(root, "read", &copy->read);
         add_latency(root, "interval", &copy->interval);

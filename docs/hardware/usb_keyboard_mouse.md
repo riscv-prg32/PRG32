@@ -124,6 +124,44 @@ in connection order, the same rule as for several game controllers
 ([several sources](../software/framework_manual.md#several-sources-at-once)).
 Unplugging a device releases all its keys, buttons, and movement at once.
 
+## Hotplug
+
+A device can be unplugged and plugged back in while a cartridge runs. When
+the HID driver reports an interface gone, the firmware clears its slot under
+the input lock: its buttons, keys, mouse buttons and movement go to rest in
+one step, so a cartridge reads the release in its next frame and nothing in
+between. Plugged back in, the device is enumerated again (often with a new
+USB address) and opened like a new one. An interface unplugged while it is
+still being opened is closed once, by the disconnection, and its slot is not
+started (Phase E increment 11; before, the slot could stay marked as started
+with no device).
+
+[`GET /api/input/latency`](../software/api.md#input-latency) counts, since
+boot, the interfaces started (`connects`), the disconnections (`disconnects`),
+the interfaces left out because four were open (`ignored`), and failed opens
+or starts (`failed`), and lists the open interfaces with their parts.
+
+```bash
+python3 -m prg32 esp32p4 input-hotplug --url http://<board> --slot cart7
+```
+
+checks it with a person at the board. It runs the
+[input trace cartridge](../software/input_trace.md) and prompts, `--cycles`
+times (3): hold a button or direction for a second; keep holding and unplug
+the device; plug it back in; press and release a button. It passes when the
+cartridge recorded the release, and only the release, at each unplug, the
+same interfaces opened again, a press was read after each replug, and no
+open or start failed. A button let go before the unplug repeats the cycle.
+A device with a mouse is hard to use for it: every movement is an event, so
+hold still or use a controller.
+
+Checked on 2026-12-06
+([evidence](../../evidence/usb-hotplug-2026-12-06/checks.txt)): the A500 Mini
+Joypad passed three cycles of three in port 1; with the wireless receiver,
+four unplugs all came back with their three interfaces, but its mouse kept
+the command from seeing a steady key press. Over that boot the firmware
+counted 16 disconnections, 17 connections, and no failure.
+
 ## Boot Protocol
 
 Every keyboard and mouse is read through its report descriptor, in the report
@@ -214,6 +252,7 @@ changing it.
   descriptor was not read; why is not known yet. Not checked on the board: the
   other keys, the mouse's middle and side buttons, the return to 0 when the
   mouse stops, a game. Report-to-input latency is not measured.
+  Unplugging and replugging is [checked](#hotplug) with a game controller.
 - Port 1 only and no hubs, as for game controllers
   ([limits](usb_gamepad.md#limits)), so a keyboard with a built-in hub may not
   be seen, and three separate devices cannot be plugged in at once: up to

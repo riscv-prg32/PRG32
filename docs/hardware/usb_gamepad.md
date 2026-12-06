@@ -149,7 +149,9 @@ their buttons are combined into the one PRG32 controller (the PRG32 input regist
 any of them cancel, and the first one that tilts a stick drives both axes
 until its stick is back at rest
 ([several sources](../software/framework_manual.md#several-sources-at-once)).
-Unplugging a controller releases all its buttons at once.
+Unplugging a controller releases all its buttons at once, and plugging it
+back in opens it again; `prg32 esp32p4 input-hotplug` checks both on the
+board ([hotplug](usb_keyboard_mouse.md#hotplug)).
 
 ### Limits
 

@@ -376,6 +376,11 @@ class HttpTransport:
     def upload_and_run(self, data: bytes, slot: str) -> None:
         query = urllib.parse.urlencode({"slot": slot})
         self.request("/api/games?" + query, data, "application/octet-stream", timeout=60.0)
+        self.run_slot(slot)
+
+    def run_slot(self, slot: str) -> None:
+        """Start the slot's cartridge again (POST /api/games/select)."""
+        query = urllib.parse.urlencode({"slot": slot})
         self.request("/api/games/select?" + query, b"", timeout=30.0)
 
     def export_save(self) -> bytes:

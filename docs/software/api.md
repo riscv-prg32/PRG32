@@ -688,6 +688,12 @@ Other targets have no USB HID and answer `{"usb_hid":false}`.
 - `devices`: HID interfaces open now (a wireless receiver can open several);
   `max_devices`: the most open at once since boot; `reports`: input reports
   received; `changes`: those that changed the input register.
+- Since Phase E increment 11, for [hotplug](../hardware/usb_keyboard_mouse.md#hotplug):
+  `connects` interfaces started, `disconnects` disconnections, `ignored`
+  interfaces left out because four were open, `failed` opens or starts that
+  failed, all since boot; `interfaces` the open ones, each
+  `{"address":9,"interface":0,"controller":true,"keyboard":false,"mouse":false}`
+  (the USB address changes when a device is plugged in again).
 - Each histogram: `bucket_us` the bucket width, `buckets` the non-empty
   buckets as `[index, count]` (index `i` holds `i * bucket_us` up to
   `(i + 1) * bucket_us - 1`), `overflow` the times past the last of 128

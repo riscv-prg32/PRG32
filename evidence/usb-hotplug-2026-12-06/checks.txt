@@ -1,0 +1,76 @@
+# USB hotplug on the ESP32-P4 (Phase E, increment 11)
+# Date: 2026-12-06. Base commit cd3779e on development, changes uncommitted.
+# Request: "Proceed with phase E"; increment chosen by the user: "USB hotplug on the P4".
+# Builds agreed by the user for this session: QEMU and ESP32-C6 (pin profile pcb1), plus the
+# ESP32-P4 bring-up build. The P4 was flashed and its cart5 (its only empty slot) written, with
+# 0x210000-0x3affff backed up first and restored after. The user handled the cables. No board's
+# network address is recorded. ESP-IDF v5.4.
+#
+# What changed (docs/hardware/usb_keyboard_mouse.md#hotplug): prg32_usb_hid.c (ESP32-P4 only)
+#   - counts, since boot, interfaces started (connects), disconnections (disconnects), interfaces
+#     left out with four open (ignored), and failed opens or starts (failed), and lists the open
+#     interfaces (address, interface, controller/keyboard/mouse) in GET /api/input/latency;
+#   - a device unplugged while usb_hid_task opens it: the slot holds the handle before the open,
+#     the disconnection closes and clears it, and the open then leaves it (slot_owns,
+#     give_up_slot). Before, the open went on, could close the handle a second time, and could
+#     leave the slot started with no device. Found by reading the code; not reproduced on the
+#     board (it needs an unplug within the open's few milliseconds).
+# Host side: prg32/esp32p4/input_hotplug.py, `prg32 esp32p4 input-hotplug --url`.
+# ABI unchanged (1.16, 0x61cd4735). No other target's code changes: the USB host is compiled
+# for the ESP32-P4 only (CONFIG_PRG32_USB_HID); the stubs are unchanged.
+#
+# command                                                               exit  result
+# --- Host checks ------------------------------------------------------------------------------------------------------
+python3 -m unittest discover -s tests -p 'test_input_hotplug.py'        0   16 tests: three cycles against a simulated
+                                                                            board and person; no release, an extra change,
+                                                                            a button let go early (cycle repeated), a mouse
+                                                                            nudge not taken for a press, a full record
+                                                                            restarted, a different device back, a failed
+                                                                            open, old firmware; the counters, interface list
+                                                                            and open guard in prg32_usb_hid.c
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test --unit-only   0   555 tests before the two tool fixes below, then
+                                                                            557 (see the fast checks)
+#
+# --- Builds -------------------------------------------------------------------------------------------------------------
+python3 -m prg32 esp32p4 build -s -k                                    0   no warnings in prg32_usb_hid.c; PRG32.bin
+                                                                            1663520 bytes (21% free)
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   builds (stub path unchanged)
+QEMU                                                                    -   not rebuilt: the changed C is inside
+                                                                            CONFIG_PRG32_USB_HID, which QEMU does not set
+#
+# --- ESP32-P4 p4devkit1 (bring-up, not a supported target), USB-A port 1 ------------------------------------------------
+esptool read_flash 0x210000 0x1a0000 (backup)                           0   SHA-256 7013f81f...
+python3 -m prg32 esp32p4 flash --port <port>                            0   flashed
+GET /api/input/latency                                                  0   the wireless receiver (24ae:1006) listed as three
+                                                                            interfaces: mouse, keyboard, keyboard
+input-hotplug --url http://<board> --slot cart5 (receiver), run 1       1   tool fault: mouse movement (x=-127 y=-84 and the
+                                                                            like, back to rest by itself) was taken for a
+                                                                            press let go before the unplug, 7 times. Fixed:
+                                                                            a press must stay a second (steady_press)
+input-hotplug, receiver, run 2                                          1   tool fault: mouse movement filled the
+                                                                            cartridge's 128 events before a steady press.
+                                                                            Fixed: the record starts again while waiting
+input-hotplug, receiver, run 3                                          -   stopped by hand: continuous mouse movement (102
+                                                                            events, circles) never left a steady press. The
+                                                                            user chose the joypad instead
+  firmware counters over runs 1-3                                       -   4 unplugs of the receiver (12 disconnections),
+                                                                            each followed by the same three interfaces
+                                                                            opening again; failed 0, ignored 0
+input-hotplug --url http://<board> --slot cart5 (A500 Mini Joypad,      0   3 cycles of 3 (joypad_run.log): at each unplug
+  1c59:0026)                                                                the held RIGHT or LEFT (x=+-127) was released,
+                                                                            000 none x=0 y=0, and nothing else recorded; one
+                                                                            controller open again after each replug; LEFT or
+                                                                            RIGHT read after it; 4 disconnections and 4
+                                                                            connections in the run, 0 failures; 4 cycles
+                                                                            repeated because the direction was let go first
+GET /api/input/latency at the end                                       0   since boot: connects 17, disconnects 16, ignored 0,
+                                                                            failed 0, max_devices 3; one controller open
+esptool write_flash 0x210000 + read_flash + cmp                         0   identical to the backup
+#
+# Slots written: cart5 on the ESP32-P4 (the trace cartridge), restored. Saves: the trace's
+# name:input-trace slot 0 written and deleted (the slot restore covers the saves partition).
+#
+# Not done: the release at the unplug with a keyboard or mouse (the receiver's mouse got in the
+# way; its replugs were counted only); an unplug during the open (the guard is code-reviewed and
+# source-tested only); hubs (BLOCKED, ESP-IDF 5.4); BLE; PRG32-Qt and PRG32-iOS (they forward
+# host input; hotplug there is the OS's).

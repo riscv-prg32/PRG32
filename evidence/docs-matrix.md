@@ -765,3 +765,15 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase E row and increment 10 | IN-01 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | `input_trace.py` over HTTP, `test_input_trace_http.py` | DOC-01 | Review | Structure stays current |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase E increment 11 (USB hotplug on the ESP32-P4, ABI unchanged)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/usb_keyboard_mouse.md` | New "Hotplug": release at the unplug, reopening, the open guard, the counters, `input-hotplug`, the board result; Limits link | IN-01, DOC-01 | `tests/test_input_hotplug.py`, P4 run ([evidence](usb-hotplug-2026-12-06/checks.txt)) | The plan names hotplug and state release |
+| `docs/hardware/usb_gamepad.md` | Plugging In: replug and the check | IN-01 | Same | Controllers are the checked device |
+| `docs/software/api.md` | Input Latency: `connects`, `disconnects`, `ignored`, `failed`, `interfaces` | IN-01 | `test_counters_and_interfaces_are_served` | The reply's fields need their meaning |
+| `docs/usage/tooling.md`, `docs/usage/esp32p4.md` | `input-hotplug` | IN-01 | `test_input_hotplug.py` | Command lists stay complete |
+| `docs/roadmap/README.md` | Phase E row and increment 11 | IN-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `input_hotplug.py`, `test_input_hotplug.py` | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
