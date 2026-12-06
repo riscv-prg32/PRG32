@@ -70,6 +70,31 @@ is not driven, so it starts off when the keyboard is plugged in. The
 character table is `prg32_hid_keyboard_ascii()` in
 `components/prg32/prg32_hid_keyboard.c`.
 
+### Checking the Keys
+
+```bash
+python3 -m prg32 esp32p4 input-keys --url http://<board> --slot cart7
+```
+
+runs the [input trace cartridge](../software/input_trace.md), which records
+every character `prg32_read_key()` returns, and asks for the keys one step
+at a time: Escape, Delete, Caps Lock on and off with Shift, the US symbols
+with and without Shift, Tab, Backspace and Enter, and the keypad (Space
+skips it). Each step waits for as many characters as it expects and a second
+more, and is compared ([command](../usage/tooling.md)). Caps Lock must be off
+at the start, as it is after the keyboard is plugged in. The symbol steps
+name US keys; on another layout they check Shift only.
+
+On 2026-12-06 with the wireless receiver's keyboard, a non-US layout without
+a keypad ([evidence](../../evidence/usb-keys-2026-12-06/checks.txt)), the
+characters read were right for every key pressed: Escape 27, Delete 127,
+Caps Lock turning `q` into `Q` and back, Shift with Caps Lock giving `q`,
+Shift giving shifted symbols, Tab, Backspace and Enter. The command itself
+reported six of nine steps as failed, because keys arrived a step late (a
+Mac-style "delete", which is Backspace, before the forward Delete; a Tab
+before Caps Lock) and the keyboard's symbol keys are not where a US layout
+has them. The steps' "read" columns, taken together, show this.
+
 ## Mouse
 
 A mouse sends how far it moved since its last report, and nothing while it
@@ -153,14 +178,17 @@ cartridge recorded the release, and only the release, at each unplug, the
 same interfaces opened again, a press was read after each replug, and no
 open or start failed. A button let go before the unplug repeats the cycle.
 A device with a mouse is hard to use for it: every movement is an event, so
-hold still or use a controller.
+switch the mouse off or use a controller.
 
 Checked on 2026-12-06
 ([evidence](../../evidence/usb-hotplug-2026-12-06/checks.txt)): the A500 Mini
 Joypad passed three cycles of three in port 1; with the wireless receiver,
 four unplugs all came back with their three interfaces, but its mouse kept
 the command from seeing a steady key press. Over that boot the firmware
-counted 16 disconnections, 17 connections, and no failure.
+counted 16 disconnections, 17 connections, and no failure. With the mouse
+switched off, the receiver's keyboard also passed three cycles of three (a
+held RIGHT arrow released at each unplug; the three interfaces back each
+time; [evidence](../../evidence/usb-keys-2026-12-06/checks.txt)).
 
 ## Boot Protocol
 
@@ -306,8 +334,9 @@ changing it.
   gave movement, left and right buttons, and the wheel through
   `prg32_read_mouse()`. Its wheel sends 5 to 11 counts per turn and its wheel
   click is button 2, not 3, so on it the middle button cannot be pressed.
-  Escape, Delete, Caps Lock, the keypad, and the wired mouse were not tried
-  with these calls.
+  Escape, Delete, and Caps Lock with and without Shift were
+  [checked](#checking-the-keys) on 2026-12-06; the keypad and the wired mouse
+  were not tried with these calls.
 - Bluetooth keyboards and mice are not read (BLE HID is open in
   [Phase E](../roadmap/unified_platform_plan.md#phase-e-input)).
 

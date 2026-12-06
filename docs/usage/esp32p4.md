@@ -99,6 +99,7 @@ python3 -m prg32 esp32p4 soak --url http://<board> --minutes 30
 python3 -m prg32 esp32p4 input-latency --url http://<board> --seconds 30
 python3 -m prg32 esp32p4 input-hotplug --url http://<board> --slot cart7
 python3 -m prg32 esp32p4 connectivity --url http://<board> --port PORT --slot cart7
+python3 -m prg32 esp32p4 input-keys --url http://<board> --slot cart7
 ```
 
 These are the [`esp32c6`](tooling.md#esp32c6-soc-tasks-esp32c6) device

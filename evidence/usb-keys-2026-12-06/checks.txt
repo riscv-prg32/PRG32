@@ -1,0 +1,60 @@
+# Keyboard hotplug and typed keys on the ESP32-P4 (Phase E, increment 13)
+# Date: 2026-12-06. Base commit b390e5d on development, changes uncommitted.
+# Request: "Proceed with phase E"; increment chosen by the user: "Keyboard hotplug + keys".
+# The P4 kept the increment-11 firmware (no firmware change here). Its cart5 (its only empty
+# slot) was written, with 0x210000-0x3affff backed up first and restored after. The user used
+# the wireless receiver (24ae:1006) in USB-A port 1 with its mouse switched off. Its keyboard is
+# not a US layout and has no keypad. No board's network address is recorded.
+#
+# What changed: prg32/esp32p4/input_keys.py, `prg32 esp32p4 input-keys --url`
+# (docs/hardware/usb_keyboard_mouse.md#checking-the-keys). No firmware or ABI change (1.16,
+# 0x61cd4735).
+#
+# command                                                               exit  result
+# --- Host checks ------------------------------------------------------------------------------------------------------
+python3 -m unittest discover -s tests -p 'test_input_keys.py'           0   7 tests: all steps right; a wrong, an extra and a
+                                                                            missing key fail their step only; the keypad
+                                                                            skipped with Space; the expected characters are in
+                                                                            the firmware's keyboard table; registered
+#
+# --- ESP32-P4 p4devkit1 (bring-up, not a supported target) -------------------------------------------------------------
+esptool read_flash 0x210000 0x1a0000 (backup)                           0   SHA-256 7013f81f...
+input-hotplug --url http://<board> --slot cart5, first try              1   timed out after 900 s: only key taps recorded
+                                                                            (no key held a second); 2 unplugs counted, all
+                                                                            interfaces back
+input-hotplug --url http://<board> --slot cart5 (keyboard)              0   3 cycles of 3 (keyboard_hotplug.log): a held RIGHT
+                                                                            released at each unplug and nothing else
+                                                                            recorded; 2 keyboard + 1 mouse interfaces open
+                                                                            again; RIGHT read after each replug; 0 failures;
+                                                                            1 cycle repeated (the key let go first)
+input-keys --url http://<board> --slot cart5                            1   keys_run.log; the command's verdict is 6 of 9 steps
+                                                                            FAIL, 1 skipped. Read in order, the keys give:
+  step 1 Escape                                                             Escape (27): right
+  step 2 Delete                                                             Backspace (8): the Mac-style "delete" key; the
+                                                                            forward Delete came next and read 127 (step 3's
+                                                                            first key): right
+  step 3 Caps Lock on, q, 1                                                 'Q' then 'L': Caps Lock made q upper case (right);
+                                                                            'L' is the l key with Caps Lock on, not the 1 key
+  step 4 Shift + q, Caps Lock on                                            'q': right (Shift undoes Caps Lock)
+  step 5 Caps Lock off, q                                                   Tab first (the key above Caps Lock), then 'q' in
+                                                                            step 6: lower case, so Caps Lock went off: right
+  step 6 US symbols, no Shift                                               '-' '`' '<' '-' ',' '.': the keyboard's symbol
+                                                                            keys sit elsewhere than on a US layout, which is
+                                                                            the only one PRG32 types (documented limit)
+  step 7 US symbols with Shift                                              '&' '_' '~' '<' (and '_' in step 8): shifted
+                                                                            characters of the keys pressed: Shift right
+  step 8 Tab, Backspace, Enter                                              Tab (9), Backspace (8), Enter (10): right
+  step 9 keypad                                                             skipped with Space: no keypad
+GET /api/input/latency at the end                                       0   since boot: connects 27, disconnects 24, ignored 0,
+                                                                            failed 0
+esptool write_flash 0x210000 + read_flash + cmp                         0   identical to the backup
+#
+# After the run the command's prompts name the US keys ("of a US layout") and the forward
+# Delete more plainly; the docstring says a late key shows up in the next step.
+#
+# Slots written: cart5 on the ESP32-P4 (the trace cartridge), restored. Saves: the trace's
+# name:input-trace slot 0 written and deleted (the slot restore covers the saves partition).
+#
+# Not done: the keypad (none on this keyboard); the symbol table on a US-layout keyboard; the
+# 1 key with Caps Lock on (the l key was pressed); the wired mouse with prg32_read_mouse;
+# layouts other than US (not supported).

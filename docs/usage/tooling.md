@@ -184,6 +184,13 @@ The ESP32-P4 is in bring-up and not supported yet; what works is listed in
   three links worked without errors and the cartridge read the USB input
   ([Wi-Fi and USB together](../hardware/usb_keyboard_mouse.md#wi-fi-and-usb-together)).
   ESP32-P4 only.
+- `input-keys --url URL [--slot cart7] [--step-seconds 120]`: runs the input
+  trace cartridge in `--slot` (overwriting it) and asks you for keyboard keys
+  one step at a time (Escape, Delete, Caps Lock, US symbols with and without
+  Shift, Tab, Backspace, Enter, the keypad), comparing the characters
+  `prg32_read_key()` returned; exits with 1 when a step differs
+  ([checking the keys](../hardware/usb_keyboard_mouse.md#checking-the-keys)).
+  ESP32-P4 only.
 
 ```bash
 python3 -m prg32 esp32p4 build

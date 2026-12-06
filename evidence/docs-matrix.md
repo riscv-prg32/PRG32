@@ -787,3 +787,13 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase E row and increment 12 | IN-01 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | `connectivity.py`, `test_connectivity.py` | DOC-01 | Review | Structure stays current |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase E increment 13 (keyboard hotplug and keys on the ESP32-P4, no firmware change)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/usb_keyboard_mouse.md` | New "Checking the Keys"; Hotplug and Limits updated with the keyboard results | IN-01, DOC-01 | `tests/test_input_keys.py`, P4 runs ([evidence](usb-keys-2026-12-06/checks.txt)) | Escape, Delete and Caps Lock were unchecked on the board |
+| `docs/usage/tooling.md`, `docs/usage/esp32p4.md` | `input-keys` | IN-01 | `test_registered_for_the_p4` | Command lists stay complete |
+| `docs/roadmap/README.md` | Phase E row and increment 13 | IN-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `input_keys.py`, `test_input_keys.py` | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
