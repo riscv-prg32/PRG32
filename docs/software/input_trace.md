@@ -28,6 +28,10 @@ python3 -m prg32 esp32p4 input-trace --port /dev/cu.usbmodemXXXX
 python3 -m prg32 esp32c6 input-trace --port /dev/cu.usbmodemXXXX
 ```
 
+```bash
+python3 -m prg32 esp32c6 input-trace --url http://<board> --slot cart5
+```
+
 The build needs the ESP-IDF RISC-V toolchain (`source $HOME/esp-idf/export.sh`).
 `--cartridge FILE` takes a trace cartridge that is already built instead.
 `--out FILE` also writes the trace to a file. `--keep-save` keeps the
@@ -41,6 +45,27 @@ The command exits with 0 when two things hold:
 When the trace differs, it prints a diff. A target needs the
 [KEY](usb_protocol.md#key-messages) and [TYPE](usb_protocol.md#type-messages)
 messages. TYPE arrived in Phase E increment 5.
+
+### Over HTTP
+
+`--url http://<board>` runs the same trace over the board's
+[HTTP API](api.md) instead of the device protocol. It is for a board that
+the computer reaches only over Wi-Fi, such as an ESP32-C6 whose native USB
+pins carry buttons. The command uses these routes:
+
+| Step | Device protocol | HTTP |
+|---|---|---|
+| Check the firmware | HELLO capabilities | the `GET /api` index lists `/api/key`, `/api/type` and the [save routes](api.md#saves) |
+| Upload and run | upload with `run` | `POST /api/games?slot=`, then `POST /api/games/select?slot=` |
+| Press keys | KEY | [`POST /api/key`](api.md#controller-keys) |
+| Type | TYPE | [`POST /api/type`](api.md#typed-text) |
+| Read and delete the save | save messages | [`GET /api/saves/export`, `POST /api/saves/delete`](api.md#saves) |
+
+The script, the trace and the checks do not change. The board's HTTP server
+must be running (see [typed text](api.md#typed-text)), and the firmware must
+be from Phase E increment 10 or later: the command names an older one. QEMU
+has no HTTP server outside multiplayer and setup, so it uses the device
+protocol. On the ESP32-P4 give `--port` or `--url`.
 
 ## What the Cartridge Records
 
@@ -135,7 +160,8 @@ code saves exactly the expected trace.
 
 ## Limits
 
-- The trace drives input through the device protocol (KEY and TYPE). That
+- The trace drives input through the device protocol (KEY and TYPE) or
+  their HTTP routes. That
   makes it the same on every target, but it does not press a GPIO button, a
   USB device or the QEMU keyboard. Those sources reach the same register
   through the [input rules](platform_port.md#input-rules), and the golden

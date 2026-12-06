@@ -1,0 +1,69 @@
+# The input trace over HTTP: save routes and `input-trace --url` (Phase E, increment 10)
+# Date: 2026-12-06. Base commit 1f5d0ba on development, changes uncommitted.
+# Request: "Proceed with phase E"; increment chosen by the user: "Input trace over HTTP".
+# Builds agreed by the user for this session: QEMU and ESP32-C6 (pin profile pcb1), plus the
+# ESP32-P4 bring-up build. Both boards were flashed and their cart5 (empty on both) written, with
+# 0x210000-0x3affff backed up first and restored after. No board's network address is recorded.
+# ESP-IDF v5.4. QEMU: Espressif QEMU 9.2.2 built from source (PRG32_QEMU).
+#
+# What changed (docs/software/api.md#saves, docs/software/input_trace.md#over-http):
+# GET /api/saves/export?app=&slot= (the .prg32sav container) and POST /api/saves/delete?app=&slot=
+# ({"ok":true,"deleted":true|false}) in prg32_http_games.c, both through prg32_save_host_export()
+# and prg32_save_host_delete() like the save messages; app percent-decoded (malformed escapes and
+# %00 refused), slot 0-8; 400/404/500 with the texts in api.md; listed in GET /api; 19 of 20 HTTP
+# handlers used. Host side: prg32/input_trace.py runs over a ProtocolTransport or an HttpTransport;
+# `input-trace --url` on every target (the P4 needs --port or --url). ABI unchanged (1.16,
+# 0x61cd4735).
+#
+# command                                                               exit  result
+# --- Host checks ------------------------------------------------------------------------------------------------------
+python3 -m unittest discover -s tests -p 'test_input_trace_http.py'     0   10 tests: the default script run end to end over
+                                                                            a local server like the firmware's (request order,
+                                                                            slot, uploaded bytes, every KEY and TYPE step,
+                                                                            save deleted or kept), a differing trace failing,
+                                                                            old firmware named, the P4 needing --port or --url,
+                                                                            a ProtocolClient still accepted by the helpers; the
+                                                                            routes registered, listed and within the handler
+                                                                            limit; percent_decode compiled for the host
+test_input_trace, test_type_http, test_http_status_codes                0   unchanged
+#
+# --- QEMU (ESP32-C3) ----------------------------------------------------------------------------------------------------
+PRG32_QEMU=<9.2.2 source build> PRG32_CONSTRUCTION_KIT=/nonexistent     0   541 tests OK (2 skipped); full QEMU build with
+  script -q <log> python3 -m prg32 test </dev/null                          the same 3 warnings in unchanged files
+                                                                            (prg32_led.c, audio_i2s.c); "SMOKE TEST PASSED"
+python3 -m prg32 qemu input-trace                                       0   the expected trace over the device protocol (the
+                                                                            refactored path); QEMU has no HTTP server outside
+                                                                            multiplayer and setup
+#
+# --- ESP32-C6 pcb1 ------------------------------------------------------------------------------------------------------
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   no new warnings; PRG32.bin 1709152 bytes (19% free)
+esptool read_flash 0x210000 0x1a0000 (backup)                           0   SHA-256 37b27e6e... (cart0-cart2 used)
+idf.py --ccache ... -p <UART bridge> flash                              0   flashed through the CP2102N bridge
+python3 -m prg32 esp32c6 input-trace --url http://<board> --slot cart5  0   3 runs of 3: the expected 45 events and state
+                                                                            (c6_http_trace.txt). The first input trace on a
+                                                                            C6 board: its native USB carries buttons, so it
+                                                                            answers no device protocol
+python3 save_http_probe.py http://<board>                               0   14 of 14 (c6_probe.txt): both routes listed once,
+                                                                            404 for a missing save, deleted:false, nine
+                                                                            malformed queries 400, export by POST 405
+esptool write_flash 0x210000 + read_flash + cmp                         0   identical to the backup
+#
+# --- ESP32-P4 p4devkit1 (bring-up, not a supported target) -------------------------------------------------------------
+python3 -m prg32 esp32p4 build -s -k                                    0   PRG32.bin 1663552 bytes (21% free)
+esptool read_flash 0x210000 0x1a0000 (backup)                           0   SHA-256 7013f81f... (cart5 the only empty slot)
+python3 -m prg32 esp32p4 flash --port <port>                            0   flashed
+python3 save_http_probe.py http://<board>                               0   14 of 14 (p4_probe.txt)
+python3 -m prg32 esp32p4 input-trace --url http://<board> --slot cart5  0   3 runs of 3: the expected trace
+python3 -m prg32 esp32p4 input-trace --port <port> --slot cart5         0   2 runs of 2: the expected trace
+input-trace --url --keep-save; curl GET /api/saves/export;              0   the HTTP export and the protocol's save-export
+  python3 -m prg32 esp32p4 save-export --port <port>; cmp                   are the same 1244 bytes; delete answered
+                                                                            deleted:true, then deleted:false; export then 404
+esptool write_flash 0x210000 + read_flash + cmp                         0   identical to the backup
+#
+# All eight board traces (C6 HTTP x3, P4 HTTP x3, P4 protocol x2) are byte-identical to each other.
+#
+# Slots written: cart5 on the ESP32-C6 and on the ESP32-P4, both restored. Saves: the trace's
+# name:input-trace slot 0 written and deleted on both boards (the slot restore covers it).
+#
+# Not done: PRG32-Qt and PRG32-iOS (the five-target exit; their repositories); an HTTP save
+# import; QEMU over HTTP (no HTTP server outside multiplayer and setup).

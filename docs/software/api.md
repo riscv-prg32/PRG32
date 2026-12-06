@@ -134,6 +134,9 @@ Response:
     {"method":"POST","path":"/api/audio/stress","available":true},
     {"method":"GET","path":"/api/audio/stress","available":true},
     {"method":"POST","path":"/api/key","available":true},
+    {"method":"POST","path":"/api/type","available":true},
+    {"method":"GET","path":"/api/saves/export","available":true},
+    {"method":"POST","path":"/api/saves/delete","available":true},
     {"method":"GET","path":"/api/input/latency","available":true}
   ]
 }
@@ -618,6 +621,50 @@ Expected behavior:
   booted into setup or opened its Wi-Fi or Store menu, or when
   `CONFIG_PRG32_WIFI_SCORES_ENABLE` is set. QEMU starts none outside
   multiplayer and setup, so use the TYPE message there.
+
+### Saves
+
+```http
+GET /api/saves/export?app=<identity>&slot=<0-8>
+POST /api/saves/delete?app=<identity>&slot=<0-8>
+```
+
+Added on 2026-12-06 (Phase E increment 10). They read and delete one
+cartridge save, the same way the device protocol's
+[save messages](usb_protocol.md#save-messages) do. Both call the firmware's
+save host functions (`prg32_save_host_export()` and
+`prg32_save_host_delete()` in `components/prg32/prg32_save_host.h`), so
+identities, slots and the container are the same. `app` is the
+[application identity](save_abi.md#application-identity) with its URL escapes (`name%3Ainput-trace`
+for `name:input-trace`); `slot` is the save slot, 0 to 8. A host that reaches
+the board only over the network uses them, as
+[`input-trace --url`](input_trace.md#over-http) does.
+
+```bash
+curl -o trace.prg32sav "http://<board>/api/saves/export?app=name%3Ainput-trace&slot=0"
+curl -X POST "http://<board>/api/saves/delete?app=name%3Ainput-trace&slot=0"
+```
+
+`export` answers with the whole `.prg32sav` container
+(`application/octet-stream`), the bytes `save-export` writes. `delete`
+answers:
+
+```json
+{"ok":true,"deleted":true}
+```
+
+`"deleted":false` means there was no such save.
+
+Expected behavior:
+
+- 400 `invalid save request`: `app` or `slot` missing, `app` empty, too long
+  or with a malformed escape, or `slot` not a number from 0 to 8;
+- 404 `save not found`: no save for that identity and slot;
+- 500 `save changed during export`: the cartridge wrote the save twice while
+  it was being read (a save rewritten once is read again);
+- 500 `save storage error`: the save store failed;
+- there is no HTTP import. Use `save-import` over the device protocol;
+- the HTTP server runs as for [typed text](#typed-text).
 
 ### Input Latency
 

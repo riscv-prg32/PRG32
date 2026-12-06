@@ -1,0 +1,14 @@
+PASS listed /api/saves/export: 1 time(s)
+PASS listed /api/saves/delete: 1 time(s)
+PASS export missing save: 404 b'save not found'
+PASS delete missing save: 200 b'{"ok":true,"deleted":false}'
+PASS no app: 400 b'invalid save request'
+PASS no slot: 400 b'invalid save request'
+PASS empty app: 400 b'invalid save request'
+PASS slot 9: 400 b'invalid save request'
+PASS slot not a number: 400 b'invalid save request'
+PASS bad escape: 400 b'invalid save request'
+PASS NUL escape: 400 b'invalid save request'
+PASS app of 64 bytes: 400 b'invalid save request'
+PASS export by POST: 405 b'Specified method is invalid for this resource'
+0 failure(s)

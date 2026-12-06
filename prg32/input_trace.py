@@ -25,6 +25,9 @@ import difflib
 import json
 import struct
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -290,57 +293,172 @@ def build_trace_cartridge(out: Path, source: Path = DEFAULT_SOURCE) -> Path:
     return out
 
 
-def _read_record(client) -> Record:
+class ProtocolTransport:
+    """The trace's device operations over the device protocol (USB, UART, or
+    QEMU's socket)."""
+
+    def __init__(self, client) -> None:
+        self.client = client
+
+    def prepare(self) -> tuple[str, ...]:
+        from prg32.usb_protocol import require_keys, require_type
+        keys = require_keys(self.client)
+        require_type(self.client)
+        return keys
+
+    def delete_save(self) -> None:
+        from prg32.usb_protocol import save_delete
+        save_delete(self.client, APP_ID, SAVE_SLOT)
+
+    def upload_and_run(self, data: bytes, slot: str) -> None:
+        from prg32.usb_protocol import upload_cartridge
+        upload_cartridge(self.client, CARTRIDGE_NAME, data, slot, command="run")
+
+    def export_save(self) -> bytes:
+        from prg32.usb_protocol import save_export
+        return save_export(self.client, APP_ID, SAVE_SLOT)
+
+    def press(self, keys: list[str], hold_ms: int) -> None:
+        from prg32.usb_protocol import key_press
+        key_press(self.client, keys, hold_ms)
+
+    def type(self, text: str) -> None:
+        from prg32.usb_protocol import type_text
+        type_text(self.client, text)
+
+    def close(self) -> None:
+        self.client.close()
+
+
+class HttpTransport:
+    """The same operations over the board's HTTP API, for a board reached
+    only over the network (docs/software/api.md): POST /api/games and
+    /api/games/select, POST /api/key, POST /api/type, and the save routes
+    GET /api/saves/export and POST /api/saves/delete (Phase E increment 10)."""
+
+    NEEDED = ("/api/key", "/api/type", "/api/saves/export", "/api/saves/delete")
+
+    def __init__(self, url: str, timeout: float = 10.0) -> None:
+        self.url = url.rstrip("/")
+        self.timeout = timeout
+        self.save_query = urllib.parse.urlencode({"app": APP_ID, "slot": SAVE_SLOT})
+
+    def request(self, path: str, data: bytes | None = None,
+                kind: str = "application/json", timeout: float | None = None) -> bytes:
+        request = urllib.request.Request(self.url + path, data=data,
+                                         method="POST" if data is not None else "GET",
+                                         headers={"Content-Type": kind})
+        try:
+            with urllib.request.urlopen(request, timeout=timeout or self.timeout) as response:
+                return response.read()
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", "replace").strip()
+            raise SystemExit(f"{path}: HTTP {exc.code} {detail}") from exc
+        except (urllib.error.URLError, OSError) as exc:
+            raise SystemExit(f"{path}: {exc}") from exc
+
+    def prepare(self) -> tuple[str, ...]:
+        try:
+            endpoints = json.loads(self.request("/api"))["endpoints"]
+        except (json.JSONDecodeError, KeyError, TypeError) as exc:
+            raise SystemExit("the device's /api index is not valid JSON") from exc
+        paths = {endpoint.get("path") for endpoint in endpoints}
+        missing = [path for path in self.NEEDED if path not in paths]
+        if missing:
+            raise SystemExit(f"this PRG32 firmware has no {', '.join(missing)} over HTTP "
+                             "(firmware before Phase E increment 10)")
+        from prg32.usb_protocol import KEYS
+        return KEYS
+
+    def delete_save(self) -> None:
+        self.request("/api/saves/delete?" + self.save_query, b"")
+
+    def upload_and_run(self, data: bytes, slot: str) -> None:
+        query = urllib.parse.urlencode({"slot": slot})
+        self.request("/api/games?" + query, data, "application/octet-stream", timeout=60.0)
+        self.request("/api/games/select?" + query, b"", timeout=30.0)
+
+    def export_save(self) -> bytes:
+        return self.request("/api/saves/export?" + self.save_query)
+
+    def press(self, keys: list[str], hold_ms: int) -> None:
+        self.request("/api/key", json.dumps({"action": "press", "keys": keys,
+                                             "hold_ms": hold_ms}).encode("utf-8"))
+
+    def type(self, text: str) -> None:
+        from prg32.esp32c6.type_esp32c6 import http_type_sender
+        from prg32.usb_protocol import type_text_with
+        type_text_with(http_type_sender(self.url, self.timeout), text)
+
+    def close(self) -> None:
+        pass
+
+
+def _transport(device):
+    """A transport, or a ProtocolClient wrapped in one."""
+    return device if hasattr(device, "export_save") else ProtocolTransport(device)
+
+
+def _read_record(device) -> Record:
     from prg32.save.prg32sav import unpack
-    from prg32.usb_protocol import save_export
-    return parse_record(unpack(save_export(client, APP_ID, SAVE_SLOT)).payload)
+    return parse_record(unpack(_transport(device).export_save()).payload)
 
 
-def _wait_started(client, seconds: float) -> Record:
+def _wait_started(device, seconds: float) -> Record:
     """The record once the cartridge's init has written it."""
     deadline = time.monotonic() + seconds
     while True:
         try:
-            return _read_record(client)
-        except (SystemExit, TraceError):
+            return _read_record(device)
+        except (SystemExit, TraceError, ValueError):
             if time.monotonic() >= deadline:
                 raise SystemExit(f"the trace cartridge wrote no record within {seconds:g} s")
             time.sleep(0.25)
 
 
-def play(client, script: Script, log=print) -> None:
-    from prg32.usb_protocol import key_press, type_text
+def play(device, script: Script, log=print) -> None:
+    transport = _transport(device)
     for number, step in enumerate(script.steps, 1):
         if "key" in step:
             log(f"step {number}: key {'+'.join(step['key'])} for {step['hold_ms']} ms")
-            key_press(client, step["key"], step["hold_ms"])
+            transport.press(step["key"], step["hold_ms"])
             time.sleep((step["hold_ms"] + script.gap_ms) / 1000.0)
         elif "type" in step:
             log(f"step {number}: type {step['type']!r}")
-            type_text(client, step["type"])
+            transport.type(step["type"])
             time.sleep(script.gap_ms / 1000.0)
         else:
             log(f"step {number}: wait {step['wait_ms']} ms")
             time.sleep(step["wait_ms"] / 1000.0)
 
 
-def _settled_record(client, seconds: float = 5.0) -> Record:
+def _settled_record(device, seconds: float = 5.0) -> Record:
     """Read the record until two reads agree, so the last events are in."""
-    previous = _read_record(client)
+    previous = _read_record(device)
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         time.sleep(0.4)
-        current = _read_record(client)
+        current = _read_record(device)
         if current.events_seen == previous.events_seen:
             return current
         previous = current
     return previous
 
 
-def input_trace_cli(args: argparse.Namespace) -> None:
+def open_transport(args: argparse.Namespace):
+    """HTTP with --url, else the device protocol on --port."""
+    if getattr(args, "url", None):
+        return HttpTransport(args.url, float(args.timeout))
     from prg32.esp32c6.find_port import resolve_port
-    from prg32.usb_protocol import (ProtocolClient, open_stream, require_keys, require_type,
-                                    save_delete, upload_cartridge)
+    from prg32.usb_protocol import ProtocolClient, open_stream
+    if getattr(args, "port_required", False) and not args.port:
+        raise SystemExit("give --port (the board's USB-UART bridge) or --url")
+    port = resolve_port(args.port)
+    return ProtocolTransport(ProtocolClient(open_stream(port, int(args.baud), float(args.timeout)),
+                                            float(args.timeout)))
+
+
+def input_trace_cli(args: argparse.Namespace) -> None:
     from prg32.utilities.logging import log_info, log_ok
 
     try:
@@ -357,24 +475,25 @@ def input_trace_cli(args: argparse.Namespace) -> None:
         cartridge = build_trace_cartridge(ROOT / "build" / "input-trace" / "input-trace.prg32")
     log_info(f"cartridge: {cartridge}")
 
-    port = resolve_port(args.port)
-    client = ProtocolClient(open_stream(port, int(args.baud), float(args.timeout)), float(args.timeout))
+    transport = open_transport(args)
     try:
-        keys = require_keys(client)
-        require_type(client)
-        script = load_script({"gap_ms": script.gap_ms, "steps": script.steps}, keys)
-        save_delete(client, APP_ID, SAVE_SLOT)
+        keys = transport.prepare()
+        try:
+            script = load_script({"gap_ms": script.gap_ms, "steps": script.steps}, keys)
+        except TraceError as exc:
+            raise SystemExit(str(exc)) from exc
+        transport.delete_save()
         log_info(f"uploading to {args.slot} (it replaces that slot's cartridge) and running it")
-        upload_cartridge(client, CARTRIDGE_NAME, cartridge.read_bytes(), args.slot, command="run")
-        start = _wait_started(client, 15.0)
+        transport.upload_and_run(cartridge.read_bytes(), args.slot)
+        start = _wait_started(transport, 15.0)
         if start.events_seen:
             raise SystemExit(f"the cartridge saw {start.events_seen} events before the script began")
-        play(client, script, log=log_info)
-        record = _settled_record(client)
+        play(transport, script, log=log_info)
+        record = _settled_record(transport)
         if not args.keep_save:
-            save_delete(client, APP_ID, SAVE_SLOT)
+            transport.delete_save()
     finally:
-        client.close()
+        transport.close()
 
     trace = format_trace(record)
     text = "\n".join(trace) + "\n"
@@ -415,7 +534,9 @@ def add_input_trace_command(subparsers, target: str, default_port: str | None, p
     p.add_argument("--out", help="Also write the trace to this file")
     p.add_argument("--keep-save", action="store_true", help="Keep the cartridge's save on the device")
     p.add_argument("--port", default=default_port, help=port_help)
+    p.add_argument("--url", help="Run it over HTTP instead, e.g. http://<board> "
+                                 "(upload, keys, typing and the save over the board's HTTP API)")
     p.add_argument("--baud", default="115200", help="Device protocol baud rate")
-    p.add_argument("--timeout", type=float, default=10.0, help="Protocol response timeout")
+    p.add_argument("--timeout", type=float, default=10.0, help="Protocol or HTTP response timeout")
     p.set_defaults(func=input_trace_cli)
     return p

@@ -4,6 +4,7 @@
 #include "prg32_audio_selftest_report.h"
 #include "prg32_audio_stress_report.h"
 #include "prg32_key_request.h"
+#include "prg32_save_host.h"
 
 #if PRG32_WIFI_ENABLE
 
@@ -92,6 +93,8 @@ static esp_err_t send_api_index(httpd_req_t *req) {
                        "{\"method\":\"GET\",\"path\":\"/api/audio/stress\",\"available\":true},"
                        "{\"method\":\"POST\",\"path\":\"/api/key\",\"available\":true},"
                        "{\"method\":\"POST\",\"path\":\"/api/type\",\"available\":true},"
+                       "{\"method\":\"GET\",\"path\":\"/api/saves/export\",\"available\":true},"
+                       "{\"method\":\"POST\",\"path\":\"/api/saves/delete\",\"available\":true},"
                        "{\"method\":\"GET\",\"path\":\"/api/input/latency\",\"available\":true}"
                        "]}");
     return ESP_OK;
@@ -404,6 +407,159 @@ static esp_err_t post_type(httpd_req_t *req) {
     snprintf(json, sizeof(json), "{\"ok\":true,\"typed\":%u,\"pending\":%u}", typed, pending);
     httpd_resp_set_type(req, "application/json");
     httpd_resp_sendstr(req, json);
+    return ESP_OK;
+}
+
+/* Saves over HTTP (Phase E increment 10), for a host that reaches the device
+ * only over the network: the input trace (`prg32 ... input-trace --url`)
+ * reads its cartridge's save with them. The query names one save as the
+ * device protocol's save messages do: ?app=<application identity>&slot=<0-8>,
+ * the identity percent-encoded (name:Pong, org.example.game). See
+ * docs/software/api.md#saves. */
+
+/* Decode %XX escapes and '+' in place; false on a malformed escape. */
+static bool percent_decode(char *text) {
+    char *out = text;
+    for (const char *in = text; *in; ++in) {
+        if (*in == '+') {
+            *out++ = ' ';
+        } else if (*in == '%') {
+            int value = 0;
+            for (int i = 1; i <= 2; ++i) {
+                char c = in[i];
+                int digit = (c >= '0' && c <= '9') ? c - '0'
+                          : (c >= 'a' && c <= 'f') ? c - 'a' + 10
+                          : (c >= 'A' && c <= 'F') ? c - 'A' + 10 : -1;
+                if (digit < 0) {
+                    return false;
+                }
+                value = value * 16 + digit;
+            }
+            if (value == 0) {
+                return false;
+            }
+            *out++ = (char)value;
+            in += 2;
+        } else {
+            *out++ = *in;
+        }
+    }
+    *out = '\0';
+    return true;
+}
+
+/* The save a request names: app (decoded, at most PRG32_SAVE_APP_ID_SIZE - 1
+ * characters) and slot. False when either is missing or malformed. */
+static bool save_query(httpd_req_t *req, char *app, size_t app_size, uint32_t *slot) {
+    char query[3u * PRG32_SAVE_APP_ID_SIZE + 32u];
+    char value[12];
+    char encoded[3u * PRG32_SAVE_APP_ID_SIZE];
+    if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
+        httpd_query_key_value(query, "app", encoded, sizeof(encoded)) != ESP_OK ||
+        httpd_query_key_value(query, "slot", value, sizeof(value)) != ESP_OK ||
+        !percent_decode(encoded) || encoded[0] == '\0' || strlen(encoded) >= app_size) {
+        return false;
+    }
+    char *end = NULL;
+    unsigned long number = strtoul(value, &end, 10);
+    if (value[0] == '\0' || *end != '\0' || number >= PRG32_SAVE_SLOT_COUNT) {
+        return false;
+    }
+    strcpy(app, encoded);
+    *slot = (uint32_t)number;
+    return true;
+}
+
+static esp_err_t send_save_error(httpd_req_t *req, int rc) {
+    if (rc == PRG32_SAVE_ERR_NOT_FOUND) {
+        httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "save not found");
+    } else if (rc == PRG32_SAVE_ERR_INVALID) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid save request");
+    } else {
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "save storage error");
+    }
+    return ESP_FAIL;
+}
+
+/* Read a whole container into a new buffer; *changed when the save was
+ * rewritten while it was read. */
+static uint8_t *read_save(const char *app, uint32_t slot, uint32_t *size, bool *changed, int *rc) {
+    prg32_save_entry_t first;
+    uint8_t header[PRG32_SAVE_HEADER_SIZE];
+    *changed = false;
+    *rc = prg32_save_host_export(app, slot, 0, header, sizeof(header), &first);
+    if (*rc < 0) {
+        return NULL;
+    }
+    uint32_t total = PRG32_SAVE_HEADER_SIZE + first.size;
+    uint8_t *data = malloc(total);
+    if (!data) {
+        *rc = PRG32_SAVE_ERR_IO;
+        return NULL;
+    }
+    uint32_t offset = 0;
+    while (offset < total) {
+        prg32_save_entry_t entry;
+        *rc = prg32_save_host_export(app, slot, offset, data + offset, total - offset, &entry);
+        if (*rc <= 0 || entry.sequence != first.sequence || entry.size != first.size) {
+            *changed = *rc >= 0;
+            free(data);
+            return NULL;
+        }
+        offset += (uint32_t)*rc;
+    }
+    *size = total;
+    return data;
+}
+
+/* GET /api/saves/export?app=&slot=: the save as one .prg32sav container,
+ * as `prg32 ... save-export` writes it. */
+static esp_err_t get_save_export(httpd_req_t *req) {
+    char app[PRG32_SAVE_APP_ID_SIZE];
+    uint32_t slot = 0;
+    if (!save_query(req, app, sizeof(app), &slot)) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid save request");
+        return ESP_FAIL;
+    }
+    uint32_t size = 0;
+    bool changed = false;
+    int rc = 0;
+    uint8_t *data = NULL;
+    /* A save rewritten during the read (a cartridge saving every frame) is
+     * read once more; a second change is reported. */
+    for (int attempt = 0; attempt < 2 && !data; ++attempt) {
+        data = read_save(app, slot, &size, &changed, &rc);
+        if (!data && !changed) {
+            break;
+        }
+    }
+    if (!data) {
+        if (changed) {
+            httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "save changed during export");
+            return ESP_FAIL;
+        }
+        return send_save_error(req, rc);
+    }
+    httpd_resp_set_type(req, "application/octet-stream");
+    esp_err_t err = httpd_resp_send(req, (const char *)data, (ssize_t)size);
+    free(data);
+    return err;
+}
+
+/* POST /api/saves/delete?app=&slot=: {"ok":true,"deleted":true|false}. */
+static esp_err_t post_save_delete(httpd_req_t *req) {
+    char app[PRG32_SAVE_APP_ID_SIZE];
+    uint32_t slot = 0;
+    if (!save_query(req, app, sizeof(app), &slot)) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid save request");
+        return ESP_FAIL;
+    }
+    int rc = prg32_save_host_delete(app, slot);
+    if (rc < 0) {
+        return send_save_error(req, rc);
+    }
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, rc > 0 ? "{\"ok\":true,\"deleted\":true}" : "{\"ok\":true,\"deleted\":false}");
     return ESP_OK;
 }
 
@@ -869,9 +1025,9 @@ void prg32_scores_api_start(void) {
         return;
     }
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    /* 17 handlers are registered (with the two of prg32_http_scores.c); 18
+    /* 19 handlers are registered (with the two of prg32_http_scores.c); 20
      * leaves room for one more. */
-    cfg.max_uri_handlers = 18;
+    cfg.max_uri_handlers = 20;
     cfg.recv_wait_timeout = 10;
     cfg.send_wait_timeout = 60;
     cfg.stack_size = 8192;
@@ -965,6 +1121,18 @@ void prg32_scores_api_start(void) {
         .handler = post_type
     };
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &type_post));
+    httpd_uri_t save_export = {
+        .uri = "/api/saves/export",
+        .method = HTTP_GET,
+        .handler = get_save_export
+    };
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &save_export));
+    httpd_uri_t save_delete = {
+        .uri = "/api/saves/delete",
+        .method = HTTP_POST,
+        .handler = post_save_delete
+    };
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &save_delete));
     httpd_uri_t input_latency = {
         .uri = "/api/input/latency",
         .method = HTTP_GET,

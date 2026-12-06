@@ -753,3 +753,15 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase E row and increment 9 | IN-01 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | `test_type_http.py` | DOC-01 | Review | Structure stays current |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase E increment 10 (the input trace over HTTP, ABI unchanged)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/api.md` | New "Saves": `GET /api/saves/export`, `POST /api/saves/delete`, query, replies, refusals; `/api` index example | IN-01, DOC-01 | `tests/test_input_trace_http.py`, C6 and P4 probes ([evidence](input-trace-http-2026-12-06/checks.txt)) | The routes need their contract |
+| `docs/software/input_trace.md` | New "Over HTTP": `--url`, the routes per step; limits | IN-01, IN-02 | Same; C6 and P4 runs | The C6 runs the trace over HTTP |
+| `docs/software/save_abi.md` | Export and Import: link to the HTTP routes | IN-01 | Review | One save contract, two transports |
+| `docs/usage/tooling.md`, `docs/usage/esp32p4.md` | `input-trace --url` | IN-01 | `test_p4_needs_port_or_url` | Command lists stay complete |
+| `docs/roadmap/README.md` | Phase E row and increment 10 | IN-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `input_trace.py` over HTTP, `test_input_trace_http.py` | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

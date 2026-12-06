@@ -454,8 +454,8 @@ def main(argv: list[str]) -> int:
             action.help = p4_port_help + " Or --url for HTTP."
     p.set_defaults(port_required=True)
 
-    p = add_input_trace_command(esp32p4_sub, "ESP32-P4", None, p4_port_help)
-    require_port(p)
+    p = add_input_trace_command(esp32p4_sub, "ESP32-P4", None, p4_port_help + " Or --url for HTTP.")
+    p.set_defaults(port_required=True)
 
     add_save_commands(esp32p4_sub, "ESP32-P4", None)
     p = add_audio_selftest_command(esp32p4_sub, "ESP32-P4", None, True)

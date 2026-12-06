@@ -90,7 +90,8 @@ These scripts are used to prepare and flashing single-file firmwares. They are u
   builds the trace cartridge, runs it in `--slot` (overwriting that slot), and
   plays a script of KEY presses and TYPE text. It then compares what the
   cartridge read, and the game state it computed, with the expected trace;
-  exits with 1 on a difference. See
+  exits with 1 on a difference. `--url http://<board>` runs it over HTTP
+  instead ([over HTTP](../software/input_trace.md#over-http)). See
   [Input Trace](../software/input_trace.md).
 - `save-list`, `save-export`, `save-import`, `save-delete`: copy cartridge
   saves between a running board and `.prg32sav` files over `--port`, whether

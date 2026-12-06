@@ -182,6 +182,9 @@ python3 -m prg32 qemu save-export --app name:SaveDataC --slot 1 --out coins.prg3
 python3 -m prg32 esp32c6 save-import coins.prg32sav
 ```
 
+Over the network, the board's HTTP API exports and deletes one save
+([Saves](api.md#saves), since Phase E increment 10); it has no import.
+
 **Export** copies the stored container unchanged: the exported file is the
 bytes on flash (a live save never has the deleted flag). The host asks for the
 container in pieces of 960 bytes; every piece names the save's sequence, and
