@@ -1,0 +1,65 @@
+# Phase F increment 8: the store waits for a full audio queue during a compaction (2026-12-06). Base commit 41769e3
+# on development; ESP-IDF v5.4; macOS arm64. Boards: the ESP32-C6 pcb1 board and the ESP32-P4 DEV-KIT (bring-up, not
+# supported), measured over their HTTP API on Wi-Fi and flashed with esptool write_flash @flash_args through their
+# USB-UART bridges (bootloader, partition table, app; hash verified; slots and saves kept). Addresses left out.
+# Request: "Proceed with the next Phase F increment" (the roadmap's next: the P4's underrun with every voice busy);
+# builds for both boards and QEMU as agreed earlier in the session.
+#
+# Change: prg32_audio_wait_output_full(max_wait_ms) (components/prg32_audio/include/prg32_audio_output.h, audio_i2s.c):
+# sleeps a tick at a time until at most one I2S DMA buffer is free, counted as buffers sent (on_sent) less dropped
+# (on_send_q_ovf) less written. prg32_save.c calls it, at most 100 ms each, after every sector erased and every
+# 4 KiB copied in a compaction (it slept one tick between sectors before). The golden harness stubs it. save-audio
+# fails on underruns and prints the sound-end counter's late writes as notes.
+#
+# save-audio, twenty compactions per run, all with --timeout 20 --compactions 20 (folder: what was flashed)
+# run                                         board  load      compaction       underruns  late writes (ms)    exit
+# wait_after_erase_timed/save_audio_p4_stress  P4    stress    5.85-7.58 s      823        370 (2,269)          1
+# wait_after_erase_timed/save_audio_c6_stress  C6    stress    2.87-3.18 s      0          8 (7.9)              1*
+#   (first version: a write that waited 1/8 buffer counted as a full queue; wait after erases only)
+# save_audio_p4_stress_without_wait            P4    stress    3.67-3.84 s      14,250     1,851 (38,050)       1
+#   (increment 7's firmware, built from 41769e3's two files: a8152651...; same conditions, right after a flash)
+# wait_after_erase_counted/save_audio_p4_stress P4   stress    5.48-7.53 s      820        365 (2,261)          1
+# wait_after_erase_counted/save_audio_c6_stress C6   stress    2.20-2.54 s      0          8 (4.0)              1*
+#   (the buffer count; wait after erases only)
+# save_audio_c6_stress                         C6    stress    2.19-2.55 s      0          6 (5.2)              1*
+# save_audio_p4_stress                         P4    stress    5.94-7.74 s      0          37 (66.6)            1*
+# save_audio_p4_stress_b                       P4    stress    6.05-7.72 s      0          31 (52.9)            1*
+# save_audio_c6_quiet                          C6    none      1.56-1.63 s      0          13 (30.8)            1*
+# save_audio_p4_quiet                          P4    none      3.50-3.65 s      0          21 (33.2)            1*
+# save_audio_c6_moddemo (cart1)                C6    MODDemo   2.00-2.10 s      0          31 (32.2)            1*
+# save_audio_p4_moddemo (cart4)                P4    MODDemo   3.75-3.92 s      0          27 (63.7)            1*
+#   (the last six: the final firmware, waits after erases and every 4 KiB copied)
+# * run before save-audio changed its rule; with the rule of this increment (fail on underruns only) these pass.
+# In every run the idle window and every plain commit counted no underrun; afterwards C6 0 other saves, P4 2
+# (SaveDataC), unchanged. MODDemo stayed loaded (generation 1) with its song moving.
+#
+# Command                                                              exit  result
+python3 -m prg32 esp32c6 build -p pcb1 -s -k; esp32p4 build -s -k       0   no compiler warnings (each version; no Kconfig,
+                                                                            profile or sdkconfig change)
+python3 -m prg32 <board> audio-selftest --url http://<board>            0   C6 35 of 35, P4 37 of 37 equal the golden vectors
+python3 -m prg32 <board> audio-stress --url http://<board> --seconds 60 0   every limit met: C6 0 underruns, longest buffer
+                                                                            5,175 us of 46,439, 34.3 % CPU; P4 0, 7,634 us of
+                                                                            64,000, 56.7 % CPU (inc. 5/6: 5,114 us 34.2 %;
+                                                                            7,772 us 57.0 %)
+python3 tests/golden/golden.py                                          0   105 vectors, 0 mismatches
+cd tests; python3 -m unittest test_save_audio                           0   15 tests (the buffer count written apart, the
+                                                                            callbacks, the bounded wait, the store's waits,
+                                                                            late writes as notes)
+source export.sh; python -m unittest discover -s tests                  1   616 tests, 1 failure: the Construction Kit parity
+                                                                            test, pre-existing (phase-f-inc1 to inc7)
+script -q ... python3 -m prg32 test </dev/null                          1   the same failure after a full QEMU build (the 3
+                                                                            pre-existing unused-function warnings)
+PRG32_QEMU=<9.2.2 build> script -q ... python3 -m prg32.qemu.smoke_test 0   HELLO, upload and run of pong in cart0, frames advance
+bash fast_checks.sh (git diff --check, compileall, doctor, abi check,
+  devicedemo, bachdemo, poing, poingwall, blackjack rules, SHA256SUMS)  0   all 0 (abi check: no ABI change)
+git checkout -- dependencies.lock                                       0   restored after the builds
+#
+# Firmware SHA-256 (machine-dependent; the image embeds its compile time):
+# 1c352ce07d5210eaaed21e3d1d87c3c7a3b81935518f65d0099b2feb885ce546  build-esp32c6/PRG32.bin (pcb1, flashed, final)
+# afd92b802ce40eedd948e85b83a6c3f7dc4c8be4907a49e22c6951d6c30881d9  build-esp32p4/PRG32.bin (p4devkit1, flashed, final)
+# aac7c6a1451ff30e07cb32fc42585a7043bf9fd92dd4ef8b3e8865db6fec5a32  build-qemu/PRG32.bin
+#
+# Cartridge slots: none written or erased; C6 cart1 and P4 cart4 (MODDemo) selected and left running. Save store:
+# test saves written and deleted (20 compactions per run). Each board was flashed four times (P4) or three (C6).
+# NOT RUN: listening; the 30-minute soak (no change to the audio path but the on_sent count; the stress tests pass);
+# a power cut.

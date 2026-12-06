@@ -19,7 +19,11 @@ docs/software/audio_engine.md, "Output Gaps") around:
    compacting one by the store counters of ``/api/saves``;
 
 then deletes the test saves and checks that every other application's save
-is unchanged. It passes when no window ran the output dry. ``--stress`` runs
+is unchanged. It passes when no window counted an underrun (Phase F
+increment 8): since increment 5 the underrun interrupt runs during flash
+operations and counts every buffer played again. The late writes of the
+sound-end counter are reported as notes, not failures, because under load
+it also counts writes that were not late (increment 7). ``--stress`` runs
 the firmware's audio stress test meanwhile (every voice busy; refused while a
 cartridge runs), so the audio task also has the most rendering to do.
 ``--cartridge NAME`` (or ``--slot cartN``) instead runs a stored cartridge
@@ -104,7 +108,7 @@ class SaveAudioTest:
                              "(save-audio needs Phase F increment 4 firmware)")
         if not first.get("running"):
             raise SystemExit("the board's audio output is not running: nothing to measure")
-        self.record = {"output_rate": first.get("output_rate"), "windows": [], "problems": []}
+        self.record = {"output_rate": first.get("output_rate"), "windows": [], "problems": [], "notes": []}
         problems = self.record["problems"]
 
         cart_first = self.cartridge() if self.cartridge else None
@@ -143,10 +147,13 @@ class SaveAudioTest:
         for kind, numbers in self.record["summary"].items():
             if numbers["restarted"]:
                 problems.append(f"{kind}: the audio output restarted during a window")
-            if numbers["starved"] or numbers["underruns"]:
-                problems.append(f"{kind}: the output ran dry {numbers['starved']} times for "
-                                f"{numbers['starved_us'] / 1000:.1f} ms in all ({numbers['underruns']} underruns "
-                                f"counted) in {numbers['windows']} windows")
+            late = (f"{numbers['starved']} late writes, {numbers['starved_us'] / 1000:.1f} ms in all, "
+                    f"by the sound-end counter")
+            if numbers["underruns"]:
+                problems.append(f"{kind}: {numbers['underruns']} underruns (buffers played again) in "
+                                f"{numbers['windows']} windows; {late}")
+            elif numbers["starved"]:
+                self.record["notes"].append(f"{kind}: no underrun in {numbers['windows']} windows; {late}")
         self.record["passed"] = not problems
         return self.record
 
@@ -271,8 +278,10 @@ def save_audio_cli(args: argparse.Namespace) -> None:
              f"{compaction.get('starved_us', 0) / 1000:.1f} ms in all")
     if args.out:
         Path(args.out).write_text(json.dumps(record, indent=2) + "\n")
+    for note in record["notes"]:
+        log_info(note)
     if record["passed"]:
-        log_ok(f"save audio: the output never ran dry in {len(record['windows'])} windows "
+        log_ok(f"save audio: no underrun in {len(record['windows'])} windows "
                f"({compaction.get('windows', 0)} compactions); {record['others']} other saves unchanged")
         return
     for problem in record["problems"]:

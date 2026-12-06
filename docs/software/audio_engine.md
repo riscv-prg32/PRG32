@@ -287,7 +287,8 @@ all three. Under load it reports late writes that are not: in Phase F
 increment 7's 30-minute soaks it counted 243 (303.5 ms) on the C6 and 7,176
 (413.8 ms) on the P4 with no underrun, because a busy task's write returns
 later than the buffer it waited for. Read it with `underruns`, which counts
-only a queue that really ran out.
+only a queue that really ran out; `save-audio` fails on underruns alone
+since increment 8.
 
 **The I2S interrupt in internal RAM.** Since increment 5 the common profile
 sets `CONFIG_I2S_ISR_IRAM_SAFE` and `CONFIG_GDMA_ISR_IRAM_SAFE` (the I2S one
@@ -298,6 +299,25 @@ were not refilled before the DMA played them again, and the underrun
 counter, an interrupt too, missed the stall. Now each played buffer is
 handed back, and `underruns` counts during flash operations as well
 ([audio during a compaction](save_abi.md#audio-during-a-compaction)).
+
+#### Waiting for a Full Queue
+
+Phase F increment 8 (2026-12-06). `prg32_audio_wait_output_full(max_wait_ms)`
+(`include/prg32_audio_output.h`, not part of the cartridge ABI) lets other
+firmware give the audio task time to fill its I2S DMA queue: it sleeps one
+tick at a time until at most one DMA buffer is free, or the time limit
+passes, and returns at once when no I2S output runs (QEMU, audio off). The
+save store calls it between the flash operations of a compaction.
+
+The free buffers are counted exactly, from the driver's callbacks
+(`audio_i2s.c`): ESP-IDF keeps played buffers in a queue of
+`dma_desc_num - 1` entries, adding each one the DMA finishes (`on_sent`)
+and dropping the oldest when the queue is full (`on_send_q_ovf`, an
+underrun), and each write of one buffer takes one entry. So the free
+buffers are the ones sent, less the ones dropped and the ones written, all
+counted from the channel's start. A first version took a write that waited
+an eighth of a buffer for a full queue; on the ESP32-P4 other tasks
+interrupt writes, and it returned early.
 
 ### Audio Task Core
 

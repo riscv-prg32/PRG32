@@ -35,6 +35,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* No audio output on the host: the store does not wait between sectors. */
+bool prg32_audio_wait_output_full(uint32_t max_wait_ms) {
+    (void)max_wait_ms;
+    return false;
+}
+
 static FILE *g_out;
 static const char *g_out_dir;
 

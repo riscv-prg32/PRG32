@@ -20,6 +20,7 @@
  * the application instead of taking the running cartridge's, so a host can
  * export and import the saves of any application (prg32_save_host.h). */
 #include "prg32.h"
+#include "prg32_audio_output.h"
 #include "prg32_port.h"
 #include "prg32_save_host.h"
 #include "prg32_storage.h"
@@ -29,7 +30,6 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
-#include "freertos/task.h"
 
 static const char *TAG = "prg32_save";
 
@@ -77,6 +77,12 @@ _Static_assert(sizeof(bank_header_t) == 32, "the bank header is 32 bytes");
 
 /* Saves on one console, all applications together: the size of the index. */
 #define SAVE_INDEX_SIZE 64u
+/* During a compaction the store lets the audio output fill its queue again
+ * (prg32_audio_wait_output_full) after each sector it erases and after each
+ * SAVE_AUDIO_WORK_BYTES it copies, waiting at most SAVE_AUDIO_WAIT_MS each
+ * time (Phase F increment 8, docs/software/save_abi.md#audio-during-a-compaction). */
+#define SAVE_AUDIO_WAIT_MS 100u
+#define SAVE_AUDIO_WORK_BYTES 4096u
 
 typedef struct {
     uint32_t app_hash;   /* FNV-1a of the application identity */
@@ -311,7 +317,13 @@ static int erase_bank(uint8_t bank) {
             return -1;
         }
         if (offset + unit < g_bank_size) {
-            vTaskDelay(1);
+            /* The erase stopped the audio task on every core; let it fill its
+             * I2S DMA queue again before the next sector stops it once more
+             * (Phase F increment 8; increment 5 slept one tick here, which
+             * left the ESP32-P4's queue short when every voice was busy).
+             * Bounded, so that saving never waits on the audio for long; it
+             * returns at once when no I2S output runs. */
+            prg32_audio_wait_output_full(SAVE_AUDIO_WAIT_MS);
         }
     }
     note_time(elapsed_us(start), &g_stats.erase_last_us, &g_stats.erase_max_us);
@@ -422,12 +434,22 @@ static int mount_locked(void) {
 
 /* ---- Compaction ---- */
 
+/* Bytes copied since the store last let the audio output refill (compaction). */
+static uint32_t g_copied_since_wait;
+
 static int copy_container(uint32_t from, uint32_t to, uint32_t size) {
     for (uint32_t done = 0; done < size; done += sizeof(g_chunk)) {
         uint32_t n = size - done < sizeof(g_chunk) ? size - done : sizeof(g_chunk);
         if (region_read(from + done, g_chunk, n) != 0 ||
             region_write(to + done, g_chunk, n) != 0) {
             return -1;
+        }
+        /* Each page programmed stops the audio task too: 99 KiB copied back
+         * to back emptied the ESP32-P4's queue with every voice busy. */
+        g_copied_since_wait += n;
+        if (g_copied_since_wait >= SAVE_AUDIO_WORK_BYTES) {
+            g_copied_since_wait = 0;
+            prg32_audio_wait_output_full(SAVE_AUDIO_WAIT_MS);
         }
     }
     return 0;
@@ -448,6 +470,7 @@ static int compact_locked(void) {
     }
     /* Entries in container order keep sequences ascending in the new bank. */
     uint32_t order[SAVE_INDEX_SIZE];
+    g_copied_since_wait = 0;
     uint32_t live = 0;
     for (uint32_t i = 0; i < g_index_count; ++i) {
         if (g_index[i].deleted) {

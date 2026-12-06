@@ -1,4 +1,5 @@
 #include "audio_internal.h"
+#include "prg32_audio_output.h"
 #include "driver/gpio.h"
 #include "driver/i2s_std.h"
 #include "esp_err.h"
@@ -21,10 +22,10 @@ static volatile uint32_t g_buffers_written;
 static volatile bool g_counting;
 
 /* Output gaps (Phase F increments 4 and 5, prg32_audio_stats.h), measured by
- * the audio task itself. The underrun interrupt above cannot run while the
- * flash is busy (an erase or a write turns off the cache, and
- * CONFIG_I2S_ISR_IRAM_SAFE is off), so a long stall reaches it as one event
- * at most. Instead the task keeps the time at which the sound it has queued
+ * the audio task itself. Before increment 5 the underrun interrupt above could
+ * not run while the flash was busy (an erase or a write turns off the cache),
+ * so a long stall reached it as one event at most; the common profile now
+ * keeps it in IRAM. The task also keeps the time at which the sound it has queued
  * runs out: each buffer written adds one buffer's time, and the queue never
  * holds more than g_queue_us (a write blocks while it is full). A write that
  * comes after that time found the output dry, for the difference. This also
@@ -38,6 +39,19 @@ static int64_t g_sound_end_us;     /* when the queued sound runs out; 0 before t
 static uint32_t g_queue_us;        /* time the DMA queue holds at the output rate */
 static uint32_t g_buffer_us;       /* time one buffer plays at the output rate */
 
+/* A full queue (Phase F increment 8, prg32_audio_output.h). ESP-IDF's I2S
+ * driver keeps the DMA buffers that have been played, and may be written
+ * again, in a queue of desc_num - 1 entries: the DMA interrupt adds each
+ * buffer it finishes (on_sent), dropping the oldest entry when the queue is
+ * already full (on_send_q_ovf, an underrun), and every write of one buffer
+ * takes one entry, waiting while there is none. Counted from the start of
+ * the channel, the free buffers are therefore the ones sent, less the ones
+ * dropped and the ones written; none free means every buffer holds sound
+ * not yet played. Timing the writes instead, and taking a slow one for a
+ * full queue, failed on the ESP32-P4, where other tasks interrupt a write. */
+static volatile uint32_t g_sent;
+static volatile uint32_t g_dropped;
+
 #if CONFIG_PRG32_AUDIO_ENABLED && !CONFIG_PRG32_DISPLAY_QEMU_RGB
 static bool IRAM_ATTR audio_i2s_on_underrun(i2s_chan_handle_t handle,
                                             i2s_event_data_t *event,
@@ -45,9 +59,20 @@ static bool IRAM_ATTR audio_i2s_on_underrun(i2s_chan_handle_t handle,
     (void)handle;
     (void)event;
     (void)user_ctx;
+    g_dropped = g_dropped + 1u;
     if (g_counting) {
         g_underruns = g_underruns + 1u;
     }
+    return false;
+}
+
+static bool IRAM_ATTR audio_i2s_on_sent(i2s_chan_handle_t handle,
+                                        i2s_event_data_t *event,
+                                        void *user_ctx) {
+    (void)handle;
+    (void)event;
+    (void)user_ctx;
+    g_sent = g_sent + 1u;
     return false;
 }
 #endif
@@ -192,9 +217,12 @@ int prg32_audio_i2s_start(const prg32_audio_config_t *config) {
     g_starved_us = 0;
     g_last_write_us = 0;
     g_sound_end_us = 0;
+    g_sent = 0;
+    g_dropped = 0;
     g_buffer_us = (uint32_t)((uint64_t)PRG32_AUDIO_MIX_FRAMES * 1000000u / config->sample_rate);
     g_queue_us = g_buffer_us * (uint32_t)chan_cfg.dma_desc_num;
     const i2s_event_callbacks_t callbacks = {
+        .on_sent = audio_i2s_on_sent,
         .on_send_q_ovf = audio_i2s_on_underrun,
     };
     err = i2s_channel_register_event_callback(g_i2s_tx, &callbacks, NULL);
@@ -307,4 +335,29 @@ int prg32_audio_i2s_write(const int16_t *samples,
         return 0;
     }
     return -1;
+}
+
+/* Played buffers not yet written again: see g_sent above. The three
+ * counters are read one after the other while the interrupt may add to
+ * them, so the result can be one buffer off for a moment. */
+static int32_t free_dma_buffers(void) {
+    return (int32_t)(g_sent - g_dropped - g_buffers_written);
+}
+
+bool prg32_audio_wait_output_full(uint32_t max_wait_ms) {
+    if (!g_i2s_tx || !g_counting) {
+        return false;
+    }
+    const int64_t start = esp_timer_get_time();
+    for (;;) {
+        /* At most one buffer free: the audio task renders the next one while
+         * the DMA plays the rest, so a busy task seldom shows none. */
+        if (free_dma_buffers() <= 1) {
+            return true;
+        }
+        if (esp_timer_get_time() - start >= (int64_t)max_wait_ms * 1000) {
+            return false;
+        }
+        vTaskDelay(1);
+    }
 }

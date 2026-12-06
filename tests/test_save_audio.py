@@ -12,7 +12,8 @@ compactions. These checks cover:
 * a stored cartridge running throughout (increment 7): reloaded, with a
   song that stands still, or none loaded fails; --stress excludes it;
 * the firmware sources: the gap counters measured after every I2S write,
-  reported by /api/runtime, and the store's erase loop.
+  reported by /api/runtime, the store's erase loop, and (increment 8) its
+  bounded wait for a full audio queue between sectors.
 
 See docs/software/save_abi.md#audio-during-a-compaction and
 docs/software/audio_engine.md#output-gaps.
@@ -101,6 +102,25 @@ class SaveAudioModelTests(unittest.TestCase):
         record, _store = run_model(write_ms=10)
         self.assertFalse(record["passed"])
         self.assertTrue(any(p.startswith("write:") for p in record["problems"]), record["problems"])
+
+    def test_late_writes_without_underruns_pass_with_a_note(self):
+        """Increment 8: the underrun counter decides; the sound-end counter's
+        late writes, which it also reports under load, are notes."""
+        board, store, _saves = model_board()
+        faults = sf.SaveFaultTest(board, size=SMALL, log=lambda _line: None)
+        store.BANK = 8192
+        store.end = store.BANK - 2000
+        audio = ModelAudio(store, compaction_ms=3)
+        plain = audio.__call__
+        def late_only():
+            reply = plain()
+            reply["underruns"] = 0
+            return reply
+        test = sa.SaveAudioTest(faults, late_only, compactions=2, idle_s=0, sleep=lambda _s: None,
+                                log=lambda _line: None)
+        record = test.run()
+        self.assertTrue(record["passed"], record["problems"])
+        self.assertTrue(any(n.startswith("compaction: no underrun") for n in record["notes"]), record["notes"])
 
     def test_old_firmware_and_silent_board_are_named(self):
         board, store, _saves = model_board()
@@ -222,8 +242,11 @@ class FirmwareSourceTests(unittest.TestCase):
         body = body[:body.index("\n}\n")]
         self.assertIn("prg32_storage_saves_erase_unit()", body)
         self.assertRegex(body, r"for \(.*offset < g_bank_size")
-        # A tick between sectors lets the audio task refill its queue (increment 5).
-        self.assertIn("vTaskDelay(1);", body)
+        # Between sectors the store waits, bounded, for the audio task to fill
+        # its queue again (increment 8; increment 5 slept one tick).
+        self.assertIn("prg32_audio_wait_output_full(SAVE_AUDIO_WAIT_MS);", body)
+        self.assertNotIn("vTaskDelay", body)
+        self.assertRegex(SAVE_C, r"#define SAVE_AUDIO_WAIT_MS 100u")
         # Every target erases sectors (increment 5 removed the whole-bank option):
         # the ESP32-P4, whose sector erase outlasts the default queue, deepens
         # its audio queue instead (tests/test_prg32_audio_p4_rate.py).
@@ -232,6 +255,71 @@ class FirmwareSourceTests(unittest.TestCase):
         self.assertNotIn("ERASE_WHOLE_BANK", kconfig)
         p4 = (ROOT / "profiles" / "sdkconfig.defaults.esp32p4").read_text(encoding="utf-8")
         self.assertRegex(p4, r"(?m)^CONFIG_PRG32_AUDIO_QUEUE_MIN_MS=64$")
+
+
+class OutputFullWaitTests(unittest.TestCase):
+    """prg32_audio_wait_output_full (increment 8): the store's wait between
+    sector erases until at most one I2S DMA buffer is free."""
+
+    def test_free_buffers_are_counted_from_the_driver_callbacks(self):
+        # Every buffer the DMA finishes is counted, and so is every one the
+        # driver drops from its full queue (an underrun), in the interrupt.
+        sent = I2S_C[I2S_C.index("static bool IRAM_ATTR audio_i2s_on_sent("):]
+        self.assertIn("g_sent = g_sent + 1u;", sent[:sent.index("\n}\n")])
+        under = I2S_C[I2S_C.index("static bool IRAM_ATTR audio_i2s_on_underrun("):]
+        self.assertIn("g_dropped = g_dropped + 1u;", under[:under.index("\n}\n")])
+        self.assertIn(".on_sent = audio_i2s_on_sent,", I2S_C)
+        self.assertIn("return (int32_t)(g_sent - g_dropped - g_buffers_written);", I2S_C)
+        start = I2S_C[I2S_C.index("int prg32_audio_i2s_start("):]
+        start = start[:start.index("i2s_channel_register_event_callback")]
+        self.assertIn("g_sent = 0;", start)
+        self.assertIn("g_dropped = 0;", start)
+        self.assertIn("g_buffers_written = 0;", start)
+
+    def test_free_buffer_model(self):
+        """The rule written apart: free = sent - dropped - written, with the
+        driver's queue of desc_num - 1 entries, through a stall."""
+        desc = 24
+        sent = dropped = written = 0
+        queue = 0                            # the driver's free entries
+        def finish():                        # the DMA finishes a buffer
+            nonlocal sent, dropped, queue
+            sent += 1
+            if queue == desc - 1:
+                dropped += 1
+            else:
+                queue += 1
+        def write():
+            nonlocal written, queue
+            assert queue > 0
+            queue -= 1
+            written += 1
+        for _ in range(desc - 1):            # the ring plays from enable
+            finish()
+        for _ in range(desc - 1):            # the task fills it
+            write()
+        self.assertEqual(sent - dropped - written, 0)
+        for _ in range(40):                  # a stall longer than the queue
+            finish()
+        self.assertEqual(sent - dropped - written, queue)
+        self.assertEqual(queue, desc - 1)
+        for _ in range(desc - 1):
+            write()
+        self.assertEqual(sent - dropped - written, 0)
+
+    def test_the_wait_is_bounded(self):
+        wait = I2S_C[I2S_C.index("bool prg32_audio_wait_output_full("):]
+        wait = wait[:wait.index("\n}\n")]
+        self.assertIn("if (!g_i2s_tx || !g_counting) {\n        return false;", wait)
+        self.assertIn("if (free_dma_buffers() <= 1) {", wait)
+        self.assertIn("(int64_t)max_wait_ms * 1000", wait)
+        self.assertIn("vTaskDelay(1);", wait)
+        header = (AUDIO / "include" / "prg32_audio_output.h").read_text(encoding="utf-8")
+        self.assertIn("bool prg32_audio_wait_output_full(uint32_t max_wait_ms);", header)
+        # The golden save harness has no audio: its stub never waits.
+        harness = (ROOT / "tests" / "golden" / "harness_save.c").read_text(encoding="utf-8")
+        self.assertRegex(harness, r"bool prg32_audio_wait_output_full\(uint32_t max_wait_ms\) \{\n"
+                                  r"    \(void\)max_wait_ms;\n    return false;")
 
 
 if __name__ == "__main__":

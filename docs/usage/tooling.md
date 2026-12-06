@@ -141,7 +141,9 @@ python3 -m prg32 esp32c6 save-faults --url http://<board> --reset-port /dev/cu.u
   every write of the `save-faults` test saves until the store has compacted
   `--compactions` times (default 3), prints each compaction's time and how
   long the output played old sound, deletes the test saves, checks that the
-  other saves are unchanged, and exits 1 when any window ran the output dry.
+  other saves are unchanged, and exits 1 when any window counted an underrun
+  (since increment 8; the sound-end counter's late writes are printed as
+  notes).
   `--stress` runs the [audio stress test](../software/audio_engine.md#board-stress-test)
   meanwhile (no cartridge may run). `--cartridge NAME` (or `--slot cartN`)
   instead runs a stored cartridge meanwhile, as `soak` does (increment 7):

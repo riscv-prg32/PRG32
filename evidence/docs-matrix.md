@@ -887,3 +887,15 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `save_audio_esp32c6.py`'s new options | DOC-01 | Review | Required after every change |
 | `evidence/*` | New increment folder, traceability SAVE-01 and AUD-03, this matrix | QA-01 | `checks.txt` | Evidence bundle |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase F increment 8 (the store waits for a full audio queue)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/save_abi.md` | "Audio During a Compaction": step 8 (the wait, increment 7's result found lucky, the copy phase), status and increments | SAVE-01 | `save-audio` on the C6 `pcb1` and the P4, twenty compactions per run | Plan section 4, Phase F: never block the real-time audio task |
+| `docs/software/audio_engine.md` | "Waiting for a Full Queue": `prg32_audio_wait_output_full` and the buffer count; `save-audio` reads underruns | SAVE-01, AUD-03 | `tests/test_save_audio.py`; self-tests and stress tests on both boards | Firmware API documented where the output stage is |
+| `docs/usage/tooling.md`, `docs/usage/esp32p4.md` | `save-audio` fails on underruns; the P4's saves row | DOC-01 | `tests/test_save_audio.py`; board runs | Commands are documented where users look |
+| `docs/roadmap/README.md` | Phase F row, increment 8, next increments | QA-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `prg32_save.c`'s wait, `prg32_audio_output.h` | DOC-01 | Review | Required after every change |
+| `evidence/*` | New increment folder, traceability SAVE-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

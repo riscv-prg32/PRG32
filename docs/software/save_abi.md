@@ -1,13 +1,13 @@
 # Save ABI and `.prg32sav`
 
 **Status (2026-12-06):** ABI 1.9 on ESP32-C6 and QEMU, Phase F increments 1
-to 7 ([roadmap](../roadmap/README.md#phase-f-progress)): the cartridge calls,
+to 8 ([roadmap](../roadmap/README.md#phase-f-progress)): the cartridge calls,
 [export and import](#export-and-import) through the device protocol, the
 board's HTTP API, and the CLI, the store [on real flash](#on-real-flash)
 of an ESP32-C6 `pcb1` board and the ESP32-P4 (bring-up, not supported), and
-[audio during a compaction](#audio-during-a-compaction) (increments 4 to 7),
+[audio during a compaction](#audio-during-a-compaction) (increments 4 to 8),
 which no longer interrupts the sound on either board, with a cartridge's
-music too (once on the P4 with every voice of the stress test busy). This page fixes the decisions that Phase F of the
+music or every voice of the stress test busy. This page fixes the decisions that Phase F of the
 [unified platform plan](../roadmap/unified_platform_plan.md#phase-f-persistence-abi)
 leaves open. The PRG32-QT and PRG32-iOS hosts are not done yet (see
 [Increments](#increments)).
@@ -344,7 +344,8 @@ What each step showed:
 4. **A 10 ms pause after each sector** (`vTaskDelay(1)` in `erase_bank()`).
    On the C6 the audio task, at a higher priority, refills its queue as
    soon as an erase ends; on the P4 it runs on the other core, and the
-   saving task would start the next erase at once.
+   saving task would start the next erase at once. (Increment 8 replaced the
+   pause with a wait for a full queue: step 8.)
 5. **A 64 ms P4 queue** (`CONFIG_PRG32_AUDIO_QUEUE_MIN_MS=64`, 24 buffers at
    48 kHz; [DMA queue](audio_engine.md#output-stage)): a P4 sector erase
    (45 to 50 ms) fits in it. Every sound reaches the P4's codec up to 64 ms
@@ -389,18 +390,53 @@ either board.
    counts none of them: with a busy audio task a write returns later than
    the buffer it waited for, and the counter, good to about a buffer, takes
    that for a late one. The one underrun counted was on the P4 with every
-   voice busy, whose longest buffer in that run took 43.0 ms to render; a
-   sector erase (45 to 50 ms) and such a buffer together outlast its 64 ms
-   queue. With a real cartridge's music neither board counted an underrun.
-   Load also makes a compaction slower, because the saving task runs below
-   the audio task: on the P4 up to 7.9 s with every voice busy.
+   voice busy. With a real cartridge's music neither board counted an
+   underrun. Load also makes a compaction slower: on the P4 up to 7.9 s with
+   every voice busy. (Increment 8 found this P4 result lucky: step 8.)
+
+8. **A wait for a full queue** (increment 8). Flashed again, the P4 with
+   increment 7's firmware counted 14,250 underruns (38 s of old sound) in
+   twenty compactions with every voice busy, in 3.7 to 3.8 s each: right
+   after a boot the saving task ran faster than in increment 7's run
+   (6.4 to 7.9 s) and left the audio task less time between erases; the
+   one-tick pause is up to 10 ms and can be much less. Increment 7's
+   longest buffer of 43.0 ms was an erase stalling a render, not a slow
+   render. Now the store waits, after each sector it erases and after each
+   4 KiB it copies, until at most one I2S DMA buffer is free, for at most
+   100 ms ([`prg32_audio_wait_output_full`](audio_engine.md#waiting-for-a-full-queue)).
+   Twenty compactions per board and run:
+
+   | Firmware and load | Board | Compaction | Underruns counted | Late writes (sound-end counter) |
+   |---|---|---:|---:|---:|
+   | Increment 7 (one-tick pause), every voice busy | ESP32-P4 | 3.67 to 3.84 s | **14,250** | 1,851 (38,050 ms) |
+   | Wait after each erase only, every voice busy | ESP32-P4 | 5.48 to 7.53 s | **820** | 365 (2,261 ms) |
+   | Increment 8: wait after each erase and each 4 KiB copied, every voice busy | ESP32-C6 `pcb1` | 2.19 to 2.55 s | 0 | 6 (5.2 ms) |
+   | | ESP32-P4 (two runs) | 5.94 to 7.74 s | 0, 0 | 37, 31 (66.6, 52.9 ms) |
+   | Increment 8, MODDemo | ESP32-C6 `pcb1` | 2.00 to 2.10 s | 0 | 31 (32.2 ms) |
+   | | ESP32-P4 | 3.75 to 3.92 s | 0 | 27 (63.7 ms) |
+   | Increment 8, no cartridge | ESP32-C6 `pcb1` | 1.56 to 1.63 s | 0 | 13 (30.8 ms) |
+   | | ESP32-P4 | 3.50 to 3.65 s | 0 | 21 (33.2 ms) |
+
+   With the wait after erases only, the remaining underruns came from the
+   copy: a compaction then programs about 99 KiB of live saves (390 pages)
+   back to back, and each page stops the audio task too. The C6 compacts
+   faster than with the pause (1.6 s against 2.2 s with no load), because
+   its audio task refills before the store asks and the store no longer
+   sleeps a tick. The P4's compactions under full load take as long as in
+   increment 7. The idle windows and every plain commit counted no underrun.
+
+   Since this increment `save-audio` fails on underruns, which the
+   interrupt counts for every buffer played again since step 3, and reports
+   the late writes of the sound-end counter as notes: in these runs it
+   reported some in every run, with no underrun.
 
 Not measured: listening, and a power cut during a compaction under load.
 Evidence:
 [`evidence/phase-f-inc4-2026-12-06/`](../../evidence/phase-f-inc4-2026-12-06/checks.txt),
 [`evidence/phase-f-inc5-2026-12-06/`](../../evidence/phase-f-inc5-2026-12-06/checks.txt),
 [`evidence/phase-f-inc6-2026-12-06/`](../../evidence/phase-f-inc6-2026-12-06/checks.txt),
-[`evidence/phase-f-inc7-2026-12-06/`](../../evidence/phase-f-inc7-2026-12-06/checks.txt).
+[`evidence/phase-f-inc7-2026-12-06/`](../../evidence/phase-f-inc7-2026-12-06/checks.txt),
+[`evidence/phase-f-inc8-2026-12-06/`](../../evidence/phase-f-inc8-2026-12-06/checks.txt).
 
 ## Increments
 
@@ -429,6 +465,10 @@ Evidence:
 7. Done 2026-12-06: compactions [under load](#audio-during-a-compaction)
    (every voice busy, and MODDemo from a stored slot, `save-audio
    --cartridge`) and the 30-minute soak again with the deeper queues.
+8. Done 2026-12-06: the store waits for a full audio queue after each
+   sector erased and each 4 KiB copied: no underrun in twenty compactions
+   per board, with no load, MODDemo, or every voice busy; `save-audio`
+   fails on underruns.
 7. PRG32-QT and PRG32-iOS: a sandbox directory behind the same calls; the
    Construction Kit and the SDK helpers (Phase G). These repositories are
    changed in their own projects.

@@ -1,0 +1,100 @@
+{
+  "reply": {
+    "ok": true,
+    "state": "done",
+    "run": 2,
+    "seconds": 60,
+    "elapsed_us": 60015648,
+    "target": "esp32c6",
+    "qemu": false,
+    "voices": 8,
+    "engine_rate": 22050,
+    "output_rate": 22050,
+    "buffer_us": 5804,
+    "queue_us": 46439,
+    "tick_ms": 20,
+    "ticks": 3001,
+    "calls": 50997,
+    "frames": 1323392,
+    "underruns": 0,
+    "render_us": 20559304,
+    "render_max_us": 5175,
+    "stack_free": 3044,
+    "driver_stack_free": 3404,
+    "heap_before": 90464,
+    "heap_after": 90728,
+    "heap_min": 86504,
+    "heap_now": 99496,
+    "mod_restarts": 0,
+    "stolen": 5415,
+    "overridden": 476,
+    "dropped": 0,
+    "sched_late": 0,
+    "sched_refused": 3001,
+    "reserve_refused": 14,
+    "stale": 5961
+  },
+  "rows": [
+    {
+      "name": "state",
+      "value": "done",
+      "limit": "done",
+      "ok": true
+    },
+    {
+      "name": "underruns",
+      "value": 0,
+      "limit": "<= 0",
+      "ok": true
+    },
+    {
+      "name": "longest buffer us",
+      "value": 5175,
+      "limit": "< queue 46439 us",
+      "ok": true
+    },
+    {
+      "name": "audio task CPU",
+      "value": 0.3426,
+      "limit": "<= 0.8",
+      "ok": true
+    },
+    {
+      "name": "engine frames/s",
+      "value": 22050.8,
+      "limit": "22050 +/- 0.5%",
+      "ok": true
+    },
+    {
+      "name": "audio task stack free",
+      "value": 3044,
+      "limit": ">= 512 bytes",
+      "ok": true
+    },
+    {
+      "name": "driver stack free",
+      "value": 3404,
+      "limit": ">= 512 bytes",
+      "ok": true
+    },
+    {
+      "name": "heap after",
+      "value": 99496,
+      "limit": ">= before 90464 - 1024",
+      "ok": true
+    },
+    {
+      "name": "driver ticks",
+      "value": 3001,
+      "limit": ">= 90% of 3001",
+      "ok": true
+    },
+    {
+      "name": "queue kept full",
+      "value": 3001,
+      "limit": ">= 90% of ticks 3001",
+      "ok": true
+    }
+  ],
+  "http_load": null
+}
