@@ -24,6 +24,7 @@ from prg32.esp32c6.type_esp32c6 import type_esp32c6
 from prg32.input_trace import add_input_trace_command
 from prg32.esp32c6.saves_esp32c6 import save_list_cli, save_export_cli, save_import_cli, save_delete_cli
 from prg32.save.matrix import add_save_matrix_command
+from prg32.esp32c6.save_wear_esp32c6 import add_save_wear_command
 from prg32.esp32c6.save_faults_esp32c6 import (DEFAULT_COMPACTIONS, DEFAULT_RESETS, DEFAULT_WINDOW_SCALE,
                                               save_faults_cli)
 from prg32.esp32c6.save_audio_esp32c6 import DEFAULT_IDLE_S, save_audio_cli
@@ -326,6 +327,10 @@ def main(argv: list[str]) -> int:
     add_save_faults_command(esp32c6_sub, "board", "Running-device USB serial port (default: the only connected "
                             "ESP32-C6); its RTS resets the chip unless --reset-port is given")
 
+    # Flash wear of a stream of save writes (Phase F increment 10).
+    add_save_wear_command(esp32c6_sub, "board", "Running-device USB serial port (default: the only connected "
+                          "ESP32-C6)")
+
     # Audio output while the save store compacts (Phase F increment 4).
     def add_save_audio_command(subparsers, target):
         p = subparsers.add_parser(
@@ -528,6 +533,8 @@ def main(argv: list[str]) -> int:
     add_save_faults_command(esp32p4_sub, "ESP32-P4", p4_port_help + " Or --url with --reset-port.") \
         .set_defaults(port_required=True)
     add_save_audio_command(esp32p4_sub, "ESP32-P4")
+    add_save_wear_command(esp32p4_sub, "ESP32-P4", p4_port_help + " Or --url for HTTP.")
+    esp32p4_sub.choices["save-wear"].set_defaults(port_required=True)
     p = add_audio_selftest_command(esp32p4_sub, "ESP32-P4", None, True)
     for action in p._actions:
         if action.dest == "port":

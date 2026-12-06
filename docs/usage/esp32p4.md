@@ -95,6 +95,7 @@ python3 -m prg32 esp32p4 input-trace --url http://<board>
 python3 -m prg32 esp32p4 save-list --port PORT
 python3 -m prg32 esp32p4 save-faults --port PORT
 python3 -m prg32 esp32p4 save-audio --url http://<board>
+python3 -m prg32 esp32p4 save-wear --port PORT
 python3 -m prg32 esp32p4 audio-selftest --port PORT
 python3 -m prg32 esp32p4 audio-stress --port PORT --seconds 60
 python3 -m prg32 esp32p4 soak --url http://<board> --minutes 30

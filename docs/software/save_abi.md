@@ -1,7 +1,7 @@
 # Save ABI and `.prg32sav`
 
 **Status (2026-12-06):** ABI 1.9 on ESP32-C6 and QEMU, Phase F increments 1
-to 9 ([roadmap](../roadmap/README.md#phase-f-progress)): the cartridge calls,
+to 11 ([roadmap](../roadmap/README.md#phase-f-progress)): the cartridge calls,
 [export and import](#export-and-import) through the device protocol, the
 board's HTTP API, and the CLI, the store [on real flash](#on-real-flash)
 of an ESP32-C6 `pcb1` board and the ESP32-P4 (bring-up, not supported), and
@@ -9,7 +9,9 @@ of an ESP32-C6 `pcb1` board and the ESP32-P4 (bring-up, not supported), and
 which no longer interrupts the sound on either board, with a cartridge's
 music or every voice of the stress test busy, and
 [every directed transfer](#every-directed-transfer) between the QEMU machines
-and both boards (increment 9). This page fixes the decisions that Phase F of the
+and both boards (increment 9), and its [flash wear](#flash-wear) (increment 10;
+since increment 11 a write equal to the stored save programs nothing).
+This page fixes the decisions that Phase F of the
 [unified platform plan](../roadmap/unified_platform_plan.md#phase-f-persistence-abi)
 leaves open. The PRG32-QT and PRG32-iOS hosts are not done yet (see
 [Increments](#increments)).
@@ -64,7 +66,7 @@ first.
 
 | Call | Result |
 |---|---|
-| `int prg32_save_write(uint32_t slot, uint32_t schema, const void *data, uint32_t size)` | `0` once the save is committed to storage, or an error. `size` may be `0` (`data` may then be `NULL`). |
+| `int prg32_save_write(uint32_t slot, uint32_t schema, const void *data, uint32_t size)` | `0` once the save is committed to storage, or an error. `size` may be `0` (`data` may then be `NULL`). A save equal to the slot's stored one (schema and bytes) is already committed: `0` at once, with no flash write, and the stored save keeps its sequence ([flash wear](#flash-wear), since Phase F increment 11). |
 | `int prg32_save_read(uint32_t slot, void *buffer, uint32_t capacity)` | The number of bytes copied, or an error. If `capacity` is smaller than the save, nothing is copied and the call returns `PRG32_SAVE_ERR_TOO_SMALL`. |
 | `int prg32_save_exists(uint32_t slot)` | `1` or `0`, or an error |
 | `int prg32_save_size(uint32_t slot)` | The save's size in bytes, or an error (`PRG32_SAVE_ERR_NOT_FOUND`) |
@@ -196,6 +198,7 @@ printed by `save-list`. They never change what the store does.
 | `compactions`, `compact_last_us`, `compact_max_us`, `copied_last` | compactions finished, their time (erase, copy, bank header), the bytes the last one copied |
 | `erase_last_us`, `erase_max_us` | erasing one bank, for a format or a compaction |
 | `failures` | flash calls that reported an error |
+| `skipped` | writes and imports equal to the stored save, taken without a flash write (since Phase F increment 11; absent before) |
 
 Times are microseconds of the platform clock, taken with the store locked
 around its flash calls; they include any time other tasks ran meanwhile. A
@@ -241,7 +244,9 @@ ASCII bytes padded with NULs, and the CRC. It then applies the same
 [commit](#on-flash), so a power loss during an import leaves the old save.
 The stored save keeps the container's application, slot, schema, timestamp,
 and payload; the console gives it its own next sequence number (and the CRC
-that covers it). Exported again, it differs from the imported file only in
+that covers it). A container whose schema, timestamp and payload equal the
+stored save is taken without a flash write and keeps the stored sequence
+(since Phase F increment 11). Exported again, it differs from the imported file only in
 those two fields. The SDK checks a file with `prg32sav.unpack()` before
 sending it.
 
@@ -467,6 +472,90 @@ Evidence:
 [`evidence/phase-f-inc7-2026-12-06/`](../../evidence/phase-f-inc7-2026-12-06/checks.txt),
 [`evidence/phase-f-inc8-2026-12-06/`](../../evidence/phase-f-inc8-2026-12-06/checks.txt).
 
+## Flash Wear
+
+A write only programs free bytes; flash wears where it is erased, and the
+store erases only to compact: each compaction erases the 64 sectors of the
+other bank once, and the two banks take turns ([on flash](#on-flash)). The
+bank `generation` ([store counters](#store-counters)) is kept in the bank
+header and grows by one at every compaction, so it counts them since the
+store was formatted: bank 0's sectors were erased ceil(G / 2) times (the
+format included) and bank 1's floor(G / 2) times. A full chip erase starts
+the count again, so it is the store's own wear, a lower bound for the chip.
+
+How often a stream of writes compacts follows from the bank: after a
+compaction a bank of B bytes holds its 32-byte header and the live saves L
+(the written save's own previous version included), so
+k = floor((B - 32 - L) / s) writes of stored size s (112 + payload bytes,
+rounded up to 4) fit before the next one, and each write costs each sector
+1 / (2k) erase cycles. The store takes every write; since increment 11 a
+write that changes nothing costs nothing (below).
+
+`save-wear` ([tooling](../usage/tooling.md)) checks the rule on a board's
+flash and projects it (Phase F increment 10, 2026-12-06, MODDemo playing on
+both boards; the C6 over HTTP, the P4 over the device protocol):
+
+| Board | Save | Writes | Compactions | Writes between compactions (rule) | Compaction |
+|---|---|---:|---:|---|---|
+| ESP32-C6 `pcb1` | 16 KiB | 150 | 11 | 14 (14) | 1.29-1.36 s |
+| ESP32-P4 (bring-up) | 16 KiB | 150 | 11 | 14 (14) | 3.46-3.79 s |
+| ESP32-C6 `pcb1` | 1 KiB | 600 | 2 | 229 (229) | 1.27-1.28 s |
+| ESP32-P4 (bring-up) | 1 KiB | 600 | 2 | 229 (229) | 3.48-3.59 s |
+
+After these runs the C6's store is at generation 195 (about 98 erases per
+sector since its format) and the P4's at 251 (about 126), nearly all from
+the Phase F tests.
+
+Projected with the rule, for a sector rated for 100,000 erase cycles (the
+usual SPI NOR rating, not read from these boards' flash datasheets;
+`--endurance` sets another):
+
+| Save | 60 writes per second | 1 per second | 1 per minute |
+|---|---|---|---|
+| 16 KiB | 13 hours, if the flash could take it | 32 days | 5.3 years |
+| 1 KiB | 8.8 days | 1.5 years | 87 years |
+
+A 16 KiB commit takes about 40 ms on the C6 and 70 ms on the P4
+([on real flash](#on-real-flash)) and every fourteenth write also compacts,
+so a cartridge rewriting one 16 KiB save without a pause reaches about 7
+writes a second on the C6 (100,000 cycles in about 4 days) and 3 on the P4
+(about 10 days), by the same rule. A cartridge saving a small state every
+frame wears the save region out in days; the same save once a minute lasts
+decades.
+
+**Writes equal to the stored save** (Phase F increment 11). A cartridge that
+autosaves every frame mostly writes what is already stored. Before taking a
+write or an import, the store compares it with the slot's live save: the same
+length, schema and (for an import) timestamp, then the payload, read back from
+flash 256 bytes at a time and compared with the caller's bytes. If all are
+equal it returns `0` without a flash write, counts it in `skipped`, and the
+stored save keeps its sequence; a deleted slot, any difference, or a failed
+read lets the write go ahead. The comparison reads at most 16 KiB of flash
+and takes the store's lock as a write does, so the call stays synchronous and
+its result unchanged. Only writes that change something wear the flash: the
+projections above then count changed saves, not calls.
+
+The golden trace `save_skip.txt` covers equal and different writes (a changed
+byte or bit, schema, length, slot, application, timestamp), empty and 16 KiB
+saves, a deleted slot, imports, a reboot, 200 equal 16 KiB writes with no
+compaction, and a failing read. On the boards (firmware with this change, no
+cartridge running), `save-wear --same` wrote one 16 KiB save 200 times:
+
+| Board | Writes | Skipped | Compactions | Calls per second |
+|---|---:|---:|---:|---:|
+| ESP32-C6 `pcb1` (HTTP) | 200 | 199 | 0 | 9.4 |
+| ESP32-P4 (bring-up, device protocol) | 200 | 199 | 0 | 0.63 |
+
+With a new payload at every write the store still compacted every 14 writes
+on both boards, as the rule gives. A cartridge that writes a changed save
+every frame still wears the region out in days; limiting that (a minimum time
+between changed writes of a slot, or a later commit) would change what
+cartridges see, and is not done.
+
+Evidence:
+[`evidence/phase-f-inc10-2026-12-06/`](../../evidence/phase-f-inc10-2026-12-06/checks.txt),
+[`evidence/phase-f-inc11-2026-12-06/`](../../evidence/phase-f-inc11-2026-12-06/checks.txt).
+
 ## Increments
 
 1. Done 2026-12-03: this design, the firmware store over the
@@ -503,6 +592,14 @@ Evidence:
    `save-matrix`. A real power cut during a compaction is BLOCKED: no
    supply the host can switch off is at hand (a reset keeps the flash
    powered, so the golden trace stays the only power-cut check).
-10. PRG32-QT and PRG32-iOS: a sandbox directory behind the same calls; the
+10. Done 2026-12-06: [flash wear](#flash-wear) measured with `save-wear`:
+    the compaction rule held on both boards for 16 KiB and 1 KiB saves;
+    the store's lifetime erase count from the bank generation, and the
+    projection that a save every frame wears the region out in days. No
+    limit chosen yet.
+11. Done 2026-12-06: [writes equal to the stored save](#flash-wear) take no
+    flash write and are counted in `skipped`; `save-wear --same`: 199 of 200
+    equal 16 KiB writes skipped and no compaction on both boards.
+12. PRG32-QT and PRG32-iOS: a sandbox directory behind the same calls; the
    Construction Kit and the SDK helpers (Phase G). These repositories are
    changed in their own projects.

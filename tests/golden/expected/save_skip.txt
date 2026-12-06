@@ -1,0 +1,80 @@
+# Golden trace of writes equal to the stored save (tests/golden/harness_save.c,
+# Phase F increment 11): taken without a flash write, counted as `skipped`.
+
+## a write equal to the stored save programs nothing
+  write slot 0 (1000 bytes, schema 5, pattern 5)             -> 0 | appends 1 skipped 0 compactions 0
+    flash unchanged 0
+  the same write again                                       -> 0 | appends 1 skipped 1 compactions 0
+    flash unchanged 1
+  and again                                                  -> 0 | appends 1 skipped 2 compactions 0
+    flash unchanged 1
+  slot 0 reads the pattern: 1
+> prg32_save_info(0, &info)                                -> 0
+  slot 0: size 1000 schema 5 sequence 1
+
+## any difference writes
+  the last byte changed                                      -> 0 | appends 2 skipped 2 compactions 0
+    flash unchanged 0
+  the original bytes again (stored: the changed ones)        -> 0 | appends 3 skipped 2 compactions 0
+    flash unchanged 0
+  the same bytes under schema 6                              -> 0 | appends 4 skipped 2 compactions 0
+    flash unchanged 0
+  one byte shorter                                           -> 0 | appends 5 skipped 2 compactions 0
+    flash unchanged 0
+  the same 999 bytes in slot 1                               -> 0 | appends 6 skipped 2 compactions 0
+    flash unchanged 0
+  slot 1 again                                               -> 0 | appends 6 skipped 3 compactions 0
+    flash unchanged 1
+
+## an empty save
+  write slot 2 empty                                         -> 0 | appends 7 skipped 3 compactions 0
+    flash unchanged 0
+  write slot 2 empty again                                   -> 0 | appends 7 skipped 4 compactions 0
+    flash unchanged 1
+  empty, schema 2                                            -> 0 | appends 8 skipped 4 compactions 0
+    flash unchanged 0
+
+## a deleted save is written again
+  delete slot 2                                              -> 0 | appends 9 skipped 4 compactions 0
+    flash unchanged 0
+  write slot 2 empty, schema 2, after the delete             -> 0 | appends 10 skipped 4 compactions 0
+    flash unchanged 0
+
+## the largest save
+  write slot 3 (16 KiB, pattern 9)                           -> 0 | appends 11 skipped 4 compactions 0
+    flash unchanged 0
+  the same 16 KiB again                                      -> 0 | appends 11 skipped 5 compactions 0
+    flash unchanged 1
+  one bit changed in the middle                              -> 0 | appends 12 skipped 5 compactions 0
+    flash unchanged 0
+
+## other applications are told apart
+  another application writes slot 0, pattern 5               -> 0 | appends 13 skipped 5 compactions 0
+    flash unchanged 0
+  and again                                                  -> 0 | appends 13 skipped 6 compactions 0
+    flash unchanged 1
+
+## imports: equal schema, timestamp and payload are skipped
+> import slot 4, timestamp 1234                   -> 0 (-), flash unchanged 0
+  after the import                                           -> 0 | appends 14 skipped 6 compactions 0
+> import the same container again                 -> 0 (-), flash unchanged 1
+  after the second import                                    -> 0 | appends 14 skipped 7 compactions 0
+> import the same payload, timestamp 1235         -> 0 (-), flash unchanged 0
+  after the third import                                     -> 0 | appends 15 skipped 7 compactions 0
+  a cartridge write of that payload (timestamp 0)            -> 0 | appends 16 skipped 7 compactions 0
+    flash unchanged 0
+
+## a repeated write never compacts
+  200 writes of the same 16 KiB to slot 5, 0 refused
+  after them                                                 -> 0 | appends 17 skipped 206 compactions 0
+  slot 5 reads the pattern: 1
+
+## after a reboot the stored save is still compared
+  slot 5 again, after the reboot                             -> 0 | appends 0 skipped 1 compactions 0
+    flash unchanged 1
+
+## a failing read counts as different: the write goes ahead
+  slot 5 again, the comparison's payload read failing        -> 0 | appends 1 skipped 1 compactions 0
+    flash unchanged 0
+  slot 5 reads the pattern: 1
+  store: bank 0 generation 1 end 76084 saves 7 next_sequence 19

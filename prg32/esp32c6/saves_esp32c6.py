@@ -83,7 +83,10 @@ def store_summary(store: dict) -> str:
             f"{store.get('appends')} commits (last {store.get('append_last_us')} us), "
             f"{store.get('compactions')} compactions (last {store.get('compact_last_us')} us, "
             f"erase {store.get('erase_last_us')} us), mount {store.get('mount_us')} us, "
-            f"{store.get('failures')} flash failures since boot")
+            f"{store.get('failures')} flash failures"
+            + (f", {store.get('skipped')} writes equal to the stored save skipped"
+               if "skipped" in store else "")
+            + " since boot")
 
 
 def save_export_cli(args: argparse.Namespace) -> None:

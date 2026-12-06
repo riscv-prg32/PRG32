@@ -23,9 +23,13 @@
  * own trace, save_counters.txt: what each kind of flash work adds to them,
  * on a clock that advances 1 us per flash operation and 1 us per read.
  *
+ * A write or import equal to the stored save is taken without a flash write
+ * (Phase F increment 11): save_skip.txt checks which saves count as equal,
+ * that no flash byte changes for them, and the `skipped` counter.
+ *
  * Usage: harness_save <out_dir>
  * Writes <out_dir>/save_store.txt, save_container.bin, save_transfer.txt,
- * save_export.bin, and save_counters.txt. */
+ * save_export.bin, save_counters.txt, and save_skip.txt. */
 #include "../../components/prg32/prg32_save.c"
 
 #include "esp_partition.h"
@@ -73,6 +77,7 @@ static long g_budget = -1;         /* operations before the power cut, -1: none 
 static int g_off;                  /* power is cut: nothing reaches flash */
 static long g_ops;                 /* operations since the counter was reset */
 static long g_unerased_writes;     /* writes that tried to set a bit: a NOR misuse */
+static long g_read_fail_at = -1;   /* reads left before one fails, -1: none (save_skip.txt) */
 
 /* Count one operation and say how much of it reaches flash. */
 enum { OP_FULL, OP_HALF, OP_NONE };
@@ -106,6 +111,13 @@ const esp_partition_t *esp_partition_find_first(esp_partition_type_t type,
 esp_err_t esp_partition_read(const esp_partition_t *part, size_t offset, void *dst, size_t size) {
     if (part != &g_part || offset > REGION_SIZE || size > REGION_SIZE - offset) {
         return ESP_ERR_INVALID_SIZE;
+    }
+    if (g_read_fail_at == 0) {
+        g_read_fail_at = -1;
+        return ESP_FAIL;
+    }
+    if (g_read_fail_at > 0) {
+        g_read_fail_at--;
     }
     memcpy(dst, &g_flash[offset], size);
     g_clock_us++;
@@ -1115,6 +1127,123 @@ static void scenario_counters(void) {
     counters("after the failed write");
 }
 
+/* ---- Writes equal to the stored save (save_skip.txt) ---- */
+
+/* One write, with what it did to flash and to the counters. */
+static void skip_case(const char *label, int rc) {
+    prg32_save_stats_t s;
+    (void)prg32_save_host_stats(&s);
+    out("  %-58s -> %d | appends %lu skipped %lu compactions %lu", label, rc,
+        (unsigned long)s.appends, (unsigned long)s.skipped, (unsigned long)s.compactions);
+}
+
+#define SKIP(label, expr) do { uint32_t before_ = flash_digest(); int rc_ = (expr); \
+    skip_case(label, rc_); out("    flash unchanged %d", flash_digest() == before_); } while (0)
+
+/* A container for g_app's slot from the pattern (size, seed), with a timestamp. */
+static uint32_t skip_container(uint8_t *buf, uint32_t slot, uint32_t schema, uint32_t timestamp,
+                               uint32_t size, uint32_t seed) {
+    save_header_t h;
+    memset(&h, 0, sizeof(h));
+    memcpy(h.magic, SAVE_MAGIC, sizeof(h.magic));
+    h.version = SAVE_VERSION;
+    h.header_size = (uint16_t)sizeof(h);
+    h.length = size;
+    h.slot = slot;
+    h.schema = schema;
+    h.timestamp = timestamp;
+    strncpy(h.app_id, g_app, sizeof(h.app_id) - 1u);
+    memcpy(buf, &h, sizeof(h));
+    pattern(buf + sizeof(h), size, seed);
+    uint32_t total = (uint32_t)sizeof(h) + size;
+    fix_crc(buf, total);
+    return total;
+}
+
+static void scenario_skip(void) {
+    static uint8_t container[sizeof(save_header_t) + PRG32_SAVE_MAX_SIZE];
+    uint32_t n;
+
+    heading("a write equal to the stored save programs nothing");
+    fresh_flash();
+    g_app = "org.example.skip";
+    SKIP("write slot 0 (1000 bytes, schema 5, pattern 5)", write_pattern(0, 1000, 5));
+    SKIP("the same write again", write_pattern(0, 1000, 5));
+    SKIP("and again", write_pattern(0, 1000, 5));
+    out("  slot 0 reads the pattern: %d", reads_pattern(0, 1000, 5));
+    prg32_save_info_t info;
+    CALL(prg32_save_info(0, &info));
+    out("  slot 0: size %lu schema %lu sequence %lu", (unsigned long)info.size,
+        (unsigned long)info.schema, (unsigned long)info.sequence);
+
+    heading("any difference writes");
+    pattern(g_data, 1000, 5);
+    g_data[999] ^= 1u;
+    SKIP("the last byte changed", prg32_save_write(0, 5, g_data, 1000));
+    pattern(g_data, 1000, 5);
+    SKIP("the original bytes again (stored: the changed ones)", prg32_save_write(0, 5, g_data, 1000));
+    SKIP("the same bytes under schema 6", prg32_save_write(0, 6, g_data, 1000));
+    SKIP("one byte shorter", prg32_save_write(0, 6, g_data, 999));
+    SKIP("the same 999 bytes in slot 1", prg32_save_write(1, 6, g_data, 999));
+    SKIP("slot 1 again", prg32_save_write(1, 6, g_data, 999));
+
+    heading("an empty save");
+    SKIP("write slot 2 empty", prg32_save_write(2, 1, NULL, 0));
+    SKIP("write slot 2 empty again", prg32_save_write(2, 1, NULL, 0));
+    SKIP("empty, schema 2", prg32_save_write(2, 2, NULL, 0));
+
+    heading("a deleted save is written again");
+    SKIP("delete slot 2", prg32_save_delete(2));
+    SKIP("write slot 2 empty, schema 2, after the delete", prg32_save_write(2, 2, NULL, 0));
+
+    heading("the largest save");
+    SKIP("write slot 3 (16 KiB, pattern 9)", write_pattern(3, PRG32_SAVE_MAX_SIZE, 9));
+    SKIP("the same 16 KiB again", write_pattern(3, PRG32_SAVE_MAX_SIZE, 9));
+    pattern(g_data, PRG32_SAVE_MAX_SIZE, 9);
+    g_data[PRG32_SAVE_MAX_SIZE / 2u] ^= 0x80u;
+    SKIP("one bit changed in the middle", prg32_save_write(3, 9, g_data, PRG32_SAVE_MAX_SIZE));
+
+    heading("other applications are told apart");
+    g_app = "org.example.skip2";
+    SKIP("another application writes slot 0, pattern 5", write_pattern(0, 1000, 5));
+    SKIP("and again", write_pattern(0, 1000, 5));
+    g_app = "org.example.skip";
+
+    heading("imports: equal schema, timestamp and payload are skipped");
+    n = skip_container(container, 4, 7, 1234, 500, 11);
+    import_case("slot 4, timestamp 1234", container, n);
+    skip_case("after the import", 0);
+    import_case("the same container again", container, n);
+    skip_case("after the second import", 0);
+    n = skip_container(container, 4, 7, 1235, 500, 11);
+    import_case("the same payload, timestamp 1235", container, n);
+    skip_case("after the third import", 0);
+    pattern(g_data, 500, 11);
+    SKIP("a cartridge write of that payload (timestamp 0)", prg32_save_write(4, 7, g_data, 500));
+
+    heading("a repeated write never compacts");
+    uint32_t refused = 0;
+    for (uint32_t i = 0; i < 200; ++i) {
+        refused += write_pattern(5, PRG32_SAVE_MAX_SIZE, 77) != 0 ? 1u : 0u;
+    }
+    out("  200 writes of the same 16 KiB to slot 5, %lu refused", (unsigned long)refused);
+    skip_case("after them", 0);
+    out("  slot 5 reads the pattern: %d", reads_pattern(5, PRG32_SAVE_MAX_SIZE, 77));
+
+    heading("after a reboot the stored save is still compared");
+    reboot();
+    SKIP("slot 5 again, after the reboot", write_pattern(5, PRG32_SAVE_MAX_SIZE, 77));
+
+    heading("a failing read counts as different: the write goes ahead");
+    /* The write reads the slot's header to find it, then the header and the
+     * payload to compare: the third read, the payload's first chunk, fails. */
+    g_read_fail_at = 2;
+    SKIP("slot 5 again, the comparison's payload read failing", write_pattern(5, PRG32_SAVE_MAX_SIZE, 77));
+    g_read_fail_at = -1;
+    out("  slot 5 reads the pattern: %d", reads_pattern(5, PRG32_SAVE_MAX_SIZE, 77));
+    state();
+}
+
 int main(int argc, char **argv) {
     if (argc != 2) {
         fprintf(stderr, "usage: %s <out_dir>\n", argv[0]);
@@ -1167,6 +1296,17 @@ int main(int argc, char **argv) {
     out("# the store counters behind SAVE_LIST's \"store\" and GET /api/saves. Clock: 1 us per");
     out("# flash operation and per read.");
     scenario_counters();
+    fclose(g_out);
+
+    snprintf(path, sizeof(path), "%s/save_skip.txt", argv[1]);
+    g_out = fopen(path, "w");
+    if (!g_out) {
+        perror(path);
+        return 1;
+    }
+    out("# Golden trace of writes equal to the stored save (tests/golden/harness_save.c,");
+    out("# Phase F increment 11): taken without a flash write, counted as `skipped`.");
+    scenario_skip();
     fclose(g_out);
     return 0;
 }

@@ -1,0 +1,1110 @@
+{
+  "app": "org.prg32.savewear",
+  "size": 16384,
+  "stored": 16496,
+  "bank_size": 262144,
+  "live_bytes": 16496,
+  "generation_before": 182,
+  "lifetime_erases_before": [
+    91,
+    91
+  ],
+  "expected_writes_per_compaction": 14,
+  "writes": [
+    {
+      "n": 1,
+      "seconds": 0.1527,
+      "compacted": 0,
+      "generation": 182,
+      "compact_us": null
+    },
+    {
+      "n": 2,
+      "seconds": 0.1154,
+      "compacted": 0,
+      "generation": 182,
+      "compact_us": null
+    },
+    {
+      "n": 3,
+      "seconds": 0.1374,
+      "compacted": 0,
+      "generation": 182,
+      "compact_us": null
+    },
+    {
+      "n": 4,
+      "seconds": 0.1189,
+      "compacted": 0,
+      "generation": 182,
+      "compact_us": null
+    },
+    {
+      "n": 5,
+      "seconds": 0.1125,
+      "compacted": 0,
+      "generation": 182,
+      "compact_us": null
+    },
+    {
+      "n": 6,
+      "seconds": 0.1331,
+      "compacted": 0,
+      "generation": 182,
+      "compact_us": null
+    },
+    {
+      "n": 7,
+      "seconds": 1.4239,
+      "compacted": 1,
+      "generation": 183,
+      "compact_us": 1311249
+    },
+    {
+      "n": 8,
+      "seconds": 0.1253,
+      "compacted": 0,
+      "generation": 183,
+      "compact_us": null
+    },
+    {
+      "n": 9,
+      "seconds": 0.1332,
+      "compacted": 0,
+      "generation": 183,
+      "compact_us": null
+    },
+    {
+      "n": 10,
+      "seconds": 0.1239,
+      "compacted": 0,
+      "generation": 183,
+      "compact_us": null
+    },
+    {
+      "n": 11,
+      "seconds": 0.1198,
+      "compacted": 0,
+      "generation": 183,
+      "compact_us": null
+    },
+    {
+      "n": 12,
+      "seconds": 0.1266,
+      "compacted": 0,
+      "generation": 183,
+      "compact_us": null
+    },
+    {
+      "n": 13,
+      "seconds": 0.123,
+      "compacted": 0,
+      "generation": 183,
+      "compact_us": null
+    },
+    {
+      "n": 14,
+      "seconds": 0.1193,
+      "compacted": 0,
+      "generation": 183,
+      "compact_us": null
+    },
+    {
+      "n": 15,
+      "seconds": 0.1096,
+      "compacted": 0,
+      "generation": 183,
+      "compact_us": null
+    },
+    {
+      "n": 16,
+      "seconds": 0.1148,
+      "compacted": 0,
+      "generation": 183,
+      "compact_us": null
+    },
+    {
+      "n": 17,
+      "seconds": 0.1197,
+      "compacted": 0,
+      "generation": 183,
+      "compact_us": null
+    },
+    {
+      "n": 18,
+      "seconds": 0.1248,
+      "compacted": 0,
+      "generation": 183,
+      "compact_us": null
+    },
+    {
+      "n": 19,
+      "seconds": 0.1239,
+      "compacted": 0,
+      "generation": 183,
+      "compact_us": null
+    },
+    {
+      "n": 20,
+      "seconds": 0.1115,
+      "compacted": 0,
+      "generation": 183,
+      "compact_us": null
+    },
+    {
+      "n": 21,
+      "seconds": 1.5372,
+      "compacted": 1,
+      "generation": 184,
+      "compact_us": 1351163
+    },
+    {
+      "n": 22,
+      "seconds": 0.1475,
+      "compacted": 0,
+      "generation": 184,
+      "compact_us": null
+    },
+    {
+      "n": 23,
+      "seconds": 0.1281,
+      "compacted": 0,
+      "generation": 184,
+      "compact_us": null
+    },
+    {
+      "n": 24,
+      "seconds": 0.1154,
+      "compacted": 0,
+      "generation": 184,
+      "compact_us": null
+    },
+    {
+      "n": 25,
+      "seconds": 0.1159,
+      "compacted": 0,
+      "generation": 184,
+      "compact_us": null
+    },
+    {
+      "n": 26,
+      "seconds": 0.1224,
+      "compacted": 0,
+      "generation": 184,
+      "compact_us": null
+    },
+    {
+      "n": 27,
+      "seconds": 0.117,
+      "compacted": 0,
+      "generation": 184,
+      "compact_us": null
+    },
+    {
+      "n": 28,
+      "seconds": 0.1144,
+      "compacted": 0,
+      "generation": 184,
+      "compact_us": null
+    },
+    {
+      "n": 29,
+      "seconds": 0.1467,
+      "compacted": 0,
+      "generation": 184,
+      "compact_us": null
+    },
+    {
+      "n": 30,
+      "seconds": 0.1094,
+      "compacted": 0,
+      "generation": 184,
+      "compact_us": null
+    },
+    {
+      "n": 31,
+      "seconds": 0.1286,
+      "compacted": 0,
+      "generation": 184,
+      "compact_us": null
+    },
+    {
+      "n": 32,
+      "seconds": 0.1205,
+      "compacted": 0,
+      "generation": 184,
+      "compact_us": null
+    },
+    {
+      "n": 33,
+      "seconds": 0.1232,
+      "compacted": 0,
+      "generation": 184,
+      "compact_us": null
+    },
+    {
+      "n": 34,
+      "seconds": 0.1124,
+      "compacted": 0,
+      "generation": 184,
+      "compact_us": null
+    },
+    {
+      "n": 35,
+      "seconds": 1.4626,
+      "compacted": 1,
+      "generation": 185,
+      "compact_us": 1349246
+    },
+    {
+      "n": 36,
+      "seconds": 0.1069,
+      "compacted": 0,
+      "generation": 185,
+      "compact_us": null
+    },
+    {
+      "n": 37,
+      "seconds": 0.1252,
+      "compacted": 0,
+      "generation": 185,
+      "compact_us": null
+    },
+    {
+      "n": 38,
+      "seconds": 0.1385,
+      "compacted": 0,
+      "generation": 185,
+      "compact_us": null
+    },
+    {
+      "n": 39,
+      "seconds": 0.1016,
+      "compacted": 0,
+      "generation": 185,
+      "compact_us": null
+    },
+    {
+      "n": 40,
+      "seconds": 0.1235,
+      "compacted": 0,
+      "generation": 185,
+      "compact_us": null
+    },
+    {
+      "n": 41,
+      "seconds": 0.1183,
+      "compacted": 0,
+      "generation": 185,
+      "compact_us": null
+    },
+    {
+      "n": 42,
+      "seconds": 0.1101,
+      "compacted": 0,
+      "generation": 185,
+      "compact_us": null
+    },
+    {
+      "n": 43,
+      "seconds": 0.108,
+      "compacted": 0,
+      "generation": 185,
+      "compact_us": null
+    },
+    {
+      "n": 44,
+      "seconds": 0.1155,
+      "compacted": 0,
+      "generation": 185,
+      "compact_us": null
+    },
+    {
+      "n": 45,
+      "seconds": 0.1153,
+      "compacted": 0,
+      "generation": 185,
+      "compact_us": null
+    },
+    {
+      "n": 46,
+      "seconds": 0.1119,
+      "compacted": 0,
+      "generation": 185,
+      "compact_us": null
+    },
+    {
+      "n": 47,
+      "seconds": 0.1049,
+      "compacted": 0,
+      "generation": 185,
+      "compact_us": null
+    },
+    {
+      "n": 48,
+      "seconds": 0.1378,
+      "compacted": 0,
+      "generation": 185,
+      "compact_us": null
+    },
+    {
+      "n": 49,
+      "seconds": 1.4932,
+      "compacted": 1,
+      "generation": 186,
+      "compact_us": 1336904
+    },
+    {
+      "n": 50,
+      "seconds": 0.1147,
+      "compacted": 0,
+      "generation": 186,
+      "compact_us": null
+    },
+    {
+      "n": 51,
+      "seconds": 0.1331,
+      "compacted": 0,
+      "generation": 186,
+      "compact_us": null
+    },
+    {
+      "n": 52,
+      "seconds": 0.1216,
+      "compacted": 0,
+      "generation": 186,
+      "compact_us": null
+    },
+    {
+      "n": 53,
+      "seconds": 0.1286,
+      "compacted": 0,
+      "generation": 186,
+      "compact_us": null
+    },
+    {
+      "n": 54,
+      "seconds": 0.1198,
+      "compacted": 0,
+      "generation": 186,
+      "compact_us": null
+    },
+    {
+      "n": 55,
+      "seconds": 0.1185,
+      "compacted": 0,
+      "generation": 186,
+      "compact_us": null
+    },
+    {
+      "n": 56,
+      "seconds": 0.1044,
+      "compacted": 0,
+      "generation": 186,
+      "compact_us": null
+    },
+    {
+      "n": 57,
+      "seconds": 0.1294,
+      "compacted": 0,
+      "generation": 186,
+      "compact_us": null
+    },
+    {
+      "n": 58,
+      "seconds": 0.1098,
+      "compacted": 0,
+      "generation": 186,
+      "compact_us": null
+    },
+    {
+      "n": 59,
+      "seconds": 0.1174,
+      "compacted": 0,
+      "generation": 186,
+      "compact_us": null
+    },
+    {
+      "n": 60,
+      "seconds": 0.1275,
+      "compacted": 0,
+      "generation": 186,
+      "compact_us": null
+    },
+    {
+      "n": 61,
+      "seconds": 0.1182,
+      "compacted": 0,
+      "generation": 186,
+      "compact_us": null
+    },
+    {
+      "n": 62,
+      "seconds": 0.1447,
+      "compacted": 0,
+      "generation": 186,
+      "compact_us": null
+    },
+    {
+      "n": 63,
+      "seconds": 1.4423,
+      "compacted": 1,
+      "generation": 187,
+      "compact_us": 1309282
+    },
+    {
+      "n": 64,
+      "seconds": 0.126,
+      "compacted": 0,
+      "generation": 187,
+      "compact_us": null
+    },
+    {
+      "n": 65,
+      "seconds": 0.1256,
+      "compacted": 0,
+      "generation": 187,
+      "compact_us": null
+    },
+    {
+      "n": 66,
+      "seconds": 0.1355,
+      "compacted": 0,
+      "generation": 187,
+      "compact_us": null
+    },
+    {
+      "n": 67,
+      "seconds": 0.1143,
+      "compacted": 0,
+      "generation": 187,
+      "compact_us": null
+    },
+    {
+      "n": 68,
+      "seconds": 0.1197,
+      "compacted": 0,
+      "generation": 187,
+      "compact_us": null
+    },
+    {
+      "n": 69,
+      "seconds": 0.1212,
+      "compacted": 0,
+      "generation": 187,
+      "compact_us": null
+    },
+    {
+      "n": 70,
+      "seconds": 0.1186,
+      "compacted": 0,
+      "generation": 187,
+      "compact_us": null
+    },
+    {
+      "n": 71,
+      "seconds": 0.1126,
+      "compacted": 0,
+      "generation": 187,
+      "compact_us": null
+    },
+    {
+      "n": 72,
+      "seconds": 0.1156,
+      "compacted": 0,
+      "generation": 187,
+      "compact_us": null
+    },
+    {
+      "n": 73,
+      "seconds": 0.1065,
+      "compacted": 0,
+      "generation": 187,
+      "compact_us": null
+    },
+    {
+      "n": 74,
+      "seconds": 0.1141,
+      "compacted": 0,
+      "generation": 187,
+      "compact_us": null
+    },
+    {
+      "n": 75,
+      "seconds": 0.1121,
+      "compacted": 0,
+      "generation": 187,
+      "compact_us": null
+    },
+    {
+      "n": 76,
+      "seconds": 0.1164,
+      "compacted": 0,
+      "generation": 187,
+      "compact_us": null
+    },
+    {
+      "n": 77,
+      "seconds": 1.4353,
+      "compacted": 1,
+      "generation": 188,
+      "compact_us": 1322653
+    },
+    {
+      "n": 78,
+      "seconds": 0.1136,
+      "compacted": 0,
+      "generation": 188,
+      "compact_us": null
+    },
+    {
+      "n": 79,
+      "seconds": 0.1789,
+      "compacted": 0,
+      "generation": 188,
+      "compact_us": null
+    },
+    {
+      "n": 80,
+      "seconds": 0.1174,
+      "compacted": 0,
+      "generation": 188,
+      "compact_us": null
+    },
+    {
+      "n": 81,
+      "seconds": 0.1243,
+      "compacted": 0,
+      "generation": 188,
+      "compact_us": null
+    },
+    {
+      "n": 82,
+      "seconds": 0.1247,
+      "compacted": 0,
+      "generation": 188,
+      "compact_us": null
+    },
+    {
+      "n": 83,
+      "seconds": 0.1193,
+      "compacted": 0,
+      "generation": 188,
+      "compact_us": null
+    },
+    {
+      "n": 84,
+      "seconds": 0.1175,
+      "compacted": 0,
+      "generation": 188,
+      "compact_us": null
+    },
+    {
+      "n": 85,
+      "seconds": 0.1132,
+      "compacted": 0,
+      "generation": 188,
+      "compact_us": null
+    },
+    {
+      "n": 86,
+      "seconds": 0.1293,
+      "compacted": 0,
+      "generation": 188,
+      "compact_us": null
+    },
+    {
+      "n": 87,
+      "seconds": 0.1151,
+      "compacted": 0,
+      "generation": 188,
+      "compact_us": null
+    },
+    {
+      "n": 88,
+      "seconds": 0.1208,
+      "compacted": 0,
+      "generation": 188,
+      "compact_us": null
+    },
+    {
+      "n": 89,
+      "seconds": 0.1185,
+      "compacted": 0,
+      "generation": 188,
+      "compact_us": null
+    },
+    {
+      "n": 90,
+      "seconds": 0.1205,
+      "compacted": 0,
+      "generation": 188,
+      "compact_us": null
+    },
+    {
+      "n": 91,
+      "seconds": 1.4751,
+      "compacted": 1,
+      "generation": 189,
+      "compact_us": 1359856
+    },
+    {
+      "n": 92,
+      "seconds": 0.1152,
+      "compacted": 0,
+      "generation": 189,
+      "compact_us": null
+    },
+    {
+      "n": 93,
+      "seconds": 0.1303,
+      "compacted": 0,
+      "generation": 189,
+      "compact_us": null
+    },
+    {
+      "n": 94,
+      "seconds": 0.113,
+      "compacted": 0,
+      "generation": 189,
+      "compact_us": null
+    },
+    {
+      "n": 95,
+      "seconds": 0.1298,
+      "compacted": 0,
+      "generation": 189,
+      "compact_us": null
+    },
+    {
+      "n": 96,
+      "seconds": 0.118,
+      "compacted": 0,
+      "generation": 189,
+      "compact_us": null
+    },
+    {
+      "n": 97,
+      "seconds": 0.123,
+      "compacted": 0,
+      "generation": 189,
+      "compact_us": null
+    },
+    {
+      "n": 98,
+      "seconds": 0.122,
+      "compacted": 0,
+      "generation": 189,
+      "compact_us": null
+    },
+    {
+      "n": 99,
+      "seconds": 0.1106,
+      "compacted": 0,
+      "generation": 189,
+      "compact_us": null
+    },
+    {
+      "n": 100,
+      "seconds": 0.1079,
+      "compacted": 0,
+      "generation": 189,
+      "compact_us": null
+    },
+    {
+      "n": 101,
+      "seconds": 0.1259,
+      "compacted": 0,
+      "generation": 189,
+      "compact_us": null
+    },
+    {
+      "n": 102,
+      "seconds": 0.1212,
+      "compacted": 0,
+      "generation": 189,
+      "compact_us": null
+    },
+    {
+      "n": 103,
+      "seconds": 0.1305,
+      "compacted": 0,
+      "generation": 189,
+      "compact_us": null
+    },
+    {
+      "n": 104,
+      "seconds": 0.1404,
+      "compacted": 0,
+      "generation": 189,
+      "compact_us": null
+    },
+    {
+      "n": 105,
+      "seconds": 1.4181,
+      "compacted": 1,
+      "generation": 190,
+      "compact_us": 1301361
+    },
+    {
+      "n": 106,
+      "seconds": 0.116,
+      "compacted": 0,
+      "generation": 190,
+      "compact_us": null
+    },
+    {
+      "n": 107,
+      "seconds": 0.1169,
+      "compacted": 0,
+      "generation": 190,
+      "compact_us": null
+    },
+    {
+      "n": 108,
+      "seconds": 0.1368,
+      "compacted": 0,
+      "generation": 190,
+      "compact_us": null
+    },
+    {
+      "n": 109,
+      "seconds": 0.1096,
+      "compacted": 0,
+      "generation": 190,
+      "compact_us": null
+    },
+    {
+      "n": 110,
+      "seconds": 0.1316,
+      "compacted": 0,
+      "generation": 190,
+      "compact_us": null
+    },
+    {
+      "n": 111,
+      "seconds": 0.1077,
+      "compacted": 0,
+      "generation": 190,
+      "compact_us": null
+    },
+    {
+      "n": 112,
+      "seconds": 0.136,
+      "compacted": 0,
+      "generation": 190,
+      "compact_us": null
+    },
+    {
+      "n": 113,
+      "seconds": 0.1227,
+      "compacted": 0,
+      "generation": 190,
+      "compact_us": null
+    },
+    {
+      "n": 114,
+      "seconds": 0.1197,
+      "compacted": 0,
+      "generation": 190,
+      "compact_us": null
+    },
+    {
+      "n": 115,
+      "seconds": 0.1209,
+      "compacted": 0,
+      "generation": 190,
+      "compact_us": null
+    },
+    {
+      "n": 116,
+      "seconds": 0.1204,
+      "compacted": 0,
+      "generation": 190,
+      "compact_us": null
+    },
+    {
+      "n": 117,
+      "seconds": 0.1166,
+      "compacted": 0,
+      "generation": 190,
+      "compact_us": null
+    },
+    {
+      "n": 118,
+      "seconds": 0.1333,
+      "compacted": 0,
+      "generation": 190,
+      "compact_us": null
+    },
+    {
+      "n": 119,
+      "seconds": 1.4687,
+      "compacted": 1,
+      "generation": 191,
+      "compact_us": 1337272
+    },
+    {
+      "n": 120,
+      "seconds": 0.1206,
+      "compacted": 0,
+      "generation": 191,
+      "compact_us": null
+    },
+    {
+      "n": 121,
+      "seconds": 0.1312,
+      "compacted": 0,
+      "generation": 191,
+      "compact_us": null
+    },
+    {
+      "n": 122,
+      "seconds": 0.1159,
+      "compacted": 0,
+      "generation": 191,
+      "compact_us": null
+    },
+    {
+      "n": 123,
+      "seconds": 0.1158,
+      "compacted": 0,
+      "generation": 191,
+      "compact_us": null
+    },
+    {
+      "n": 124,
+      "seconds": 0.1241,
+      "compacted": 0,
+      "generation": 191,
+      "compact_us": null
+    },
+    {
+      "n": 125,
+      "seconds": 0.1177,
+      "compacted": 0,
+      "generation": 191,
+      "compact_us": null
+    },
+    {
+      "n": 126,
+      "seconds": 0.1162,
+      "compacted": 0,
+      "generation": 191,
+      "compact_us": null
+    },
+    {
+      "n": 127,
+      "seconds": 0.1161,
+      "compacted": 0,
+      "generation": 191,
+      "compact_us": null
+    },
+    {
+      "n": 128,
+      "seconds": 0.1254,
+      "compacted": 0,
+      "generation": 191,
+      "compact_us": null
+    },
+    {
+      "n": 129,
+      "seconds": 0.1381,
+      "compacted": 0,
+      "generation": 191,
+      "compact_us": null
+    },
+    {
+      "n": 130,
+      "seconds": 0.1169,
+      "compacted": 0,
+      "generation": 191,
+      "compact_us": null
+    },
+    {
+      "n": 131,
+      "seconds": 0.1128,
+      "compacted": 0,
+      "generation": 191,
+      "compact_us": null
+    },
+    {
+      "n": 132,
+      "seconds": 0.1182,
+      "compacted": 0,
+      "generation": 191,
+      "compact_us": null
+    },
+    {
+      "n": 133,
+      "seconds": 1.3959,
+      "compacted": 1,
+      "generation": 192,
+      "compact_us": 1290412
+    },
+    {
+      "n": 134,
+      "seconds": 0.1107,
+      "compacted": 0,
+      "generation": 192,
+      "compact_us": null
+    },
+    {
+      "n": 135,
+      "seconds": 0.1127,
+      "compacted": 0,
+      "generation": 192,
+      "compact_us": null
+    },
+    {
+      "n": 136,
+      "seconds": 0.1276,
+      "compacted": 0,
+      "generation": 192,
+      "compact_us": null
+    },
+    {
+      "n": 137,
+      "seconds": 0.115,
+      "compacted": 0,
+      "generation": 192,
+      "compact_us": null
+    },
+    {
+      "n": 138,
+      "seconds": 0.1163,
+      "compacted": 0,
+      "generation": 192,
+      "compact_us": null
+    },
+    {
+      "n": 139,
+      "seconds": 0.1208,
+      "compacted": 0,
+      "generation": 192,
+      "compact_us": null
+    },
+    {
+      "n": 140,
+      "seconds": 0.1172,
+      "compacted": 0,
+      "generation": 192,
+      "compact_us": null
+    },
+    {
+      "n": 141,
+      "seconds": 0.1131,
+      "compacted": 0,
+      "generation": 192,
+      "compact_us": null
+    },
+    {
+      "n": 142,
+      "seconds": 0.1215,
+      "compacted": 0,
+      "generation": 192,
+      "compact_us": null
+    },
+    {
+      "n": 143,
+      "seconds": 0.1252,
+      "compacted": 0,
+      "generation": 192,
+      "compact_us": null
+    },
+    {
+      "n": 144,
+      "seconds": 0.1135,
+      "compacted": 0,
+      "generation": 192,
+      "compact_us": null
+    },
+    {
+      "n": 145,
+      "seconds": 0.1199,
+      "compacted": 0,
+      "generation": 192,
+      "compact_us": null
+    },
+    {
+      "n": 146,
+      "seconds": 0.1364,
+      "compacted": 0,
+      "generation": 192,
+      "compact_us": null
+    },
+    {
+      "n": 147,
+      "seconds": 1.4545,
+      "compacted": 1,
+      "generation": 193,
+      "compact_us": 1332482
+    },
+    {
+      "n": 148,
+      "seconds": 0.1234,
+      "compacted": 0,
+      "generation": 193,
+      "compact_us": null
+    },
+    {
+      "n": 149,
+      "seconds": 0.1291,
+      "compacted": 0,
+      "generation": 193,
+      "compact_us": null
+    },
+    {
+      "n": 150,
+      "seconds": 0.1217,
+      "compacted": 0,
+      "generation": 193,
+      "compact_us": null
+    }
+  ],
+  "errors": [],
+  "seconds": 37.62,
+  "writes_per_second": 3.99,
+  "compactions": 11,
+  "intervals": [
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14
+  ],
+  "generation_after": 193,
+  "lifetime_erases_after": [
+    97,
+    96
+  ],
+  "measured_cycles_per_write": 0.036667,
+  "model_cycles_per_write": 0.035714,
+  "endurance": 100000,
+  "projections": [
+    {
+      "writes_per_second": 60.0,
+      "cycles_per_hour": 7714.286,
+      "hours_to_endurance": 13.0,
+      "days_to_endurance": 0.54
+    },
+    {
+      "writes_per_second": 1.0,
+      "cycles_per_hour": 128.571,
+      "hours_to_endurance": 777.8,
+      "days_to_endurance": 32.41
+    },
+    {
+      "writes_per_second": 0.016666666666666666,
+      "cycles_per_hour": 2.143,
+      "hours_to_endurance": 46666.7,
+      "days_to_endurance": 1944.44
+    }
+  ],
+  "passed": true
+}

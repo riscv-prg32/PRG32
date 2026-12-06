@@ -157,6 +157,29 @@ python3 -m prg32 esp32c6 save-faults --url http://<board> --reset-port /dev/cu.u
 python3 -m prg32 esp32c6 save-audio --url http://<board> --out c6_audio.json
 python3 -m prg32 esp32c6 save-audio --url http://<board> --cartridge MODDemo --compactions 10
 ```
+- `save-wear`: measures how much a stream of save writes wears the board's
+  flash (Phase F increment 10, [flash wear](../software/save_abi.md#flash-wear)).
+  It prints the store's erase count since its format (from the bank
+  generation), then writes a test save (`org.prg32.savewear`, slot 0) of
+  `--size` bytes (default 16 KiB) `--writes` times (default 150, about ten
+  compactions at 16 KiB) as fast as the link allows, counts the writes
+  between compactions, and checks them against the store's rule. It projects
+  the erase cycles per sector and hour, and the time to `--endurance` cycles
+  (default 100,000, the usual SPI NOR rating; check the chip's datasheet),
+  for each `--rate` writes per second (default 60, 1 and 1/60). It deletes
+  the test save and exits 1 when an interval differs from the rule, fewer
+  than two compactions happened, or another save changed. Over `--port` or
+  `--url`; no reset and no cartridge slot written. Each compaction erases
+  one 256 KiB bank. Each write has a new schema and payload, so the store
+  never skips it. `--same` (increment 11) writes one unchanged save instead:
+  the store must skip every write after the first (its `skipped` counter)
+  and never compact. `save-list` prints the `skipped` counter.
+
+```bash
+python3 -m prg32 esp32c6 save-wear --url http://<board> --out c6_wear.json
+python3 -m prg32 esp32c6 save-wear --url http://<board> --size 1024 --writes 600
+python3 -m prg32 esp32c6 save-wear --url http://<board> --same --writes 200
+```
 - `audio-selftest`: the firmware renders the audio engine's self-test
   scenarios and the command compares each output's SHA-256 with
   `tests/golden/vectors.json`, over HTTP (`--url`) or the device protocol

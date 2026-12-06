@@ -614,13 +614,44 @@ static int write_container_locked(const char *app_id, uint32_t app_hash, uint32_
                ? 0 : PRG32_SAVE_ERR_IO;
 }
 
+/* True when the live save `old` already holds this schema, timestamp and
+ * payload: writing it again would program the same bytes under a new
+ * sequence and bring the next compaction, which erases a bank, nearer
+ * (Phase F increment 11, docs/software/save_abi.md#flash-wear). The payload
+ * is read back from flash a chunk at a time and compared with the caller's
+ * bytes; a read error counts as different, so the write goes ahead. */
+static bool same_as_stored(const save_entry_t *old, uint32_t schema, uint32_t timestamp,
+                           const uint8_t *data, uint32_t size) {
+    if (!old || old->deleted || old->length != size) {
+        return false;
+    }
+    uint32_t at = bank_base(g_active) + old->offset;
+    save_header_t h;
+    if (region_read(at, &h, sizeof(h)) != 0 || h.schema != schema || h.timestamp != timestamp) {
+        return false;
+    }
+    for (uint32_t done = 0; done < size; done += sizeof(g_chunk)) {
+        uint32_t n = size - done < sizeof(g_chunk) ? size - done : sizeof(g_chunk);
+        if (region_read(at + (uint32_t)sizeof(h) + done, g_chunk, n) != 0 ||
+            memcmp(g_chunk, data + done, n) != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /* Store a save for (app, slot) after the quota and room checks, keeping the
  * previous save until the new one is committed. Called with the store locked
- * and mounted, by the cartridge's write and by a host import. */
+ * and mounted, by the cartridge's write and by a host import. A save equal to
+ * the stored one is already committed: it returns 0 without a flash write. */
 static int store_locked(const char *app_id, uint32_t app_hash, uint32_t slot,
                         uint32_t schema, uint32_t timestamp,
                         const uint8_t *data, uint32_t size) {
     const save_entry_t *old = find_entry(app_id, app_hash, slot);
+    if (same_as_stored(old, schema, timestamp, data, size)) {
+        g_stats.skipped++;
+        return 0;
+    }
     uint32_t old_stored = (old && !old->deleted) ? old->stored : 0;
     uint32_t need = stored_size(size);
     if (live_bytes(app_id, app_hash) - old_stored + need > PRG32_SAVE_APP_QUOTA) {

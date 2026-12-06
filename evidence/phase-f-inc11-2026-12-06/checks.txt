@@ -1,0 +1,69 @@
+# Phase F increment 11: writes equal to the stored save are skipped (2026-12-06). Base commit d9223a1 on development,
+# with the uncommitted increment 10 changes; ESP-IDF v5.4; macOS arm64. Boards: the ESP32-C6 pcb1 board over its HTTP
+# API on Wi-Fi, and the ESP32-P4 DEV-KIT (bring-up, not supported) over the device protocol on its CH343 USB-UART
+# bridge; both flashed with esptool write_flash @flash_args through their USB-UART bridges (bootloader, partition
+# table, app; hash verified; slots and saves kept), which restarts them to the console: no cartridge ran during
+# these runs. Addresses and ports left out.
+# Request: "Skip identical writes" (the write limit chosen after increment 10's measurements); builds for both boards
+# and QEMU as agreed earlier in the session.
+#
+# Change: store_locked() (components/prg32/prg32_save.c) first compares the write with the slot's live save: length,
+# schema, timestamp, then the payload read back 256 bytes at a time. Equal: return 0, no flash write, the stored
+# sequence kept, the new counter `skipped` +1 (prg32_save_host.h; SAVE_LIST and GET /api/saves, additive; save-list
+# prints it). A deleted slot, any difference, or a failed read: the write goes ahead. Applies to cartridge writes and
+# host imports. ABI unchanged. Golden: new save_skip.txt. save-wear: --same; every write gets its own schema;
+# intervals expected from their own compaction.
+#
+# Command                                                              exit  result
+python3 tests/golden/golden.py                                          1   before recording: 106 vectors, 1 mismatch,
+                                                                            save_skip.txt new; the 105 others unchanged
+python3 tests/golden/golden.py --update; python3 tests/golden/golden.py 0   106 vectors, 0 mismatches (vectors.json: one
+                                                                            entry added); save_skip.txt reviewed line by
+                                                                            line
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   incremental (no Kconfig, profile or sdkconfig
+                                                                            change); no compiler warning
+python3 -m prg32 esp32p4 build -s -k                                    0   incremental; no compiler warning
+git checkout -- dependencies.lock                                       0   restored after each build
+esptool write_flash @flash_args (C6, then P4)                           0   hash verified on both
+python3 -m prg32 esp32c6|esp32p4 save-list                              0   both print "0 writes equal to the stored
+                                                                            save skipped" after boot
+python3 -m prg32 esp32c6 save-wear --url http://<board> --timeout 20 --same --writes 200 --out save_wear_c6_same.json
+                                                                        0   200 writes of one 16 KiB save in 21.3 s
+                                                                            (9.4/s): 199 skipped, 0 compactions
+python3 -m prg32 esp32p4 save-wear --port <ch343> --timeout 20 --same --writes 200 --out save_wear_p4_same.json
+                                                                        0   200 writes in 316.8 s (0.63/s): 199 skipped,
+                                                                            0 compactions
+first_model/save_wear_{c6,p4}_16k (save-wear, new payload every write)  1   both: 11 compactions, intervals 15 then 14.
+                                                                            The tool's error: both banks were nearly
+                                                                            full, so the first write compacted before
+                                                                            the test save existed, and the next interval
+                                                                            fits floor((262144-32-L)/16496) = 15 writes
+                                                                            (L = 0 on the C6, 232 on the P4). Fixed in
+                                                                            the tool; rerun below
+python3 -m prg32 esp32c6 save-wear --url http://<board> --timeout 20 --out save_wear_c6_16k.json
+                                                                        0   150 writes, 11 compactions, 14 between, rule 14
+python3 -m prg32 esp32p4 save-wear --port <ch343> --timeout 20 --out save_wear_p4_16k.json
+                                                                        0   150 writes, 11 compactions, 14 between, rule 14
+python3 -m prg32 esp32c6|esp32p4 save-list                              0   C6: 0 saves; P4: the 2 name:SaveDataC saves
+                                                                            unchanged; 199 skipped since boot on both
+#
+script python3 -m prg32 test                                            1   636 tests, 2 failures: the Construction Kit
+                                                                            parity test (pre-existing) and
+                                                                            test_save_faults' counter list, which did not
+                                                                            name `skipped` yet (updated, now passes); the
+                                                                            QEMU build has the 3 pre-existing
+                                                                            unused-function warnings
+script python3 -m prg32.qemu.smoke_test                                 0   HELLO, upload and run, frames advance
+source export.sh; python -m unittest discover -s tests                  1   636 tests, 1 failure: the Construction Kit
+                                                                            parity test, pre-existing
+bash fast_checks.sh (git diff --check, compileall, doctor, abi check,
+  devicedemo, bachdemo, poing, poingwall, blackjack rules, SHA256SUMS)  0   all 0 (abi check: no ABI change)
+#
+# Firmware SHA-256 (machine-dependent; the image embeds its compile time):
+# 0131b72a127f9f4261c67622205faa094539187bba11eb4f3e0d143c210620cd  build-esp32c6/PRG32.bin (pcb1, flashed)
+# dbab244a88414b2057b6fdfdfb15fae45978c66d217e8a594de336ca3f1f5ba2  build-esp32p4/PRG32.bin (flashed)
+#
+# Cartridge slots: none written or erased; both boards are at the console (the flash stopped MODDemo). Saves: the test
+# save written and deleted (C6 and P4: 22 compactions each, about 11 more erases per sector); other saves unchanged.
+# NOT DONE: a limit on changed writes (a minimum time between writes of a slot, or a later commit: both change what
+# cartridges see); a cartridge's own repeated writes (the host drives the writes; slots are full); listening.

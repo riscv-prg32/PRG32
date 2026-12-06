@@ -51,6 +51,9 @@ typedef struct {
     uint32_t erase_max_us;
     uint32_t copied_last;     /* bytes the last compaction copied */
     uint32_t failures;        /* flash operations that reported an error */
+    uint32_t skipped;         /* writes and imports equal to the stored save,
+                                 taken without a flash write (Phase F
+                                 increment 11) */
 } prg32_save_stats_t;
 
 /* Number of live saves and the bytes they use; an error when the store is

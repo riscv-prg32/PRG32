@@ -911,3 +911,27 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `prg32/save/matrix.py`, `tests/test_save_matrix.py` | DOC-01 | Review | Required after every change |
 | `evidence/*` | New increment folder, traceability SAVE-01 and SAVE-02, this matrix | QA-01 | `checks.txt` | Evidence bundle |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase F increment 10 (flash wear of the save store)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/save_abi.md` | New "Flash Wear" section (the lifetime count, the compaction rule, the board runs, projections); status and increment 10 | SAVE-01 | `save-wear` on the C6 `pcb1` and the P4; `tests/test_save_wear.py` | Plan Phase F: wear-aware rate limiting, measured before choosing a limit |
+| `docs/usage/tooling.md`, `docs/usage/esp32p4.md` | `save-wear` | DOC-01 | `--help`; `tests/test_save_wear.py` | Commands are documented where users look |
+| `docs/roadmap/README.md` | Phase F row, increment 10, next increments | QA-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `save_wear_esp32c6.py`, `tests/test_save_wear.py` | DOC-01 | Review | Required after every change |
+| `evidence/*` | New increment folder, traceability SAVE-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase F increment 11 (writes equal to the stored save skipped)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/save_abi.md` | `prg32_save_write` row, import rule, `skipped` counter, "Flash Wear": writes equal to the stored save, board runs; status and increment 11 | SAVE-01 | Golden `save_skip.txt`; `save-wear --same` on both boards; `tests/test_save_wear.py` | Plan Phase F: wear-aware rate limiting, the part that changes nothing a cartridge sees |
+| `docs/software/api.md` | `skipped` in the `GET /api/saves` example | DOC-01 | `tests/test_save_wear.py` (source checks) | Additive reply field documented |
+| `docs/software/golden_vectors.md` | `save_skip.txt` | QA-01 | `tests/golden/golden.py`: 106 vectors, 0 mismatches | Every golden output is listed |
+| `docs/usage/tooling.md` | `save-wear --same`, `skipped` in `save-list` | DOC-01 | `--help`; `tests/test_save_wear.py` | Commands are documented where users look |
+| `docs/roadmap/README.md` | Phase F row, increment 11, next increments | QA-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `prg32_save.c`'s rule, `save_wear_esp32c6.py --same`, its tests | DOC-01 | Review | Required after every change |
+| `evidence/*` | New increment folder, traceability SAVE-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

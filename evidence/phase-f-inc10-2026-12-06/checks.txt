@@ -1,0 +1,50 @@
+# Phase F increment 10: flash wear of the save store (2026-12-06). Base commit d9223a1 on development; ESP-IDF v5.4;
+# macOS arm64. Boards: the ESP32-C6 pcb1 board over its HTTP API on Wi-Fi, and the ESP32-P4 DEV-KIT (bring-up, not
+# supported) over the device protocol on its CH343 USB-UART bridge, both on increment 8's firmware (f5c9b50, not
+# reflashed), MODDemo playing on both. Addresses and ports left out.
+# Request: "Proceed with the next Phase F increment"; asked how the store should limit writes (the plan's
+# "wear-aware rate limiting"), the user chose "Measure, then decide": no change to what cartridges see.
+#
+# Change: `prg32 <esp32c6|esp32p4> save-wear` (prg32/esp32c6/save_wear_esp32c6.py, tests/test_save_wear.py). It reads
+# the bank generation (erases since the store's format: bank 0 ceil(G/2), bank 1 floor(G/2)), writes a test save
+# (org.prg32.savewear, slot 0) --writes times reading the store counters after each, counts the writes between
+# compactions, and checks them against floor((B - 32 - L) / s), L the live saves with one version of the test save,
+# s = (112 + size + 3) & ~3. No firmware change, no ABI change, no build.
+#
+# Command                                                              exit  result
+python3 -m prg32 esp32c6 save-wear --url http://<board> --timeout 20 --out save_wear_c6_16k.json
+                                                                        0   150 writes of 16 KiB in 37.6 s (4.0/s), 11
+                                                                            compactions (1.29-1.36 s); 14 writes between
+                                                                            compactions, rule 14; generation 182 -> 193
+python3 -m prg32 esp32p4 save-wear --port <ch343> --timeout 20 --out save_wear_p4_16k.json
+                                                                        0   150 writes in 288.9 s (0.52/s over the UART),
+                                                                            11 compactions (3.46-3.79 s); 14 between, rule
+                                                                            14; generation 238 -> 249
+python3 -m prg32 esp32c6 save-wear --url http://<board> --size 1024 --writes 600 --out save_wear_c6_1k.json
+                                                                        0   600 writes in 42.7 s (14.1/s), 2 compactions
+                                                                            (1.27-1.28 s); 229 between, rule 229;
+                                                                            generation 193 -> 195
+python3 -m prg32 esp32p4 save-wear --port <ch343> --size 1024 --writes 600 --out save_wear_p4_1k.json
+                                                                        0   600 writes in 127.3 s (4.7/s), 2 compactions
+                                                                            (3.48-3.59 s); 229 between, rule 229;
+                                                                            generation 249 -> 251
+#   Projection by the rule at 100,000 cycles (the usual SPI NOR rating, not read from these chips' datasheets):
+#   16 KiB: 60/s 13.0 hours, 1/s 32.4 days, 1/min 5.3 years; 1 KiB: 60/s 8.8 days, 1/s 530 days, 1/min 87 years.
+#   A cartridge rewriting 16 KiB without a pause: about 40 ms commit + 1/14 of a 1.3 s compaction on the C6, about
+#   7 writes/s, 100,000 cycles in about 4 days (P4: about 3 writes/s, about 10 days). Computed, not measured.
+python3 -m prg32 esp32c6 save-list --url http://<board>                 0   0 saves, as before
+python3 -m prg32 esp32p4 save-list --port <ch343>                       0   the 2 name:SaveDataC saves, as before
+#
+python3 -m unittest discover -s tests -p test_save_wear.py              0   7 tests
+source export.sh; python -m unittest discover -s tests                  1   630 tests, 1 failure: the Construction Kit
+                                                                            parity test, pre-existing (phase-f-inc1 to inc9)
+bash fast_checks.sh (git diff --check, compileall, doctor, abi check,
+  devicedemo, bachdemo, poing, poingwall, blackjack rules, SHA256SUMS)  0   all 0 (abi check: no ABI change)
+python3 -m prg32 test                                                   -   not run: host tooling only (--unit-only rule)
+firmware builds                                                         -   none: no firmware change
+#
+# Cartridge slots: none written or erased; MODDemo kept running on both boards. Saves: the test save written 900
+# times and deleted on each board (13 compactions on each, 6 or 7 more erases per sector); other saves
+# unchanged.
+# NOT DONE: a write limit (the next step, to be chosen from these numbers); measuring a cartridge's own write rate
+# (the host drives the writes; slots are full); listening.

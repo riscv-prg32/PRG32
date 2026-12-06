@@ -1020,6 +1020,7 @@ static void handle_save_list(uint32_t request_id, const uint8_t *payload,
     cJSON_AddNumberToObject(store, "erase_max_us", stats.erase_max_us);
     cJSON_AddNumberToObject(store, "copied_last", stats.copied_last);
     cJSON_AddNumberToObject(store, "failures", stats.failures);
+    cJSON_AddNumberToObject(store, "skipped", stats.skipped);
   }
   uint32_t next = UINT32_MAX;
   for (uint32_t index = start; index < usage.count; ++index) {
