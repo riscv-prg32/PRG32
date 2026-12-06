@@ -177,6 +177,13 @@ The ESP32-P4 is in bring-up and not supported yet; what works is listed in
   and press a button; checks that the unplug released the button and nothing
   else, that the same interfaces opened again, and that no open failed
   ([hotplug](../hardware/usb_keyboard_mouse.md#hotplug)). ESP32-P4 only.
+- `connectivity --url URL --port PORT [--slot cart7] [--seconds 30] [--out FILE]`:
+  runs the input trace cartridge in `--slot` (overwriting it), loads Wi-Fi
+  with screenshots and the USB-UART bridge with HELLO requests, first with
+  the USB device untouched and then while you use it, and checks that all
+  three links worked without errors and the cartridge read the USB input
+  ([Wi-Fi and USB together](../hardware/usb_keyboard_mouse.md#wi-fi-and-usb-together)).
+  ESP32-P4 only.
 
 ```bash
 python3 -m prg32 esp32p4 build

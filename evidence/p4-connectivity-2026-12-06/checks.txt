@@ -1,0 +1,46 @@
+# Wi-Fi, the USB-UART bridge and the USB host together on the ESP32-P4 (Phase E, increment 12)
+# Date: 2026-12-06. Base commit 9e27e70 on development, changes uncommitted.
+# Request: "Proceed with phase E"; increment chosen by the user: "Wi-Fi + USB together".
+# The P4 kept the increment-11 firmware (no firmware change here). Its cart5 (its only empty
+# slot) was written, with 0x210000-0x3affff backed up first and restored after. The user used
+# the A500 Mini Joypad (1c59:0026) in USB-A port 1. No board's network address is recorded.
+#
+# What changed: prg32/esp32p4/connectivity.py, `prg32 esp32p4 connectivity --url --port`
+# (docs/hardware/usb_keyboard_mouse.md#wi-fi-and-usb-together). No firmware or ABI change
+# (1.16, 0x61cd4735).
+#
+# command                                                               exit  result
+# --- Host checks ------------------------------------------------------------------------------------------------------
+python3 -m unittest discover -s tests -p 'test_connectivity.py'         0   5 tests: all checks pass on made-up readings and
+                                                                            each of 8 fails alone; result and percentile
+                                                                            arithmetic; the request loop counting errors;
+                                                                            registered for the P4 only
+#
+# --- ESP32-P4 p4devkit1 (bring-up, not a supported target) -------------------------------------------------------------
+esptool read_flash 0x210000 0x1a0000 (backup)                           0   SHA-256 7013f81f...
+python3 -m prg32 esp32p4 connectivity --url http://<board>              0   run.log, run.json; every check PASS:
+  --port <port> --slot cart5 --seconds 30 --out run.json
+  idle phase (joypad untouched), 30 s                                       Wi-Fi screenshots 18, 0 errors, 131.6 KB/s,
+                                                                            p50 1701.6 ms p95 1791.9 ms; UART HELLO 616,
+                                                                            0 errors, p50 50.0 ms p95 50.9 ms; the
+                                                                            cartridge read 0 input changes
+  busy phase (joypad in use), 30 s                                          Wi-Fi screenshots 17, 0 errors, 126.6 KB/s,
+                                                                            p50 1737.3 ms p95 1986.7 ms; UART HELLO 602,
+                                                                            0 errors, p50 50.0 ms p95 52.7 ms; USB 3793
+                                                                            reports, 51 changes, decode p50/p95 9/14 us,
+                                                                            read p50/p95 20/44 ms, interval p50 8.1 ms;
+                                                                            the cartridge read 47 input changes
+  both                                                                      no USB disconnection or failed open; the save
+                                                                            (48 events) read over Wi-Fi and listed over the
+                                                                            UART
+esptool write_flash 0x210000 + read_flash + cmp                         0   identical to the backup
+#
+# Reading: the joypad cost Wi-Fi about 4% of its throughput in this one run, within the spread
+# of a 30 s window (17 against 18 screenshots). HELLO's steady 50 ms is the round trip through
+# the bridge and the firmware's protocol task, the same in both phases.
+#
+# Slots written: cart5 on the ESP32-P4 (the trace cartridge), restored. Saves: the trace's
+# name:input-trace slot 0 written and deleted (the slot restore covers the saves partition).
+#
+# Not done: BLE (no BLE stack yet; the plan's sentence names it); a keyboard or mouse in place
+# of the controller; more than one run; the ESP32-C6 (no USB host).

@@ -777,3 +777,13 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase E row and increment 11 | IN-01 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | `input_hotplug.py`, `test_input_hotplug.py` | DOC-01 | Review | Structure stays current |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase E increment 12 (Wi-Fi and USB together on the ESP32-P4, no firmware change)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/usb_keyboard_mouse.md` | New "Wi-Fi and USB Together": the links, the command, its checks, the board result | IN-01, DOC-01 | `tests/test_connectivity.py`, P4 run ([evidence](p4-connectivity-2026-12-06/checks.txt)) | The plan asks to verify simultaneous connectivity |
+| `docs/usage/tooling.md`, `docs/usage/esp32p4.md` | `connectivity` | IN-01 | `test_registered_for_the_p4` | Command lists stay complete |
+| `docs/roadmap/README.md` | Phase E row and increment 12 | IN-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `connectivity.py`, `test_connectivity.py` | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

@@ -1,0 +1,157 @@
+{
+  "idle": {
+    "http": {
+      "name": "Wi-Fi screenshots",
+      "requests": 18,
+      "errors": 0,
+      "last_error": "",
+      "seconds": 30.8,
+      "per_second": 0.58,
+      "kbytes_per_second": 131.6,
+      "p50_ms": 1701.6,
+      "p95_ms": 1791.9
+    },
+    "uart": {
+      "name": "UART HELLO",
+      "requests": 616,
+      "errors": 0,
+      "last_error": "",
+      "seconds": 30.8,
+      "per_second": 20.0,
+      "kbytes_per_second": 0.0,
+      "p50_ms": 50.0,
+      "p95_ms": 50.9
+    },
+    "events": 0
+  },
+  "busy": {
+    "http": {
+      "name": "Wi-Fi screenshots",
+      "requests": 17,
+      "errors": 0,
+      "last_error": "",
+      "seconds": 30.2,
+      "per_second": 0.56,
+      "kbytes_per_second": 126.6,
+      "p50_ms": 1737.3,
+      "p95_ms": 1986.7
+    },
+    "uart": {
+      "name": "UART HELLO",
+      "requests": 602,
+      "errors": 0,
+      "last_error": "",
+      "seconds": 30.3,
+      "per_second": 19.9,
+      "kbytes_per_second": 0.0,
+      "p50_ms": 50.0,
+      "p95_ms": 52.7
+    },
+    "events": 47
+  },
+  "usb_busy": {
+    "reports": 3793,
+    "changes": 51,
+    "interfaces_now": 1,
+    "interfaces_max_since_boot": 1,
+    "decode": {
+      "count": 3793,
+      "overflow": 2,
+      "bucket_us": 5,
+      "mean_us": 10.3,
+      "p50_us": 9,
+      "p95_us": 14,
+      "p99_us": 24,
+      "max_us": null
+    },
+    "read": {
+      "count": 49,
+      "overflow": 0,
+      "bucket_us": 1000,
+      "mean_us": 21429.7,
+      "p50_us": 19999,
+      "p95_us": 43999,
+      "p99_us": 46999,
+      "max_us": 46003
+    },
+    "interval": {
+      "count": 3793,
+      "overflow": 0,
+      "bucket_us": 125,
+      "mean_us": 8000.0,
+      "p50_us": 8124,
+      "p95_us": 8124,
+      "p99_us": 8249,
+      "max_us": 11374
+    },
+    "checks": [
+      {
+        "name": "reports changed the input",
+        "ok": true,
+        "detail": "51 of 3793 reports"
+      },
+      {
+        "name": "decode p95 under 5000 us",
+        "ok": true,
+        "detail": "p95 14 us (bucket 5 us)"
+      },
+      {
+        "name": "at least 1 HID interfaces open at once",
+        "ok": true,
+        "detail": "1 since boot, 1 now"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "name": "idle: Wi-Fi screenshots without errors",
+      "ok": true,
+      "detail": "18 requests, 0 errors"
+    },
+    {
+      "name": "idle: UART HELLO without errors",
+      "ok": true,
+      "detail": "616 requests, 0 errors"
+    },
+    {
+      "name": "busy: Wi-Fi screenshots without errors",
+      "ok": true,
+      "detail": "17 requests, 0 errors"
+    },
+    {
+      "name": "busy: UART HELLO without errors",
+      "ok": true,
+      "detail": "602 requests, 0 errors"
+    },
+    {
+      "name": "no USB disconnects during the run",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "no USB failed during the run",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "busy: USB reports changed the input",
+      "ok": true,
+      "detail": "51 of 3793 reports"
+    },
+    {
+      "name": "busy: USB decode p95 under 5000 us",
+      "ok": true,
+      "detail": "p95 14 us, read p50 19999 us"
+    },
+    {
+      "name": "busy: the cartridge read the USB input",
+      "ok": true,
+      "detail": "47 input changes (idle: 0)"
+    },
+    {
+      "name": "the cartridge's save listed over the UART",
+      "ok": true,
+      "detail": "1 save(s), 48 events over Wi-Fi"
+    }
+  ]
+}

@@ -31,6 +31,7 @@ from prg32.esp32p4.build_esp32p4 import build_esp32p4, flash_esp32p4, list_ports
 from prg32.esp32p4.input_latency import (DEFAULT_MIN_INTERFACES, DEFAULT_SECONDS,
                                          input_latency_cli)
 from prg32.esp32p4.input_hotplug import add_input_hotplug_command
+from prg32.esp32p4.connectivity import add_connectivity_command
 
 from prg32.qemu.launch_qemu import launch_qemu
 from prg32.qemu.upload_qemu import upload_qemu
@@ -481,6 +482,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("--out", help="Also write both readings and the result as JSON to this file")
     p.set_defaults(func=input_latency_cli)
     add_input_hotplug_command(esp32p4_sub)
+    add_connectivity_command(esp32p4_sub)
     for name in ("save-list", "save-export", "save-import", "save-delete"):
         require_port(esp32p4_sub.choices[name])
 

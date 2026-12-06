@@ -224,6 +224,41 @@ So the firmware's part of the latency is tens of microseconds, far under the
 setup menu's 80 ms wait between reads (about 100 ms with drawing). The
 receiver sends a report about every 8 ms while in use.
 
+## Wi-Fi and USB Together
+
+The plan asks to verify that the board's development links work at the same
+time. On the ESP32-P4 they are Wi-Fi (the HTTP API, through the ESP32-C6
+coprocessor), the USB-UART bridge (console and device protocol), and the USB
+host. BLE is not available yet.
+
+```bash
+python3 -m prg32 esp32p4 connectivity --url http://<board> --port PORT --slot cart7
+```
+
+uploads the [input trace cartridge](../software/input_trace.md) over Wi-Fi
+and runs two phases of `--seconds` (30). In both it fetches
+`/api/screenshot.bmp` back to back over Wi-Fi and sends the device protocol's
+HELLO back to back over the UART. In the first phase nobody touches the USB
+device; the second starts at the first USB input and lasts while you use it.
+It then reads the cartridge's save over Wi-Fi and lists it over the UART. It
+fails on any HTTP or protocol error, a USB disconnection or failed open, no
+USB input in the second phase, a decode p95 of 5 ms or more, or a cartridge
+that read no input. Throughput is reported, not judged: the plan sets no
+limit for it ([command](../usage/tooling.md)).
+
+Run on 2026-12-06 with the A500 Mini Joypad in port 1
+([evidence](../../evidence/p4-connectivity-2026-12-06/checks.txt)):
+
+| Phase | Wi-Fi screenshots | UART HELLO | USB |
+|---|---|---|---|
+| Idle | 18, 0 errors, 131.6 KB/s, p50 1.70 s | 616, 0 errors, p50 50.0 ms | not used |
+| Busy | 17, 0 errors, 126.6 KB/s, p50 1.74 s | 602, 0 errors, p50 50.0 ms | 3793 reports, 51 changes, decode p50 / p95 9 / 14 us, report interval 8.1 ms |
+
+The cartridge read 47 input changes in the busy phase and none in the idle
+one; its save, read over Wi-Fi, was listed over the UART. No USB
+disconnection or failed open. Using the controller cost Wi-Fi about 4% of
+its throughput in this run, within the spread of one run.
+
 ## How It Is Built
 
 | File | Role |
