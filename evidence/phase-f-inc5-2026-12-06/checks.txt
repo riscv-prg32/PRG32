@@ -1,0 +1,76 @@
+# Phase F increment 5: a deeper ESP32-P4 audio queue and the I2S interrupt in IRAM (2026-12-06). Base commit
+# 70363c5 on development, with the uncommitted increment 3 and 4 changes; ESP-IDF v5.4; macOS arm64. Boards: an
+# ESP32-C6 pcb1 board and the ESP32-P4 DEV-KIT (bring-up, not supported), both measured over their HTTP API on
+# Wi-Fi and flashed through their USB-UART bridges. Network names and addresses are left out (<board>).
+# Request: "Deeper P4 audio queue" (the choice offered after increment 4); builds as agreed earlier in the session.
+#
+# Code, in the order it was measured (each step built, flashed to both boards with esptool write_flash
+# @flash_args, and measured with save-audio; no cartridge loaded, the console's audio output running):
+#   step 1  Kconfig PRG32_AUDIO_QUEUE_MIN_MS (default 0), 64 in the P4 profile; the whole-bank erase option of
+#           increment 4 removed, so the P4 erases sectors too          -> save_audio_p4_queue64{,_b}
+#   step 2  the output gap counter follows the sound queued (a write later than the time the queued sound runs
+#           out is starved), and the store waits one tick after each sector -> save_audio_p4_inc5, _c6_inc5_model
+#   step 3  CONFIG_I2S_ISR_IRAM_SAFE=y in the common profile            -> save_audio_c6_iram, _p4_iram
+#   step 4  CONFIG_GDMA_ISR_IRAM_SAFE=y in the common profile (kept)    -> save_audio_c6_gdma, _p4_gdma, _c6_final
+#
+# run              board  compactions  compaction        late writes  old sound (sum)  underruns  counter
+# p4_queue64       P4     3            3.02-3.08 s       1            12.5 ms          0          gap (inc. 4)
+# p4_queue64_b     P4     10           3.04-3.19 s       1            14.1 ms          0          gap (inc. 4)
+# p4_inc5          P4     10           3.70-3.80 s       661          22,168 ms        0          sound end
+# c6_inc5_model    C6     3            2.17 s            187          1,892 ms         0          sound end
+# c6_iram          C6     5            2.15-2.20 s       309          3,149 ms         0          sound end
+# p4_iram          P4     10           3.65-3.78 s       654          22,097 ms        0          sound end
+# c6_gdma          C6     5            2.15-2.26 s       59           131.0 ms         21         sound end
+# p4_gdma          P4     10           3.70-3.77 s       13           41.0 ms          0          sound end
+# c6_final         C6     5            2.16-2.23 s       72           129.0 ms         21         sound end
+#
+# Reading: with the gap counter the 64 ms queue looked nearly clean (one gap of 76-78 ms, two sector erases with
+# no refill between them). The sound-end counter of step 2 showed every sector leaving old sound, on the C6 too,
+# whose increment 4 result (0.4-2.9 ms) it therefore corrects. ESP-IDF's I2S TX callback hands back only the
+# descriptor in tx_eof_desc_addr; an interrupt held off by a flash operation loses the buffers finished meanwhile
+# (components/esp_driver_i2s/i2s_common.c, i2s_dma_tx_callback). Step 3 changed nothing: GDMA_INTR_ALLOC_FLAGS
+# has ESP_INTR_FLAG_IRAM only with CONFIG_GDMA_ISR_IRAM_SAFE (esp_hw_support/dma/gdma_priv.h). With step 4 the
+# underrun interrupt runs during erases: it counted 21 on the C6, in agreement with the sound-end counter, and 0
+# on the P4, whose 13 late writes (0.2 to 4.9 ms, one of 27.9 ms) it does not confirm.
+# In every run: the idle window and every plain commit (23 to 80 per run) had no late write and no underrun; the
+# P4's 2 SaveDataC saves unchanged; afterwards C6 0 saves, P4 2, as before.
+# Cartridge slots: none written or erased. Save store: test saves written and deleted in every run.
+#
+python3 -m prg32 esp32p4 audio-selftest --url http://<board>           0   37 of 37 outputs equal the golden vectors (64 ms
+                                                                            queue, interrupts in IRAM)
+python3 -m prg32 esp32p4 audio-stress --url http://<board> --seconds 60 0   every limit met: 0 underruns, longest buffer
+                                                                            7,772 us of a 64,000 us queue, 57.0 % CPU, 22,049.9
+                                                                            frames/s
+python3 -m prg32 esp32c6 audio-selftest --url http://<board>           0   35 of 35 outputs equal the golden vectors
+boot logs (both boards, E and W lines)                                  -   no error line; the display (GET /api/screenshot.bmp,
+                                                                            200, 230,454 bytes) and the audio output running on both
+#
+python3 tests/golden/golden.py                                          0   105 vectors, 0 mismatches (after each step)
+PYTHONPATH=. python -m unittest discover -s tests -p "test_save_*.py"   0   includes test_save_audio.py (7 tests: the sound-end
+                                                                            rule written apart, the pause, the P4 queue)
+PYTHONPATH=. python -m unittest discover -s tests -p "test_prg32_audio_*.py" 0  130 tests (the queue rule and the option:
+                                                                            24 buffers at 48 kHz for 64 ms, 4 at 22050 Hz for 0)
+python3 -m prg32 esp32c6 build -p pcb1 / esp32p4 build (full, steps 1,  0   no compiler warnings; prg32_cart_exec 0x408023a0
+  3 and 4: Kconfig and profiles changed; -s -k for step 2)                  (unchanged); i2s_dma_tx_callback, gdma_default_tx_isr
+                                                                            and audio_i2s_on_underrun in IRAM (0x408...)
+idf.py -B build-esp32c6 size (a mistake: without --ccache)              -   rebuilt the C6 firmware with ccache off; sdkconfig
+                                                                            kept (pcb1); repaired with prg32 esp32c6 build -p pcb1
+                                                                            -s -k (ccache back on), reflashed, measured again
+                                                                            (c6_final)
+source export.sh; python -m unittest discover -s tests                  1   608 tests, 1 failure: the Construction Kit parity
+                                                                            test, pre-existing (phase-f-inc1 to inc4)
+bash fast_checks.sh (git diff --check, compileall, doctor, abi check,
+  devicedemo, bachdemo, poing, poingwall, blackjack rules, SHA256SUMS)  0   all 0 (abi check: no ABI change)
+script -q ... python3 -m prg32 test </dev/null                          1   the same 608 tests and 1 failure after a full QEMU
+                                                                            build (the 3 pre-existing unused-function warnings)
+PRG32_QEMU=<9.2.2 build> script -q ... python3 -m prg32.qemu.smoke_test 0   HELLO, upload and run of pong in cart0, frames advance
+git checkout -- dependencies.lock                                       0   restored after the builds
+#
+# Firmware SHA-256 (machine-dependent; the image embeds its compile time):
+# 480598ad60eedb24e0c6c0ca86c4008fa8b6d3889405a24f36c1f294d276d0b9  build-esp32c6/PRG32.bin (pcb1, flashed, c6_final)
+# 111ebf1891530632d5a556c241de69c184565bf48d396a9b788b2c2d39276086  build-esp32p4/PRG32.bin (p4devkit1, flashed)
+# 8f4c1c208e072f98c941aa61d091e4f20dcfd36540aa003482bb57ded31c5c8e  build-qemu/PRG32.bin
+#
+# NOT RUN: listening; a cartridge playing music during compactions; save-audio --stress; a deeper C6 queue (a
+# choice for the C6's latency, not made); the cost of the pause and the IRAM interrupts elsewhere (IRAM use
+# grew; no other driver refused its GDMA callbacks at boot).

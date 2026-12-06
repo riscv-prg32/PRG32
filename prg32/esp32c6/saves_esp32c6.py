@@ -3,6 +3,8 @@
 The commands use the device protocol's save messages
 (docs/software/usb_protocol.md, "Save messages"), so they work on the board
 over USB and on QEMU over its socket, with or without a cartridge running.
+With ``--url`` they use the board's HTTP API instead (docs/software/api.md,
+"Saves"; Phase F increment 3), for a board reached only over the network.
 An exported save is a `.prg32sav` file (docs/software/save_abi.md): the bytes
 the console stores, which any PRG32 can import.
 """
@@ -15,27 +17,29 @@ from pathlib import Path
 
 from prg32.esp32c6.find_port import resolve_port
 from prg32.save.prg32sav import SLOT_COUNT, SaveFormatError, unpack
-from prg32.usb_protocol import (
-    ProtocolClient,
-    open_stream,
-    require_saves,
-    save_delete,
-    save_export,
-    save_import,
-    save_list,
-)
+from prg32.save.transfer import HttpSaves, ProtocolSaves
+from prg32.usb_protocol import ProtocolClient, open_stream
 from prg32.utilities.logging import *
 
 
-def _connect(args: argparse.Namespace) -> ProtocolClient:
-    port = resolve_port(args.port)
-    client = ProtocolClient(open_stream(port, int(args.baud), float(args.timeout)), float(args.timeout))
+def _connect(args: argparse.Namespace) -> ProtocolSaves | HttpSaves:
+    """The save transport the arguments name: HTTP with --url, else the
+    device protocol on --port."""
+    url = getattr(args, "url", None)
+    if url:
+        saves: ProtocolSaves | HttpSaves = HttpSaves(url, float(args.timeout))
+    else:
+        if getattr(args, "port_required", False) and not args.port:
+            raise SystemExit("--port is required (or --url for HTTP)")
+        port = resolve_port(args.port)
+        client = ProtocolClient(open_stream(port, int(args.baud), float(args.timeout)), float(args.timeout))
+        saves = ProtocolSaves(client)
     try:
-        require_saves(client)
+        saves.require()
     except SystemExit:
-        client.close()
+        saves.close()
         raise
-    return client
+    return saves
 
 
 def _check_slot(slot: int) -> int:
@@ -56,7 +60,7 @@ def save_file_name(app: str, slot: int) -> str:
 def save_list_cli(args: argparse.Namespace) -> None:
     client = _connect(args)
     try:
-        reply = save_list(client, args.app)
+        reply = client.list(args.app)
     finally:
         client.close()
     saves = reply.get("saves", [])
@@ -66,6 +70,20 @@ def save_list_cli(args: argparse.Namespace) -> None:
               f"{save.get('schema', 0):>6} {save.get('sequence', 0):>8}")
     print(f"{len(saves)} saves listed; {reply.get('count', len(saves))} on the device, "
           f"{reply.get('used', 0)} of {reply.get('capacity', 0)} bytes used")
+    store = reply.get("store")
+    if isinstance(store, dict):
+        print(store_summary(store))
+
+
+def store_summary(store: dict) -> str:
+    """One line of the store counters (docs/software/save_abi.md#store-counters)."""
+    return (f"store: bank {store.get('bank')} generation {store.get('generation')}, "
+            f"{store.get('bank_end')} of {store.get('bank_size')} bank bytes written"
+            f"{', compaction pending' if store.get('dirty') else ''}; "
+            f"{store.get('appends')} commits (last {store.get('append_last_us')} us), "
+            f"{store.get('compactions')} compactions (last {store.get('compact_last_us')} us, "
+            f"erase {store.get('erase_last_us')} us), mount {store.get('mount_us')} us, "
+            f"{store.get('failures')} flash failures since boot")
 
 
 def save_export_cli(args: argparse.Namespace) -> None:
@@ -77,7 +95,7 @@ def save_export_cli(args: argparse.Namespace) -> None:
             out_dir = Path(args.out_dir or ".")
             out_dir.mkdir(parents=True, exist_ok=True)
             used: set[str] = set()
-            saves = save_list(client).get("saves", [])
+            saves = client.list().get("saves", [])
             for save in saves:
                 name = save_file_name(save["app"], int(save["slot"]))
                 stem = name.removesuffix(".prg32sav")
@@ -86,7 +104,7 @@ def save_export_cli(args: argparse.Namespace) -> None:
                     name = f"{stem}-{counter}.prg32sav"
                     counter += 1
                 used.add(name)
-                data = save_export(client, save["app"], int(save["slot"]))
+                data = client.export(save["app"], int(save["slot"]))
                 (out_dir / name).write_bytes(data)
                 print(f"{save['app']} slot {save['slot']}: {len(data)} bytes -> {out_dir / name}")
             log_ok(f"exported {len(saves)} saves to {out_dir}")
@@ -94,7 +112,7 @@ def save_export_cli(args: argparse.Namespace) -> None:
         if args.slot is None:
             raise SystemExit("--slot is required with --app")
         slot = _check_slot(args.slot)
-        data = save_export(client, args.app, slot)
+        data = client.export(args.app, slot)
     finally:
         client.close()
     out = Path(args.out or save_file_name(args.app, slot))
@@ -116,7 +134,7 @@ def save_import_cli(args: argparse.Namespace) -> None:
     client = _connect(args)
     try:
         for path, data in containers:
-            stored = save_import(client, data)
+            stored = client.import_save(data)
             log_ok(f"{path}: stored {stored.get('app')} slot {stored.get('slot')} "
                    f"({stored.get('size')} bytes, sequence {stored.get('sequence')})")
     finally:
@@ -127,7 +145,7 @@ def save_delete_cli(args: argparse.Namespace) -> None:
     slot = _check_slot(args.slot)
     client = _connect(args)
     try:
-        deleted = save_delete(client, args.app, slot)
+        deleted = client.delete(args.app, slot)
     finally:
         client.close()
     if deleted:

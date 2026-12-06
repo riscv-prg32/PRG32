@@ -537,6 +537,8 @@ void prg32_audio_get_stats(prg32_audio_stats_t *stats) {
   prg32_audio_i2s_counters(&stats->output_buffers, &stats->underruns);
   stats->render_us = g_render_us;
   stats->render_max_us = g_render_max_us;
+  prg32_audio_i2s_gaps(&stats->output_gap_max_us, &stats->output_starved,
+                       &stats->output_starved_us);
 #endif
 }
 

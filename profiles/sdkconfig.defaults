@@ -13,6 +13,15 @@ CONFIG_PRG32_AUDIO_ENABLED=y
 CONFIG_PRG32_AUDIO_SAMPLE_RATE=22050
 CONFIG_PRG32_AUDIO_MODE_MONO=y
 CONFIG_PRG32_AUDIO_MAX_VOICES=8
+# The I2S interrupt keeps running while the flash erases or programs (Phase F
+# increment 5). Without it the interrupt waits out the operation and the driver
+# then hands back only the last buffer the DMA finished; the others play their
+# old sound once more. A save compaction's sector erases (19 ms on the C6,
+# 45 ms on the P4) did that every time
+# (docs/software/save_abi.md#audio-during-a-compaction). The I2S option alone
+# does not move the GDMA interrupt that calls it: both are needed.
+CONFIG_I2S_ISR_IRAM_SAFE=y
+CONFIG_GDMA_ISR_IRAM_SAFE=y
 CONFIG_PRG32_SPLASH_ENABLED=y
 CONFIG_PRG32_SPLASH_DURATION_MS=1000
 CONFIG_PRG32_SPLASH_SOUND_ENABLED=y

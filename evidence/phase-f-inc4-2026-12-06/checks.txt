@@ -1,0 +1,73 @@
+# Phase F increment 4: audio during a compaction (2026-12-06). Base commit 70363c5 on development, with the
+# uncommitted increment 3 changes; ESP-IDF v5.4; macOS arm64. Boards: an ESP32-C6 pcb1 board (HTTP API on Wi-Fi;
+# flashed through its CP210x usbserial bridge) and the ESP32-P4 DEV-KIT (bring-up, not supported; HTTP API on
+# Wi-Fi, flashed through its CH343 bridge). Network names and addresses are left out (<board>).
+# Request: "Yes, measure audio" (the next increment proposed after increment 3); builds for QEMU and the
+# ESP32-C6 (pcb1) agreed earlier in the session, the P4 bring-up build added as AGENTS.md asks.
+#
+# Command                                                              exit  result
+python3 tests/golden/golden.py (gap counters, then sector erase)        0   105 vectors, 0 mismatches both times: the harness
+                                                                            already models an erase as one operation per sector
+PYTHONPATH=. python -m unittest discover -s tests -p "test_save_*.py"   0   35 tests (6 new in test_save_audio.py: the model
+                                                                            board quiet, dry during compactions, dry during
+                                                                            writes; old firmware and silent audio named; the
+                                                                            gap counters in the sources and /api/runtime; the
+                                                                            erase loop; the Kconfig option in the P4 profile only)
+#   The source test found the first /api/runtime edit had the three keys without their printf arguments; fixed.
+#
+# Three firmware builds of each board, each flashed with esptool write_flash @flash_args (bootloader, partition
+# table, app; hash of data verified; cartridge slots and saves kept):
+#   base:  the output gap counters only (whole-bank erase, as before)  -> save_audio_*_base
+#   fix:   the store erases one 4 KiB sector per call, every target    -> save_audio_*_fix
+#   final: sectors, except the P4 profile's PRG32_SAVE_ERASE_WHOLE_BANK -> save_audio_*_final
+python3 -m prg32 esp32c6 build -p pcb1 -s -k  (base, fix)               0   no compiler warnings
+python3 -m prg32 esp32p4 build -s -k          (base, fix)               0   no compiler warnings
+python3 -m prg32 esp32c6 build -p pcb1        (final: Kconfig changed)  0   no compiler warnings; option not set; image
+                                                                            1,711,808 bytes; prg32_cart_exec 0x408023a0
+                                                                            (unchanged); new statics 20 bytes (g_gap_max_us,
+                                                                            g_starved, g_starved_us, g_last_write_us, g_queue_us)
+python3 -m prg32 esp32p4 build                (final)                   0   no compiler warnings;
+                                                                            CONFIG_PRG32_SAVE_ERASE_WHOLE_BANK=y; 1,667,184 bytes
+#
+# save-audio (save_audio_*.json: every window; .log: the console). No cartridge loaded; the console's audio output
+# running (running true). Test saves: the save-faults applications, slots 0-2, 16 KiB, deleted at the end of each run.
+caffeinate -i python3 -m prg32 <board> save-audio --url http://<board> --timeout 20 --out save_audio_<run>.json
+#
+# run        erase         compaction (erase)              late writes  dry (3 compactions)  underruns  exit
+# c6_base    whole bank    691-710 ms (351-370 ms)          4,4,4        779.1 ms             0          1
+# c6_fix     sectors       1515-1568 ms (1176-1231 ms)      2,0,1        2.9 ms               0          1
+# c6_final   sectors       1542-1570 ms (1203-1234 ms)      0,2,0        0.4 ms               0          1
+# p4_base    whole bank    890-922 ms (459-486 ms)          4,4,4        1074.0 ms            0          1
+# p4_fix     sectors       3031-3080 ms (2594-2641 ms)      61,62,62     2773.3 ms            0          1
+# p4_final   whole bank    904-922 ms (469-484 ms)          4,4,4        1089.5 ms            0          1
+#
+# In every run: the 5 s idle window and all 23 or 24 plain commits (median 40 ms C6, 68 ms P4) had no late write;
+# the underrun counter added 0 everywhere, also where the output played old sound (finding 1 in the roadmap);
+# the P4's 2 SaveDataC saves unchanged; afterwards C6 0 saves, P4 2, as before. The longest gap: C6 89-96 ms with
+# blocks (77.8 ms since boot, before any compaction, in every run), P4 122-124 ms with blocks, 45-47 ms with sectors.
+# Every run exits 1, as it should: some old sound played in each. The C6's remaining late writes exceed the queue
+# by 0.1 to 1.4 ms, under the measure's precision of one buffer (5.8 ms).
+# Cartridge slots: none written or erased. Save store: test saves written and deleted (9 compactions per board per run).
+#
+bash fast_checks.sh (git diff --check, compileall, doctor, abi check,
+  devicedemo, bachdemo, poing, poingwall, blackjack rules, SHA256SUMS)  0   all 0 (abi check: no ABI change)
+source export.sh; python -m unittest discover -s tests                  1   606 tests, 1 failure: the Construction Kit parity
+                                                                            test (test_prg32_python), the same pre-existing
+                                                                            failure as phase-f-inc1 to inc3. Without the ESP-IDF
+                                                                            environment test_find_port also errs: no pyserial
+script -q ... python3 -m prg32 test </dev/null                          1   the same 606 tests and 1 failure, after a full QEMU
+                                                                            build (3 unused-function warnings in audio_i2s.c and
+                                                                            prg32_led.c, already at 70363c5: QEMU-only paths);
+                                                                            the unit step stops before the smoke test
+PRG32_QEMU=<9.2.2 build> script -q ... python3 -m prg32.qemu.smoke_test 0   HELLO, upload and run of pong in cart0, frames
+                                                                            advance
+git checkout -- dependencies.lock                                       0   restored after the builds
+#
+# Firmware SHA-256 (machine-dependent):
+# ff08c0163afc2b209de2340d8ed2621f4b54fd348009eea45c8278fd1f64eb49  build-esp32c6/PRG32.bin (pcb1)
+# 3597c0ce9a31d28b242344f7949a22844705aa8f4439bbb66761613d11655a10  build-esp32p4/PRG32.bin (p4devkit1)
+# e5d55fce3d6cf3bea0761c5fcd24a39335f72872d2b95a876796b1c24386cdff  build-qemu/PRG32.bin
+#
+# NOT RUN: listening (the counters say when old sound played, not how it sounds); save-audio --stress (every voice
+# busy); a cartridge playing music during the compactions; a deeper P4 DMA queue, flash auto-suspend, or code in
+# PSRAM (design choices left open); QEMU has no I2S, so its gap counters are 0.

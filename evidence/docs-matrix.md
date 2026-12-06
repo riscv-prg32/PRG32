@@ -816,3 +816,62 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase E row and increment 15 | IN-01 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | `input_mouse.py`, `tests/input_mouse/`, `test_input_mouse.py` | DOC-01 | Review | Structure stays current |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase F increment 3 (the save store on real flash)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/save_abi.md` | Status, parts table (HTTP routes, host transports, `save-faults`), new "Store Counters" and "On Real Flash", HTTP in "Export and Import", costs measured, increment 3 done | SAVE-01, SAVE-02 | `save_counters.txt`; `save-faults` on the C6 `pcb1` and the P4 | Plan section 5: durability guarantees and fault recovery on each backend |
+| `docs/software/api.md` | `GET /api/saves`, `POST /api/saves/import`, their replies and errors; `/api` index | SAVE-02, NET-01 | `test_save_faults.py`; [`transfers.txt`](phase-f-inc3-2026-12-06/transfers.txt) | The HTTP API reference |
+| `docs/software/usb_protocol.md` | SAVE_LIST `store` object; dated validation record | SAVE-02, NET-01 | `test_save_faults.py`, `test_save_protocol.py`; QEMU and P4 | Single wire-format reference ([device protocol rules](../docs/agents/device_protocol_consistency.md)) |
+| `docs/software/web_usb_deployment.md` | Follow-up note: `store` needs no client change; HTTP save routes for network pages; Qt saves now a later increment | SAVE-02 | Review | Companion repositories are not edited here |
+| `docs/software/golden_vectors.md` | `save_counters.txt` in the `harness_save.c` row | QA-01 | `golden.py` | Fixture description |
+| `docs/usage/tooling.md`, `docs/usage/esp32p4.md` | `--url` for the save commands; `save-faults` | DOC-01 | `--help`; board runs | Command lists stay complete |
+| `docs/roadmap/README.md` | Phase F row, increment 3 progress and findings, next increments | QA-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `prg32_save.c`/`prg32_save_host.h` counters, `transfer.py`, `save_faults_esp32c6.py`, `saves_esp32c6.py`, tests, harness | DOC-01 | Review | Required after every change |
+| `evidence/*` | New increment folder, traceability SAVE-01 and SAVE-02 (still NOT RUN: Qt, iOS, a power cut), this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `docs/hardware/memory.md` | Unchanged: static RAM +72 bytes (`g_stats`), the import buffer is heap held only during an import | — | Symbol sizes in `checks.txt` | DRY |
+| `docs/software/abi.md`, `docs/software/framework_manual.md` | Unchanged: no cartridge call changed | — | `prg32 abi check` | Host features only |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase F increment 4 (audio during a compaction)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/save_abi.md` | Status, note under the flash timings, new "Audio During a Compaction" (measurements, the erase step, the P4 not solved), increment 4 done | SAVE-01 | `save-audio` on the C6 `pcb1` and the P4 | Plan section 4, Phase F: never block the real-time audio task |
+| `docs/software/audio_engine.md` | New "Output Gaps": the three counters, their precision, why the underrun counter misses flash stalls | SAVE-01, AUD-03 | `test_save_audio.py`; board runs | Counter reference |
+| `docs/software/api.md` | `/api/runtime` `output_gap_max_us`, `output_starved`, `output_starved_us` | SAVE-01 | `test_save_audio.py` | The HTTP API reference |
+| `docs/usage/tooling.md`, `docs/usage/esp32p4.md` | `save-audio`; the P4's remaining compaction gaps | DOC-01 | `--help`; board runs | Command lists stay complete |
+| `docs/usage/profiles.md` | Kconfig `PRG32_SAVE_ERASE_WHOLE_BANK` (removed in increment 5) | DOC-01 | `test_save_audio.py` | Kconfig options are documented with the profiles |
+| `docs/roadmap/README.md` | Phase F row, increment 4 progress and findings, next increments | QA-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `save_audio_esp32c6.py`, `test_save_audio.py`, the store's erase step, the audio gap counters | DOC-01 | Review | Required after every change |
+| `evidence/*` | New increment folder, traceability SAVE-01 (still NOT RUN), this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `docs/software/usb_protocol.md` | Unchanged: no message changed (the counters are HTTP only) | — | Review | DRY |
+| `docs/software/abi.md` | Unchanged: no cartridge call changed | — | `prg32 abi check` | Host features only |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase F increment 5 (a deeper P4 audio queue, the I2S interrupt in IRAM)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/save_abi.md` | "Audio During a Compaction" rewritten: every step measured, the cause, increment 4's C6 result corrected, the C6 not solved; status and increments | SAVE-01 | `save-audio` on the C6 `pcb1` and the P4 | Plan section 4, Phase F: never block the real-time audio task |
+| `docs/software/audio_engine.md` | "Output Gaps": the sound-end counter, the interrupt in IRAM; DMA queue option and the P4's 64 ms | SAVE-01, AUD-03 | `test_save_audio.py`, `test_prg32_audio_p4_rate.py`; P4 self-test and stress | Counter and queue reference |
+| `docs/software/api.md` | `output_starved` wording | SAVE-01 | Review | The HTTP API reference |
+| `docs/usage/profiles.md`, `docs/usage/esp32p4.md` | `PRG32_AUDIO_QUEUE_MIN_MS`, the IRAM-safe interrupts; the P4's saves row | DOC-01, AUD-03 | Board runs | Kconfig options documented with the profiles |
+| `docs/roadmap/README.md` | Phase F row, increment 4 corrected, increment 5 and findings, next increments | QA-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | Queue option, sound-end counter, pause between sectors, tests | DOC-01 | Review | Required after every change |
+| `evidence/*` | New increment folder, traceability SAVE-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `docs/hardware/audio.md` | Unchanged: no pin or codec change | — | Review | DRY |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase F increment 6 (a 46 ms ESP32-C6 audio queue)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/save_abi.md` | "Audio During a Compaction": step 6 and its row, the C6 solved, what is not measured; status and increments | SAVE-01 | `save-audio` on the C6 `pcb1` | Plan section 4, Phase F: never block the real-time audio task |
+| `docs/software/audio_engine.md`, `docs/software/audio_track_internals.md` | The C6's 46 ms queue; the soak note | SAVE-01, AUD-03 | `test_prg32_audio_p4_rate.py`; C6 self-test and stress | Queue reference |
+| `docs/usage/profiles.md` | The C6 profile's value of `PRG32_AUDIO_QUEUE_MIN_MS` | DOC-01 | Review | Kconfig options documented with the profiles |
+| `docs/roadmap/README.md` | Phase F row, increment 6, next increments | QA-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | The C6 profile's queue | DOC-01 | Review | Required after every change |
+| `evidence/*` | New increment folder, traceability SAVE-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

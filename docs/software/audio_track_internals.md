@@ -59,7 +59,9 @@ when the buffers are rendered. See the
 
 ### Keeping the I2S Queue Fed on ESP32-C6
 
-The I2S DMA queue holds 4 buffers of 128 frames, about 23 ms of sound. If the
+The I2S DMA queue holds 8 buffers of 128 frames, about 46 ms of sound (4
+buffers, 23 ms, before Phase F increment 6;
+[DMA queue](audio_engine.md#output-stage)). If the
 audio task does not write a buffer in that time, the MAX98357A repeats stale
 samples and the speaker buzzes. Three rules keep the task on time:
 

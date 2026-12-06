@@ -135,7 +135,9 @@ Response:
     {"method":"GET","path":"/api/audio/stress","available":true},
     {"method":"POST","path":"/api/key","available":true},
     {"method":"POST","path":"/api/type","available":true},
+    {"method":"GET","path":"/api/saves","available":true},
     {"method":"GET","path":"/api/saves/export","available":true},
+    {"method":"POST","path":"/api/saves/import","available":true},
     {"method":"POST","path":"/api/saves/delete","available":true},
     {"method":"GET","path":"/api/input/latency","available":true}
   ]
@@ -220,7 +222,10 @@ Typical response fields:
     "render_max_us": 1953,
     "task_core": -1,
     "mix_mode": 0,
-    "stale_handles": 0
+    "stale_handles": 0,
+    "output_gap_max_us": 6012,
+    "output_starved": 0,
+    "output_starved_us": 0
   }
 }
 ```
@@ -243,7 +248,11 @@ increment 11). QEMU reports 0 for both times. `mix_mode` is the running
 cartridge's [channel mix](audio_engine.md#channel-mix-per-bus): 0 shared, 1 one
 mix per bus (increment 13). `stale_handles` counts the running cartridge's
 [voice handle](audio_engine.md#voice-handles) calls that found their sound
-ended or replaced (increment 14).
+ended or replaced (increment 14). `output_gap_max_us`, `output_starved` and
+`output_starved_us` are the [output gaps](audio_engine.md#output-gaps) since
+the output started (Phase F increments 4 and 5): the longest time between two
+buffers written to I2S, the writes that found the queued sound run out, and
+how long old sound played in all; 0 on QEMU.
 
 `uptime_ms` is the time since the firmware started (32-bit, it wraps after
 49.7 days), `heap_free` the free heap in bytes now, and `heap_min` the least
@@ -625,12 +634,15 @@ Expected behavior:
 ### Saves
 
 ```http
+GET /api/saves
 GET /api/saves/export?app=<identity>&slot=<0-8>
+POST /api/saves/import
 POST /api/saves/delete?app=<identity>&slot=<0-8>
 ```
 
-Added on 2026-12-06 (Phase E increment 10). They read and delete one
-cartridge save, the same way the device protocol's
+`export` and `delete` were added on 2026-12-06 (Phase E increment 10), the
+list and `import` the same day (Phase F increment 3). They list, read,
+store, and delete cartridge saves, the same way the device protocol's
 [save messages](usb_protocol.md#save-messages) do. Both call the firmware's
 save host functions (`prg32_save_host_export()` and
 `prg32_save_host_delete()` in `components/prg32/prg32_save_host.h`), so
@@ -638,11 +650,38 @@ identities, slots and the container are the same. `app` is the
 [application identity](save_abi.md#application-identity) with its URL escapes (`name%3Ainput-trace`
 for `name:input-trace`); `slot` is the save slot, 0 to 8. A host that reaches
 the board only over the network uses them, as
-[`input-trace --url`](input_trace.md#over-http) does.
+[`input-trace --url`](input_trace.md#over-http) and the `save-*` commands
+with `--url` ([tooling](../usage/tooling.md)) do.
 
 ```bash
+curl "http://<board>/api/saves"
 curl -o trace.prg32sav "http://<board>/api/saves/export?app=name%3Ainput-trace&slot=0"
+curl --data-binary @trace.prg32sav -H "Content-Type: application/octet-stream" "http://<board>/api/saves/import"
 curl -X POST "http://<board>/api/saves/delete?app=name%3Ainput-trace&slot=0"
+```
+
+The list is the device protocol's SAVE_LIST reply in one piece, every save at
+once, with the [store counters](save_abi.md#store-counters) in `store`:
+
+```json
+{"ok":true,"count":1,"capacity":262112,"used":116,"slots":9,"max_size":16384,
+ "app_quota":65536,"store":{"bank":0,"generation":1,"bank_size":262144,
+ "bank_end":148,"dirty":false,"mounts":1,"mount_us":34876,"formats":1,
+ "appends":1,"append_last_us":1270,"append_max_us":1270,"compactions":0,
+ "compact_last_us":0,"compact_max_us":0,"erase_last_us":34366,
+ "erase_max_us":34366,"copied_last":0,"failures":0},
+ "saves":[{"app":"name:SaveDataC","slot":0,"size":4,"schema":1,"sequence":1,
+ "timestamp":0}]}
+```
+
+`import` takes one whole `.prg32sav` container as the body (112 to 16,496
+bytes) and stores it as SAVE_IMPORT does: checked whole in RAM before any
+flash operation, then the quota, room, and commit of a cartridge's write
+([export and import](save_abi.md#export-and-import)). It answers with the
+stored save, whose `sequence` is the console's own:
+
+```json
+{"ok":true,"saved":{"app":"name:SaveDataC","slot":0,"size":4,"schema":1,"sequence":1,"timestamp":0}}
 ```
 
 `export` answers with the whole `.prg32sav` container
@@ -663,7 +702,12 @@ Expected behavior:
 - 500 `save changed during export`: the cartridge wrote the save twice while
   it was being read (a save rewritten once is read again);
 - 500 `save storage error`: the save store failed;
-- there is no HTTP import. Use `save-import` over the device protocol;
+- `import`: 400 `save container size out of range` (a body under 112 or over
+  16,496 bytes), 400 with the reason the container was refused (the same
+  texts as SAVE_IMPORT: `save CRC mismatch`, `save length does not match the
+  container`, `not a .prg32sav container`, ...), 400 `save quota exceeded`,
+  400 `save storage full`; a write that compacts first answers after the
+  erase (about a second; allow 30 s);
 - the HTTP server runs as for [typed text](#typed-text).
 
 ### Input Latency

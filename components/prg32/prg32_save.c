@@ -20,6 +20,7 @@
  * the application instead of taking the running cartridge's, so a host can
  * export and import the saves of any application (prg32_save_host.h). */
 #include "prg32.h"
+#include "prg32_port.h"
 #include "prg32_save_host.h"
 #include "prg32_storage.h"
 #include <stdbool.h>
@@ -28,6 +29,7 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "freertos/task.h"
 
 static const char *TAG = "prg32_save";
 
@@ -97,6 +99,9 @@ static uint32_t g_next_sequence;
 static save_entry_t g_index[SAVE_INDEX_SIZE];
 static uint32_t g_index_count;
 
+/* Counters for hosts (prg32_save_host_stats); they never change behaviour. */
+static prg32_save_stats_t g_stats;
+
 /* Bounce buffer: cartridge memory is copied through internal RAM, so the
  * flash driver never reads from or writes to the execution window. */
 static uint8_t g_chunk[256];
@@ -133,11 +138,32 @@ static uint32_t bank_base(uint8_t bank) {
 }
 
 static int region_read(uint32_t offset, void *dst, size_t len) {
-    return prg32_storage_saves_read(offset, dst, len) == 0 ? 0 : -1;
+    if (prg32_storage_saves_read(offset, dst, len) != 0) {
+        g_stats.failures++;
+        return -1;
+    }
+    return 0;
 }
 
 static int region_write(uint32_t offset, const void *src, size_t len) {
-    return prg32_storage_saves_write(offset, src, len) == 0 ? 0 : -1;
+    if (prg32_storage_saves_write(offset, src, len) != 0) {
+        g_stats.failures++;
+        return -1;
+    }
+    return 0;
+}
+
+/* Microseconds since `start`, kept in 32 bits (71 minutes). */
+static uint32_t elapsed_us(uint64_t start) {
+    uint64_t us = prg32_port_time_us() - start;
+    return us > UINT32_MAX ? UINT32_MAX : (uint32_t)us;
+}
+
+static void note_time(uint32_t us, uint32_t *last, uint32_t *max) {
+    *last = us;
+    if (us > *max) {
+        *max = us;
+    }
 }
 
 static int lock_saves(void) {
@@ -260,8 +286,36 @@ static int index_container(const save_header_t *h, uint32_t offset_in_bank) {
 
 /* ---- Mount ---- */
 
+/* One erase unit (a 4 KiB sector) per call (Phase F increment 4). Given the
+ * whole bank, the flash driver erases it in 64 KiB blocks; the flash is busy
+ * about 90 ms for each, and while it is, nothing that runs from flash runs on
+ * either core: on the ESP32-C6 the audio task missed its DMA queue (23 ms)
+ * four times per compaction and the output played old sound for about 65 ms
+ * each time (docs/software/save_abi.md#audio-during-a-compaction). Between
+ * two sector erases the store waits one tick (10 ms), so that the audio task
+ * refills its queue: on one core it would preempt the saving task anyway, but
+ * on the ESP32-P4 it runs on the other core, and back-to-back erases left it
+ * a few hundred microseconds, so two erases added up (about 78 ms). A sector
+ * erase must still fit in the queue: the ESP32-P4's takes about 45 ms, so its
+ * profile deepens the queue (CONFIG_PRG32_AUDIO_QUEUE_MIN_MS,
+ * components/prg32_audio). */
 static int erase_bank(uint8_t bank) {
-    return prg32_storage_saves_erase(bank_base(bank), g_bank_size) == 0 ? 0 : -1;
+    uint64_t start = prg32_port_time_us();
+    size_t unit = prg32_storage_saves_erase_unit();
+    if (unit == 0 || g_bank_size % unit != 0) {
+        unit = g_bank_size;
+    }
+    for (size_t offset = 0; offset < g_bank_size; offset += unit) {
+        if (prg32_storage_saves_erase(bank_base(bank) + offset, unit) != 0) {
+            g_stats.failures++;
+            return -1;
+        }
+        if (offset + unit < g_bank_size) {
+            vTaskDelay(1);
+        }
+    }
+    note_time(elapsed_us(start), &g_stats.erase_last_us, &g_stats.erase_max_us);
+    return 0;
 }
 
 static int write_bank_header(uint8_t bank, uint32_t generation, uint32_t sequence_base) {
@@ -332,6 +386,7 @@ static int mount_locked(void) {
         return -1;
     }
     g_bank_size = (uint32_t)(region / 2u);
+    uint64_t start = prg32_port_time_us();
 
     bank_header_t banks[2];
     bool valid[2];
@@ -346,6 +401,7 @@ static int mount_locked(void) {
             g_bank_size = 0;
             return -1;   /* not mounted: the next call tries again */
         }
+        g_stats.formats++;
         valid[0] = true;
         memset(&banks[0], 0, sizeof(banks[0]));
         banks[0].generation = 1;
@@ -355,6 +411,8 @@ static int mount_locked(void) {
     g_generation = banks[g_active].generation;
     scan_active_bank(banks[g_active].sequence_base);
     g_mounted = true;
+    g_stats.mounts++;
+    g_stats.mount_us = elapsed_us(start);
     ESP_LOGI(TAG, "saves: bank %u, generation %lu, %lu saves, %lu bytes used%s",
              (unsigned)g_active, (unsigned long)g_generation,
              (unsigned long)g_index_count, (unsigned long)g_end,
@@ -383,6 +441,7 @@ static int copy_container(uint32_t from, uint32_t to, uint32_t size) {
 static int compact_locked(void) {
     uint8_t target = (uint8_t)(1u - g_active);
     ESP_LOGI(TAG, "compacting saves into bank %u", (unsigned)target);
+    uint64_t start = prg32_port_time_us();
     if (erase_bank(target) != 0) {
         g_dirty = true;   /* the active bank is untouched; retry later */
         return -1;
@@ -433,6 +492,12 @@ static int compact_locked(void) {
     g_generation++;
     g_end = pos;
     g_dirty = false;
+    g_stats.compactions++;
+    g_stats.copied_last = pos - BANK_FIRST_CONTAINER;
+    note_time(elapsed_us(start), &g_stats.compact_last_us, &g_stats.compact_max_us);
+    ESP_LOGI(TAG, "compacted %lu bytes in %lu us (erase %lu us)",
+             (unsigned long)g_stats.copied_last, (unsigned long)g_stats.compact_last_us,
+             (unsigned long)g_stats.erase_last_us);
     return 0;
 }
 
@@ -466,6 +531,7 @@ static int append_locked(const char *app_id, uint32_t slot, uint32_t schema,
     h.crc = crc;
 
     uint32_t at = bank_base(g_active) + g_end;
+    uint64_t start = prg32_port_time_us();
     /* From the first byte written on, the space is used whatever happens. */
     g_dirty = true;
     if (region_write(at + sizeof(h.magic), (const uint8_t *)&h + sizeof(h.magic),
@@ -484,6 +550,8 @@ static int append_locked(const char *app_id, uint32_t slot, uint32_t schema,
         return -1;
     }
     g_dirty = false;
+    g_stats.appends++;
+    note_time(elapsed_us(start), &g_stats.append_last_us, &g_stats.append_max_us);
     uint32_t offset = g_end;
     g_end += stored_size(length);
     g_next_sequence++;
@@ -803,6 +871,25 @@ int prg32_save_host_usage(prg32_save_usage_t *usage) {
         .used = live_bytes(NULL, 0),
     };
     *usage = out;
+    unlock_saves();
+    return 0;
+}
+
+int prg32_save_host_stats(prg32_save_stats_t *stats) {
+    if (!stats) {
+        return PRG32_SAVE_ERR_INVALID;
+    }
+    int rc = begin_host_call();
+    if (rc != 0) {
+        return rc;
+    }
+    prg32_save_stats_t out = g_stats;
+    out.bank = g_active;
+    out.generation = g_generation;
+    out.bank_size = g_bank_size;
+    out.bank_end = g_end;
+    out.dirty = g_dirty ? 1u : 0u;
+    *stats = out;
     unlock_saves();
     return 0;
 }

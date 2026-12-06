@@ -1,0 +1,100 @@
+{
+  "reply": {
+    "ok": true,
+    "state": "done",
+    "run": 1,
+    "seconds": 60,
+    "elapsed_us": 60018245,
+    "target": "esp32c6",
+    "qemu": false,
+    "voices": 8,
+    "engine_rate": 22050,
+    "output_rate": 22050,
+    "buffer_us": 5804,
+    "queue_us": 46439,
+    "tick_ms": 20,
+    "ticks": 3001,
+    "calls": 51063,
+    "frames": 1323392,
+    "underruns": 0,
+    "render_us": 20533152,
+    "render_max_us": 5114,
+    "stack_free": 3044,
+    "driver_stack_free": 3400,
+    "heap_before": 90172,
+    "heap_after": 90084,
+    "heap_min": 86760,
+    "heap_now": 98860,
+    "mod_restarts": 0,
+    "stolen": 5381,
+    "overridden": 469,
+    "dropped": 0,
+    "sched_late": 0,
+    "sched_refused": 3001,
+    "reserve_refused": 7,
+    "stale": 5931
+  },
+  "rows": [
+    {
+      "name": "state",
+      "value": "done",
+      "limit": "done",
+      "ok": true
+    },
+    {
+      "name": "underruns",
+      "value": 0,
+      "limit": "<= 0",
+      "ok": true
+    },
+    {
+      "name": "longest buffer us",
+      "value": 5114,
+      "limit": "< queue 46439 us",
+      "ok": true
+    },
+    {
+      "name": "audio task CPU",
+      "value": 0.3421,
+      "limit": "<= 0.8",
+      "ok": true
+    },
+    {
+      "name": "engine frames/s",
+      "value": 22049.8,
+      "limit": "22050 +/- 0.5%",
+      "ok": true
+    },
+    {
+      "name": "audio task stack free",
+      "value": 3044,
+      "limit": ">= 512 bytes",
+      "ok": true
+    },
+    {
+      "name": "driver stack free",
+      "value": 3400,
+      "limit": ">= 512 bytes",
+      "ok": true
+    },
+    {
+      "name": "heap after",
+      "value": 98860,
+      "limit": ">= before 90172 - 1024",
+      "ok": true
+    },
+    {
+      "name": "driver ticks",
+      "value": 3001,
+      "limit": ">= 90% of 3001",
+      "ok": true
+    },
+    {
+      "name": "queue kept full",
+      "value": 3001,
+      "limit": ">= 90% of ticks 3001",
+      "ok": true
+    }
+  ],
+  "http_load": null
+}

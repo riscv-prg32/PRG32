@@ -1,0 +1,100 @@
+{
+  "reply": {
+    "ok": true,
+    "state": "done",
+    "run": 1,
+    "seconds": 60,
+    "elapsed_us": 60017978,
+    "target": "esp32p4",
+    "qemu": false,
+    "voices": 32,
+    "engine_rate": 22050,
+    "output_rate": 48000,
+    "buffer_us": 2666,
+    "queue_us": 64000,
+    "tick_ms": 20,
+    "ticks": 3001,
+    "calls": 111980,
+    "frames": 1323392,
+    "underruns": 0,
+    "render_us": 34227840,
+    "render_max_us": 7772,
+    "stack_free": 3016,
+    "driver_stack_free": 3364,
+    "heap_before": 108552,
+    "heap_after": 108836,
+    "heap_min": 101728,
+    "heap_now": 121336,
+    "mod_restarts": 0,
+    "stolen": 10925,
+    "overridden": 423,
+    "dropped": 0,
+    "sched_late": 0,
+    "sched_refused": 3001,
+    "reserve_refused": 4,
+    "stale": 11721
+  },
+  "rows": [
+    {
+      "name": "state",
+      "value": "done",
+      "limit": "done",
+      "ok": true
+    },
+    {
+      "name": "underruns",
+      "value": 0,
+      "limit": "<= 0",
+      "ok": true
+    },
+    {
+      "name": "longest buffer us",
+      "value": 7772,
+      "limit": "< queue 64000 us",
+      "ok": true
+    },
+    {
+      "name": "audio task CPU",
+      "value": 0.5703,
+      "limit": "<= 0.8",
+      "ok": true
+    },
+    {
+      "name": "engine frames/s",
+      "value": 22049.9,
+      "limit": "22050 +/- 0.5%",
+      "ok": true
+    },
+    {
+      "name": "audio task stack free",
+      "value": 3016,
+      "limit": ">= 512 bytes",
+      "ok": true
+    },
+    {
+      "name": "driver stack free",
+      "value": 3364,
+      "limit": ">= 512 bytes",
+      "ok": true
+    },
+    {
+      "name": "heap after",
+      "value": 121336,
+      "limit": ">= before 108552 - 1024",
+      "ok": true
+    },
+    {
+      "name": "driver ticks",
+      "value": 3001,
+      "limit": ">= 90% of 3001",
+      "ok": true
+    },
+    {
+      "name": "queue kept full",
+      "value": 3001,
+      "limit": ">= 90% of ticks 3001",
+      "ok": true
+    }
+  ],
+  "http_load": null
+}

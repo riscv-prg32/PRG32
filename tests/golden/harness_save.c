@@ -19,9 +19,13 @@
  * refused without touching flash, quota and room, a copy of every save to a
  * second console, and power cuts before every flash operation of an import.
  *
+ * The store counters (prg32_save_host_stats, Phase F increment 3) have their
+ * own trace, save_counters.txt: what each kind of flash work adds to them,
+ * on a clock that advances 1 us per flash operation and 1 us per read.
+ *
  * Usage: harness_save <out_dir>
  * Writes <out_dir>/save_store.txt, save_container.bin, save_transfer.txt,
- * and save_export.bin. */
+ * save_export.bin, and save_counters.txt. */
 #include "../../components/prg32/prg32_save.c"
 
 #include "esp_partition.h"
@@ -58,6 +62,7 @@ static esp_partition_t g_part = {
     .label = "saves",
 };
 static int g_present = 1;          /* the partition is in the table */
+static uint64_t g_clock_us;        /* prg32_port_time_us(): see power() and reads */
 static long g_budget = -1;         /* operations before the power cut, -1: none */
 static int g_off;                  /* power is cut: nothing reaches flash */
 static long g_ops;                 /* operations since the counter was reset */
@@ -68,6 +73,7 @@ enum { OP_FULL, OP_HALF, OP_NONE };
 
 static int power(void) {
     g_ops++;
+    g_clock_us++;
     if (g_off) {
         return OP_NONE;      /* power is already off */
     }
@@ -96,6 +102,7 @@ esp_err_t esp_partition_read(const esp_partition_t *part, size_t offset, void *d
         return ESP_ERR_INVALID_SIZE;
     }
     memcpy(dst, &g_flash[offset], size);
+    g_clock_us++;
     return ESP_OK;
 }
 
@@ -144,6 +151,9 @@ esp_err_t esp_partition_mmap(const esp_partition_t *part, size_t offset, size_t 
     return ESP_FAIL;
 }
 void esp_partition_munmap(esp_partition_mmap_handle_t handle) { (void)handle; }
+
+/* The store's clock (prg32_port.c on the firmware). */
+uint64_t prg32_port_time_us(void) { return g_clock_us; }
 
 /* prg32_storage.c also holds the settings store; the save store never uses it. */
 esp_err_t nvs_flash_init(void) { return ESP_FAIL; }
@@ -213,6 +223,7 @@ static void reboot(void) {
     g_index_count = 0;
     g_end = 0;
     g_dirty = false;
+    memset(&g_stats, 0, sizeof(g_stats));   /* RAM: lost at a reboot */
 }
 
 static void fresh_flash(void) {
@@ -1030,6 +1041,74 @@ static void scenario_transfer_power_loss(void) {
     out("  NOR misuse (writes over unerased bytes): %ld", g_unerased_writes);
 }
 
+/* ---- Store counters (save_counters.txt) ---- */
+
+static void counters(const char *label) {
+    prg32_save_stats_t s;
+    int rc = prg32_save_host_stats(&s);
+    if (rc != 0) {
+        out("  %s: stats -> %d", label, rc);
+        return;
+    }
+    out("  %s: bank %lu gen %lu size %lu end %lu dirty %lu | mounts %lu mount_us %lu formats %lu",
+        label, (unsigned long)s.bank, (unsigned long)s.generation, (unsigned long)s.bank_size,
+        (unsigned long)s.bank_end, (unsigned long)s.dirty, (unsigned long)s.mounts,
+        (unsigned long)s.mount_us, (unsigned long)s.formats);
+    out("    appends %lu (last %lu max %lu us) compactions %lu (last %lu max %lu us, copied %lu)"
+        " erase last %lu max %lu us failures %lu",
+        (unsigned long)s.appends, (unsigned long)s.append_last_us, (unsigned long)s.append_max_us,
+        (unsigned long)s.compactions, (unsigned long)s.compact_last_us,
+        (unsigned long)s.compact_max_us, (unsigned long)s.copied_last,
+        (unsigned long)s.erase_last_us, (unsigned long)s.erase_max_us,
+        (unsigned long)s.failures);
+}
+
+static void scenario_counters(void) {
+    /* "No partition" is in save_transfer.txt: prg32_storage.c keeps the
+     * partition once found, so it cannot be taken away here. */
+    heading("a NULL result is refused");
+    CALL(prg32_save_host_stats(NULL));
+
+    heading("first use formats bank 0; each commit is one append");
+    fresh_flash();
+    g_app = "org.example.alpha";
+    counters("after mount");
+    CALL(write_pattern(0, 1000, 1));
+    CALL(write_pattern(1, PRG32_SAVE_MAX_SIZE, 2));
+    CALL(prg32_save_delete(0));
+    counters("2 writes and a delete");
+
+    heading("overwrites until a compaction; it copies the live saves only");
+    uint32_t refused = 0;
+    for (uint32_t i = 0; i < 20; ++i) {
+        refused += write_pattern(1, PRG32_SAVE_MAX_SIZE, 10 + i) != 0 ? 1u : 0u;
+    }
+    out("  20 overwrites of slot 1 at 16 KiB, %lu refused", (unsigned long)refused);
+    counters("20 overwrites of slot 1");
+    out("  slot 1 is the last write: %d", reads_pattern(1, PRG32_SAVE_MAX_SIZE, 29));
+
+    heading("a reboot mounts again without formatting and keeps the bank");
+    reboot();
+    counters("after reboot");
+
+    heading("a power cut before the magic leaves the bank dirty");
+    g_budget = 3;
+    (void)write_pattern(2, 2000, 40);
+    reboot();
+    counters("after the cut");
+    CALL(write_pattern(2, 2000, 41));
+    counters("the next write compacts first");
+    out("  slot 1: %d, slot 2: %d", reads_pattern(1, PRG32_SAVE_MAX_SIZE, 29),
+        reads_pattern(2, 2000, 41));
+
+    heading("a failing flash write is counted and the save refused");
+    g_budget = 0;
+    CALL(write_pattern(3, 100, 50));
+    g_off = 0;
+    g_budget = -1;
+    counters("after the failed write");
+}
+
 int main(int argc, char **argv) {
     if (argc != 2) {
         fprintf(stderr, "usage: %s <out_dir>\n", argv[0]);
@@ -1070,6 +1149,18 @@ int main(int argc, char **argv) {
     scenario_transfer_limits();
     scenario_transfer_copy();
     scenario_transfer_power_loss();
+    fclose(g_out);
+
+    snprintf(path, sizeof(path), "%s/save_counters.txt", argv[1]);
+    g_out = fopen(path, "w");
+    if (!g_out) {
+        perror(path);
+        return 1;
+    }
+    out("# Golden save counter trace (tests/golden/harness_save.c): prg32_save_host_stats(),");
+    out("# the store counters behind SAVE_LIST's \"store\" and GET /api/saves. Clock: 1 us per");
+    out("# flash operation and per read.");
+    scenario_counters();
     fclose(g_out);
     return 0;
 }

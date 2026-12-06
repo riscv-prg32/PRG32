@@ -37,3 +37,9 @@ CONFIG_PRG32_AUDIO_SAMPLE_RATE=48000
 # The audio task on core 1, away from the main task (core 0), which runs the
 # cartridge (docs/software/audio_engine.md#audio-task-core).
 CONFIG_PRG32_AUDIO_TASK_CORE_1=y
+# A 64 ms audio DMA queue (24 buffers at 48 kHz; 24 ms otherwise) (Phase F
+# increment 5): a 4 KiB sector erase of this board's flash, during a save
+# compaction, stops the audio task for about 45 ms, and the output then played
+# old sound; every sound reaches the codec up to 64 ms later
+# (docs/software/save_abi.md#audio-during-a-compaction).
+CONFIG_PRG32_AUDIO_QUEUE_MIN_MS=64

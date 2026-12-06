@@ -28,9 +28,38 @@ typedef struct {
     uint32_t used;        /* bytes they take, container headers included */
 } prg32_save_usage_t;
 
+/* The store's state and what its flash work cost since boot (Phase F
+ * increment 3, docs/software/save_abi.md#store-counters). Times are
+ * microseconds of prg32_port_time_us(), measured around the flash calls with
+ * the store locked; they include any time other tasks ran meanwhile. */
+typedef struct {
+    uint32_t bank;            /* active bank, 0 or 1 */
+    uint32_t generation;      /* of the active bank; +1 at every compaction */
+    uint32_t bank_size;       /* bytes in one bank, its header included */
+    uint32_t bank_end;        /* where the next container goes in the bank */
+    uint32_t dirty;           /* 1: the next write compacts first */
+    uint32_t mounts;          /* mounts since boot (0 or 1 unless one failed) */
+    uint32_t mount_us;        /* the last mount: header reads and the scan */
+    uint32_t formats;         /* first-use formats of bank 0 */
+    uint32_t appends;         /* containers committed (writes, deletes, imports) */
+    uint32_t append_last_us;  /* programming one container, magic included */
+    uint32_t append_max_us;
+    uint32_t compactions;     /* compactions completed */
+    uint32_t compact_last_us; /* erase, copy, and bank header of the last one */
+    uint32_t compact_max_us;
+    uint32_t erase_last_us;   /* erasing one bank (formats and compactions) */
+    uint32_t erase_max_us;
+    uint32_t copied_last;     /* bytes the last compaction copied */
+    uint32_t failures;        /* flash operations that reported an error */
+} prg32_save_stats_t;
+
 /* Number of live saves and the bytes they use; an error when the store is
  * unavailable. */
 int prg32_save_host_usage(prg32_save_usage_t *usage);
+
+/* The store's counters (mounts the store first); an error when the store is
+ * unavailable. */
+int prg32_save_host_stats(prg32_save_stats_t *stats);
 
 /* The live save number `index` (0 .. count - 1). The order is stable while no
  * save is written; PRG32_SAVE_ERR_NOT_FOUND past the end. */

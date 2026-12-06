@@ -60,6 +60,17 @@ typedef struct {
     /* Voice handles (increment 14): handle calls that found their voice ended
      * or playing another sound (PRG32_AUDIO_LOSS_STALE). */
     uint32_t stale_handles;
+    /* Output gaps (Phase F increments 4 and 5), measured by the audio task,
+     * since the output started: the longest time between two buffers handed
+     * to I2S; how many writes found the sound already queued run out (the
+     * output played old sound meanwhile, whether or not the underrun
+     * interrupt could run); and how long it had run out in all, in
+     * microseconds. A flash erase or write stops the audio task and the I2S
+     * interrupt alike, which is why these exist beside `underruns`. 0 on
+     * QEMU. */
+    uint32_t output_gap_max_us;
+    uint32_t output_starved;
+    uint32_t output_starved_us;
 } prg32_audio_stats_t;
 
 void prg32_audio_get_stats(prg32_audio_stats_t *stats);

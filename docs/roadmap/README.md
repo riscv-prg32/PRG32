@@ -31,7 +31,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | C | Graphics backends, scaling, PPA/DMA | Started: [increment 1](#phase-c-progress), the software reference for scaling, letterbox, and rotation, used by the QEMU panel; DSI, PPA, P4 display parts open |
 | D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; increment 4: sample-accurate tracker and timed-note events, the same PCM at every buffer size; increment 5: 16-bit samples and interpolation (feature `audio_pcm16`); increment 6: music and SFX buses and counted voice losses (ABI 1.10, feature `audio_buses`), increments 1 to 6 checked on the C6 `pcb1` and the P4; increment 7: time-stamped cartridge calls at the first frame of their millisecond (ABI 1.11, feature `audio_schedule`); increment 8: 32 voices on the P4 and per-bus voice reserves (ABI 1.12, feature `audio_voices`); increment 9: PRG32's own 4-channel MOD player (ABI 1.13, feature `audio_mod`), run on QEMU, the C6 `pcb1`, and the P4; increment 10: samples of any length, 64-bit voice positions (finding 10, feature `audio_long_samples`, ABI unchanged), run on QEMU, the C6 `pcb1`, and the P4; increment 11: the P4's ES8311 at 48 kHz, a configurable P4 audio-task core (core 1), and audio-task CPU counters, measured on the P4 and the C6; increment 12: every MOD effect but `EFx` and modules of 1 to 32 channels (feature `audio_mod_extended`, ABI unchanged), and the `moddemo` cartridge; increment 13: a separate channel mix for the SFX bus (findings 4 and 9 avoidable, opt-in) and scheduled volume, pan and tempo calls (ABI 1.14, feature `audio_mix`), run on QEMU, the C6 `pcb1`, and the P4; [listening](#phase-d-progress) (2026-12-05): the P4 clean at 48 kHz; a C6 `pcb1` board buzzing from a hardware fault (its samples play clean elsewhere); a second `pcb1` board also plays one speaker only, with a steady hiss; increment 14: voice handles that reach only the sound they started and a defined sample lifetime with safe unload (ABI 1.15, feature `audio_handles`), run on QEMU, the C6 `pcb1`, and the P4; increment 15: the firmware renders the six legacy golden scenarios on the target and a host compares their SHA-256 with the golden vectors (`prg32 <target> audio-selftest`, ABI unchanged), 12 of 12 equal on QEMU, the C6 `pcb1`, and the P4; increment 16: the self-test renders every audio PCM vector (35 outputs, 37 on the P4: buses, scheduling, reserves, the per-bus mix, handles, both MOD songs, the Bach and Blackjack AUD0 tracks, the boards' cadence, the P4's 16 and 48 kHz output stage, 32 voices), all equal on QEMU, the C6 `pcb1`, and the P4; increment 17: a board stress test (`prg32 <target> audio-stress`: every voice busy, the scheduled queue full, the MOD player, bus and mix changes, under HTTP load), every limit met on the C6 `pcb1` and the P4 with 0 underruns, and on QEMU; increment 18: a 30-minute soak test with a stored cartridge, key presses over the new `POST /api/key`, and screenshot load (`prg32 <board> soak`), every limit met on the P4, and on the C6 `pcb1` all but one underrun under load (none without load) |
 | E | USB and BLE HID input | Started ([progress](#phase-e-progress)): USB HID game controllers on the P4; one joypad checked button by button on the board, others host-tested ([USB game controllers](../hardware/usb_gamepad.md)); increment 2 (2026-12-05): USB keyboards (the QEMU keys) and mice (movement as the stick axes, back to 0 when still) on the P4, a wired mouse and a wireless receiver's keyboard checked on the board ([USB keyboards and mice](../hardware/usb_keyboard_mouse.md)); increment 3 (2026-12-05): ABI 1.16 `prg32_read_key` (typed ASCII from the QEMU keyboard and USB keyboards) and `prg32_read_mouse` (USB mouse movement and buttons), checked on QEMU and with the wireless receiver's keyboard and mouse on the P4 ([typed keys](../software/abi.md#typed-keys), [mouse](../software/abi.md#mouse)); increment 4 (2026-12-06): USB input latency measured on the P4, decode p95 14-54 us, the wait for a game's read one frame ([input latency](../hardware/usb_keyboard_mouse.md#input-latency)); three separate devices BLOCKED (no hub support); increment 5 (2026-12-06): the device protocol's TYPE message types text for `prg32_read_key()` on every target, checked on QEMU and the P4 ([Type messages](../software/usb_protocol.md#type-messages)); increment 6 (2026-12-06): input arbitration, opposing directions cancel and one analog device drives both axes ([several sources](../software/framework_manual.md#several-sources-at-once)); increment 7 (2026-12-06): the input trace, one script of KEY and TYPE steps, the events a cartridge read and its game state, equal on QEMU, and on the P4 in two runs of four (a KEY press can split a frame between the register and the axes) ([Input Trace](../software/input_trace.md)); increment 8 (2026-12-06): one input snapshot per frame, so buttons and axes come from the same moment; the P4 then gave the expected trace six times out of six ([one snapshot per frame](../software/framework_manual.md#one-snapshot-per-frame)); increment 9 (2026-12-06): `POST /api/type`, typed text over HTTP with the TYPE rules, checked on the P4 and the C6 ([typed text](../software/api.md#typed-text)); increment 10 (2026-12-06): HTTP save export and delete, and `input-trace --url`; the expected trace on the C6 `pcb1` over HTTP (its first input trace) and on the P4 over HTTP and the device protocol ([over HTTP](../software/input_trace.md#over-http)); increment 11 (2026-12-06): USB hotplug counters, a guard for a device unplugged while it is opened, and `input-hotplug`; a joypad released at the unplug and back after the replug in three cycles of three on the P4 ([hotplug](../hardware/usb_keyboard_mouse.md#hotplug)); increment 12 (2026-12-06): Wi-Fi, the USB-UART bridge and the USB host loaded together on the P4 with `connectivity`, no error on any link and the joypad's input read by the cartridge ([Wi-Fi and USB together](../hardware/usb_keyboard_mouse.md#wi-fi-and-usb-together)); increment 13 (2026-12-06): the receiver's keyboard passed the hotplug check, and Escape, Delete and Caps Lock read right through `prg32_read_key` with the new `input-keys` ([checking the keys](../hardware/usb_keyboard_mouse.md#checking-the-keys)); increment 14 (2026-12-06): the exit criterion, the same input trace and game state on all five targets (QEMU, the C6, the P4, PRG32-Qt and PRG32-iOS; the Qt and iOS work on open pull requests) ([five targets](../software/input_trace.md#five-targets)); increment 15 (2026-12-06): `input-mouse` and a mouse check cartridge; a wired mouse's moves, left and right buttons through `prg32_read_mouse()`, and the axes back at 0 about 50 ms after it stops, checked on the P4 ([checking the mouse](../hardware/usb_keyboard_mouse.md#checking-the-mouse)); BLE HID on the C6 measured as an opt-in build only (4% of the app partition left) and stopped, no BLE device at hand; the remaining keys, hubs, three devices at once, BLE, pairing open |
-| F | Save/load ABI and `.prg32sav` | In progress: [increments 1 and 2](#phase-f-progress) done (ESP32-C6 and QEMU) |
+| F | Save/load ABI and `.prg32sav` | In progress: [increments 1 to 4](#phase-f-progress) done: ABI 1.9, export and import, (increment 3, 2026-12-06) the store on real flash of a C6 `pcb1` and the P4, with store counters, HTTP list and import, and 36 resets during compaction, every save old or new, and (increments 4 to 6) audio during a compaction: sector erases, the I2S interrupt kept running during flash operations, and deeper audio queues (C6 46 ms, P4 64 ms); no underrun in ten compactions on either board; Qt, iOS open |
 | G | SDK, Construction Kit, Qt, iOS, Store integration | Not started |
 
 Phases A, D (engine and golden vectors), E (shared mapping), and F can advance
@@ -1361,9 +1361,122 @@ code is not in the tree; the evidence says how to resume it.
   `pcb1` firmware builds with `prg32_cart_exec` at `0x408023a0`: RAM +112
   bytes, flash +6,516 bytes.
 
-**Next increments:** real ESP32-C6 flash runs, including a power cut during
-compaction, the time compaction takes, and save transfers over USB; then
-PRG32-QT, PRG32-iOS, the Construction Kit, and the SDK helpers in their own
+**Increment 3 (2026-12-06)**, evidence in
+[`evidence/phase-f-inc3-2026-12-06/`](../../evidence/phase-f-inc3-2026-12-06/checks.txt):
+
+- [Store counters](../software/save_abi.md#store-counters): the store counts
+  mounts, commits, compactions, erase times and flash failures since boot,
+  reported in SAVE_LIST (`store`, additive) and the new `GET /api/saves`; a
+  third golden trace, `save_counters.txt` (the other save vectors unchanged).
+- `POST /api/saves/import`, and `--url` for the `save-*` commands, so a board
+  reached only over the network (the C6 `pcb1` board, whose native USB does
+  not enumerate) exchanges saves too. A save went from the P4 (protocol) to
+  the C6 (HTTP) and from the C6 to the P4, identical except its sequence.
+- [On real flash](../software/save_abi.md#on-real-flash), with the new
+  `save-faults`: on the C6 a 16 KiB commit takes about 40 ms and a compaction
+  0.70 to 0.75 s (0.37 s of erase); on the P4 70 ms and 0.9 s. Chip resets
+  through the USB-UART bridge's RTS during compacting writes (18 on each
+  board) left every save old or new, other applications' saves unchanged,
+  and the store taking the next write; one P4 reset fell between the new
+  bank's header and the commit and recovered as designed.
+
+**Found while doing it:**
+
+1. The first C6 run's resets all fell before the compaction finished: the
+   delay starts when the body has left the host, and the HTTP transfer was
+   still under way. The resets now span 1.5 times the write (the store's own
+   time over the protocol) and a run fails unless they land on both sides of
+   the commit.
+2. Only one reset (P4) fell between the new bank's header and the
+   container's magic, a window of tens of milliseconds; none on the C6. A
+   reset keeps the flash powered, so a real power cut is still covered only
+   by the golden trace.
+3. A bank that was never written erases in 18 ms (C6) or 124 ms (P4), against
+   0.37 s and 0.48 s once written: the first compaction on a new board is
+   faster than later ones.
+
+**Increment 4 (2026-12-06)**, evidence in
+[`evidence/phase-f-inc4-2026-12-06/`](../../evidence/phase-f-inc4-2026-12-06/checks.txt):
+
+- [Output gaps](../software/audio_engine.md#output-gaps): the audio task
+  measures the time between two buffers it hands to I2S; `/api/runtime`
+  reports the longest gap, the writes later than the DMA queue lasts, and how
+  long old sound played. `save-audio` reads them around save commits and
+  compactions.
+- [Audio during a compaction](../software/save_abi.md#audio-during-a-compaction)
+  (finding 1 of increment 1): with whole-bank erases (64 KiB blocks) each
+  compaction ran the output dry four times, 779 ms in three compactions on
+  the C6 and 1,074 ms on the P4, and the underrun counter counted none.
+  The store now erases one 4 KiB sector per call: 0.4 to 2.9 ms on the C6,
+  gaps within a buffer of the queue. On the P4 one sector takes about 40 ms,
+  longer than its 24 ms queue, and sectors made it worse (2,773 ms); the new
+  Kconfig option `PRG32_SAVE_ERASE_WHOLE_BANK` kept whole-bank erases in the
+  P4 profile. Plain commits never ran the output dry. (Increment 5 found the
+  C6 result wrong and removed the option.)
+
+**Found while doing it:**
+
+1. The underrun counter misses stalls caused by the flash: its interrupt
+   is not in internal RAM, so it waits out the erase and then sees one event
+   at most. It counted 0 where the output played old sound 12 times.
+2. Sector erases are not always shorter in sum: on the P4's flash 64 sectors
+   take 2.6 s against 0.48 s for four blocks.
+3. A compaction on the C6 now takes 1.55 s against 0.7 s, because erasing a
+   bank sector by sector takes 1.2 s against 0.37 s.
+
+**Increment 5 (2026-12-06)**, evidence in
+[`evidence/phase-f-inc5-2026-12-06/`](../../evidence/phase-f-inc5-2026-12-06/checks.txt):
+
+- A deeper P4 audio queue: Kconfig `PRG32_AUDIO_QUEUE_MIN_MS`, 64 ms in the
+  P4 profile (24 buffers at 48 kHz; 24 ms before), and every target erases
+  sectors again (the whole-bank option is gone).
+- A 64 ms queue alone did not help: 22 s of old sound in ten P4
+  compactions. The [output gap](../software/audio_engine.md#output-gaps)
+  counter now follows the sound queued, not the time between writes, and
+  showed why: the I2S interrupt waited out each erase, and ESP-IDF's driver
+  then handed back only the last buffer played, so the others were not
+  refilled in time. `CONFIG_I2S_ISR_IRAM_SAFE` and `CONFIG_GDMA_ISR_IRAM_SAFE`
+  in the common profile keep it running; the store also waits one tick
+  after each sector, for the P4's audio task on the other core.
+- [Results](../software/save_abi.md#audio-during-a-compaction): the P4
+  counted no underrun in ten compactions (41 ms by the sound-end counter, at
+  its precision); the C6, with its 23.2 ms queue, 21 underruns and about
+  131 ms in five. A compaction takes 2.2 s on the C6 and 3.7 s on the P4.
+  The P4's audio self-test (37 of 37) and 60 s stress test (0 underruns,
+  longest buffer 7.8 ms of 64 ms) pass; the C6's self-test 35 of 35.
+
+**Found while doing it:**
+
+1. Increment 4's gap counter called the C6's sector erases clean (0.4 to
+   2.9 ms); with the corrected counter the same firmware played about
+   630 ms of old sound per compaction.
+2. `CONFIG_I2S_ISR_IRAM_SAFE` alone changes nothing: ESP-IDF allocates the
+   GDMA interrupt in IRAM only with `CONFIG_GDMA_ISR_IRAM_SAFE`.
+3. Once the interrupt runs during erases, the underrun counter agrees with
+   the sound-end counter on the C6 (21 underruns, 131 ms); on the P4 the
+   latter's few late writes (one of 27.9 ms) came with no underrun.
+
+**Increment 6 (2026-12-06)**, evidence in
+[`evidence/phase-f-inc6-2026-12-06/`](../../evidence/phase-f-inc6-2026-12-06/checks.txt):
+
+- A 46 ms C6 audio queue (`CONFIG_PRG32_AUDIO_QUEUE_MIN_MS=46` in the C6
+  profile, 8 buffers; 23.2 ms before): ten C6 compactions with no late write
+  and no underrun ([audio during a compaction](../software/save_abi.md#audio-during-a-compaction)).
+  Every sound on the C6 plays up to 46 ms after it is rendered.
+- The C6's audio self-test (35 of 35) and 60 s stress tests, with and
+  without screenshot load, pass (longest buffer 5.1 ms of 46.4 ms).
+
+**Found while doing it:**
+
+1. The C6's free heap before the stress test is 90,172 bytes against
+   97,688 at Phase D increment 17: the four more DMA buffers take 2 KiB and
+   the interrupts in IRAM some more, but other increments came between, so
+   this is not an A/B.
+
+**Next increments:** audio during a compaction with a cartridge playing
+music and with `save-audio --stress`; the 30-minute soak on the C6 again
+with its deeper queue; a power cut with a switched supply; then PRG32-QT,
+PRG32-iOS, the Construction Kit, and the SDK helpers in their own
 repositories (Phase G).
 
 ## Working Order

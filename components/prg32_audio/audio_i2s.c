@@ -3,6 +3,7 @@
 #include "driver/i2s_std.h"
 #include "esp_err.h"
 #include "esp_attr.h"
+#include "esp_timer.h"
 #include "soc/soc_caps.h"
 #include <stdbool.h>
 #include <stdio.h>
@@ -19,6 +20,24 @@ static volatile uint32_t g_underruns;
 static volatile uint32_t g_buffers_written;
 static volatile bool g_counting;
 
+/* Output gaps (Phase F increments 4 and 5, prg32_audio_stats.h), measured by
+ * the audio task itself. The underrun interrupt above cannot run while the
+ * flash is busy (an erase or a write turns off the cache, and
+ * CONFIG_I2S_ISR_IRAM_SAFE is off), so a long stall reaches it as one event
+ * at most. Instead the task keeps the time at which the sound it has queued
+ * runs out: each buffer written adds one buffer's time, and the queue never
+ * holds more than g_queue_us (a write blocks while it is full). A write that
+ * comes after that time found the output dry, for the difference. This also
+ * catches two stalls with a single buffer written between them, which the
+ * time between two writes (kept as g_gap_max_us) does not. */
+static volatile uint32_t g_gap_max_us;
+static volatile uint32_t g_starved;
+static volatile uint32_t g_starved_us;
+static int64_t g_last_write_us;    /* 0 until the first write after a start */
+static int64_t g_sound_end_us;     /* when the queued sound runs out; 0 before the first write */
+static uint32_t g_queue_us;        /* time the DMA queue holds at the output rate */
+static uint32_t g_buffer_us;       /* time one buffer plays at the output rate */
+
 #if CONFIG_PRG32_AUDIO_ENABLED && !CONFIG_PRG32_DISPLAY_QEMU_RGB
 static bool IRAM_ATTR audio_i2s_on_underrun(i2s_chan_handle_t handle,
                                             i2s_event_data_t *event,
@@ -33,15 +52,31 @@ static bool IRAM_ATTR audio_i2s_on_underrun(i2s_chan_handle_t handle,
 }
 #endif
 
+/* Kconfig PRG32_AUDIO_QUEUE_MIN_MS (Phase F increment 5); 0 without audio. */
+#ifndef CONFIG_PRG32_AUDIO_QUEUE_MIN_MS
+#define CONFIG_PRG32_AUDIO_QUEUE_MIN_MS 0
+#endif
+
 /* The DMA queue holds at least as much time as four buffers at the engine
  * rate (4 x 128 frames at 22050 Hz, 23.2 ms): the audio task may be kept from
  * running that long without an underrun. A buffer is always 128 frames, so a
  * faster output rate needs more of them: 4 at 22050 Hz and below, 8 at
  * 44100 Hz (23.2 ms), 9 at 48000 Hz (24.0 ms), where 4 would last only
- * 10.7 ms. The audio stress test (increment 17) reports the same number. */
+ * 10.7 ms. The audio stress test (increment 17) reports the same number.
+ * A profile may ask for a longer queue with CONFIG_PRG32_AUDIO_QUEUE_MIN_MS:
+ * the ESP32-P4 asks for 64 ms (24 buffers at 48 kHz), because one 4 KiB
+ * sector erase of its flash stops the audio task for about 45 ms
+ * (docs/software/save_abi.md#audio-during-a-compaction). Every sound then
+ * reaches the codec up to that much later. */
 uint32_t prg32_audio_i2s_dma_buffers(uint32_t sample_rate) {
     uint32_t dma_buffers =
         (4u * sample_rate + PRG32_AUDIO_ENGINE_RATE - 1u) / PRG32_AUDIO_ENGINE_RATE;
+    uint32_t for_min_ms = (uint32_t)(((uint64_t)CONFIG_PRG32_AUDIO_QUEUE_MIN_MS * sample_rate +
+                                      1000u * PRG32_AUDIO_MIX_FRAMES - 1u) /
+                                     (1000u * PRG32_AUDIO_MIX_FRAMES));
+    if (for_min_ms > dma_buffers) {
+        dma_buffers = for_min_ms;
+    }
     return dma_buffers < 4u ? 4u : dma_buffers;
 }
 
@@ -51,6 +86,41 @@ void prg32_audio_i2s_counters(uint32_t *buffers, uint32_t *underruns) {
     }
     if (underruns) {
         *underruns = g_underruns;
+    }
+}
+
+void prg32_audio_i2s_gaps(uint32_t *gap_max_us, uint32_t *starved, uint32_t *starved_us) {
+    if (gap_max_us) {
+        *gap_max_us = g_gap_max_us;
+    }
+    if (starved) {
+        *starved = g_starved;
+    }
+    if (starved_us) {
+        *starved_us = g_starved_us;
+    }
+}
+
+/* Called after every buffer written: see g_gap_max_us above. */
+static void note_output_gap(void) {
+    int64_t now = esp_timer_get_time();
+    if (g_last_write_us != 0) {
+        uint32_t gap = (uint32_t)(now - g_last_write_us);
+        if (gap > g_gap_max_us) {
+            g_gap_max_us = gap;
+        }
+    }
+    g_last_write_us = now;
+    if (g_sound_end_us != 0 && now > g_sound_end_us) {
+        g_starved = g_starved + 1u;
+        g_starved_us = g_starved_us + (uint32_t)(now - g_sound_end_us);
+    }
+    if (g_sound_end_us < now) {
+        g_sound_end_us = now;       /* the queue was empty: this buffer plays from now */
+    }
+    g_sound_end_us += g_buffer_us;
+    if (g_sound_end_us > now + g_queue_us) {
+        g_sound_end_us = now + g_queue_us;   /* a full queue: the write waited for room */
     }
 }
 
@@ -117,6 +187,13 @@ int prg32_audio_i2s_start(const prg32_audio_config_t *config) {
     g_counting = false;
     g_underruns = 0;
     g_buffers_written = 0;
+    g_gap_max_us = 0;
+    g_starved = 0;
+    g_starved_us = 0;
+    g_last_write_us = 0;
+    g_sound_end_us = 0;
+    g_buffer_us = (uint32_t)((uint64_t)PRG32_AUDIO_MIX_FRAMES * 1000000u / config->sample_rate);
+    g_queue_us = g_buffer_us * (uint32_t)chan_cfg.dma_desc_num;
     const i2s_event_callbacks_t callbacks = {
         .on_send_q_ovf = audio_i2s_on_underrun,
     };
@@ -185,6 +262,8 @@ int prg32_audio_i2s_start(const prg32_audio_config_t *config) {
 
 void prg32_audio_i2s_stop(void) {
     g_counting = false;
+    g_last_write_us = 0;
+    g_sound_end_us = 0;
     if (g_i2s_tx) {
 #if CONFIG_PRG32_AUDIO_ES8311
         prg32_audio_es8311_stop();
@@ -224,6 +303,7 @@ int prg32_audio_i2s_write(const int16_t *samples,
     if (err == ESP_OK && written == bytes) {
         g_buffers_written = g_buffers_written + 1u;
         g_counting = true;
+        note_output_gap();
         return 0;
     }
     return -1;

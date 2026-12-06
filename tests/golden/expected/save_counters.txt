@@ -1,0 +1,38 @@
+# Golden save counter trace (tests/golden/harness_save.c): prg32_save_host_stats(),
+# the store counters behind SAVE_LIST's "store" and GET /api/saves. Clock: 1 us per
+# flash operation and per read.
+
+## a NULL result is refused
+> prg32_save_host_stats(NULL)                              -> -1
+
+## first use formats bank 0; each commit is one append
+  after mount: bank 0 gen 1 size 262144 end 32 dirty 0 | mounts 1 mount_us 69 formats 1
+    appends 0 (last 0 max 0 us) compactions 0 (last 0 max 0 us, copied 0) erase last 64 max 64 us failures 0
+> write_pattern(0, 1000, 1)                                -> 0
+> write_pattern(1, PRG32_SAVE_MAX_SIZE, 2)                 -> 0
+> prg32_save_delete(0)                                     -> 0
+  2 writes and a delete: bank 0 gen 1 size 262144 end 17752 dirty 0 | mounts 1 mount_us 69 formats 1
+    appends 3 (last 2 max 66 us) compactions 0 (last 0 max 0 us, copied 0) erase last 64 max 64 us failures 0
+
+## overwrites until a compaction; it copies the live saves only
+  20 overwrites of slot 1 at 16 KiB, 0 refused
+  20 overwrites of slot 1: bank 1 gen 2 size 262144 end 115504 dirty 0 | mounts 1 mount_us 69 formats 1
+    appends 23 (last 66 max 66 us) compactions 1 (last 196 max 196 us, copied 16496) erase last 64 max 64 us failures 0
+  slot 1 is the last write: 1
+
+## a reboot mounts again without formatting and keeps the bank
+  after reboot: bank 1 gen 2 size 262144 end 115504 dirty 0 | mounts 1 mount_us 464 formats 0
+    appends 0 (last 0 max 0 us) compactions 0 (last 0 max 0 us, copied 0) erase last 0 max 0 us failures 0
+
+## a power cut before the magic leaves the bank dirty
+  after the cut: bank 1 gen 2 size 262144 end 115504 dirty 1 | mounts 1 mount_us 464 formats 0
+    appends 0 (last 0 max 0 us) compactions 0 (last 0 max 0 us, copied 0) erase last 0 max 0 us failures 0
+> write_pattern(2, 2000, 41)                               -> 0
+  the next write compacts first: bank 0 gen 3 size 262144 end 18640 dirty 0 | mounts 1 mount_us 464 formats 0
+    appends 1 (last 10 max 10 us) compactions 1 (last 196 max 196 us, copied 16496) erase last 64 max 64 us failures 0
+  slot 1: 1, slot 2: 1
+
+## a failing flash write is counted and the save refused
+> write_pattern(3, 100, 50)                                -> -6
+  after the failed write: bank 0 gen 3 size 262144 end 18640 dirty 1 | mounts 1 mount_us 464 formats 0
+    appends 1 (last 10 max 10 us) compactions 1 (last 196 max 196 us, copied 16496) erase last 64 max 64 us failures 1

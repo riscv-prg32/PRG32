@@ -1,0 +1,42 @@
+# Directed save transfers between the ESP32-P4 (device protocol, CH343 UART) and an ESP32-C6 pcb1 board (HTTP API),
+# 2026-12-06, firmware of this change on both. Console output as printed; scratchpad paths shortened, the board's
+# address replaced by <board>.
+
+$ python -m prg32 esp32p4 save-export --port <ch343> --app name:SaveDataC --slot 0 --out p4_slot0.prg32sav
+[OK] exported name:SaveDataC slot 0 (4 bytes, schema 1) to p4_slot0.prg32sav
+$ python -m prg32 esp32c6 save-import --url http://<board> p4_slot0.prg32sav
+[OK] p4_slot0.prg32sav: stored name:SaveDataC slot 0 (4 bytes, sequence 1)
+$ python -m prg32 esp32c6 save-export --url http://<board> --app name:SaveDataC --slot 0 --out c6_slot0.prg32sav
+[OK] exported name:SaveDataC slot 0 (4 bytes, schema 1) to c6_slot0.prg32sav
+P4->C6 equal except sequence: True seq 10 -> 1
+
+(host_made.prg32sav: org.prg32.transfercheck, slot 5, schema 7, 10,240 bytes, timestamp 1764979200)
+$ python -m prg32 esp32c6 save-import --url http://<board> host_made.prg32sav
+[OK] host_made.prg32sav: stored org.prg32.transfercheck slot 5 (10240 bytes, sequence 2)
+$ python -m prg32 esp32c6 save-export --url http://<board> --app org.prg32.transfercheck --slot 5 --out c6_made.prg32sav
+[OK] exported org.prg32.transfercheck slot 5 (10240 bytes, schema 7) to c6_made.prg32sav
+$ python -m prg32 esp32p4 save-import --port <ch343> c6_made.prg32sav
+[OK] c6_made.prg32sav: stored org.prg32.transfercheck slot 5 (10240 bytes, sequence 11)
+$ python -m prg32 esp32p4 save-export --port <ch343> --app org.prg32.transfercheck --slot 5 --out p4_made.prg32sav
+[OK] exported org.prg32.transfercheck slot 5 (10240 bytes, schema 7) to p4_made.prg32sav
+host->C6->P4 equal except sequence: True seq 0 2 11
+
+$ curl --data-binary @short.bin (the first 200 bytes of host_made) http://<board>/api/saves/import
+save length does not match the container HTTP 400
+$ curl --data-binary @badcrc.bin (host_made, byte 200 xor 1) http://<board>/api/saves/import
+save CRC mismatch HTTP 400
+
+$ python -m prg32 esp32c6 save-delete --url http://<board> --app name:SaveDataC --slot 0
+[OK] deleted name:SaveDataC slot 0
+$ python -m prg32 esp32c6 save-delete --url http://<board> --app org.prg32.transfercheck --slot 5
+[OK] deleted org.prg32.transfercheck slot 5
+$ python -m prg32 esp32p4 save-delete --port <ch343> --app org.prg32.transfercheck --slot 5
+[OK] deleted org.prg32.transfercheck slot 5
+$ python -m prg32 esp32c6 save-list --url http://<board>
+0 saves listed; 0 on the device, 0 of 262112 bytes used
+store: bank 0 generation 1, 10724 of 262144 bank bytes written; 4 commits (last 1270 us), 0 compactions (last 0 us, erase 34366 us), mount 34876 us, 0 flash failures since boot
+$ python -m prg32 esp32p4 save-list --port <ch343>
+name:SaveDataC                              0      4      1       10
+name:SaveDataC                              1      4      1        9
+2 saves listed; 2 on the device, 232 of 262112 bytes used
+store: bank 0 generation 1, 11652 of 262144 bank bytes written; 2 commits (last 2632 us), 0 compactions (last 0 us, erase 0 us), mount 1950 us, 0 flash failures since boot

@@ -100,13 +100,54 @@ These scripts are used to prepare and flashing single-file firmwares. They are u
   `save-export --app name:Pong --slot 0` writes one file, `--all --out-dir DIR`
   backs up every save; `save-import FILE...` stores files, replacing the same
   application's slot; `save-delete --app ... --slot N` removes one. A save
-  exported from one PRG32 imports on any other. See
-  [Export and Import](../software/save_abi.md#export-and-import).
+  exported from one PRG32 imports on any other. With `--url` instead of
+  `--port` they use the board's HTTP API ([Saves](../software/api.md#saves)).
+  `save-list` also prints the [store counters](../software/save_abi.md#store-counters).
+  See [Export and Import](../software/save_abi.md#export-and-import).
 
 ```bash
 python3 -m prg32 esp32c6 save-list
 python3 -m prg32 esp32c6 save-export --all --out-dir saves/
 python3 -m prg32 esp32c6 save-import saves/name_Pong.slot0.prg32sav
+python3 -m prg32 esp32c6 save-import --url http://<board> saves/name_Pong.slot0.prg32sav
+```
+- `save-faults`: checks the save store on the board's own flash (Phase F
+  increment 3, [on real flash](../software/save_abi.md#on-real-flash)). It
+  writes 16 KiB saves for two test applications (`org.prg32.savefaults.a` and
+  `.b`, slots 0 to 2) until the store compacts `--compactions` times (default
+  3) and reports how long a commit, an erase, and a compaction take; then
+  `--resets` times (default 8) it sends the write that compacts and resets the
+  chip at delays from 0 to `--window-scale` (default 1.5) times the time that
+  write needs, and after each reboot checks that every test save reads its
+  old or its new value and every other save is unchanged byte for byte, and
+  that the next write is taken. The resets must land on both sides of the
+  commit (some saves old, some new), or the run fails. It deletes the
+  test saves at the end. Over the device protocol (`--port`), RTS on the same
+  port resets the chip; over HTTP (`--url`), `--reset-port` names the USB-UART
+  bridge whose RTS resets it (the `pcb1` board's `usbserial` port).
+  `--backup-dir DIR` first copies every save on the board; `--out FILE`
+  writes the timings and every reset as JSON. Each compaction erases a
+  256 KiB bank (about a dozen in a default run), and the resets restart the
+  board.
+
+```bash
+python3 -m prg32 esp32c6 save-faults --url http://<board> --reset-port /dev/cu.usbserial-XXXX --out c6.json
+```
+- `save-audio --url http://<board>`: checks that saving does not interrupt
+  the sound (Phase F increment 4,
+  [audio during a compaction](../software/save_abi.md#audio-during-a-compaction)).
+  It reads the [output gaps](../software/audio_engine.md#output-gaps) of
+  `/api/runtime` around an idle window (`--idle`, default 5 s) and around
+  every write of the `save-faults` test saves until the store has compacted
+  `--compactions` times (default 3), prints each compaction's time and how
+  long the output played old sound, deletes the test saves, checks that the
+  other saves are unchanged, and exits 1 when any window ran the output dry.
+  `--stress` runs the [audio stress test](../software/audio_engine.md#board-stress-test)
+  meanwhile (no cartridge may run); `--out FILE` keeps every window as JSON.
+  HTTP only; no reset and no cartridge slot written.
+
+```bash
+python3 -m prg32 esp32c6 save-audio --url http://<board> --out c6_audio.json
 ```
 - `audio-selftest`: the firmware renders the audio engine's self-test
   scenarios and the command compares each output's SHA-256 with
@@ -158,8 +199,11 @@ The ESP32-P4 is in bring-up and not supported yet; what works is listed in
   Cartridge slots, scores, and saves are kept.
 - `ports`: list serial ports, marking WCH CH343 bridges like the DEV-KIT's.
 - `upload`, `run`, `key`, `type`, `input-trace`, `save-list`, `save-export`,
-  `save-import`, `save-delete`: the `esp32c6` device protocol commands, with `--port`
-  required because the bridge cannot be found automatically.
+  `save-import`, `save-delete`, `save-faults`: the `esp32c6` device protocol commands, with `--port`
+  required because the bridge cannot be found automatically (or `--url` for
+  the save commands; `save-faults --port` resets the chip through the same
+  bridge).
+- `save-audio`: as on `esp32c6`, over HTTP (`--url`).
 - `audio-selftest`, `audio-stress`: as on `esp32c6`, with `--port PORT` or
   `--url`.
 - `soak`: the soak test of `esp32c6`, over HTTP (`--url`).

@@ -329,7 +329,10 @@ payload lists everything):
 ```
 
 One reply holds as many saves as fit in a frame. `next`, present only when
-more remain, is the `start` of the next request. `count` is the number of
+more remain, is the `start` of the next request. Since Phase F increment 3
+(2026-12-06) the first page (`start` 0) also has `store`: the
+[store counters](save_abi.md#store-counters), an object of numbers and the
+boolean `dirty`. Hosts that do not know it ignore it. `count` is the number of
 saves of all applications; `capacity` and `used` are bytes, container headers
 included. The list is not a snapshot: a save written between two pages can be
 missed or listed twice.
@@ -565,6 +568,19 @@ development uses the running-device protocol and does not require network
 connectivity.
 
 ## Validation record
+
+### 2026-12-06: store counters in SAVE_LIST
+
+SAVE_LIST's first page gained the `store` object (additive; `prg32-io-1.0`
+unchanged; hosts without it are unaffected, and `save-list` prints it when
+present). `tests/test_save_faults.py` checks that the reply and
+`GET /api/saves` name the same 18 counters as `prg32_save_stats_t`. Checked
+on Espressif QEMU (ESP32-C3 machine, 9.2.2) and on the ESP32-P4 (bring-up)
+over its UART port: `save-list` showed the counters, a save went from the P4
+to an ESP32-C6 `pcb1` board (over its HTTP API) and one from that board to
+the P4, each identical except its sequence, and `save-faults` ran on the P4
+over the protocol ([save ABI](save_abi.md#on-real-flash)). No cartridge slot
+was written.
 
 ### 2026-12-06: TYPE message
 

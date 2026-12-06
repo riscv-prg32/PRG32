@@ -1,0 +1,46 @@
+# Phase F increment 6: a 46 ms ESP32-C6 audio queue (2026-12-06). Base commit 70363c5 on development, with the
+# uncommitted increment 3 to 5 changes; ESP-IDF v5.4; macOS arm64. Board: the ESP32-C6 pcb1 board, measured over
+# its HTTP API on Wi-Fi and flashed through its CP210x usbserial bridge. Network names and addresses left out.
+# Request: "Yes, deepen the C6" (the choice offered after increment 5); builds as agreed earlier in the session.
+#
+# Change: CONFIG_PRG32_AUDIO_QUEUE_MIN_MS=46 in profiles/sdkconfig.defaults.esp32c6 (8 buffers of 128 frames at
+# 22050 Hz, 46.4 ms; 4 buffers, 23.2 ms, before). Chosen as about twice a sector erase (19 ms) and the 10 ms pause
+# after it, and above the 27.9 ms buffer of the Phase D increment 18 soak test under network load.
+#
+# Command                                                              exit  result
+PYTHONPATH=. python -m unittest tests/test_prg32_audio_p4_rate.py      0   the C6 profile's value gives 8 buffers; QEMU and
+                                                                            the common profile keep the default
+python3 -m prg32 esp32c6 build -p pcb1 (full: a profile changed)       0   no compiler warnings; CONFIG_PRG32_AUDIO_QUEUE_MIN_MS=46
+esptool --chip esp32c6 write_flash @build-esp32c6/flash_args           0   bootloader, partition table, app; hash verified
+caffeinate -i python3 -m prg32 esp32c6 save-audio --url http://<board> --compactions 10 --out save_audio_c6_q46.json
+                                                                        0   10 compactions, 2.15-2.24 s each (erase 1.82-1.90 s):
+                                                                            no late write, no underrun; the idle window and the
+                                                                            80 plain commits too. Against 21 underruns, 129-131 ms
+                                                                            of old sound in 5 compactions with 23.2 ms
+                                                                            (phase-f-inc5-2026-12-06, c6_gdma and c6_final)
+python3 -m prg32 esp32c6 audio-selftest --url http://<board>           0   35 of 35 outputs equal the golden vectors
+python3 -m prg32 esp32c6 audio-stress --url http://<board> --seconds 60 0   every limit met: 0 underruns, longest buffer 5,114 us
+                                                                            of a 46,439 us queue, 34.2 % CPU, 22,049.8 frames/s;
+                                                                            heap before 90,172 bytes (97,688 at phase-d-inc17: not an
+                                                                            A/B, other increments came between)
+python3 -m prg32 esp32c6 audio-stress --url http://<board> --load-url http://<board> --seconds 60
+                                                                        0   every limit met; 57 screenshots, 0 errors
+#
+python3 tests/golden/golden.py                                          0   105 vectors, 0 mismatches
+source export.sh; python -m unittest discover -s tests                  1   608 tests, 1 failure: the Construction Kit parity
+                                                                            test, pre-existing (phase-f-inc1 to inc5)
+bash fast_checks.sh (git diff --check, compileall, doctor, abi check,
+  devicedemo, bachdemo, poing, poingwall, blackjack rules, SHA256SUMS)  0   all 0 (abi check: no ABI change)
+python3 -m prg32 test                                                   -   not run again: the change is the ESP32-C6 profile,
+                                                                            which the QEMU build does not read (its defaults are
+                                                                            sdkconfig.defaults and sdkconfig.defaults.qemu); the
+                                                                            QEMU build of phase-f-inc5 stands
+git checkout -- dependencies.lock                                       0   restored after the build
+#
+# Firmware SHA-256 (machine-dependent; the image embeds its compile time):
+# 83914afd06eb1e148606f1559af5cb7dd9b4ba3f735a2f2298e07468fda1f801  build-esp32c6/PRG32.bin (pcb1, flashed)
+#
+# Cartridge slots: none written or erased. Save store: test saves written and deleted (10 compactions); the C6 has
+# no other saves, as before.
+# NOT RUN: listening; a cartridge playing music during compactions; save-audio --stress; the 30-minute soak with the
+# deeper queue; the ESP32-P4 (unchanged since phase-f-inc5).

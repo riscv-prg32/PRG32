@@ -197,7 +197,15 @@ least the time of four buffers at the engine rate (23.2 ms, the ESP32-C6's
 queue): `ceil(4 x rate / 22050)` buffers, at least 4. That is 4 at 22050 Hz and
 below (the C6 and every rate up to the engine rate are unchanged), 8 at
 44100 Hz, and 9 at 48000 Hz (24.0 ms, 4608 bytes of DMA memory). Four buffers
-at 48 kHz would last only 10.7 ms.
+at 48 kHz would last only 10.7 ms. A profile may ask for more with the Kconfig option
+`PRG32_AUDIO_QUEUE_MIN_MS` (default 0): since Phase F increment 5 the ESP32-P4
+asks for 64 ms, 24 buffers (12 KiB of DMA memory), because a 4 KiB sector erase
+of its flash stops the audio task for about 45 ms, and since increment 6 the
+ESP32-C6 asks for 46 ms, 8 buffers (4 KiB), for its 19 ms sector erase, the
+pause after it, and network load
+([audio during a compaction](save_abi.md#audio-during-a-compaction)). Every
+sound then reaches the codec up to that long after the engine renders it.
+QEMU keeps four buffers.
 
 ### Anti-Aliasing Filter
 
@@ -254,6 +262,39 @@ so that another core reads it whole; it wraps every 71.6 minutes, so a reader
 takes the difference of two reads modulo 2^32 and divides it by the time
 between them: the task's share of one core. QEMU reports 0 for both.
 
+### Output Gaps
+
+Phase F increments 4 and 5 (2026-12-06). The audio task cannot run while
+the flash erases or programs, and the output stage (`audio_i2s.c`) measures
+what that costs the output itself, in the stats and `/api/runtime`, since
+the output started:
+
+| Field | Meaning |
+|---|---|
+| `output_gap_max_us` | the longest time between two buffers handed to I2S |
+| `output_starved` | writes that found the sound already queued run out |
+| `output_starved_us` | how long it had run out, in all: old sound played |
+
+The task keeps the time at which the sound it has queued runs out: each
+buffer written adds one buffer's time, and never more than the DMA queue
+holds (`prg32_audio_i2s_dma_buffers()` buffers, since a write waits while the
+queue is full). A write later than that time counts as starved, for the
+difference. This counts a stall that is followed by too slow a refill, which
+the time between two writes alone does not; increment 4's first counter did
+only that and called the C6's sector erases clean. The measure is good to
+about one buffer (5.8 ms at 22050 Hz, 2.7 ms at 48 kHz). QEMU reports 0 for
+all three.
+
+**The I2S interrupt in internal RAM.** Since increment 5 the common profile
+sets `CONFIG_I2S_ISR_IRAM_SAFE` and `CONFIG_GDMA_ISR_IRAM_SAFE` (the I2S one
+alone leaves the GDMA interrupt that calls the I2S driver in flash). Before,
+the interrupt waited out every flash operation, and ESP-IDF's driver then
+handed the audio task only the last buffer the DMA had finished: the others
+were not refilled before the DMA played them again, and the underrun
+counter, an interrupt too, missed the stall. Now each played buffer is
+handed back, and `underruns` counts during flash operations as well
+([audio during a compaction](save_abi.md#audio-during-a-compaction)).
+
 ### Audio Task Core
 
 Increment 11 (2026-12-04). One audio task runs on every target, at priority
@@ -283,7 +324,8 @@ while a host fetched `/api/screenshot.bmp` back to back:
 The percentages are shares of one core. The share hardly depends on the core;
 the longest buffer does: on core 0 the task shares its core with the main task
 and the network tasks, and its worst buffer was twice as long as on core 1.
-Both worst buffers stay within the P4's 24 ms DMA queue, which is why no
+Both worst buffers stay within the P4's 24 ms DMA queue (64 ms since Phase F
+increment 5), which is why no
 underrun was counted; a single buffer's limit is 2.667 ms at 48 kHz, so the
 queue, not each buffer, is what absorbs them.
 
@@ -1424,7 +1466,8 @@ minutes without load added no underrun; one event against none points at the
 network load without proving it. The P4, whose audio task has core 1 to
 itself, kept a longest buffer of 2.4 ms all run. Not fixed in this
 increment: a deeper C6 DMA queue (each buffer 5.8 ms of latency) or other
-task priorities is a design choice, and `/api/runtime` would need a
+task priorities is a design choice (Phase F increment 6 chose a 46 ms C6
+queue, for save compactions; the soak was not run again), and `/api/runtime` would need a
 resettable longest buffer for a soak to see each run's own. Evidence:
 [`evidence/phase-d-inc18-2026-12-05/`](../../evidence/phase-d-inc18-2026-12-05/checks.txt).
 

@@ -412,6 +412,11 @@ int prg32_audio_i2s_write(const int16_t *samples,
                           prg32_audio_mode_t mode);
 /* Buffers written and underruns since prg32_audio_i2s_start (audio_i2s.c). */
 void prg32_audio_i2s_counters(uint32_t *buffers, uint32_t *underruns);
+/* The longest time between two buffers written, the writes that found the
+ * queued sound already run out, and how long it had run out in all, in
+ * microseconds, since prg32_audio_i2s_start (audio_i2s.c, Phase F
+ * increments 4 and 5). */
+void prg32_audio_i2s_gaps(uint32_t *gap_max_us, uint32_t *starved, uint32_t *starved_us);
 /* I2S DMA buffers of PRG32_AUDIO_MIX_FRAMES output frames for an output rate:
  * the queue that absorbs a late buffer (audio_i2s.c). */
 uint32_t prg32_audio_i2s_dma_buffers(uint32_t sample_rate);

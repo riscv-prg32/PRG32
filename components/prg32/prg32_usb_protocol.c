@@ -997,6 +997,30 @@ static void handle_save_list(uint32_t request_id, const uint8_t *payload,
   cJSON_AddNumberToObject(root, "slots", PRG32_SAVE_SLOT_COUNT);
   cJSON_AddNumberToObject(root, "max_size", PRG32_SAVE_MAX_SIZE);
   cJSON_AddNumberToObject(root, "app_quota", PRG32_SAVE_APP_QUOTA);
+  /* The store counters (Phase F increment 3), on the first page only. */
+  prg32_save_stats_t stats;
+  cJSON *store = start == 0 && prg32_save_host_stats(&stats) == 0
+                     ? cJSON_AddObjectToObject(root, "store") : NULL;
+  if (store) {
+    cJSON_AddNumberToObject(store, "bank", stats.bank);
+    cJSON_AddNumberToObject(store, "generation", stats.generation);
+    cJSON_AddNumberToObject(store, "bank_size", stats.bank_size);
+    cJSON_AddNumberToObject(store, "bank_end", stats.bank_end);
+    cJSON_AddBoolToObject(store, "dirty", stats.dirty != 0u);
+    cJSON_AddNumberToObject(store, "mounts", stats.mounts);
+    cJSON_AddNumberToObject(store, "mount_us", stats.mount_us);
+    cJSON_AddNumberToObject(store, "formats", stats.formats);
+    cJSON_AddNumberToObject(store, "appends", stats.appends);
+    cJSON_AddNumberToObject(store, "append_last_us", stats.append_last_us);
+    cJSON_AddNumberToObject(store, "append_max_us", stats.append_max_us);
+    cJSON_AddNumberToObject(store, "compactions", stats.compactions);
+    cJSON_AddNumberToObject(store, "compact_last_us", stats.compact_last_us);
+    cJSON_AddNumberToObject(store, "compact_max_us", stats.compact_max_us);
+    cJSON_AddNumberToObject(store, "erase_last_us", stats.erase_last_us);
+    cJSON_AddNumberToObject(store, "erase_max_us", stats.erase_max_us);
+    cJSON_AddNumberToObject(store, "copied_last", stats.copied_last);
+    cJSON_AddNumberToObject(store, "failures", stats.failures);
+  }
   uint32_t next = UINT32_MAX;
   for (uint32_t index = start; index < usage.count; ++index) {
     prg32_save_entry_t entry;

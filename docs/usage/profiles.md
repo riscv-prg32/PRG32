@@ -76,6 +76,16 @@ profile. The value in `prg32/utilities/env_variables.py`
 (`DEFAULT_CART_RAM_KIB`) must match the Kconfig `PRG32_CART_RAM_KIB` default,
 and `DEFAULT_CART_MAX_KIB` must match the `PRG32_CART_MAX_KIB` default.
 
+`PRG32_AUDIO_QUEUE_MIN_MS` (0 by default; 46 in the ESP32-C6 profile, 64 in
+the ESP32-P4 profile) makes
+the audio DMA queue hold at least that many milliseconds, so that the audio
+task may be stopped that long, by a flash erase for example, without old
+sound playing; every sound then plays that much later. The common profile
+also keeps the I2S and GDMA interrupts in internal RAM
+(`CONFIG_I2S_ISR_IRAM_SAFE`, `CONFIG_GDMA_ISR_IRAM_SAFE`). See
+[DMA queue](../software/audio_engine.md#output-stage) and
+[audio during a compaction](../software/save_abi.md#audio-during-a-compaction).
+
 To keep a cartridge within the classroom profile, build it with the
 32 KiB limit:
 

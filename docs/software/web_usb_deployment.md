@@ -52,7 +52,11 @@ in their own projects: a save backup and restore page in the Construction-Kit
 or CartridgeStore would be optional, and should take its message numbers and
 limits from the protocol page; PRG32-Qt must keep `saves` out of its HELLO
 capabilities until it implements the messages over its own save storage
-(Phase F increment 3).
+(a later Phase F increment; increment 3 was the boards' own flash). Since
+2026-12-06 the first SAVE_LIST page also carries a `store` object of counters
+([store counters](save_abi.md#store-counters)); hosts that do not read it need
+no change. A page that reaches a board over the network can use
+`GET /api/saves` and `POST /api/saves/import` ([Saves](api.md#saves)) instead.
 
 Firmware from 2026-12-05 onward adds the AUDIO_SELFTEST message behind an
 `audio_selftest` HELLO capability ([Audio self-test](usb_protocol.md#audio-self-test),

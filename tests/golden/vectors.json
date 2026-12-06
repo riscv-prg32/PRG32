@@ -407,6 +407,10 @@
       "sha256": "8037b69b372c822d5f06b5f5bb02318d18d6bb3191026bcb7d804c6151789d84",
       "bytes": 212
     },
+    "save_counters.txt": {
+      "sha256": "3377c67fa5e168fe6ad1cba6d2e5363a29262c8e2288ee0930f15ba63bf92fd8",
+      "bytes": 2499
+    },
     "save_export.bin": {
       "sha256": "e8700952cc2655d5ae64d38b6eb71af1777fec6847d7dbf65b841447d9939ce5",
       "bytes": 2112

@@ -1,0 +1,123 @@
+# Phase F increment 3: the save store on real flash (2026-12-06). Base commit 70363c5 on development; ESP-IDF v5.4;
+# macOS arm64. Boards: an ESP32-C6 pcb1 board (native USB not enumerating; reached over its HTTP API on Wi-Fi and
+# reset through its CP210x usbserial bridge) and the ESP32-P4 DEV-KIT (bring-up, not supported; device protocol and
+# reset on its CH343 UART bridge). Network names and addresses are left out (<board>).
+# Request: "Proceed with Phase F implementation"; the user agreed to builds for QEMU and ESP32-C6 (pcb1) and attached
+# both boards. The P4 bring-up build was added as AGENTS.md asks.
+#
+# Command                                                              exit  result
+python3 tests/golden/golden.py (after the counters, before recording)  1   104 vectors match; save_counters.txt new
+python3 tests/golden/golden.py --update                                 0   105 vectors; vectors.json gained that entry only
+python3 tests/golden/golden.py                                          0   105 vectors, 0 mismatches. save_store.txt,
+                                                                            save_transfer.txt, save_container.bin and
+                                                                            save_export.bin unchanged: the counters change
+                                                                            nothing the store does
+# save_counters.txt (tests/golden/expected/), checked by hand: bank end 17,752 = 32 + 1,112 + 16,496 + 112 after two
+# writes and a delete; 20 overwrites of a 16 KiB save give one compaction that copies 16,496 bytes (the deleted save
+# dropped) and 23 appends; a reboot mounts without a format; a cut before the magic leaves dirty 1 and the next write
+# compacts first; a failing write counts one failure and returns -6.
+#
+PYTHONPATH=. python -m unittest discover -s tests -p test_save_faults.py 0  18 tests: payload and mixed-save refusal, the
+                                                                            reset pulse (DTR never asserted), the fault test
+                                                                            on a model board (healthy; a mixed save, a changed
+                                                                            other save, a refused write after the reset, resets
+                                                                            on one side of the commit each failing alone; the
+                                                                            device-time window), HttpSaves against a local
+                                                                            server, the firmware sources (18 counters in
+                                                                            prg32_save_stats_t, SAVE_LIST and GET /api/saves;
+                                                                            routes, /api index, handler limit 21 of 22)
+test_save_protocol, test_prg32_save, test_input_trace_http,
+  test_esp32p4_profile, test_http_status_codes, test_prg32_audio_selftest,
+  test_prg32_audio_stress                                               0   unchanged behaviour of the neighbours
+#
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   no compiler warnings; prg32_cart_exec 0x408023a0
+                                                                            (unchanged); image 1,711,289 bytes, DIRAM 325,337
+                                                                            (.bss 112,080). New statics: g_stats 72 bytes.
+                                                                            The PRG32.bin of the build directory before this
+                                                                            change was 1,708,064 bytes, but it was built before
+                                                                            70363c5 (file time), so it is not an A/B pair; the
+                                                                            new code is get_saves 366, post_save_import 376,
+                                                                            prg32_save_host_stats 202 bytes, and handle_save_list
+                                                                            grew by the store object
+python3 -m prg32 esp32p4 build -s -k                                    0   no compiler warnings; PRG32.bin 1,663,520 ->
+                                                                            1,666,800 bytes (same caveat)
+script -q ... python3 -m prg32 test                                     1   598 unit tests, 1 failure: the Construction Kit
+                                                                            parity test (test_prg32_python), the same
+                                                                            pre-existing failure as phase-f-inc1/inc2; the
+                                                                            unit step stops there, before the smoke test, after
+                                                                            a full QEMU build
+script -q ... python3 -m prg32.qemu.smoke_test                          1   refused the installed esp_develop_9.0.0 QEMU (it drops
+                                                                            interrupts; docs/usage/qemu.md#2-qemu-release)
+PRG32_QEMU=<9.2.2 build> script -q ... python3 -m prg32.qemu.smoke_test 0   qemu_smoke_esp32c3.txt: HELLO, upload and run of
+                                                                            pong in cart0, frames advance
+PRG32_QEMU=<9.2.2 build> python3 -m prg32 qemu run --no-audio, then
+  python3 -m prg32 qemu save-list                                       0   qemu_save_list_store.json: SAVE_LIST's store object
+                                                                            on QEMU (a first format of the empty emulated bank:
+                                                                            erase 3,825 us, mount 4,882 us)
+#
+# Boards. Before flashing, the saves partition (0x330000, 512 KiB) of each board was read to the session scratchpad
+# (not kept: user data). SHA-256: C6 043e238a..., P4 7a8e1949...
+esptool --chip esp32c6 -p <usbserial> write_flash @build-esp32c6/flash_args 0   hash of data verified (bootloader,
+                                                                            partition table, app); cartridge slots untouched
+esptool --chip esp32p4 -p <ch343> write_flash @build-esp32p4/flash_args     0   the same
+curl http://<board>/api/saves (C6)                                       0   the empty store: its saves region had never been
+                                                                            used, so this first call formatted bank 0 (formats 1,
+                                                                            erase 34,366 us of blank flash)
+python3 -m prg32 esp32c6 save-list --url http://<board>                  0   the counters printed
+python3 -m prg32 esp32p4 save-list --port <ch343>                        0   the user's two SaveDataC saves; the counters
+#
+# Directed transfers (transfers.txt): P4 -> C6 and host -> C6 -> P4.
+python3 -m prg32 esp32p4 save-export --port <ch343> --app name:SaveDataC --slot 0
+python3 -m prg32 esp32c6 save-import --url http://<board> p4_slot0.prg32sav
+python3 -m prg32 esp32c6 save-export --url http://<board> ...           0   equal to the P4's container except the sequence
+                                                                            (10 -> 1)
+a host-made 10,240-byte save (org.prg32.transfercheck slot 5, schema 7, timestamp 1764979200) imported on the C6 over
+HTTP, exported from it, imported on the P4 over the protocol, exported again: application, slot, schema, timestamp
+and payload equal at every step; sequences 0 -> 2 -> 11
+curl --data-binary (200-byte cut container)  .../api/saves/import        0   HTTP 400 "save length does not match the container"
+curl --data-binary (one payload bit flipped) .../api/saves/import        0   HTTP 400 "save CRC mismatch"
+save-delete of the three transfer saves (C6 twice, P4 once)              0   both boards back to their earlier saves
+#
+# save-faults (save_faults_*.json and .log: every compaction and every reset). Test applications
+# org.prg32.savefaults.a/.b, slots 0-2, 16 KiB each; deleted at the end of each run.
+caffeinate -i python -m prg32 esp32c6 save-faults --url http://<board> --reset-port <usbserial> --timeout 20
+                                                                        0   c6_run1: PASS but weak: 8 resets 0 to 0.817 s all
+                                                                            before the compaction finished (the delay starts
+                                                                            when the HTTP body has left the host). Led to the
+                                                                            window change and the both-sides check below
+caffeinate -i python -m prg32 esp32p4 save-faults --port <ch343> --backup-dir <scratchpad>
+                                                                        0   p4_run1 (first code): 8 resets 0 to 2.487 s: 3 old,
+                                                                            5 new; the user's 2 SaveDataC saves unchanged
+# Code change after these two runs: the window is 1.5 x the store's own compaction + commit time over the protocol,
+# 1.5 x the host round trip over HTTP (--window-scale), and a run fails unless resets land on both sides of the
+# commit (test_resets_on_one_side_of_the_commit_fail). The runs below are of the final code.
+caffeinate -i python -m prg32 esp32c6 save-faults --url http://<board> --reset-port <usbserial> --timeout 20 --resets 10
+                                                                        0   c6_run2: window 1.328 s; 6 before, 0 between the
+                                                                            bank header and the commit, 4 committed. Commit
+                                                                            median 36.5 ms (max 44.0); compactions 712, 703,
+                                                                            717 ms (erase 372, 364, 376 ms), 98,976 bytes copied
+caffeinate -i python -m prg32 esp32p4 save-faults --port <ch343> --resets 10
+                                                                        0   p4_run2: window 1.465 s; 6 before, 1 between the bank
+                                                                            header and the commit (reset 7 at 0.977 s: new bank,
+                                                                            old save, bank dirty; the next write compacted and
+                                                                            committed), 3 committed. Commit median 66.9 ms (max
+                                                                            73.4); compactions 913, 900, 893 ms (erase 482, 470,
+                                                                            458 ms), 99,208 bytes copied; the 2 SaveDataC saves
+                                                                            unchanged
+# In all runs: every test save old or new, the next write taken after every reset, failures 0 in the counters.
+# First erase of a never-written bank: C6 18 ms, P4 124 ms (c6_run1, p4_run1), against 0.36-0.49 s once written.
+# After the runs: P4 save-list shows its 2 SaveDataC saves (as before), C6 shows none (as before); the test saves'
+# deleted markers remain until the next compaction. Cartridge slots: none written or erased on either board.
+# Flashing wrote the bootloader, partition table and app only.
+#
+bash fast_checks.sh (git diff --check, compileall, doctor, abi check,
+  devicedemo, bachdemo, poing, poingwall, blackjack rules, SHA256SUMS)  0   all 0 (abi check: no ABI change)
+git checkout -- dependencies.lock                                       0   restored after the builds
+#
+# Firmware SHA-256 (machine-dependent):
+# bdee41936fba721a043bf5534c958a466b6828e79f02ab152d68a580db55431e  build-esp32c6/PRG32.bin (pcb1)
+# 888a57df835ecfdb9211e24550e5adfbb332ebe6fbe935d89b7995a8d233a367  build-esp32p4/PRG32.bin (p4devkit1)
+# 15603432c9bf0ed2e36de0214a17ecbb0db553d96608c4c27b7faec05e88c2bc  build-qemu/PRG32.bin
+#
+# NOT RUN: a power cut with a switched supply; audio underruns during a compaction; the C6 board's device protocol
+# (its native USB does not enumerate); PRG32-QT and PRG32-iOS (companion repositories).

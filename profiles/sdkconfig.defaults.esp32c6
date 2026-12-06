@@ -22,3 +22,10 @@ CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
 # from 0x408023a0, the address legacy Store cartridges are linked against.
 # CONFIG_SPI_MASTER_ISR_IN_IRAM is not set
 # CONFIG_HAL_SPI_MASTER_FUNC_IN_IRAM is not set
+# A 46 ms audio DMA queue (8 buffers at 22050 Hz; 23.2 ms before) (Phase F
+# increment 6): a 4 KiB sector erase of a save compaction stops the audio task
+# for about 19 ms, and with the 10 ms pause after it the 23.2 ms queue still ran
+# out (21 underruns in five compactions); Wi-Fi load also held one buffer for
+# 27.9 ms in the soak test. Every sound reaches the speaker up to 46 ms later
+# (docs/software/save_abi.md#audio-during-a-compaction).
+CONFIG_PRG32_AUDIO_QUEUE_MIN_MS=46

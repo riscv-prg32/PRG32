@@ -1,0 +1,268 @@
+{
+  "others": 2,
+  "start": {
+    "bank": 0,
+    "generation": 1,
+    "bank_size": 262144,
+    "bank_end": 11652,
+    "dirty": false,
+    "mounts": 1,
+    "mount_us": 1950,
+    "formats": 0,
+    "appends": 2,
+    "append_last_us": 2632,
+    "append_max_us": 29011,
+    "compactions": 0,
+    "compact_last_us": 0,
+    "compact_max_us": 0,
+    "erase_last_us": 0,
+    "erase_max_us": 0,
+    "copied_last": 0,
+    "failures": 0
+  },
+  "writes": [
+    {
+      "host_s": 1.5696,
+      "append_us": 63698
+    },
+    {
+      "host_s": 1.5785,
+      "append_us": 72446
+    },
+    {
+      "host_s": 1.5797,
+      "append_us": 72441
+    },
+    {
+      "host_s": 1.5783,
+      "append_us": 70486
+    },
+    {
+      "host_s": 1.5787,
+      "append_us": 70401
+    },
+    {
+      "host_s": 1.5792,
+      "append_us": 70108
+    },
+    {
+      "host_s": 1.579,
+      "append_us": 66942
+    },
+    {
+      "host_s": 1.5788,
+      "append_us": 71940
+    },
+    {
+      "host_s": 1.5795,
+      "append_us": 70964
+    },
+    {
+      "host_s": 1.5825,
+      "append_us": 72997
+    },
+    {
+      "host_s": 1.5841,
+      "append_us": 72743
+    },
+    {
+      "host_s": 1.5742,
+      "append_us": 65829
+    },
+    {
+      "host_s": 1.5752,
+      "append_us": 69117
+    },
+    {
+      "host_s": 1.5766,
+      "append_us": 67589
+    },
+    {
+      "host_s": 1.5845,
+      "append_us": 73027
+    },
+    {
+      "host_s": 1.5842,
+      "append_us": 72015
+    },
+    {
+      "host_s": 1.584,
+      "append_us": 67995
+    },
+    {
+      "host_s": 1.5817,
+      "append_us": 72681
+    },
+    {
+      "host_s": 1.5766,
+      "append_us": 64772
+    },
+    {
+      "host_s": 1.5842,
+      "append_us": 72126
+    },
+    {
+      "host_s": 1.5839,
+      "append_us": 71959
+    },
+    {
+      "host_s": 1.5739,
+      "append_us": 65341
+    },
+    {
+      "host_s": 1.5754,
+      "append_us": 67412
+    },
+    {
+      "host_s": 1.5759,
+      "append_us": 64308
+    },
+    {
+      "host_s": 1.5846,
+      "append_us": 72832
+    }
+  ],
+  "compactions": [
+    {
+      "host_s": 2.13,
+      "compact_us": 553913,
+      "erase_us": 123641,
+      "copied": 99208,
+      "append_us": 63372
+    },
+    {
+      "host_s": 2.4981,
+      "compact_us": 915253,
+      "erase_us": 486668,
+      "copied": 99208,
+      "append_us": 63653
+    },
+    {
+      "host_s": 2.4868,
+      "compact_us": 900567,
+      "erase_us": 469550,
+      "copied": 99208,
+      "append_us": 64339
+    }
+  ],
+  "resets": [
+    {
+      "delay_s": 0.0,
+      "slot": "org.prg32.savefaults.a:0",
+      "outcome": "old",
+      "generation_before": 4,
+      "generation_after": 4,
+      "dirty_after": false,
+      "mounts": 1,
+      "problems": [],
+      "next_write": "ok"
+    },
+    {
+      "delay_s": 0.3553,
+      "slot": "org.prg32.savefaults.b:0",
+      "outcome": "old",
+      "generation_before": 5,
+      "generation_after": 5,
+      "dirty_after": false,
+      "mounts": 1,
+      "problems": [],
+      "next_write": "ok"
+    },
+    {
+      "delay_s": 0.7105,
+      "slot": "org.prg32.savefaults.a:0",
+      "outcome": "old",
+      "generation_before": 6,
+      "generation_after": 6,
+      "dirty_after": false,
+      "mounts": 1,
+      "problems": [],
+      "next_write": "ok"
+    },
+    {
+      "delay_s": 1.0658,
+      "slot": "org.prg32.savefaults.b:0",
+      "outcome": "new",
+      "generation_before": 7,
+      "generation_after": 8,
+      "dirty_after": false,
+      "mounts": 1,
+      "problems": [],
+      "next_write": "ok"
+    },
+    {
+      "delay_s": 1.421,
+      "slot": "org.prg32.savefaults.b:2",
+      "outcome": "new",
+      "generation_before": 8,
+      "generation_after": 9,
+      "dirty_after": false,
+      "mounts": 1,
+      "problems": [],
+      "next_write": "ok"
+    },
+    {
+      "delay_s": 1.7763,
+      "slot": "org.prg32.savefaults.a:1",
+      "outcome": "new",
+      "generation_before": 9,
+      "generation_after": 10,
+      "dirty_after": false,
+      "mounts": 1,
+      "problems": [],
+      "next_write": "ok"
+    },
+    {
+      "delay_s": 2.1316,
+      "slot": "org.prg32.savefaults.b:0",
+      "outcome": "new",
+      "generation_before": 10,
+      "generation_after": 11,
+      "dirty_after": false,
+      "mounts": 1,
+      "problems": [],
+      "next_write": "ok"
+    },
+    {
+      "delay_s": 2.4868,
+      "slot": "org.prg32.savefaults.b:2",
+      "outcome": "new",
+      "generation_before": 11,
+      "generation_after": 12,
+      "dirty_after": false,
+      "mounts": 1,
+      "problems": [],
+      "next_write": "ok"
+    }
+  ],
+  "problems": [],
+  "timing": {
+    "append_us_median": 70486,
+    "append_us_max": 73027,
+    "write_host_s_median": 1.579,
+    "compact_us_max": 915253,
+    "erase_us_max": 486668,
+    "compact_host_s_median": 2.4868
+  },
+  "end": {
+    "bank": 1,
+    "generation": 12,
+    "bank_size": 262144,
+    "bank_end": 132904,
+    "dirty": false,
+    "mounts": 1,
+    "mount_us": 63024,
+    "formats": 0,
+    "appends": 7,
+    "append_last_us": 527,
+    "append_max_us": 63781,
+    "compactions": 0,
+    "compact_last_us": 0,
+    "compact_max_us": 0,
+    "erase_last_us": 0,
+    "erase_max_us": 0,
+    "copied_last": 0,
+    "failures": 0
+  },
+  "passed": true
+}

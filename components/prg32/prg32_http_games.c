@@ -93,7 +93,9 @@ static esp_err_t send_api_index(httpd_req_t *req) {
                        "{\"method\":\"GET\",\"path\":\"/api/audio/stress\",\"available\":true},"
                        "{\"method\":\"POST\",\"path\":\"/api/key\",\"available\":true},"
                        "{\"method\":\"POST\",\"path\":\"/api/type\",\"available\":true},"
+                       "{\"method\":\"GET\",\"path\":\"/api/saves\",\"available\":true},"
                        "{\"method\":\"GET\",\"path\":\"/api/saves/export\",\"available\":true},"
+                       "{\"method\":\"POST\",\"path\":\"/api/saves/import\",\"available\":true},"
                        "{\"method\":\"POST\",\"path\":\"/api/saves/delete\",\"available\":true},"
                        "{\"method\":\"GET\",\"path\":\"/api/input/latency\",\"available\":true}"
                        "]}");
@@ -166,7 +168,10 @@ static esp_err_t send_runtime(httpd_req_t *req) {
                            "\"render_max_us\":%lu,"
                            "\"task_core\":%ld,"
                            "\"mix_mode\":%lu,"
-                           "\"stale_handles\":%lu"
+                           "\"stale_handles\":%lu,"
+                           "\"output_gap_max_us\":%lu,"
+                           "\"output_starved\":%lu,"
+                           "\"output_starved_us\":%lu"
                            "}"
                            "}",
                            PRG32_FIRMWARE_VERSION,
@@ -211,7 +216,10 @@ static esp_err_t send_runtime(httpd_req_t *req) {
                            (unsigned long)audio.render_max_us,
                            (long)audio.task_core,
                            (unsigned long)audio.mix_mode,
-                           (unsigned long)audio.stale_handles);
+                           (unsigned long)audio.stale_handles,
+                           (unsigned long)audio.output_gap_max_us,
+                           (unsigned long)audio.output_starved,
+                           (unsigned long)audio.output_starved_us);
     if (written < 0 || (size_t)written >= sizeof(json)) {
         httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "runtime json too large");
         return ESP_FAIL;
@@ -544,6 +552,141 @@ static esp_err_t get_save_export(httpd_req_t *req) {
     esp_err_t err = httpd_resp_send(req, (const char *)data, (ssize_t)size);
     free(data);
     return err;
+}
+
+/* One save as JSON, the fields of the device protocol's SAVE_LIST entries.
+ * The identity is printable ASCII (the store refuses anything else); '"' and
+ * '\\' are escaped. */
+static void save_entry_json(char *out, size_t size, const prg32_save_entry_t *e) {
+    char app[2u * PRG32_SAVE_APP_ID_SIZE];
+    size_t n = 0;
+    for (const char *p = e->app_id; *p && n + 2u < sizeof(app); ++p) {
+        if (*p == '"' || *p == '\\') {
+            app[n++] = '\\';
+        }
+        app[n++] = *p;
+    }
+    app[n] = '\0';
+    snprintf(out, size,
+             "{\"app\":\"%s\",\"slot\":%lu,\"size\":%lu,\"schema\":%lu,"
+             "\"sequence\":%lu,\"timestamp\":%lu}",
+             app, (unsigned long)e->slot, (unsigned long)e->size,
+             (unsigned long)e->schema, (unsigned long)e->sequence,
+             (unsigned long)e->timestamp);
+}
+
+/* GET /api/saves (Phase F increment 3): every save, the usage, the limits,
+ * and the store counters, as the device protocol's SAVE_LIST reports them
+ * (docs/software/api.md#saves). Sent in chunks: up to 64 saves. */
+static esp_err_t get_saves(httpd_req_t *req) {
+    prg32_save_usage_t usage;
+    prg32_save_stats_t st;
+    int rc = prg32_save_host_usage(&usage);
+    if (rc == 0) {
+        rc = prg32_save_host_stats(&st);
+    }
+    if (rc != 0) {
+        return send_save_error(req, rc);
+    }
+    char line[768];   /* the first chunk, every number at its widest */
+    httpd_resp_set_type(req, "application/json");
+    snprintf(line, sizeof(line),
+             "{\"ok\":true,\"count\":%lu,\"capacity\":%lu,\"used\":%lu,\"slots\":%u,"
+             "\"max_size\":%u,\"app_quota\":%u,"
+             "\"store\":{\"bank\":%lu,\"generation\":%lu,\"bank_size\":%lu,\"bank_end\":%lu,"
+             "\"dirty\":%s,\"mounts\":%lu,\"mount_us\":%lu,\"formats\":%lu,"
+             "\"appends\":%lu,\"append_last_us\":%lu,\"append_max_us\":%lu,"
+             "\"compactions\":%lu,\"compact_last_us\":%lu,\"compact_max_us\":%lu,"
+             "\"erase_last_us\":%lu,\"erase_max_us\":%lu,\"copied_last\":%lu,"
+             "\"failures\":%lu},\"saves\":[",
+             (unsigned long)usage.count, (unsigned long)usage.capacity,
+             (unsigned long)usage.used, (unsigned)PRG32_SAVE_SLOT_COUNT,
+             (unsigned)PRG32_SAVE_MAX_SIZE, (unsigned)PRG32_SAVE_APP_QUOTA,
+             (unsigned long)st.bank, (unsigned long)st.generation,
+             (unsigned long)st.bank_size, (unsigned long)st.bank_end,
+             st.dirty ? "true" : "false", (unsigned long)st.mounts,
+             (unsigned long)st.mount_us, (unsigned long)st.formats,
+             (unsigned long)st.appends, (unsigned long)st.append_last_us,
+             (unsigned long)st.append_max_us, (unsigned long)st.compactions,
+             (unsigned long)st.compact_last_us, (unsigned long)st.compact_max_us,
+             (unsigned long)st.erase_last_us, (unsigned long)st.erase_max_us,
+             (unsigned long)st.copied_last, (unsigned long)st.failures);
+    if (httpd_resp_sendstr_chunk(req, line) != ESP_OK) {
+        return ESP_FAIL;
+    }
+    for (uint32_t index = 0; index < usage.count; ++index) {
+        prg32_save_entry_t entry;
+        if (prg32_save_host_entry(index, &entry) != 0) {
+            break;   /* a save was deleted meanwhile: the list ends here */
+        }
+        line[0] = index ? ',' : ' ';
+        save_entry_json(line + 1, sizeof(line) - 1u, &entry);
+        if (httpd_resp_sendstr_chunk(req, line) != ESP_OK) {
+            return ESP_FAIL;
+        }
+    }
+    if (httpd_resp_sendstr_chunk(req, "]}") != ESP_OK) {
+        return ESP_FAIL;
+    }
+    return httpd_resp_sendstr_chunk(req, NULL);
+}
+
+/* POST /api/saves/import (Phase F increment 3): the body is one whole
+ * .prg32sav container, stored as the device protocol's SAVE_IMPORT stores it:
+ * validated whole in RAM before any flash operation, then the quota, room,
+ * and magic-last commit of a cartridge's write
+ * (docs/software/save_abi.md#export-and-import). The reply names the stored
+ * save; a refusal says why. */
+static esp_err_t post_save_import(httpd_req_t *req) {
+    size_t total = req->content_len;
+    if (total < PRG32_SAVE_HEADER_SIZE || total > PRG32_SAVE_HEADER_SIZE + PRG32_SAVE_MAX_SIZE) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "save container size out of range");
+        return ESP_FAIL;
+    }
+    uint8_t *data = malloc(total);
+    if (!data) {
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "out of memory");
+        return ESP_FAIL;
+    }
+    size_t length = 0;
+    while (length < total) {
+        int n = httpd_req_recv(req, (char *)data + length, total - length);
+        if (n == HTTPD_SOCK_ERR_TIMEOUT) {
+            continue;
+        }
+        if (n <= 0) {
+            free(data);
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "save container not received");
+            return ESP_FAIL;
+        }
+        length += (size_t)n;
+    }
+    prg32_save_entry_t stored;
+    const char *reason = NULL;
+    int rc = prg32_save_host_import(data, (uint32_t)total, &stored, &reason);
+    free(data);
+    if (rc == PRG32_SAVE_ERR_INVALID) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, reason ? reason : "invalid save container");
+        return ESP_FAIL;
+    }
+    if (rc == PRG32_SAVE_ERR_QUOTA) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "save quota exceeded");
+        return ESP_FAIL;
+    }
+    if (rc == PRG32_SAVE_ERR_FULL) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "save storage full");
+        return ESP_FAIL;
+    }
+    if (rc != 0) {
+        return send_save_error(req, rc);
+    }
+    char json[320];
+    char entry[288];
+    save_entry_json(entry, sizeof(entry), &stored);
+    snprintf(json, sizeof(json), "{\"ok\":true,\"saved\":%s}", entry);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, json);
+    return ESP_OK;
 }
 
 /* POST /api/saves/delete?app=&slot=: {"ok":true,"deleted":true|false}. */
@@ -1025,9 +1168,9 @@ void prg32_scores_api_start(void) {
         return;
     }
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    /* 19 handlers are registered (with the two of prg32_http_scores.c); 20
+    /* 21 handlers are registered (with the two of prg32_http_scores.c); 22
      * leaves room for one more. */
-    cfg.max_uri_handlers = 20;
+    cfg.max_uri_handlers = 22;
     cfg.recv_wait_timeout = 10;
     cfg.send_wait_timeout = 60;
     cfg.stack_size = 8192;
@@ -1127,6 +1270,18 @@ void prg32_scores_api_start(void) {
         .handler = get_save_export
     };
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &save_export));
+    httpd_uri_t saves_get = {
+        .uri = "/api/saves",
+        .method = HTTP_GET,
+        .handler = get_saves
+    };
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &saves_get));
+    httpd_uri_t save_import = {
+        .uri = "/api/saves/import",
+        .method = HTTP_POST,
+        .handler = post_save_import
+    };
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &save_import));
     httpd_uri_t save_delete = {
         .uri = "/api/saves/delete",
         .method = HTTP_POST,

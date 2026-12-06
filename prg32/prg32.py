@@ -23,6 +23,10 @@ from prg32.esp32c6.key_esp32c6 import key_esp32c6
 from prg32.esp32c6.type_esp32c6 import type_esp32c6
 from prg32.input_trace import add_input_trace_command
 from prg32.esp32c6.saves_esp32c6 import save_list_cli, save_export_cli, save_import_cli, save_delete_cli
+from prg32.esp32c6.save_faults_esp32c6 import (DEFAULT_COMPACTIONS, DEFAULT_RESETS, DEFAULT_WINDOW_SCALE,
+                                              save_faults_cli)
+from prg32.esp32c6.save_audio_esp32c6 import DEFAULT_IDLE_S, save_audio_cli
+from prg32.esp32c6.save_audio_esp32c6 import DEFAULT_COMPACTIONS as SAVE_AUDIO_COMPACTIONS
 from prg32.esp32c6.audio_selftest_esp32c6 import audio_selftest_cli
 from prg32.esp32c6.audio_stress_esp32c6 import audio_stress_cli
 from prg32.esp32c6.soak_esp32c6 import DEFAULT_CARTRIDGE, DEFAULT_KEYS, soak_cli
@@ -255,8 +259,13 @@ def main(argv: list[str]) -> int:
             if default_port:
                 parser.add_argument("--port", default=default_port, help="Device protocol endpoint of the running emulator")
             else:
-                parser.add_argument("--port", help="Running-device USB serial port, or socket://HOST:PORT for an emulator "
-                                    "(default: the only connected ESP32-C6)")
+                # A board: the device protocol, or its HTTP API with --url
+                # (Phase F increment 3).
+                link = parser.add_mutually_exclusive_group()
+                link.add_argument("--port", help="Running-device USB serial port, or socket://HOST:PORT for an emulator "
+                                  "(default: the only connected ESP32-C6)")
+                link.add_argument("--url", help="Device HTTP URL (GET /api/saves and the /api/saves/* routes) "
+                                  "instead of the device protocol")
             parser.add_argument("--baud", default="115200", help="Device protocol baud rate")
             parser.add_argument("--timeout", type=float, default=10.0, help="Protocol response timeout")
 
@@ -286,6 +295,55 @@ def main(argv: list[str]) -> int:
         p.set_defaults(func=save_delete_cli)
 
     add_save_commands(esp32c6_sub, "board", None)
+
+    # The save store's fault test on a board's own flash (Phase F increment 3).
+    def add_save_faults_command(subparsers, target, port_help):
+        p = subparsers.add_parser(
+            "save-faults",
+            help=f"time save commits and compactions on the {target}'s flash, reset the chip during "
+                 "compactions, and check that every save is old or new afterwards")
+        link = p.add_mutually_exclusive_group()
+        link.add_argument("--port", help=port_help)
+        link.add_argument("--url", help="Device HTTP URL (/api/saves and /api/saves/*); needs --reset-port")
+        p.add_argument("--reset-port", help="USB-UART bridge whose RTS resets the chip (the ESP32-C6 pcb1 "
+                       "board's usbserial port); with --port, the protocol port itself when omitted")
+        p.add_argument("--baud", default="115200", help="Device protocol baud rate")
+        p.add_argument("--timeout", type=float, default=10.0, help="Protocol and HTTP response timeout")
+        p.add_argument("--compactions", type=int, default=DEFAULT_COMPACTIONS,
+                       help=f"Compactions timed without a reset (default {DEFAULT_COMPACTIONS})")
+        p.add_argument("--resets", type=int, default=DEFAULT_RESETS,
+                       help=f"Resets during a compacting write, at delays spread over its duration "
+                            f"(default {DEFAULT_RESETS})")
+        p.add_argument("--window-scale", type=float, default=DEFAULT_WINDOW_SCALE,
+                       help="The resets span 0 to this many times the time a compacting write needs "
+                            f"(default {DEFAULT_WINDOW_SCALE:g})")
+        p.add_argument("--backup-dir", help="Also copy every save already on the board to this directory first")
+        p.add_argument("--out", help="Write the timings, every reset, and the result as JSON to this file")
+        p.set_defaults(func=save_faults_cli)
+        return p
+
+    add_save_faults_command(esp32c6_sub, "board", "Running-device USB serial port (default: the only connected "
+                            "ESP32-C6); its RTS resets the chip unless --reset-port is given")
+
+    # Audio output while the save store compacts (Phase F increment 4).
+    def add_save_audio_command(subparsers, target):
+        p = subparsers.add_parser(
+            "save-audio",
+            help=f"read the {target}'s audio output gaps around save commits and compactions and check "
+                 "that the output never ran dry")
+        p.add_argument("--url", required=True, help="Device HTTP URL (/api/runtime and /api/saves)")
+        p.add_argument("--timeout", type=float, default=10.0, help="HTTP response timeout")
+        p.add_argument("--compactions", type=int, default=SAVE_AUDIO_COMPACTIONS,
+                       help=f"Compacting writes to measure (default {SAVE_AUDIO_COMPACTIONS})")
+        p.add_argument("--idle", type=float, default=DEFAULT_IDLE_S,
+                       help=f"Seconds of the idle baseline window (default {DEFAULT_IDLE_S:g})")
+        p.add_argument("--stress", action="store_true",
+                       help="Run the audio stress test meanwhile (every voice busy; no cartridge may run)")
+        p.add_argument("--out", help="Write every window and the result as JSON to this file")
+        p.set_defaults(func=save_audio_cli)
+        return p
+
+    add_save_audio_command(esp32c6_sub, "board")
 
     # The audio self-test (Phase D increment 15), shared by the three targets:
     # HTTP or the device protocol, compared with tests/golden/vectors.json.
@@ -462,6 +520,9 @@ def main(argv: list[str]) -> int:
     p.set_defaults(port_required=True)
 
     add_save_commands(esp32p4_sub, "ESP32-P4", None)
+    add_save_faults_command(esp32p4_sub, "ESP32-P4", p4_port_help + " Or --url with --reset-port.") \
+        .set_defaults(port_required=True)
+    add_save_audio_command(esp32p4_sub, "ESP32-P4")
     p = add_audio_selftest_command(esp32p4_sub, "ESP32-P4", None, True)
     for action in p._actions:
         if action.dest == "port":
@@ -488,7 +549,11 @@ def main(argv: list[str]) -> int:
     add_input_keys_command(esp32p4_sub)
     add_input_mouse_command(esp32p4_sub)
     for name in ("save-list", "save-export", "save-import", "save-delete"):
-        require_port(esp32p4_sub.choices[name])
+        # --port is needed unless --url is given (the bridge cannot be found automatically).
+        for action in esp32p4_sub.choices[name]._actions:
+            if action.dest == "port":
+                action.help = p4_port_help + " Or --url for HTTP."
+        esp32p4_sub.choices[name].set_defaults(port_required=True)
 
     # ==========================================
     # 'qemu' Subcommand Menu

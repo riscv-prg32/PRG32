@@ -26,9 +26,10 @@ def read(relative: str) -> str:
     return (ROOT / relative).read_text(encoding="utf-8")
 
 
-def dma_buffers(rate: int) -> int:
-    """The rule of audio_i2s.c, written apart: ceil(4 x rate / 22050), at least 4."""
-    return max(4, -(-4 * rate // ENGINE_RATE))
+def dma_buffers(rate: int, min_ms: int = 0) -> int:
+    """The rule of audio_i2s.c, written apart: ceil(4 x rate / 22050), at least 4,
+    and at least ceil(min_ms x rate / 128000) (CONFIG_PRG32_AUDIO_QUEUE_MIN_MS)."""
+    return max(4, -(-4 * rate // ENGINE_RATE), -(-min_ms * rate // (1000 * MIX_FRAMES)))
 
 
 class ProfileTest(unittest.TestCase):
@@ -93,6 +94,26 @@ class DmaQueueTest(unittest.TestCase):
             queue_ms = dma_buffers(rate) * MIX_FRAMES * 1000 / rate
             self.assertGreaterEqual(queue_ms + 1e-9, floor_ms, rate)
         self.assertEqual([dma_buffers(r) for r in (16000, 22050, 44100, 48000)], [4, 4, 8, 9])
+
+    def test_minimum_queue_option(self) -> None:
+        # Phase F increment 5: the ESP32-P4 profile asks for 64 ms, 24 buffers
+        # at 48 kHz, so a 4 KiB sector erase (about 45 ms) fits in the queue.
+        i2s = read("components/prg32_audio/audio_i2s.c")
+        self.assertIn("CONFIG_PRG32_AUDIO_QUEUE_MIN_MS * sample_rate", i2s)
+        kconfig = read("components/prg32_audio/Kconfig")
+        self.assertRegex(kconfig, r"config PRG32_AUDIO_QUEUE_MIN_MS\n(.*\n){2}    default 0\n")
+        profile = read("profiles/sdkconfig.defaults.esp32p4")
+        match = re.search(r"(?m)^CONFIG_PRG32_AUDIO_QUEUE_MIN_MS=(\d+)$", profile)
+        self.assertIsNotNone(match)
+        self.assertEqual(dma_buffers(48000, int(match.group(1))), 24)
+        self.assertEqual(dma_buffers(22050, 0), 4)     # QEMU keeps 23.2 ms
+        # Phase F increment 6: the ESP32-C6 asks for 46 ms, 8 buffers at 22050 Hz.
+        c6 = re.search(r"(?m)^CONFIG_PRG32_AUDIO_QUEUE_MIN_MS=(\d+)$",
+                       read("profiles/sdkconfig.defaults.esp32c6"))
+        self.assertIsNotNone(c6)
+        self.assertEqual(dma_buffers(22050, int(c6.group(1))), 8)
+        for other in ("profiles/sdkconfig.defaults", "profiles/sdkconfig.defaults.qemu"):
+            self.assertNotIn("PRG32_AUDIO_QUEUE_MIN_MS", read(other))
 
 
 class CpuCountersTest(unittest.TestCase):

@@ -1,0 +1,1 @@
+{"bank": 0, "generation": 1, "bank_size": 262144, "bank_end": 32, "dirty": false, "mounts": 1, "mount_us": 4882, "formats": 1, "appends": 0, "append_last_us": 0, "append_max_us": 0, "compactions": 0, "compact_last_us": 0, "compact_max_us": 0, "erase_last_us": 3825, "erase_max_us": 3825, "copied_last": 0, "failures": 0}

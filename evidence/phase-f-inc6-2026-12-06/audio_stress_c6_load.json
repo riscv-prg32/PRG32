@@ -1,0 +1,105 @@
+{
+  "reply": {
+    "ok": true,
+    "state": "done",
+    "run": 2,
+    "seconds": 60,
+    "elapsed_us": 60002020,
+    "target": "esp32c6",
+    "qemu": false,
+    "voices": 8,
+    "engine_rate": 22050,
+    "output_rate": 22050,
+    "buffer_us": 5804,
+    "queue_us": 46439,
+    "tick_ms": 20,
+    "ticks": 3000,
+    "calls": 50996,
+    "frames": 1323008,
+    "underruns": 0,
+    "render_us": 26270879,
+    "render_max_us": 7620,
+    "stack_free": 3044,
+    "driver_stack_free": 3400,
+    "heap_before": 89848,
+    "heap_after": 88480,
+    "heap_min": 65052,
+    "heap_now": 99468,
+    "mod_restarts": 0,
+    "stolen": 5142,
+    "overridden": 487,
+    "dropped": 0,
+    "sched_late": 0,
+    "sched_refused": 3000,
+    "reserve_refused": 9,
+    "stale": 5695
+  },
+  "rows": [
+    {
+      "name": "state",
+      "value": "done",
+      "limit": "done",
+      "ok": true
+    },
+    {
+      "name": "underruns",
+      "value": 0,
+      "limit": "<= 0",
+      "ok": true
+    },
+    {
+      "name": "longest buffer us",
+      "value": 7620,
+      "limit": "< queue 46439 us",
+      "ok": true
+    },
+    {
+      "name": "audio task CPU",
+      "value": 0.4378,
+      "limit": "<= 0.8",
+      "ok": true
+    },
+    {
+      "name": "engine frames/s",
+      "value": 22049.4,
+      "limit": "22050 +/- 0.5%",
+      "ok": true
+    },
+    {
+      "name": "audio task stack free",
+      "value": 3044,
+      "limit": ">= 512 bytes",
+      "ok": true
+    },
+    {
+      "name": "driver stack free",
+      "value": 3400,
+      "limit": ">= 512 bytes",
+      "ok": true
+    },
+    {
+      "name": "heap after",
+      "value": 99468,
+      "limit": ">= before 89848 - 1024",
+      "ok": true
+    },
+    {
+      "name": "driver ticks",
+      "value": 3000,
+      "limit": ">= 90% of 3000",
+      "ok": true
+    },
+    {
+      "name": "queue kept full",
+      "value": 3000,
+      "limit": ">= 90% of ticks 3000",
+      "ok": true
+    }
+  ],
+  "http_load": {
+    "url": "<board>/api/screenshot.bmp",
+    "requests": 57,
+    "errors": 0,
+    "bytes": 13135878
+  }
+}

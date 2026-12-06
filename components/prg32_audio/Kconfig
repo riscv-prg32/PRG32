@@ -120,6 +120,20 @@ config PRG32_AUDIO_MAX_VOICES
         tracks play on the first 8 channels whatever the count; the voices
         past 8 are for the cartridge (docs/software/audio_engine.md#voices-and-reserves).
 
+config PRG32_AUDIO_QUEUE_MIN_MS
+    int "Shortest audio DMA queue in milliseconds"
+    depends on PRG32_AUDIO_ENABLED
+    default 0
+    range 0 200
+    help
+        The I2S DMA queue always holds at least four buffers at the engine
+        rate (23.2 ms). A larger value makes it hold at least this many
+        milliseconds of sound, so the audio task may be stopped that long
+        without the output playing old sound; every sound then reaches the
+        codec up to that much later. The ESP32-P4 profile sets 64: a 4 KiB
+        sector erase of its flash, during a save compaction, stops the audio
+        task for about 45 ms (docs/software/save_abi.md#audio-during-a-compaction).
+
 choice PRG32_AUDIO_TASK_CORE_CHOICE
     prompt "Audio task core"
     depends on PRG32_AUDIO_ENABLED && !FREERTOS_UNICORE

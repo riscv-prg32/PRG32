@@ -1,9 +1,12 @@
 # Save ABI and `.prg32sav`
 
-**Status (2026-12-03):** ABI 1.9 on ESP32-C6 and QEMU, Phase F increments 1
-and 2 ([roadmap](../roadmap/README.md#phase-f-progress)): the cartridge calls,
-and [export and import](#export-and-import) through the device protocol and
-the CLI. This page fixes the decisions that Phase F of the
+**Status (2026-12-06):** ABI 1.9 on ESP32-C6 and QEMU, Phase F increments 1
+to 6 ([roadmap](../roadmap/README.md#phase-f-progress)): the cartridge calls,
+[export and import](#export-and-import) through the device protocol, the
+board's HTTP API, and the CLI, the store [on real flash](#on-real-flash)
+of an ESP32-C6 `pcb1` board and the ESP32-P4 (bring-up, not supported), and
+[audio during a compaction](#audio-during-a-compaction) (increments 4 to 6),
+which no longer interrupts the sound on either board. This page fixes the decisions that Phase F of the
 [unified platform plan](../roadmap/unified_platform_plan.md#phase-f-persistence-abi)
 leaves open. The PRG32-QT and PRG32-iOS hosts are not done yet (see
 [Increments](#increments)).
@@ -16,9 +19,11 @@ leaves open. The PRG32-QT and PRG32-iOS hosts are not done yet (see
 | Host reader and writer | `prg32/save/prg32sav.py` |
 | Host transfers in the firmware | `prg32_save_host_*()` in `prg32_save.c`, declared in `components/prg32/prg32_save_host.h` |
 | Device protocol messages | [Save messages](usb_protocol.md#save-messages) in `prg32_usb_protocol.c` and `prg32/usb_protocol.py` |
-| CLI | `prg32 esp32c6` and `prg32 qemu` `save-list`, `save-export`, `save-import`, `save-delete` ([tooling](../usage/tooling.md)) |
+| HTTP routes | [Saves](api.md#saves) in `prg32_http_games.c` |
+| Host transports | `prg32/save/transfer.py`: the same calls over the device protocol or HTTP |
+| CLI | `prg32 esp32c6`, `esp32p4`, and `qemu` `save-list`, `save-export`, `save-import`, `save-delete` (`--url` for HTTP on a board), and `save-faults` on a board ([tooling](../usage/tooling.md)) |
 | Example | [`examples/features/save_data`](../../examples/features/save_data/README.md) |
-| Tests | [golden save and transfer traces](golden_vectors.md), `tests/test_prg32_save.py`, `tests/test_save_protocol.py` |
+| Tests | [golden save, transfer, and counter traces](golden_vectors.md), `tests/test_prg32_save.py`, `tests/test_save_protocol.py`, `tests/test_save_faults.py` |
 
 A save is data the cartridge chooses to keep: a level reached, an inventory, a
 settings byte. It is not a snapshot of the machine. Saves belong to an
@@ -161,14 +166,37 @@ mounts the store, which reads the bank once and checks every CRC.
 `timestamp` is always `0` on ESP32-C6 and QEMU for now: the firmware keeps no
 wall-clock time.
 
-**Costs.** Erasing a 256 KiB bank takes seconds on the ESP32-C6 and stalls
-code running from flash meanwhile; compaction is rare, but audio can stutter
-during it (not measured yet). The first save call on a new board formats bank
-0, with the same cost. Each write also stalls flash for the time of its own
-programming. In RAM, saves add 1,896 bytes of `.bss` to the ESP32-C6
+**Costs.** Erasing a 256 KiB bank stalls code running from flash meanwhile;
+[on real flash](#on-real-flash) a compaction took up to about 0.75 s on the
+ESP32-C6 and 0.9 s on the ESP32-P4. Compaction is rare, but audio can
+stutter during it (not measured yet). The first save call on a new board
+formats bank 0, with the same erase. Each write also stalls flash for the
+time of its own programming. In RAM, saves add 1,896 bytes of `.bss` to the ESP32-C6
 firmware: the 1,536-byte index, a 256-byte copy buffer (cartridge memory is
 copied through it, so the flash driver never touches the execution window),
 the 64-byte identity, and the store's state.
+
+## Store Counters
+
+Since Phase F increment 3 the store counts its flash work from boot, in RAM,
+for hosts: `prg32_save_host_stats()` (`prg32_save_host.h`), reported as
+`store` in the device protocol's SAVE_LIST reply and in `GET /api/saves`, and
+printed by `save-list`. They never change what the store does.
+
+| Counter | Meaning |
+|---|---|
+| `bank`, `generation` | the active bank and its generation (+1 at every compaction) |
+| `bank_size`, `bank_end` | bytes in a bank, and where the next container goes |
+| `dirty` | the bank ends in a write that never committed: the next write compacts first |
+| `mounts`, `mount_us`, `formats` | mounts since boot, the last one's time (header reads and the scan of every CRC), first-use formats |
+| `appends`, `append_last_us`, `append_max_us` | containers committed (writes, deletes, imports) and the time to program one, magic included |
+| `compactions`, `compact_last_us`, `compact_max_us`, `copied_last` | compactions finished, their time (erase, copy, bank header), the bytes the last one copied |
+| `erase_last_us`, `erase_max_us` | erasing one bank, for a format or a compaction |
+| `failures` | flash calls that reported an error |
+
+Times are microseconds of the platform clock, taken with the store locked
+around its flash calls; they include any time other tasks ran meanwhile. A
+write's time at the host also includes the transfer.
 
 ## Export and Import
 
@@ -182,8 +210,16 @@ python3 -m prg32 qemu save-export --app name:SaveDataC --slot 1 --out coins.prg3
 python3 -m prg32 esp32c6 save-import coins.prg32sav
 ```
 
-Over the network, the board's HTTP API exports and deletes one save
-([Saves](api.md#saves), since Phase E increment 10); it has no import.
+Over the network the board's HTTP API does the same ([Saves](api.md#saves):
+export and delete since Phase E increment 10, the list and import since
+Phase F increment 3), and the same commands take `--url` instead of `--port`:
+
+```bash
+python3 -m prg32 esp32c6 save-import --url http://<board> coins.prg32sav
+```
+
+An HTTP import is the same call as a protocol import, with the same checks,
+on one whole container.
 
 **Export** copies the stored container unchanged: the exported file is the
 bytes on flash (a live save never has the deleted flag). The host asks for the
@@ -221,8 +257,122 @@ malformed containers without a flash operation, applies quota and room to
 imports, copies every save to a second console, and cuts power before every
 flash operation of an import. The `save_data` example was run on both QEMU
 machines across a QEMU restart, and its saves were exported, deleted, and
-imported there through the protocol. Real ESP32-C6 flash has not been tested
-yet.
+imported there through the protocol. The counter trace checks what each kind
+of flash work adds to the [store counters](#store-counters).
+
+## On Real Flash
+
+Phase F increment 3 (2026-12-06) ran the store on the flash of an ESP32-C6
+`pcb1` board (over its HTTP API) and of the ESP32-P4 (bring-up, not
+supported; over the device protocol), with `save-faults`
+([tooling](../usage/tooling.md)): 16 KiB saves of two test applications, six
+live saves (about 97 KiB) copied by each compaction. Evidence:
+[`evidence/phase-f-inc3-2026-12-06/`](../../evidence/phase-f-inc3-2026-12-06/checks.txt).
+
+| | ESP32-C6 `pcb1` | ESP32-P4 |
+|---|---|---|
+| Commit of a 16 KiB save (median, max) | 36 to 40 ms, 46 ms | 70 ms, 73 ms |
+| Erase of a 256 KiB bank | 360 to 400 ms (18 ms when never written) | 470 to 490 ms (124 ms when never written) |
+| Compaction (erase, copy of about 97 KiB, bank header) | 700 to 745 ms | 900 to 915 ms |
+
+The erase and compaction rows are for whole-bank erases (64 KiB blocks).
+Since increment 5 both boards erase one sector at a time with a pause
+between sectors: a compaction takes 2.2 s on the C6 and 3.7 s on the P4
+([below](#audio-during-a-compaction)).
+| Mount (scan of every CRC) | 35 ms, a first-use format included | 63 ms with 130 KiB written |
+
+**Resets.** Each run then reset the chip, through the RTS line of the
+board's USB-UART bridge, at delays spread over a write that compacts, and
+after each reboot read every save back: 18 resets on each board, in two
+runs. Every test save read its old or its new value, never a mixture; the
+P4's two `SaveDataC` saves of another application were the same bytes
+afterwards; the store took the next write every time; no flash call failed.
+The resets fell before the compaction finished (old save; 23 of them), after
+the commit (new save; 12), and once, on the P4, between the new bank's header
+and the container's magic: the board came back on the new bank with the old
+save and a dirty bank, and the next write compacted first, as
+[On Flash](#on-flash) describes. A reset is not a power cut: the flash chip keeps its supply and
+finishes the operation it was given, so a cut in the middle of an erase or
+a program is still only covered by the golden trace's half-done operations.
+
+## Audio During a Compaction
+
+The plan asks that saving never block the real-time audio task. While the
+flash erases or programs, nothing that runs or reads from flash can run, on
+either core: the audio task waits, and so does every interrupt that is not
+in internal RAM. The I2S DMA keeps playing the ring of buffers already
+queued; a buffer the audio task has not refilled when the DMA comes back to it
+plays its old sound again, heard as a buzz.
+
+`save-audio` ([tooling](../usage/tooling.md)) measures this: it reads the
+[output gaps](audio_engine.md#output-gaps) and underruns of `/api/runtime`
+around an idle window, every save commit, and the compacting writes of
+16 KiB test saves, and fails when old sound played. Measured on 2026-12-06,
+no cartridge loaded, the console's own audio output running:
+
+| Firmware | Board | Compactions | Compaction | Old sound in all | Underruns counted |
+|---|---|---:|---:|---:|---:|
+| Increment 3: whole-bank erase (64 KiB blocks) | ESP32-C6 `pcb1` | 3 | 0.69 to 0.71 s | 779 ms (4 gaps per compaction) | 0 |
+| | ESP32-P4 (bring-up) | 3 | 0.89 to 0.92 s | 1,074 ms (4 gaps per compaction) | 0 |
+| 4 KiB sectors and the pause, interrupt not in IRAM | ESP32-C6 `pcb1` | 5 | 2.15 to 2.20 s | 3,149 ms (one per sector) | 0 |
+| The same and a 64 ms queue | ESP32-P4 (bring-up) | 10 | 3.65 to 3.80 s | 22,097 ms (one per sector) | 0 |
+| Increment 5: sectors, IRAM-safe I2S interrupt, 64 ms P4 queue (kept) | ESP32-C6 `pcb1` | 5 | 2.15 to 2.26 s | 131 ms (6 to 17 late writes per compaction) | 21 |
+| | ESP32-P4 (bring-up) | 10 | 3.70 to 3.77 s | 41 ms (0 to 3 late writes per compaction) | 0 |
+| Increment 6: and a 46 ms C6 queue (kept) | ESP32-C6 `pcb1` | 10 | 2.15 to 2.24 s | none | 0 |
+
+The first two rows are the gap counter of increment 4; the others the
+sound-end counter of increment 5 ([output gaps](audio_engine.md#output-gaps)). Plain commits, which program pages
+only, and the idle windows never played old sound.
+
+What each step showed:
+
+1. **64 KiB blocks** keep the flash busy about 90 ms (C6) or 120 ms (P4)
+   each, four times per compaction, longer than either queue.
+2. **Sectors** (about 19 ms on the C6, 45 ms on the P4) did not help on
+   their own, and a deeper P4 queue (64 ms, longer than a sector) did not
+   either. The I2S interrupt is not in internal RAM by default, so it waits
+   out each erase; ESP-IDF's I2S driver then hands the audio task only the
+   last buffer the DMA finished (`tx_eof_desc_addr`), and the buffers played
+   meanwhile are not refilled before the DMA plays them again. Increment 4
+   reported the C6's sectors as clean (0.4 to 2.9 ms): its gap counter
+   timed only the stall, not the buffers left behind, and missed this.
+3. **`CONFIG_I2S_ISR_IRAM_SAFE` and `CONFIG_GDMA_ISR_IRAM_SAFE`** (the
+   common profile) keep the interrupt running during flash operations, so
+   every played buffer is handed back and refilled after the erase. The
+   underrun counter now counts during erases too.
+4. **A 10 ms pause after each sector** (`vTaskDelay(1)` in `erase_bank()`).
+   On the C6 the audio task, at a higher priority, refills its queue as
+   soon as an erase ends; on the P4 it runs on the other core, and the
+   saving task would start the next erase at once.
+5. **A 64 ms P4 queue** (`CONFIG_PRG32_AUDIO_QUEUE_MIN_MS=64`, 24 buffers at
+   48 kHz; [DMA queue](audio_engine.md#output-stage)): a P4 sector erase
+   (45 to 50 ms) fits in it. Every sound reaches the P4's codec up to 64 ms
+   later than before (24 ms). The P4's remaining late writes, 0.2 to 4.9 ms
+   and one of 27.9 ms in ten compactions, came with no underrun, which the
+   interrupt now counts whenever the whole queue ran out: the sound-end
+   counter is good to about a buffer (2.7 ms), and the 27.9 ms one is not
+   explained.
+
+Erasing takes longer: a compaction is now 2.2 s on the C6 (0.7 s with
+blocks) and 3.7 s on the P4 (0.9 s), and the write that compacts waits for
+it. The golden save vectors did not change, because the harness already
+models an erase as one operation per sector and the pause as nothing.
+
+6. **A 46 ms C6 queue** (increment 6, `CONFIG_PRG32_AUDIO_QUEUE_MIN_MS=46` in
+   the C6 profile, 8 buffers; 23.2 ms before): with 23.2 ms the C6 still ran
+   out during some sector erases (19 ms and the pause; 21 underruns, about
+   131 ms of old sound in five compactions). With 46 ms, ten compactions had
+   no late write and no underrun. Every sound reaches the C6's speaker up to
+   46 ms after it is rendered. The queue also covers the 27.9 ms buffer that
+   network load once caused in the [soak test](audio_engine.md#board-soak-test-results).
+
+So, with no cartridge loaded, a compaction no longer plays old sound on
+either board. Not measured: a cartridge playing music meanwhile, and the
+stress test's every-voice load during a compaction (`save-audio --stress`).
+Evidence:
+[`evidence/phase-f-inc4-2026-12-06/`](../../evidence/phase-f-inc4-2026-12-06/checks.txt),
+[`evidence/phase-f-inc5-2026-12-06/`](../../evidence/phase-f-inc5-2026-12-06/checks.txt),
+[`evidence/phase-f-inc6-2026-12-06/`](../../evidence/phase-f-inc6-2026-12-06/checks.txt).
 
 ## Increments
 
@@ -235,6 +385,19 @@ yet.
    ([device protocol rules](../agents/device_protocol_consistency.md)), old
    clients unaffected: the messages are new and announced by the HELLO
    capability `saves`.
-3. PRG32-QT and PRG32-iOS: a sandbox directory behind the same calls; the
+3. Done 2026-12-06: the [store counters](#store-counters), the list and
+   import over the board's HTTP API, `--url` for the save commands, and the
+   store [on real flash](#on-real-flash) of an ESP32-C6 `pcb1` board and the
+   ESP32-P4 with `save-faults`; a save moved from the P4 to the C6 and from
+   the C6 to the P4.
+4. Done 2026-12-06: [audio during a compaction](#audio-during-a-compaction):
+   output gap counters, `save-audio`, and sector-by-sector erasing.
+5. Done 2026-12-06: the I2S interrupt kept running during flash operations,
+   a sound-end counter, a pause between sectors, and a 64 ms P4 audio queue:
+   the P4 plays no old sound by its underrun counter; the C6 still about
+   26 ms per compaction.
+6. Done 2026-12-06: a 46 ms C6 audio queue: no late write and no underrun
+   in ten C6 compactions.
+7. PRG32-QT and PRG32-iOS: a sandbox directory behind the same calls; the
    Construction Kit and the SDK helpers (Phase G). These repositories are
    changed in their own projects.

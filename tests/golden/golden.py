@@ -66,6 +66,7 @@ TEXT_OUTPUTS = (
     "cart_storage.txt",
     "save_store.txt",
     "save_transfer.txt",
+    "save_counters.txt",
     "audio_engine.txt",
     "audio_clock.txt",
 )
