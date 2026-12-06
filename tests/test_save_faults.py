@@ -376,7 +376,7 @@ class FirmwareSourceTests(unittest.TestCase):
     FIELDS = ("bank", "generation", "bank_size", "bank_end", "dirty", "mounts", "mount_us", "formats",
               "appends", "append_last_us", "append_max_us", "compactions", "compact_last_us",
               "compact_max_us", "erase_last_us", "erase_max_us", "copied_last", "failures",
-              "skipped")  # skipped: Phase F increment 11
+              "skipped", "busy")  # skipped: Phase F increment 11; busy: increment 12
 
     def test_counters_declared_and_reported_by_both_links(self):
         struct_body = HOST_H[HOST_H.index("typedef struct {\n    uint32_t bank;"):HOST_H.index("} prg32_save_stats_t;")]

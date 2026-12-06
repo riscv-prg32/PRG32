@@ -1,7 +1,7 @@
 # Save ABI and `.prg32sav`
 
 **Status (2026-12-06):** ABI 1.9 on ESP32-C6 and QEMU, Phase F increments 1
-to 11 ([roadmap](../roadmap/README.md#phase-f-progress)): the cartridge calls,
+to 12 ([roadmap](../roadmap/README.md#phase-f-progress)): the cartridge calls,
 [export and import](#export-and-import) through the device protocol, the
 board's HTTP API, and the CLI, the store [on real flash](#on-real-flash)
 of an ESP32-C6 `pcb1` board and the ESP32-P4 (bring-up, not supported), and
@@ -10,7 +10,8 @@ which no longer interrupts the sound on either board, with a cartridge's
 music or every voice of the stress test busy, and
 [every directed transfer](#every-directed-transfer) between the QEMU machines
 and both boards (increment 9), and its [flash wear](#flash-wear) (increment 10;
-since increment 11 a write equal to the stored save programs nothing).
+since increment 11 a write equal to the stored save programs nothing, and
+since increment 12 a cartridge changes a slot at most once a second).
 This page fixes the decisions that Phase F of the
 [unified platform plan](../roadmap/unified_platform_plan.md#phase-f-persistence-abi)
 leaves open. The PRG32-QT and PRG32-iOS hosts are not done yet (see
@@ -28,7 +29,7 @@ leaves open. The PRG32-QT and PRG32-iOS hosts are not done yet (see
 | Host transports | `prg32/save/transfer.py`: the same calls over the device protocol or HTTP |
 | CLI | `prg32 esp32c6`, `esp32p4`, and `qemu` `save-list`, `save-export`, `save-import`, `save-delete` (`--url` for HTTP on a board), and `save-faults` on a board ([tooling](../usage/tooling.md)) |
 | Example | [`examples/features/save_data`](../../examples/features/save_data/README.md) |
-| Tests | [golden save, transfer, and counter traces](golden_vectors.md), `tests/test_prg32_save.py`, `tests/test_save_protocol.py`, `tests/test_save_faults.py` |
+| Tests | [golden save, transfer, and counter traces](golden_vectors.md), `tests/test_prg32_save.py`, `tests/test_save_protocol.py`, `tests/test_save_faults.py`, `tests/test_save_wear.py`, `tests/test_save_interval.py` |
 
 A save is data the cartridge chooses to keep: a level reached, an inventory, a
 settings byte. It is not a snapshot of the machine. Saves belong to an
@@ -66,7 +67,7 @@ first.
 
 | Call | Result |
 |---|---|
-| `int prg32_save_write(uint32_t slot, uint32_t schema, const void *data, uint32_t size)` | `0` once the save is committed to storage, or an error. `size` may be `0` (`data` may then be `NULL`). A save equal to the slot's stored one (schema and bytes) is already committed: `0` at once, with no flash write, and the stored save keeps its sequence ([flash wear](#flash-wear), since Phase F increment 11). |
+| `int prg32_save_write(uint32_t slot, uint32_t schema, const void *data, uint32_t size)` | `0` once the save is committed to storage, or an error. `size` may be `0` (`data` may then be `NULL`). A save equal to the slot's stored one (schema and bytes) is already committed: `0` at once, with no flash write, and the stored save keeps its sequence ([flash wear](#flash-wear), since Phase F increment 11). A changed save less than `PRG32_SAVE_MIN_INTERVAL_MS` (1000 ms) after the slot's last write returns `PRG32_SAVE_ERR_BUSY` and writes nothing ([minimum time between writes](#minimum-time-between-writes), since increment 12). |
 | `int prg32_save_read(uint32_t slot, void *buffer, uint32_t capacity)` | The number of bytes copied, or an error. If `capacity` is smaller than the save, nothing is copied and the call returns `PRG32_SAVE_ERR_TOO_SMALL`. |
 | `int prg32_save_exists(uint32_t slot)` | `1` or `0`, or an error |
 | `int prg32_save_size(uint32_t slot)` | The save's size in bytes, or an error (`PRG32_SAVE_ERR_NOT_FOUND`) |
@@ -90,6 +91,7 @@ Slots are `0` (autosave) to `8`. Errors are negative:
 | `-5` | `PRG32_SAVE_ERR_FULL` | the storage has no room, even after compaction |
 | `-6` | `PRG32_SAVE_ERR_IO` | the storage reported a failure; the previous save is kept |
 | `-7` | `PRG32_SAVE_ERR_UNAVAILABLE` | no save storage on this target, or no cartridge loaded |
+| `-8` | `PRG32_SAVE_ERR_BUSY` | a changed write less than 1000 ms after the slot's last write; the previous save is kept, retry later ([since increment 12](#minimum-time-between-writes); feature bit `PRG32_FEATURE_SAVE_MIN_INTERVAL`) |
 
 A failed write never changes the previous save of the slot. Every call is
 synchronous: it returns after the data is in flash (writes) or in the buffer
@@ -102,7 +104,7 @@ synchronous: it returns after the data is in flash (writes) or in the buffer
 | Slots per application | 9 (autosave and 8 manual) | Plan proposal |
 | Largest save | 16 KiB | Plan proposal; fits a stack or static buffer in 128 KiB cartridge RAM |
 | Quota per application | 64 KiB, counted as the stored size of its saves (header included) | Nine full slots (144 KiB) for each of eight cartridges would not fit the 4 MB flash of the ESP32-C6 and QEMU targets |
-| Saves on one console | 64, all applications together | The size of the RAM index (1.5 KiB); about seven applications using every slot |
+| Saves on one console | 64, all applications together | The size of the RAM index (1.75 KiB since increment 12, which keeps each slot's last write time in it; 1.5 KiB before); about seven applications using every slot |
 | Save storage on ESP32-C6 and QEMU | partition `saves`, 512 KiB at `0x330000`, two banks of 256 KiB | Free flash after `scores` is 832 KiB; one bank holds the live saves, the other receives them during compaction |
 
 Live saves of all applications together must fit one bank (256 KiB less its
@@ -199,6 +201,7 @@ printed by `save-list`. They never change what the store does.
 | `erase_last_us`, `erase_max_us` | erasing one bank, for a format or a compaction |
 | `failures` | flash calls that reported an error |
 | `skipped` | writes and imports equal to the stored save, taken without a flash write (since Phase F increment 11; absent before) |
+| `busy` | cartridge writes refused with `PRG32_SAVE_ERR_BUSY` (since Phase F increment 12; absent before) |
 
 Times are microseconds of the platform clock, taken with the store locked
 around its flash calls; they include any time other tasks ran meanwhile. A
@@ -488,8 +491,9 @@ compaction a bank of B bytes holds its 32-byte header and the live saves L
 (the written save's own previous version included), so
 k = floor((B - 32 - L) / s) writes of stored size s (112 + payload bytes,
 rounded up to 4) fit before the next one, and each write costs each sector
-1 / (2k) erase cycles. The store takes every write; since increment 11 a
-write that changes nothing costs nothing (below).
+1 / (2k) erase cycles. Since increment 11 a write that changes nothing costs
+nothing, and since increment 12 a cartridge changes each slot at most once a
+second (below).
 
 `save-wear` ([tooling](../usage/tooling.md)) checks the rule on a board's
 flash and projects it (Phase F increment 10, 2026-12-06, MODDemo playing on
@@ -547,14 +551,57 @@ cartridge running), `save-wear --same` wrote one 16 KiB save 200 times:
 | ESP32-P4 (bring-up, device protocol) | 200 | 199 | 0 | 0.63 |
 
 With a new payload at every write the store still compacted every 14 writes
-on both boards, as the rule gives. A cartridge that writes a changed save
-every frame still wears the region out in days; limiting that (a minimum time
-between changed writes of a slot, or a later commit) would change what
-cartridges see, and is not done.
+on both boards, as the rule gives.
+
+### Minimum Time Between Writes
+
+Phase F increment 12. A cartridge that writes a changed save every frame
+would still wear the region out in days, so the store refuses a cartridge's
+changed write of a slot less than `PRG32_SAVE_MIN_INTERVAL_MS` (1000 ms,
+`prg32.h`) after that slot's last write:
+
+- the call returns `PRG32_SAVE_ERR_BUSY` (`-8`), writes nothing, keeps the
+  previous save, and counts it in `busy` ([store counters](#store-counters));
+  the cartridge keeps its data and writes again later;
+- a write equal to the stored save is compared first and returns `0`, so it is
+  never refused;
+- the time is the slot's own, per application: other slots and other
+  applications are not delayed; a refused write does not restart it;
+- the time is kept in the RAM index, so it survives a compaction and a
+  delete (a delete is not limited) and starts again at a reboot;
+- host imports and deletes ([export and import](#export-and-import)) are not
+  limited and do not start the time.
+
+It is a firmware constant, not a setting, so every target behaves the same.
+The feature bit `PRG32_FEATURE_SAVE_MIN_INTERVAL` (`1 << 21`) tells a
+cartridge the store has the limit; it adds no table entry, so the ABI stays at
+1.16 with the same hash, as `PRG32_FEATURE_AUDIO_LONG_SAMPLES` did. A cartridge
+built for older firmware sees a new negative error from a call that already
+returned errors; one that ignores the result loses only that write, and its
+next write a second later stores the current data.
+
+With the limit, the fastest wear one cartridge can cause is every slot changed
+every second at its full 64 KiB quota: about 64 KiB a second, a compaction
+about every 3 seconds with nothing else in the bank, and 100,000 cycles in
+about a week by the rule above. One 16 KiB slot once a second takes 32 days,
+a 1 KiB slot 1.5 years (the projection table). The limit bounds the rate,
+not the lifetime: a cartridge should still save on an event (a level
+finished, a menu closed), not on a timer.
+
+The golden trace `save_interval.txt` covers a write refused at 16 ms and
+999 ms and taken at 1000 ms, an equal write, a refused write not restarting
+the time, separate slots and applications, a delete, imports, a compaction, a
+reboot, and the 32-bit millisecond wrap. In QEMU, the
+[`save_data`](../../examples/features/save_data/README.md) demo's coin save
+(slot 1, changed with A): two presses 300 ms apart stored one coin and
+counted one `busy`, and the next press 1.8 s later was stored. On both boards `save-wear` (host imports,
+not limited) again found 229 writes of 1 KiB between compactions, as the rule
+gives.
 
 Evidence:
 [`evidence/phase-f-inc10-2026-12-06/`](../../evidence/phase-f-inc10-2026-12-06/checks.txt),
-[`evidence/phase-f-inc11-2026-12-06/`](../../evidence/phase-f-inc11-2026-12-06/checks.txt).
+[`evidence/phase-f-inc11-2026-12-06/`](../../evidence/phase-f-inc11-2026-12-06/checks.txt),
+[`evidence/phase-f-inc12-2026-12-06/`](../../evidence/phase-f-inc12-2026-12-06/checks.txt).
 
 ## Increments
 
@@ -600,6 +647,10 @@ Evidence:
 11. Done 2026-12-06: [writes equal to the stored save](#flash-wear) take no
     flash write and are counted in `skipped`; `save-wear --same`: 199 of 200
     equal 16 KiB writes skipped and no compaction on both boards.
-12. PRG32-QT and PRG32-iOS: a sandbox directory behind the same calls; the
+12. Done 2026-12-06: a [minimum time between writes](#minimum-time-between-writes)
+    of a slot: a cartridge's changed write within 1000 ms of the slot's last
+    one returns `PRG32_SAVE_ERR_BUSY` and is counted in `busy`; feature bit
+    `PRG32_FEATURE_SAVE_MIN_INTERVAL`, ABI 1.16 kept.
+13. PRG32-QT and PRG32-iOS: a sandbox directory behind the same calls; the
    Construction Kit and the SDK helpers (Phase G). These repositories are
    changed in their own projects.

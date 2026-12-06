@@ -1,0 +1,78 @@
+# Phase F increment 12: a minimum time between a cartridge's changed writes of a save slot (2026-12-06). Base commit
+# a120133 on development, uncommitted changes; ESP-IDF v5.4; macOS arm64. Boards: the ESP32-C6 pcb1 board over its HTTP
+# API on Wi-Fi, and the ESP32-P4 DEV-KIT (bring-up, not supported) over the device protocol on its CH343 USB-UART
+# bridge; both flashed with esptool write_flash @flash_args through their USB-UART bridges (bootloader, partition
+# table, app; hash verified; slots and saves kept), which restarts them to the console. Addresses and ports left out.
+# Request: "Minimum time per slot" (the limit on changed writes chosen after increments 10 and 11); builds for both
+# boards and QEMU as agreed earlier in the session.
+#
+# Change: cartridge_write_locked() (components/prg32/prg32_save.c), behind prg32_save_write(): a write equal to the
+# stored save is skipped first (increment 11); a changed write of a slot less than PRG32_SAVE_MIN_INTERVAL_MS (1000,
+# prg32.h) after that slot's last write returns PRG32_SAVE_ERR_BUSY (-8), writes nothing, and counts in the new `busy`
+# counter (prg32_save_host.h; SAVE_LIST and GET /api/saves, additive; save-list prints it). The time is kept in the RAM
+# index entry (per application and slot): it survives a compaction and a delete, is lost at a reboot; a refused write
+# does not restart it; the 32-bit millisecond wrap is handled. Host imports and deletes are not limited and do not set
+# it (store_locked -> store_changed_locked). Feature bit PRG32_FEATURE_SAVE_MIN_INTERVAL (1 << 21) with no new table
+# entry: ABI 1.16 and hash 0x61cd4735 kept (the option offered said "ABI 1.17"; the repository's precedent for a bit
+# without entries, audio_long_samples and audio_mod_extended, keeps the version). The RAM index grows from 1536 to 1792
+# bytes.
+#
+# Command                                                              exit  result
+python3 -m prg32 abi gen; python3 -m prg32 abi check                    0   prg32_abi_table.c and abi_generated.py
+                                                                            regenerated with the new bit; no ABI change
+python3 tests/golden/golden.py                                          1   first run with the limit on: 4 mismatches in
+                                                                            the older save traces (their fake clock runs
+                                                                            1 us per operation, so writes came "too
+                                                                            soon"); the harness now turns the limit off
+                                                                            for them (g_min_interval_ms = 0)
+python3 tests/golden/golden.py --update; python3 tests/golden/golden.py 0   107 vectors, 0 mismatches (vectors.json: one
+                                                                            entry added, save_interval.txt; the other 106
+                                                                            unchanged); save_interval.txt reviewed line
+                                                                            by line
+script python3 -m prg32 test                                            1   642 tests, 1 failure: the Construction Kit
+                                                                            parity test (pre-existing); the QEMU build
+                                                                            has the 3 pre-existing unused-function
+                                                                            warnings; smoke test passed
+git checkout -- dependencies.lock                                       0   restored after each build
+python3 inc12_probe.py (QEMU; save_data built with cartridge build
+  --portable --required-feature saves, staged into cart1 with qemu
+  upload, run over socket://127.0.0.1:5555)                             0   A once: coins 1; 2 s later A A 300 ms apart:
+                                                                            coins 2, busy 1; 1.8 s later A: coins 3,
+                                                                            busy 1 (inc12_probe.log)
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   incremental (no Kconfig, profile or sdkconfig
+                                                                            change); no compiler warning
+python3 -m prg32 esp32p4 build -s -k                                    0   incremental; no compiler warning
+esptool write_flash @flash_args (C6, then P4)                           0   hash verified on both
+python3 -m prg32 esp32c6|esp32p4 save-list / HELLO                      0   both: features 0x3fffff (bit 21 set), ABI
+                                                                            hash 0x61cd4735, busy 0
+python3 -m prg32 esp32c6 save-wear --url http://<board> --timeout 20 --size 1024 --writes 600 --out save_wear_c6_1k.json
+                                                                        1   first run: HTTP time-out; the board had
+                                                                            restarted (uptime 36 s, then 10 s at a later
+                                                                            reading); that run's log was overwritten by
+                                                                            the rerun
+  (rerun, same command)                                                 0   600 writes in 80.1 s (7.49/s), 2 compactions,
+                                                                            229 between, rule 229
+python3 -m prg32 esp32p4 save-wear --port <ch343> --timeout 20 --size 1024 --writes 600 --out save_wear_p4_1k.json
+                                                                        0   600 writes in 130.9 s (4.59/s), 2
+                                                                            compactions, 229 between, rule 229
+C6 console recorded (UART opened without toggling DTR/RTS) for 90,
+  240 and 420 s, then uptime read over HTTP every 20 s for 10 min       0   no restart; the board idles in the setup
+                                                                            menu (c6_console_during_save_wear.log);
+                                                                            uptime 1196 s at the end. Cause of the
+                                                                            first restart not found
+#
+source export.sh; python -m unittest discover -s tests                  1   642 tests, 1 failure: the Construction Kit
+                                                                            parity test, pre-existing (test_save_interval
+                                                                            6 tests pass)
+bash fast_checks.sh (git diff --check, compileall, doctor, abi check,
+  devicedemo, bachdemo, poing, poingwall, blackjack rules, SHA256SUMS)  0   all 0
+#
+# Firmware SHA-256 (machine-dependent; the image embeds its compile time):
+# 4c0757c581ecc26063c4e5cd51b6294937ef3524ac1918391104238822f29728  build-esp32c6/PRG32.bin (pcb1, flashed)
+# d1ac6b8877c74bd0f0d7562811dec92d42b3fdc2b7d46164fb72ee2d7d0b1403  build-esp32p4/PRG32.bin (flashed)
+#
+# Cartridge slots: QEMU cart1 received SaveDataC (QEMU's own flash image only); no board cartridge slot written or
+# erased; both boards are at the console. Saves: the boards' test saves written and deleted (C6 and P4: 2 compactions
+# each, one more erase per sector); QEMU slot 0 and 1 saves of name:SaveDataC; other saves unchanged.
+# NOT DONE: the limit through a cartridge on a board (board runs are driven by the host, whose imports the limit does
+# not cover; cartridge slots are full); a power cut (BLOCKED since increment 9); listening.

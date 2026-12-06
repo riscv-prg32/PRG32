@@ -935,3 +935,17 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `prg32_save.c`'s rule, `save_wear_esp32c6.py --same`, its tests | DOC-01 | Review | Required after every change |
 | `evidence/*` | New increment folder, traceability SAVE-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase F increment 12 (a minimum time between a slot's changed writes)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/save_abi.md` | `prg32_save_write` row, `PRG32_SAVE_ERR_BUSY` in the errors, `busy` counter, index size, "Minimum Time Between Writes" with the worst case, QEMU and board runs; status, tests and increment 12 (Qt and iOS now 13) | SAVE-01 | Golden `save_interval.txt`; `tests/test_save_interval.py`; QEMU `save_data` probe; `save-wear` on both boards | Plan Phase F: wear-aware rate limiting, the part cartridges see |
+| `docs/software/api.md` | `busy` in the `GET /api/saves` example | DOC-01 | `tests/test_save_interval.py` (source checks) | Additive reply field documented |
+| `docs/software/golden_vectors.md` | `save_interval.txt`, the older traces run with the limit off | QA-01 | `tests/golden/golden.py`: 107 vectors, 0 mismatches | Every golden output is listed |
+| `docs/usage/tooling.md` | `busy` in `save-list`; `save-wear` writes through imports, not limited | DOC-01 | `tests/test_save_interval.py` | Commands are documented where users look |
+| `examples/features/save_data/README.md` | Two quick A presses show `LAST RESULT -8`; the checkpoint presses A a second apart | DOC-01 | QEMU probe (`inc12_probe.log`) | The example's checkpoint must still hold |
+| `docs/roadmap/README.md` | Phase F row, increment 12, findings (ABI version kept, worst case, a C6 restart), next increments | QA-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `prg32_save.c`'s limit, `test_save_interval.py` | DOC-01 | Review | Required after every change |
+| `evidence/*` | New increment folder, traceability SAVE-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

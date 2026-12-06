@@ -65,6 +65,13 @@
  * returns movement and buttons where a mouse exists (a USB mouse on the
  * ESP32-P4) and 0, no mouse, on boards without one. */
 #define PRG32_FEATURE_READ_MOUSE (1u << 20)
+/* Save writes limited per slot (Phase F increment 12): a changed write less
+ * than PRG32_SAVE_MIN_INTERVAL_MS (1000 ms) after the slot's last changed
+ * write returns PRG32_SAVE_ERR_BUSY and writes nothing; a write equal to the
+ * stored save returns 0 without a flash write. A bit without new table
+ * entries: the ABI hash and minor do not change. Older firmware takes every
+ * write. */
+#define PRG32_FEATURE_SAVE_MIN_INTERVAL (1u << 21)
 
 typedef struct prg32_abi_table {
     uint32_t magic;

@@ -39,6 +39,7 @@ FEATURE_BITS = {
     "audio_handles": "PRG32_FEATURE_AUDIO_HANDLES",
     "read_key": "PRG32_FEATURE_READ_KEY",
     "read_mouse": "PRG32_FEATURE_READ_MOUSE",
+    "save_min_interval": "PRG32_FEATURE_SAVE_MIN_INTERVAL",
 }
 
 
@@ -146,7 +147,7 @@ def generated_files(abi: dict) -> dict[Path, str]:
         "                         PRG32_FEATURE_AUDIO_MOD | PRG32_FEATURE_AUDIO_LONG_SAMPLES |",
         "                         PRG32_FEATURE_AUDIO_MOD_EXTENDED | PRG32_FEATURE_AUDIO_MIX |",
         "                         PRG32_FEATURE_AUDIO_HANDLES | PRG32_FEATURE_READ_KEY |",
-        "                         PRG32_FEATURE_READ_MOUSE,",
+        "                         PRG32_FEATURE_READ_MOUSE | PRG32_FEATURE_SAVE_MIN_INTERVAL,",
         "    .functions = {",
     ]
     for fn in functions:
@@ -201,6 +202,7 @@ def feature_value(name: str) -> int:
         "audio_handles",
         "read_key",
         "read_mouse",
+        "save_min_interval",
     ]
     return 1 << order.index(name)
 

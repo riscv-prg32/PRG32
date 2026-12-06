@@ -27,9 +27,14 @@
  * (Phase F increment 11): save_skip.txt checks which saves count as equal,
  * that no flash byte changes for them, and the `skipped` counter.
  *
+ * A cartridge's changed write less than PRG32_SAVE_MIN_INTERVAL_MS after the
+ * slot's last one is refused (Phase F increment 12): save_interval.txt. The
+ * clock here advances a microsecond per flash operation, so the traces
+ * before it run with the limit off (g_min_interval_ms = 0), as recorded.
+ *
  * Usage: harness_save <out_dir>
  * Writes <out_dir>/save_store.txt, save_container.bin, save_transfer.txt,
- * save_export.bin, save_counters.txt, and save_skip.txt. */
+ * save_export.bin, save_counters.txt, save_skip.txt, and save_interval.txt. */
 #include "../../components/prg32/prg32_save.c"
 
 #include "esp_partition.h"
@@ -1127,6 +1132,114 @@ static void scenario_counters(void) {
     counters("after the failed write");
 }
 
+/* ---- The minimum time between changed writes (save_interval.txt) ---- */
+
+static void interval_case(const char *label, int rc) {
+    prg32_save_stats_t s;
+    (void)prg32_save_host_stats(&s);
+    out("  t=%10llu ms %-48s -> %d | appends %lu skipped %lu busy %lu",
+        (unsigned long long)(g_clock_us / 1000u), label, rc, (unsigned long)s.appends,
+        (unsigned long)s.skipped, (unsigned long)s.busy);
+}
+
+#define AT_MS(ms) (g_clock_us = (uint64_t)(ms) * 1000u)
+
+static void scenario_interval(void) {
+    static uint8_t container[sizeof(save_header_t) + PRG32_SAVE_MAX_SIZE];
+    g_min_interval_ms = PRG32_SAVE_MIN_INTERVAL_MS;
+    out("  limit %lu ms (PRG32_SAVE_MIN_INTERVAL_MS)", (unsigned long)g_min_interval_ms);
+
+    heading("a changed write within the limit is refused, the old save kept");
+    fresh_flash();
+    g_app = "org.example.interval";
+    AT_MS(10000);
+    interval_case("write slot 0, pattern 1 (first since boot)", write_pattern(0, 500, 1));
+    AT_MS(10016);
+    uint32_t before = flash_digest();
+    interval_case("16 ms later, pattern 2", write_pattern(0, 500, 2));
+    out("    flash unchanged %d, slot 0 reads pattern 1: %d", flash_digest() == before,
+        reads_pattern(0, 500, 1));
+    AT_MS(10999);
+    interval_case("999 ms after the write, pattern 2", write_pattern(0, 500, 2));
+    AT_MS(11000);
+    interval_case("1000 ms after the write, pattern 2", write_pattern(0, 500, 2));
+    out("    slot 0 reads pattern 2: %d", reads_pattern(0, 500, 2));
+
+    heading("a write equal to the stored save is never refused");
+    AT_MS(11001);
+    interval_case("1 ms later, pattern 2 again", write_pattern(0, 500, 2));
+    AT_MS(11500);
+    interval_case("a refused write does not restart the time", write_pattern(0, 500, 3));
+    AT_MS(12000);
+    interval_case("1000 ms after the last commit, pattern 3", write_pattern(0, 500, 3));
+
+    heading("slots and applications have their own time");
+    AT_MS(12001);
+    interval_case("slot 1, pattern 4", write_pattern(1, 500, 4));
+    interval_case("slot 2, pattern 5, same moment", write_pattern(2, 500, 5));
+    g_app = "org.example.interval2";
+    interval_case("another application's slot 0", write_pattern(0, 500, 6));
+    g_app = "org.example.interval";
+    interval_case("slot 1 again, pattern 7", write_pattern(1, 500, 7));
+
+    heading("a delete is not limited, and keeps the slot's time");
+    AT_MS(12100);
+    interval_case("delete slot 1", prg32_save_delete(1));
+    interval_case("write slot 1 right after the delete", write_pattern(1, 500, 8));
+    AT_MS(13001);
+    interval_case("1000 ms after slot 1's write", write_pattern(1, 500, 8));
+
+    heading("host imports are not limited and do not start the time");
+    AT_MS(13002);
+    save_header_t h;
+    memset(&h, 0, sizeof(h));
+    memcpy(h.magic, SAVE_MAGIC, sizeof(h.magic));
+    h.version = SAVE_VERSION;
+    h.header_size = (uint16_t)sizeof(h);
+    h.length = 500;
+    h.slot = 3;
+    h.schema = 9;
+    strncpy(h.app_id, g_app, sizeof(h.app_id) - 1u);
+    for (uint32_t i = 0; i < 3; ++i) {
+        memcpy(container, &h, sizeof(h));
+        pattern(container + sizeof(h), 500, 20 + i);
+        fix_crc(container, (uint32_t)sizeof(h) + 500u);
+        int rc = prg32_save_host_import(container, (uint32_t)sizeof(h) + 500u, NULL, NULL);
+        interval_case("import slot 3 (the same moment)", rc);
+    }
+    interval_case("a cartridge write of slot 3 at once", write_pattern(3, 500, 30));
+    interval_case("and again at once", write_pattern(3, 500, 31));
+
+    heading("the time survives a compaction and is lost at a reboot");
+    AT_MS(20000);
+    uint32_t refused = 0;
+    for (uint32_t i = 0; i < 20; ++i) {
+        AT_MS(20000 + 1000 * i);
+        refused += write_pattern(4, PRG32_SAVE_MAX_SIZE, 40 + i) != 0 ? 1u : 0u;
+    }
+    out("  20 writes of 16 KiB to slot 4, 1000 ms apart: %lu refused", (unsigned long)refused);
+    interval_case("after them", 0);
+    prg32_save_stats_t s;
+    (void)prg32_save_host_stats(&s);
+    out("  compactions %lu", (unsigned long)s.compactions);
+    interval_case("slot 4 at once after the last, pattern 99", write_pattern(4, PRG32_SAVE_MAX_SIZE, 99));
+    reboot();
+    AT_MS(39001);
+    interval_case("after a reboot, at once", write_pattern(4, PRG32_SAVE_MAX_SIZE, 99));
+    AT_MS(39002);
+    interval_case("1 ms later, pattern 100", write_pattern(4, PRG32_SAVE_MAX_SIZE, 100));
+
+    heading("the clock's 32-bit millisecond wrap");
+    fresh_flash();
+    g_clock_us = ((uint64_t)UINT32_MAX - 499u) * 1000u;
+    interval_case("write slot 0 just before the wrap", write_pattern(0, 100, 1));
+    g_clock_us = ((uint64_t)UINT32_MAX + 1u + 499u) * 1000u;
+    interval_case("999 ms later, across the wrap", write_pattern(0, 100, 2));
+    g_clock_us = ((uint64_t)UINT32_MAX + 1u + 500u) * 1000u;
+    interval_case("1000 ms later, across the wrap", write_pattern(0, 100, 2));
+    g_min_interval_ms = 0;
+}
+
 /* ---- Writes equal to the stored save (save_skip.txt) ---- */
 
 /* One write, with what it did to flash and to the counters. */
@@ -1260,6 +1373,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     prg32_save_init();
+    g_min_interval_ms = 0;   /* the traces before increment 12 */
 
     FILE *store = g_out;
     g_out = transfer;
@@ -1307,6 +1421,17 @@ int main(int argc, char **argv) {
     out("# Golden trace of writes equal to the stored save (tests/golden/harness_save.c,");
     out("# Phase F increment 11): taken without a flash write, counted as `skipped`.");
     scenario_skip();
+    fclose(g_out);
+
+    snprintf(path, sizeof(path), "%s/save_interval.txt", argv[1]);
+    g_out = fopen(path, "w");
+    if (!g_out) {
+        perror(path);
+        return 1;
+    }
+    out("# Golden trace of the minimum time between a cartridge's changed writes of a slot");
+    out("# (tests/golden/harness_save.c, Phase F increment 12): PRG32_SAVE_ERR_BUSY and `busy`.");
+    scenario_interval();
     fclose(g_out);
     return 0;
 }

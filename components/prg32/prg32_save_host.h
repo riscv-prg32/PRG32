@@ -54,6 +54,8 @@ typedef struct {
     uint32_t skipped;         /* writes and imports equal to the stored save,
                                  taken without a flash write (Phase F
                                  increment 11) */
+    uint32_t busy;            /* cartridge writes refused with
+                                 PRG32_SAVE_ERR_BUSY (Phase F increment 12) */
 } prg32_save_stats_t;
 
 /* Number of live saves and the bytes they use; an error when the store is

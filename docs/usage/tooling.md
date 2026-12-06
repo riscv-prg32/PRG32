@@ -173,7 +173,10 @@ python3 -m prg32 esp32c6 save-audio --url http://<board> --cartridge MODDemo --c
   one 256 KiB bank. Each write has a new schema and payload, so the store
   never skips it. `--same` (increment 11) writes one unchanged save instead:
   the store must skip every write after the first (its `skipped` counter)
-  and never compact. `save-list` prints the `skipped` counter.
+  and never compact. `save-list` prints the `skipped` counter, and the
+`busy` counter of cartridge writes refused as too soon (increment 12,
+[minimum time between writes](../software/save_abi.md#minimum-time-between-writes));
+`save-wear` writes through host imports, which that limit does not apply to.
 
 ```bash
 python3 -m prg32 esp32c6 save-wear --url http://<board> --out c6_wear.json

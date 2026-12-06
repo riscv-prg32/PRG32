@@ -598,7 +598,7 @@ static esp_err_t get_saves(httpd_req_t *req) {
              "\"appends\":%lu,\"append_last_us\":%lu,\"append_max_us\":%lu,"
              "\"compactions\":%lu,\"compact_last_us\":%lu,\"compact_max_us\":%lu,"
              "\"erase_last_us\":%lu,\"erase_max_us\":%lu,\"copied_last\":%lu,"
-             "\"failures\":%lu,\"skipped\":%lu},\"saves\":[",
+             "\"failures\":%lu,\"skipped\":%lu,\"busy\":%lu},\"saves\":[",
              (unsigned long)usage.count, (unsigned long)usage.capacity,
              (unsigned long)usage.used, (unsigned)PRG32_SAVE_SLOT_COUNT,
              (unsigned)PRG32_SAVE_MAX_SIZE, (unsigned)PRG32_SAVE_APP_QUOTA,
@@ -611,7 +611,7 @@ static esp_err_t get_saves(httpd_req_t *req) {
              (unsigned long)st.compact_last_us, (unsigned long)st.compact_max_us,
              (unsigned long)st.erase_last_us, (unsigned long)st.erase_max_us,
              (unsigned long)st.copied_last, (unsigned long)st.failures,
-             (unsigned long)st.skipped);
+             (unsigned long)st.skipped, (unsigned long)st.busy);
     if (httpd_resp_sendstr_chunk(req, line) != ESP_OK) {
         return ESP_FAIL;
     }

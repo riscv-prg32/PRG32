@@ -92,6 +92,9 @@ typedef struct {
     uint32_t length;     /* payload bytes */
     uint8_t slot;
     uint8_t deleted;
+    uint8_t written;     /* 1: written_ms holds the slot's last changed
+                            cartridge write since boot */
+    uint32_t written_ms; /* prg32_port_time_us() / 1000 at that write */
 } save_entry_t;
 
 static SemaphoreHandle_t g_lock;
@@ -104,6 +107,11 @@ static bool g_dirty;              /* bytes after g_end are not erased */
 static uint32_t g_next_sequence;
 static save_entry_t g_index[SAVE_INDEX_SIZE];
 static uint32_t g_index_count;
+
+/* The shortest time between two changed cartridge writes of one slot
+ * (Phase F increment 12, docs/software/save_abi.md#flash-wear). A variable
+ * so that the golden harness can run its older traces without the limit. */
+static uint32_t g_min_interval_ms = PRG32_SAVE_MIN_INTERVAL_MS;
 
 /* Counters for hosts (prg32_save_host_stats); they never change behaviour. */
 static prg32_save_stats_t g_stats;
@@ -277,6 +285,7 @@ static int index_container(const save_header_t *h, uint32_t offset_in_bank) {
             return -1;
         }
         e = &g_index[g_index_count++];
+        memset(e, 0, sizeof(*e));   /* no write time yet */
     } else if (e->sequence > h->sequence) {
         return 0;
     }
@@ -640,18 +649,12 @@ static bool same_as_stored(const save_entry_t *old, uint32_t schema, uint32_t ti
     return true;
 }
 
-/* Store a save for (app, slot) after the quota and room checks, keeping the
- * previous save until the new one is committed. Called with the store locked
- * and mounted, by the cartridge's write and by a host import. A save equal to
- * the stored one is already committed: it returns 0 without a flash write. */
-static int store_locked(const char *app_id, uint32_t app_hash, uint32_t slot,
-                        uint32_t schema, uint32_t timestamp,
-                        const uint8_t *data, uint32_t size) {
+/* Store a changed save for (app, slot) after the quota and room checks,
+ * keeping the previous save until the new one is committed. */
+static int store_changed_locked(const char *app_id, uint32_t app_hash, uint32_t slot,
+                                uint32_t schema, uint32_t timestamp,
+                                const uint8_t *data, uint32_t size) {
     const save_entry_t *old = find_entry(app_id, app_hash, slot);
-    if (same_as_stored(old, schema, timestamp, data, size)) {
-        g_stats.skipped++;
-        return 0;
-    }
     uint32_t old_stored = (old && !old->deleted) ? old->stored : 0;
     uint32_t need = stored_size(size);
     if (live_bytes(app_id, app_hash) - old_stored + need > PRG32_SAVE_APP_QUOTA) {
@@ -663,6 +666,54 @@ static int store_locked(const char *app_id, uint32_t app_hash, uint32_t slot,
     }
     return write_container_locked(app_id, app_hash, slot, schema, timestamp, 0,
                                   data, size);
+}
+
+/* Store a save for (app, slot): called with the store locked and mounted, by
+ * a host import. A save equal to the stored one is already committed: it
+ * returns 0 without a flash write. */
+static int store_locked(const char *app_id, uint32_t app_hash, uint32_t slot,
+                        uint32_t schema, uint32_t timestamp,
+                        const uint8_t *data, uint32_t size) {
+    const save_entry_t *old = find_entry(app_id, app_hash, slot);
+    if (same_as_stored(old, schema, timestamp, data, size)) {
+        g_stats.skipped++;
+        return 0;
+    }
+    return store_changed_locked(app_id, app_hash, slot, schema, timestamp, data, size);
+}
+
+static uint32_t now_ms(void) {
+    return (uint32_t)(prg32_port_time_us() / 1000u);
+}
+
+/* A cartridge's write: as an import, and a changed write less than
+ * g_min_interval_ms after the slot's last changed write is refused with
+ * PRG32_SAVE_ERR_BUSY before any flash work (Phase F increment 12). The time
+ * is kept in RAM, so the first write after a boot is never refused; it is
+ * kept across a delete of the slot and a compaction. Host imports are not
+ * limited: they come from a person or a test, not from a game loop. */
+static int cartridge_write_locked(const char *app_id, uint32_t app_hash, uint32_t slot,
+                                  uint32_t schema, const uint8_t *data, uint32_t size) {
+    const save_entry_t *old = find_entry(app_id, app_hash, slot);
+    /* The firmware keeps no wall-clock time yet: timestamp 0. */
+    if (same_as_stored(old, schema, 0, data, size)) {
+        g_stats.skipped++;
+        return 0;
+    }
+    uint32_t now = now_ms();
+    if (old && old->written && now - old->written_ms < g_min_interval_ms) {
+        g_stats.busy++;
+        return PRG32_SAVE_ERR_BUSY;
+    }
+    int rc = store_changed_locked(app_id, app_hash, slot, schema, 0, data, size);
+    if (rc == 0) {
+        save_entry_t *e = find_entry(app_id, app_hash, slot);
+        if (e) {
+            e->written = 1u;
+            e->written_ms = now;
+        }
+    }
+    return rc;
 }
 
 /* ---- Calls ---- */
@@ -706,8 +757,7 @@ int prg32_save_write(uint32_t slot, uint32_t schema, const void *data, uint32_t 
     if (rc != 0) {
         return rc;
     }
-    /* The firmware keeps no wall-clock time yet: timestamp 0. */
-    rc = store_locked(app_id, app_hash, slot, schema, 0, (const uint8_t *)data, size);
+    rc = cartridge_write_locked(app_id, app_hash, slot, schema, (const uint8_t *)data, size);
     unlock_saves();
     return rc;
 }

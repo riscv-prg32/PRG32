@@ -210,4 +210,5 @@ FEATURE_BITS = {
     'audio_handles': 262144,
     'read_key': 524288,
     'read_mouse': 1048576,
+    'save_min_interval': 2097152,
 }

@@ -86,6 +86,8 @@ def store_summary(store: dict) -> str:
             f"{store.get('failures')} flash failures"
             + (f", {store.get('skipped')} writes equal to the stored save skipped"
                if "skipped" in store else "")
+            + (f", {store.get('busy')} refused as too soon (PRG32_SAVE_ERR_BUSY)"
+               if "busy" in store else "")
             + " since boot")
 
 

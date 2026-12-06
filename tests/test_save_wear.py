@@ -158,12 +158,18 @@ class SkipIdenticalWritesSourceTests(unittest.TestCase):
 
     def test_the_store_compares_before_quota_and_room(self):
         source = (ROOT / "components/prg32/prg32_save.c").read_text()
-        body = source[source.index("static int store_locked("):]
-        body = body[:body.index("\n}\n")]
-        compare = body.index("same_as_stored(old, schema, timestamp, data, size)")
-        self.assertLess(compare, body.index("PRG32_SAVE_APP_QUOTA"))
-        self.assertIn("g_stats.skipped++", body[compare:body.index("PRG32_SAVE_APP_QUOTA")])
-        rule = source[source.index("static bool same_as_stored("):source.index("static int store_locked(")]
+        # Imports (store_locked) and cartridge writes (cartridge_write_locked,
+        # since increment 12) both compare first, then hand a changed save to
+        # store_changed_locked, which applies the quota and the room.
+        for name in ("static int store_locked(", "static int cartridge_write_locked("):
+            body = source[source.index(name):]
+            body = body[:body.index("\n}\n")]
+            compare = body.index("same_as_stored(old, schema,")
+            self.assertLess(compare, body.index("store_changed_locked("))
+            self.assertIn("g_stats.skipped++", body[compare:body.index("store_changed_locked(")])
+        changed = source[source.index("static int store_changed_locked("):]
+        self.assertIn("PRG32_SAVE_APP_QUOTA", changed[:changed.index("\n}\n")])
+        rule = source[source.index("static bool same_as_stored("):source.index("static int store_changed_locked(")]
         for check in ("old->deleted", "old->length != size", "h.schema != schema", "h.timestamp != timestamp",
                       "memcmp(g_chunk, data + done, n)"):
             self.assertIn(check, rule)
@@ -173,7 +179,7 @@ class SkipIdenticalWritesSourceTests(unittest.TestCase):
     def test_the_counter_is_reported_by_both_links_and_the_cli(self):
         self.assertIn("uint32_t skipped;", (ROOT / "components/prg32/prg32_save_host.h").read_text())
         http = (ROOT / "components/prg32/prg32_http_games.c").read_text()
-        self.assertRegex(http, r'\\"failures\\":%lu,\\"skipped\\":%lu\}')
+        self.assertRegex(http, r'\\"failures\\":%lu,\\"skipped\\":%lu[,}]')
         self.assertIn("(unsigned long)st.skipped", http)
         self.assertIn('cJSON_AddNumberToObject(store, "skipped", stats.skipped);',
                       (ROOT / "components/prg32/prg32_usb_protocol.c").read_text())

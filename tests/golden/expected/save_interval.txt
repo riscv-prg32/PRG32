@@ -1,0 +1,47 @@
+# Golden trace of the minimum time between a cartridge's changed writes of a slot
+# (tests/golden/harness_save.c, Phase F increment 12): PRG32_SAVE_ERR_BUSY and `busy`.
+  limit 1000 ms (PRG32_SAVE_MIN_INTERVAL_MS)
+
+## a changed write within the limit is refused, the old save kept
+  t=     10000 ms write slot 0, pattern 1 (first since boot)       -> 0 | appends 1 skipped 0 busy 0
+  t=     10016 ms 16 ms later, pattern 2                           -> -8 | appends 1 skipped 0 busy 1
+    flash unchanged 1, slot 0 reads pattern 1: 1
+  t=     10999 ms 999 ms after the write, pattern 2                -> -8 | appends 1 skipped 0 busy 2
+  t=     11000 ms 1000 ms after the write, pattern 2               -> 0 | appends 2 skipped 0 busy 2
+    slot 0 reads pattern 2: 1
+
+## a write equal to the stored save is never refused
+  t=     11001 ms 1 ms later, pattern 2 again                      -> 0 | appends 2 skipped 1 busy 2
+  t=     11500 ms a refused write does not restart the time        -> -8 | appends 2 skipped 1 busy 3
+  t=     12000 ms 1000 ms after the last commit, pattern 3         -> 0 | appends 3 skipped 1 busy 3
+
+## slots and applications have their own time
+  t=     12001 ms slot 1, pattern 4                                -> 0 | appends 4 skipped 1 busy 3
+  t=     12001 ms slot 2, pattern 5, same moment                   -> 0 | appends 5 skipped 1 busy 3
+  t=     12001 ms another application's slot 0                     -> 0 | appends 6 skipped 1 busy 3
+  t=     12001 ms slot 1 again, pattern 7                          -> -8 | appends 6 skipped 1 busy 4
+
+## a delete is not limited, and keeps the slot's time
+  t=     12100 ms delete slot 1                                    -> 0 | appends 7 skipped 1 busy 4
+  t=     12100 ms write slot 1 right after the delete              -> -8 | appends 7 skipped 1 busy 5
+  t=     13001 ms 1000 ms after slot 1's write                     -> 0 | appends 8 skipped 1 busy 5
+
+## host imports are not limited and do not start the time
+  t=     13002 ms import slot 3 (the same moment)                  -> 0 | appends 9 skipped 1 busy 5
+  t=     13002 ms import slot 3 (the same moment)                  -> 0 | appends 10 skipped 1 busy 5
+  t=     13002 ms import slot 3 (the same moment)                  -> 0 | appends 11 skipped 1 busy 5
+  t=     13002 ms a cartridge write of slot 3 at once              -> 0 | appends 12 skipped 1 busy 5
+  t=     13002 ms and again at once                                -> -8 | appends 12 skipped 1 busy 6
+
+## the time survives a compaction and is lost at a reboot
+  20 writes of 16 KiB to slot 4, 1000 ms apart: 0 refused
+  t=     39000 ms after them                                       -> 0 | appends 32 skipped 1 busy 6
+  compactions 1
+  t=     39000 ms slot 4 at once after the last, pattern 99        -> -8 | appends 32 skipped 1 busy 7
+  t=     39001 ms after a reboot, at once                          -> 0 | appends 1 skipped 0 busy 0
+  t=     39002 ms 1 ms later, pattern 100                          -> -8 | appends 1 skipped 0 busy 1
+
+## the clock's 32-bit millisecond wrap
+  t=4294966796 ms write slot 0 just before the wrap                -> 0 | appends 1 skipped 0 busy 0
+  t=4294967795 ms 999 ms later, across the wrap                    -> -8 | appends 1 skipped 0 busy 1
+  t=4294967796 ms 1000 ms later, across the wrap                   -> 0 | appends 2 skipped 0 busy 1

@@ -613,6 +613,13 @@ int prg32_cart_app_id(char *out, size_t out_size);
 #define PRG32_SAVE_ERR_FULL (-5)
 #define PRG32_SAVE_ERR_IO (-6)
 #define PRG32_SAVE_ERR_UNAVAILABLE (-7)
+/* Since Phase F increment 12 (feature PRG32_FEATURE_SAVE_MIN_INTERVAL): a
+ * write that changes a slot less than PRG32_SAVE_MIN_INTERVAL_MS after this
+ * cartridge last changed it is refused, so that the flash is not worn out;
+ * nothing is written, the previous save is kept, and a later call succeeds.
+ * A write equal to the stored save is never refused (it writes nothing). */
+#define PRG32_SAVE_ERR_BUSY (-8)
+#define PRG32_SAVE_MIN_INTERVAL_MS 1000u
 
 typedef struct {
   uint32_t size;       /* payload bytes */

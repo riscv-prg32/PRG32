@@ -15,7 +15,13 @@ python3 -m prg32 cartridge build examples/features/save_data/c/demo.c \
   --entry-prefix save_data_c --portable --required-feature saves
 ```
 
-Checkpoint: start the cartridge, press A twice, then power the console off
+The store takes a changed save of a slot at most once a second (Phase F
+increment 12, [minimum time between writes](../../../docs/software/save_abi.md#minimum-time-between-writes)):
+press A twice quickly and the second press shows `LAST RESULT -8`
+(`PRG32_SAVE_ERR_BUSY`), and `COINS` reads the stored count again, one coin
+more, not two.
+
+Checkpoint: start the cartridge, press A twice, a second or more apart, then power the console off
 and on (on QEMU, quit and start it again) and run the cartridge again:
 `STARTS` has gone up by one and `COINS` still reads 2. The saves belong to the
 application `name:SaveDataC`, so rebuilding the cartridge or storing it in
