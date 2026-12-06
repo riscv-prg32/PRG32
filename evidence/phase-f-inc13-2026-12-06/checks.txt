@@ -1,0 +1,38 @@
+# Phase F increment 13: save data helpers (2026-12-06). Base commit c1bff3b on development, uncommitted changes;
+# ESP-IDF v5.4; macOS arm64 (Apple clang for the host test). Request: "Proceed with the next Phase F increment".
+#
+# Change: components/prg32/include/prg32_save_data.h, header only (C99, static inline, no C library, not in the ABI):
+# a writer (put u8, u16, i16, u32, i32, bytes; commit) and a reader (load, get the same; ok, left) of little-endian
+# fields with no padding. A put that does not fit or a get past the end fails and stops the rest; a failed writer is
+# never committed (PRG32_SAVE_ERR_TOO_SMALL without a call); the firmware's results are passed back unchanged.
+# prg32/save/fields.py: SaveWriter and SaveReader, the same layout on a host. The save_data demo and the framework
+# manual's example use the helpers. No firmware, ABI, protocol or golden change.
+#
+# Command                                                              exit  result
+cc -std=c99 -Wall -Wextra -Werror -pedantic -Wconversion -Wsign-conversion
+  -fsanitize=address,undefined tests/save_data/save_data_test.c         0   no warning; 17 cases, no sanitizer report
+                                                                            (save_data_test.txt)
+python -m unittest discover -s tests -p test_save_data.py               0   8 tests: every field equal to fields.py,
+                                                                            overflow, counts near 2^32, NULL buffers,
+                                                                            commit and load, freestanding header
+python3 -m prg32 cartridge build examples/features/save_data/c/demo.c
+  --name SaveDataC --entry-prefix save_data_c --portable
+  --required-feature saves                                              0   RISC-V freestanding build with the header;
+                                                                            code 4272 bytes
+python3 -m prg32 qemu upload save_data_c13.prg32 --slot cart1           0   QEMU flash image only
+python3 inc13_probe.py (QEMU ESP32-C3 machine, patched QEMU, saves
+  written by the increment 12 build of the demo)                        0   PASS: starts 1 -> 2 and coins 3 -> 4 (one A),
+                                                                            every save 4 bytes, schema 1, read whole by
+                                                                            fields.SaveReader (inc13_probe.log)
+python3 tests/golden/golden.py                                          0   107 vectors, 0 mismatches (unchanged)
+source export.sh; python -m unittest discover -s tests                  1   650 tests, 1 failure: the Construction Kit
+                                                                            parity test, pre-existing
+bash fast_checks.sh (git diff --check, compileall, doctor, abi check,
+  devicedemo, bachdemo, poing, poingwall, blackjack rules, SHA256SUMS)  0   all 0 (abi check: no ABI change)
+#
+# Not run, by AGENTS.md's rule for edits that cannot affect the firmware: python3 -m prg32 test (QEMU firmware build),
+# and the ESP32-C6 and ESP32-P4 firmware builds and flashes (the header is compiled into cartridges only).
+# Cartridge slots: QEMU cart1 received the new SaveDataC (QEMU's flash image only); no board touched. Saves: QEMU
+# name:SaveDataC slots 0 and 1 updated by the demo (starts 2, coins 4).
+# NOT DONE: the demo on a board (its cartridge slots are full); PRG32-QT and PRG32-iOS use of the layout (their
+# repositories).

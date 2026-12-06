@@ -1,16 +1,18 @@
 #include "prg32.h"
+#include "prg32_save_data.h"
 
 /* Save data demo (ABI 1.9): slot 0 counts how many times the cartridge has
  * started, slot 1 keeps a coin counter that A increases and B deletes.
- * Everything survives a power cycle. See docs/software/save_abi.md. */
+ * Everything survives a power cycle. See docs/software/save_abi.md.
+ *
+ * Each save is written field by field with the save data helpers
+ * (prg32_save_data.h): a little-endian uint32_t, the same 4 bytes on every
+ * target, instead of the bytes of a C variable or struct. */
 
 #define SAVE_SCHEMA 1u   /* this demo's own data version */
+#define SAVE_BYTES 4u    /* the largest save this demo writes */
 
-typedef struct {
-    uint32_t starts;
-} boot_record_t;
-
-static boot_record_t boot;
+static uint32_t starts;
 static uint32_t coins;
 static int has_coins;
 static int last_result;
@@ -40,8 +42,27 @@ static void number_text(const char *label, int32_t value) {
     line[pos] = '\0';
 }
 
+/* Reads one uint32_t save; 0 (and *found = 0) when the slot is empty or
+ * holds something else. */
+static uint32_t read_counter(uint32_t slot, int *found) {
+    uint8_t bytes[SAVE_BYTES];
+    prg32_save_reader_t r;
+    prg32_save_reader_load(&r, slot, bytes, sizeof(bytes));
+    uint32_t value = prg32_save_get_u32(&r);
+    *found = prg32_save_reader_ok(&r);
+    return *found ? value : 0u;
+}
+
+static int write_counter(uint32_t slot, uint32_t value) {
+    uint8_t bytes[SAVE_BYTES];
+    prg32_save_writer_t w;
+    prg32_save_writer_init(&w, bytes, sizeof(bytes));
+    prg32_save_put_u32(&w, value);
+    return prg32_save_writer_commit(&w, slot, SAVE_SCHEMA);
+}
+
 static void read_coins(void) {
-    has_coins = prg32_save_read(1, &coins, sizeof(coins)) == (int)sizeof(coins);
+    coins = read_counter(1, &has_coins);
 }
 
 static void read_free_space(void) {
@@ -51,11 +72,9 @@ static void read_free_space(void) {
 
 void save_data_c_init(void) {
     /* A missing save reads as PRG32_SAVE_ERR_NOT_FOUND: start counting at 0. */
-    if (prg32_save_read(0, &boot, sizeof(boot)) != (int)sizeof(boot)) {
-        boot.starts = 0;
-    }
-    boot.starts++;
-    last_result = prg32_save_write(0, SAVE_SCHEMA, &boot, sizeof(boot));
+    int found;
+    starts = read_counter(0, &found) + 1u;
+    last_result = write_counter(0, starts);
     read_coins();
     read_free_space();
     previous_buttons = prg32_input_read();
@@ -67,7 +86,7 @@ void save_data_c_update(void) {
     previous_buttons = buttons;
     if (pressed & PRG32_BTN_A) {
         coins = has_coins ? coins + 1u : 1u;
-        last_result = prg32_save_write(1, SAVE_SCHEMA, &coins, sizeof(coins));
+        last_result = write_counter(1, coins);
         read_coins();
         read_free_space();
     }
@@ -81,7 +100,7 @@ void save_data_c_update(void) {
 void save_data_c_draw(void) {
     prg32_gfx_clear(PRG32_COLOR_BLACK);
     prg32_gfx_text8(8, 8, "SAVE DATA", PRG32_COLOR_WHITE, 0);
-    number_text("STARTS ", (int32_t)boot.starts);
+    number_text("STARTS ", (int32_t)starts);
     prg32_gfx_text8(8, 30, line, PRG32_COLOR_YELLOW, 0);
     if (has_coins) {
         number_text("COINS ", (int32_t)coins);

@@ -949,3 +949,15 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `prg32_save.c`'s limit, `test_save_interval.py` | DOC-01 | Review | Required after every change |
 | `evidence/*` | New increment folder, traceability SAVE-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase F increment 13 (save data helpers, no ABI or firmware change)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/save_abi.md` | New "Save Data Helpers": the field table, the writer and reader rules, layouts and schemas, the host side, assembly; parts and tests tables; status and increment 13 (Qt and iOS now 14) | SAVE-01 | `tests/test_save_data.py`; QEMU `save_data` probe | Plan Phase F: SDK serialization helpers, no raw pointers or platform-dependent structures |
+| `docs/software/framework_manual.md` | The "Saves" example uses the helpers; a slot changes at most once a second | DOC-01 | `tests/test_save_data.py` (source check) | The cartridge-author entry point showed a C struct |
+| `examples/features/save_data/README.md` | The demo's saves are written with the helpers, the bytes unchanged | DOC-01 | QEMU probe (`inc13_probe.log`) | The example's code changed |
+| `docs/roadmap/README.md` | Phase F row, increment 13, findings, next increments | QA-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `prg32_save_data.h`, `fields.py`, `tests/save_data/`, `test_save_data.py` | DOC-01 | Review | Required after every change |
+| `evidence/*` | New increment folder, traceability SAVE-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

@@ -6,6 +6,12 @@ counter. Press A to add a coin and save it; press B to delete the coin save.
 The screen shows the result code of the last call (`0`, or a negative
 `PRG32_SAVE_ERR_*` value) and the free save space.
 
+Each save is one `uint32_t` written with the
+[save data helpers](../../../docs/software/save_abi.md#save-data-helpers)
+(`prg32_save_data.h`): four little-endian bytes on every target, the same
+bytes the demo stored before it used them (Phase F increment 13), so older
+saves still read.
+
 Build it as a portable cartridge after sourcing ESP-IDF. It needs the `saves`
 feature, so firmware older than ABI 1.9 refuses it instead of crashing:
 

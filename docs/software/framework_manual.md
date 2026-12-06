@@ -493,19 +493,35 @@ application (0 is the autosave), up to 16 KiB each. Saves belong to the
 application, named by the metadata `id` or the cartridge name, so an updated
 cartridge keeps them.
 
+Write a save field by field with the helpers of `prg32_save_data.h`
+([save data helpers](save_abi.md#save-data-helpers)), not as the bytes of a C
+struct: each field is stored little-endian with no padding, so the save reads
+the same on every target and on a host.
+
 ```c
-typedef struct { uint32_t level; uint32_t score; } progress_t;
-progress_t p;
-if (prg32_save_read(0, &p, sizeof(p)) != (int)sizeof(p)) {
-    p.level = 1;                       /* no save yet */
-    p.score = 0;
+#include "prg32_save_data.h"
+
+uint8_t bytes[8];
+prg32_save_reader_t r;
+prg32_save_reader_load(&r, 0, bytes, sizeof(bytes));
+uint32_t level = prg32_save_get_u32(&r);
+int32_t score = prg32_save_get_i32(&r);
+if (!prg32_save_reader_ok(&r)) {       /* no save yet, or a shorter one */
+    level = 1;
+    score = 0;
 }
 /* ... later ... */
-prg32_save_write(0, 1, &p, sizeof(p)); /* 1: this game's data version */
+prg32_save_writer_t w;
+prg32_save_writer_init(&w, bytes, sizeof(bytes));
+prg32_save_put_u32(&w, level);
+prg32_save_put_i32(&w, score);
+int result = prg32_save_writer_commit(&w, 0, 1);   /* 1: this game's data version */
 ```
 
 Every call returns a negative `PRG32_SAVE_ERR_*` value on failure, and a
-failed write keeps the previous save. Build such a cartridge with
+failed write keeps the previous save. A changed save of a slot is taken at
+most once a second (`PRG32_SAVE_ERR_BUSY` sooner): save on an event, such as a
+level finished, not every frame. Build such a cartridge with
 `--required-feature saves`, or with `--optional-feature saves` and a check of
 `prg32_save_caps()`. Calls, limits, the file format, and what happens on a
 power loss: [Save ABI](save_abi.md). Example:

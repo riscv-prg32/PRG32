@@ -1,7 +1,7 @@
 # Save ABI and `.prg32sav`
 
 **Status (2026-12-06):** ABI 1.9 on ESP32-C6 and QEMU, Phase F increments 1
-to 12 ([roadmap](../roadmap/README.md#phase-f-progress)): the cartridge calls,
+to 13 ([roadmap](../roadmap/README.md#phase-f-progress)): the cartridge calls,
 [export and import](#export-and-import) through the device protocol, the
 board's HTTP API, and the CLI, the store [on real flash](#on-real-flash)
 of an ESP32-C6 `pcb1` board and the ESP32-P4 (bring-up, not supported), and
@@ -11,7 +11,9 @@ music or every voice of the stress test busy, and
 [every directed transfer](#every-directed-transfer) between the QEMU machines
 and both boards (increment 9), and its [flash wear](#flash-wear) (increment 10;
 since increment 11 a write equal to the stored save programs nothing, and
-since increment 12 a cartridge changes a slot at most once a second).
+since increment 12 a cartridge changes a slot at most once a second), and
+[save data helpers](#save-data-helpers) that write a save field by field
+(increment 13).
 This page fixes the decisions that Phase F of the
 [unified platform plan](../roadmap/unified_platform_plan.md#phase-f-persistence-abi)
 leaves open. The PRG32-QT and PRG32-iOS hosts are not done yet (see
@@ -23,13 +25,14 @@ leaves open. The PRG32-QT and PRG32-iOS hosts are not done yet (see
 | Application identity | `prg32_cart_app_id()` in `components/prg32/prg32_cart.c` |
 | Flash region | `prg32_storage_saves_*()` in [`prg32_storage.c`](platform_port.md#storage-prg32_storage) |
 | Host reader and writer | `prg32/save/prg32sav.py` |
+| Save data helpers | `components/prg32/include/prg32_save_data.h` (cartridges) and `prg32/save/fields.py` (hosts) |
 | Host transfers in the firmware | `prg32_save_host_*()` in `prg32_save.c`, declared in `components/prg32/prg32_save_host.h` |
 | Device protocol messages | [Save messages](usb_protocol.md#save-messages) in `prg32_usb_protocol.c` and `prg32/usb_protocol.py` |
 | HTTP routes | [Saves](api.md#saves) in `prg32_http_games.c` |
 | Host transports | `prg32/save/transfer.py`: the same calls over the device protocol or HTTP |
 | CLI | `prg32 esp32c6`, `esp32p4`, and `qemu` `save-list`, `save-export`, `save-import`, `save-delete` (`--url` for HTTP on a board), and `save-faults` on a board ([tooling](../usage/tooling.md)) |
 | Example | [`examples/features/save_data`](../../examples/features/save_data/README.md) |
-| Tests | [golden save, transfer, and counter traces](golden_vectors.md), `tests/test_prg32_save.py`, `tests/test_save_protocol.py`, `tests/test_save_faults.py`, `tests/test_save_wear.py`, `tests/test_save_interval.py` |
+| Tests | [golden save, transfer, and counter traces](golden_vectors.md), `tests/test_prg32_save.py`, `tests/test_save_protocol.py`, `tests/test_save_faults.py`, `tests/test_save_wear.py`, `tests/test_save_interval.py`, `tests/test_save_data.py` |
 
 A save is data the cartridge chooses to keep: a level reached, an inventory, a
 settings byte. It is not a snapshot of the machine. Saves belong to an
@@ -110,6 +113,66 @@ synchronous: it returns after the data is in flash (writes) or in the buffer
 Live saves of all applications together must fit one bank (256 KiB less its
 header): about three applications at their full quota, many more with small
 saves.
+
+## Save Data Helpers
+
+The calls take bytes. A cartridge that passes a C struct
+(`prg32_save_write(0, 1, &state, sizeof(state))`) stores the compiler's
+padding and byte order, and a pointer inside it means nothing after a
+restart: a save written that way may not read on another target or after a
+compiler change. The plan asks for SDK serialization helpers with no raw
+pointers or platform-dependent structures; since Phase F increment 13
+`prg32_save_data.h` provides them, header only (C99, `static inline`, no C
+library), so they compile into the cartridge and add nothing to the ABI.
+
+A writer puts fields into the cartridge's buffer, one after the other, with
+no padding; a reader gets them back in the same order:
+
+| Field | Put | Get | Bytes |
+|---|---|---|---|
+| `uint8_t` | `prg32_save_put_u8` | `prg32_save_get_u8` | 1 |
+| `uint16_t`, `int16_t` | `prg32_save_put_u16`, `_i16` | `prg32_save_get_u16`, `_i16` | 2, little-endian |
+| `uint32_t`, `int32_t` | `prg32_save_put_u32`, `_i32` | `prg32_save_get_u32`, `_i32` | 4, little-endian |
+| bytes (text, a map) | `prg32_save_put_bytes(w, bytes, count)` | `prg32_save_get_bytes(r, out, count)` | `count`, as they are |
+
+Signed values are stored as their two's complement bits. The rules:
+
+- `prg32_save_writer_init(&w, buffer, capacity)` starts a writer;
+  `prg32_save_writer_commit(&w, slot, schema)` calls `prg32_save_write()`
+  with the bytes put and returns its result unchanged (`0`,
+  `PRG32_SAVE_ERR_BUSY`, ...).
+- A put that does not fit the buffer marks the writer failed and writes
+  nothing; later puts do nothing. A failed writer is never committed: the
+  commit returns `PRG32_SAVE_ERR_TOO_SMALL` without a call, so a save is
+  never cut short. One check of the result at the end is enough.
+- `prg32_save_reader_load(&r, slot, buffer, capacity)` reads the slot
+  (`prg32_save_info()`, then `prg32_save_read()`) and keeps its schema in
+  `r.schema`; it returns `0` or the call's error, and on an error the reader
+  is failed. `prg32_save_reader_init()` reads bytes already in memory.
+- A get past the end of the save marks the reader failed and returns `0`;
+  later gets return `0`. `prg32_save_reader_ok()` after the last get tells a
+  whole save from a missing or shorter one, and
+  `prg32_save_reader_left()` the bytes a newer layout appended.
+- Bounds are checked without overflow, also for counts near 2^32; a `NULL`
+  buffer has no room, and `NULL` bytes with a non-zero count fail.
+
+A cartridge that changes its layout increases its schema and, reading,
+chooses the gets by `r.schema`; appending fields at the end lets older code
+still read the start. On a host, `prg32/save/fields.py` (`SaveWriter`,
+`SaveReader`) builds and reads the same bytes, for instance from an
+exported `.prg32sav` payload. Assembly cartridges can store each field with
+`sb`, one byte at a time, low byte first. RV32 is little-endian, so `sh` and
+`sw` give the same bytes, but only at offsets that are multiples of 2 and 4:
+a misaligned access may trap.
+
+`tests/test_save_data.py` compiles the header for the host with strict
+warnings and sanitizers over a RAM fake of the save calls and checks every
+field against `fields.py`. The
+[`save_data`](../../examples/features/save_data/README.md) demo and the
+[framework manual](framework_manual.md#saves) use the helpers; the demo
+stores the same four bytes as before, and in QEMU its new build read the
+counters its increment 12 build had stored (evidence:
+[`evidence/phase-f-inc13-2026-12-06/`](../../evidence/phase-f-inc13-2026-12-06/checks.txt)).
 
 ## The `.prg32sav` Container
 
@@ -651,6 +714,9 @@ Evidence:
     of a slot: a cartridge's changed write within 1000 ms of the slot's last
     one returns `PRG32_SAVE_ERR_BUSY` and is counted in `busy`; feature bit
     `PRG32_FEATURE_SAVE_MIN_INTERVAL`, ABI 1.16 kept.
-13. PRG32-QT and PRG32-iOS: a sandbox directory behind the same calls; the
-   Construction Kit and the SDK helpers (Phase G). These repositories are
-   changed in their own projects.
+13. Done 2026-12-06: [save data helpers](#save-data-helpers) for
+    cartridges (`prg32_save_data.h`) and hosts (`prg32/save/fields.py`);
+    the save demo and the manual use them. No ABI or firmware change.
+14. PRG32-QT and PRG32-iOS: a sandbox directory behind the same calls; the
+   Construction Kit (Phase G). These repositories are changed in their own
+   projects.

@@ -1,0 +1,17 @@
+write_all ok=1 size=22 hex=a53412efbeaddefeffeb32a4f8000000805052473332
+read_all u8=165 u16=4660 u32=3735928559 i16=-2 i32=-123456789 min=-2147483648 text=PRG32 schema=7 ok=1 left=0
+write_overflow ok=0 size=4 hex=01000000
+write_exact ok=1 size=5 hex=0403020105
+write_null_buffer ok=0 size=0 hex=
+write_null_bytes ok=0 size=0 hex=
+write_null_zero ok=1 size=0 hex=
+write_huge ok=0 size=1 hex=09
+read_short a=8721 b=0 c=0 ok=0 left=0
+read_huge out=eeee ok=0 left=0
+read_left ok=1 left=2
+commit result=0 calls=1 saved=8 schema=3
+load result=0 schema=3 level=42 score=-1 ok=1 left=0
+commit_failed result=-3 calls=0
+commit_busy result=-8 calls=1
+load_too_small result=-3 u8=0 ok=0 left=0
+load_missing result=-2 u32=0 ok=0 left=0
