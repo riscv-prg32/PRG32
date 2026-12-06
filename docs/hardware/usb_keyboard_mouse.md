@@ -46,8 +46,9 @@ nothing. Keys are read by their HID usage, which is the key's position on a US
 layout: on another layout the key printed `Z` may send the US `Y`.
 
 A key is down while the keyboard reports it, with no repeat and no hold time.
-Opposite keys pressed together (Left and Right) set both bits; the axis then
-reads 0, by the [input rules](../software/platform_port.md#input-rules).
+Opposite keys pressed together (Left and Right) read as neither direction,
+in the register and on the axis, since Phase E increment 6
+([several sources](../software/framework_manual.md#several-sources-at-once)).
 
 A keyboard lists its pressed keys in one of two ways, and both are read:
 
@@ -116,10 +117,12 @@ mice in any mix. A wireless receiver that carries a keyboard and a mouse in one
 interface uses one of them; each part decodes the reports with its own report
 ID. The buttons of every device are combined into the one PRG32 controller
 (the input register has one local player, see
-[external controllers](external_controllers.md)). For the axes, the first
-device in connection order whose stick or mouse moves drives each axis, the
-same rule as for several game controllers. Unplugging a device releases all
-its keys, buttons, and movement at once.
+[external controllers](external_controllers.md)), and opposite directions
+from any of them cancel. For the axes, one stick or mouse drives both: the
+first to leave rest keeps them until it is back at rest, then the next one
+in connection order, the same rule as for several game controllers
+([several sources](../software/framework_manual.md#several-sources-at-once)).
+Unplugging a device releases all its keys, buttons, and movement at once.
 
 ## Boot Protocol
 

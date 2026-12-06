@@ -145,9 +145,11 @@ I (5671) prg32_usb_hid:   interface 0: class 0x03 subclass 0x00 protocol 0x00 (H
 
 Up to four HID interfaces (controllers, keyboards, mice) can be connected;
 their buttons are combined into the one PRG32 controller (the PRG32 input register has one local player, see
-[external controllers](external_controllers.md)), and the first one that
-tilts a stick drives the axes. Unplugging a controller releases all its
-buttons at once.
+[external controllers](external_controllers.md)), opposite directions from
+any of them cancel, and the first one that tilts a stick drives both axes
+until its stick is back at rest
+([several sources](../software/framework_manual.md#several-sources-at-once)).
+Unplugging a controller releases all its buttons at once.
 
 ### Limits
 

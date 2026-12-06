@@ -75,8 +75,9 @@ class HidGamepadFirmwareTest(unittest.TestCase):
         self.assertIn("prg32_usb_hid_read()", controller)
         source = (COMPONENT / "prg32_input.c").read_text(encoding="utf-8")
         self.assertIn("prg32_usb_hid_init();", source)
-        self.assertIn("prg32_usb_hid_get_axes(&x, NULL)", source)
-        self.assertIn("prg32_usb_hid_get_axes(NULL, &y)", source)
+        # Both axes come from the one active analog source, the USB devices
+        # among them (Phase E increment 6, tests/test_input_arbitration.py).
+        self.assertIn("prg32_usb_hid_get_axes(&xs[ANALOG_USB], &ys[ANALOG_USB])", source)
 
 
 if __name__ == "__main__":

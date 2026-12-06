@@ -87,6 +87,11 @@ t=500 cleared -> 000 active=000 restarts=0
 [sources] restart hotkey A+B+DOWN
 t=500 remote A+B+DOWN -> 038 active=038 restarts=1
 t=500 qemu A+B, diag DOWN -> 038 active=000 restarts=2
+[sources] opposing directions cancel
+t=500 diag LEFT, qemu RIGHT -> 000 active=000 restarts=2
+t=500 diag RIGHT+UP, qemu LEFT -> 004 active=000 restarts=2
+t=500 diag A, qemu DOWN, remote UP -> 010 active=004 restarts=2
+t=500 diag A, qemu DOWN -> 018 active=000 restarts=2
 [remote]
 t=1000 press 001 hold 50
 t=1000 read -> 001 active=001 restarts=2
@@ -133,10 +138,10 @@ t=17 read -> 000 active=000 restarts=2
 keys 000 axis_x 0 axis_y 0 player0 000 player1 000 player2 000 menu 000
 keys 001 axis_x -127 axis_y 0 player0 001 player1 001 player2 000 menu 001
 keys 002 axis_x 127 axis_y 0 player0 002 player1 002 player2 000 menu 002
-keys 003 axis_x 0 axis_y 0 player0 003 player1 003 player2 000 menu 003
+keys 003 axis_x 0 axis_y 0 player0 000 player1 000 player2 000 menu 000
 keys 004 axis_x 0 axis_y -127 player0 004 player1 004 player2 000 menu 004
 keys 008 axis_x 0 axis_y 127 player0 008 player1 008 player2 000 menu 008
-keys 00c axis_x 0 axis_y 0 player0 00c player1 00c player2 000 menu 00c
+keys 00c axis_x 0 axis_y 0 player0 000 player1 000 player2 000 menu 000
 keys 009 axis_x -127 axis_y 127 player0 009 player1 009 player2 000 menu 009
 remote R+bit11, three reads: read c00 player1 400 menu 000
 axes_raw rc -1 x 2048 y 2048 has_analog 0

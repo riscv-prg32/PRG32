@@ -482,6 +482,54 @@ static void test_type_text(void) {
     CHECK(prg32_input_key_push_all(&queue, text, 0) == 1 && queue.count == 0);
 }
 
+/* Arbitration between input sources (Phase E increment 6). */
+static void test_cancel_opposing(void) {
+    const uint32_t L = PRG32_BTN_LEFT, R = PRG32_BTN_RIGHT;
+    const uint32_t U = PRG32_BTN_UP, D = PRG32_BTN_DOWN;
+    CHECK(prg32_input_cancel_opposing(0) == 0);
+    CHECK(prg32_input_cancel_opposing(L) == L && prg32_input_cancel_opposing(D) == D);
+    CHECK(prg32_input_cancel_opposing(L | U) == (L | U));          /* a diagonal stays */
+    CHECK(prg32_input_cancel_opposing(L | R) == 0);
+    CHECK(prg32_input_cancel_opposing(U | D) == 0);
+    CHECK(prg32_input_cancel_opposing(L | R | U) == U);            /* only the pair goes */
+    CHECK(prg32_input_cancel_opposing(L | R | U | D | PRG32_BTN_A) == PRG32_BTN_A);
+    CHECK(prg32_input_cancel_opposing(PRG32_INPUT_BUTTONS_MASK) ==
+          (PRG32_INPUT_BUTTONS_MASK & ~(L | R | U | D)));
+    CHECK(prg32_input_cancel_opposing(1u << 11 | L | R) == (1u << 11));
+}
+
+static void test_analog_select(void) {
+    prg32_input_analog_arbiter_t arb;
+    memset(&arb, 0, sizeof(arb));
+    int x[3] = {0, 0, 0};
+    int y[3] = {0, 0, 0};
+    CHECK(prg32_input_analog_select(&arb, x, y, 3) == -1 && arb.active == 0);
+    /* Source 1 moves first and takes the axes... */
+    x[1] = 80;
+    CHECK(prg32_input_analog_select(&arb, x, y, 3) == 1);
+    /* ...and keeps them while source 0, earlier in priority, moves too. */
+    y[0] = -127;
+    CHECK(prg32_input_analog_select(&arb, x, y, 3) == 1);
+    /* Any axis off rest keeps a source active. */
+    x[1] = 0;
+    y[1] = 5;
+    CHECK(prg32_input_analog_select(&arb, x, y, 3) == 1);
+    /* Back at rest: the first source off rest takes over. */
+    y[1] = 0;
+    CHECK(prg32_input_analog_select(&arb, x, y, 3) == 0);
+    /* Two sources leaving rest at once: priority order decides. */
+    y[0] = 0;
+    CHECK(prg32_input_analog_select(&arb, x, y, 3) == -1 && arb.active == 0);
+    x[0] = 10;
+    x[2] = 10;
+    CHECK(prg32_input_analog_select(&arb, x, y, 3) == 0);
+    /* A disconnected source reads as at rest, so the axes pass on. */
+    x[0] = 0;
+    CHECK(prg32_input_analog_select(&arb, x, y, 3) == 2);
+    /* An active index beyond a smaller count is not used. */
+    CHECK(prg32_input_analog_select(&arb, x, y, 2) == -1);
+}
+
 static void test_mouse_report(void) {
     prg32_hid_mouse_layout_t layout;
     CHECK(prg32_hid_mouse_parse(WHEEL_MOUSE_DESC, sizeof(WHEEL_MOUSE_DESC), &layout) == 1);
@@ -595,6 +643,8 @@ int main(void) {
     test_typed_bitmap();
     test_key_queue();
     test_type_text();
+    test_cancel_opposing();
+    test_analog_select();
     test_mouse_report();
     test_mouse_motion();
     test_latency_histogram();

@@ -56,6 +56,34 @@ returns them to 0 when it stops
 ([USB keyboards and mice](../hardware/usb_keyboard_mouse.md)). Cartridges need
 no change for that.
 
+### Several sources at once
+
+All these sources press the one register, with fixed rules (Phase E
+increment 6, since 2026-12-06):
+
+- **Joined, then opposing directions cancel.** The register is the sources'
+  buttons together; then LEFT with RIGHT reads as neither, and UP with DOWN
+  reads as neither, whichever sources pressed them. A diagonal (LEFT with UP)
+  stays. Before increment 6 both bits of a pair could be set at once; games
+  that tested one of them then moved that way.
+- **The restart hotkey sees the joined buttons first**, so A+B+DOWN restarts
+  even with UP held too.
+- **One analog device drives both axes.** The GPIO stick and, on the
+  ESP32-P4, each USB controller stick and mouse are candidates; the one that
+  left rest first keeps both axes until it is back at rest (inside its dead
+  zone), then the next one off rest, in the order GPIO stick, then USB
+  devices in connection order. Before, each axis took the first source that
+  moved it, so X and Y could come from two devices.
+- **Disconnect releases.** A USB device unplugged releases its buttons and
+  movement at once and reads as at rest, so the axes pass on; a remote key
+  whose host disappeared is released after its hold time, at most 60 s.
+
+The direction buttons a stick presses join the register like any other
+button, so a stick held right while another source holds LEFT reads neither
+direction in the register while `prg32_input_axis_x()` still follows the
+stick. The rules are `prg32_input_cancel_opposing()` and
+`prg32_input_analog_select()` ([input rules](platform_port.md#input-rules)).
+
 ### Typed keys and the mouse
 
 Beyond the buttons, ABI 1.16 adds two calls for text and pointers:
@@ -94,8 +122,10 @@ movements around rest (see
 
 Without an analog stick (`breadboard1`, QEMU) the axes come from the
 directions of `prg32_input_read()`: LEFT gives `-127`, RIGHT `127`, neither
-`0`. The same applies while an analog stick rests, so
-[key commands](usb_protocol.md#key-messages) and QEMU keys still steer. Games
+`0`. The same applies while an analog stick rests, and to an axis the active
+stick leaves at rest, so [key commands](usb_protocol.md#key-messages) and
+QEMU keys still steer. Several analog devices: see
+[several sources at once](#several-sources-at-once). Games
 written for the axes therefore run on every setup; call
 `prg32_input_has_analog()` only to adapt, for example to show "tilt to steer".
 

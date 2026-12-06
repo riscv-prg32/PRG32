@@ -1,0 +1,75 @@
+# Input arbitration (Phase E, increment 6)
+# Date: 2026-12-06. Base commit a43ef08 on development, changes uncommitted.
+# Request: "Proceed with phase E"; increment chosen by the user: "Input arbitration".
+# Builds agreed by the user for this session: QEMU and ESP32-C6 (pin profile pcb1), plus the
+# ESP32-P4 bring-up build. No board was flashed in this increment.
+# ESP-IDF v5.4. QEMU: Espressif QEMU 9.2.2 built from source (PRG32_QEMU).
+#
+# What changed (docs/software/framework_manual.md#several-sources-at-once):
+# - prg32_controller_read() joins the sources, checks the A+B+DOWN restart hotkey, then
+#   prg32_input_cancel_opposing(): LEFT with RIGHT, and UP with DOWN, read as neither.
+#   Before, both bits of a pair could be set (COMP-01: deliberate behavior change the Phase E
+#   plan asks for).
+# - prg32_input_axis_x()/_y() take both axes from one analog source chosen by
+#   prg32_input_analog_select() (GPIO stick, then USB); prg32_usb_hid_get_axes() chooses the
+#   same way among each slot's stick and mouse. The source that left rest first keeps the axes
+#   until it is back at rest. Before, each axis took the first source moving it.
+# - Already in place, unchanged: dead zones and direction hysteresis (GPIO stick, USB sticks),
+#   USB disconnect releasing buttons and movement, the remote key hold limit (60 s).
+# ABI unchanged (1.16, 0x61cd4735).
+#
+# command                                                               exit  result
+# --- Host checks ------------------------------------------------------------------------------------------------------
+python3 -m unittest discover -s tests -p 'test_hid_keyboard_mouse.py'   0   hid_keyboard_mouse_test.c: test_cancel_opposing
+                                                                            (pairs, diagonals, other bits kept, bits above R)
+                                                                            and test_analog_select (first to leave rest keeps
+                                                                            the axes, any axis off rest keeps it, priority on
+                                                                            a tie, a disconnected source passes the axes on)
+                                                                            under AddressSanitizer and UBSan
+python3 -m unittest discover -s tests -p 'test_input_arbitration.py'    0   5 tests: cancelling once on the joined register
+                                                                            after the hotkey; one source for both axes in
+                                                                            prg32_input.c and among USB slots under the lock;
+                                                                            no golden line reads both directions of a pair
+python3 tests/golden/golden.py (before --update)                        1   104 vectors, 4 mismatches: the four controller
+                                                                            traces; the diff changed only lines reading
+                                                                            LEFT+RIGHT (003) or UP+DOWN (00c): player0, player1
+                                                                            and menu 003/00c -> 000, the breadboard2 stick held
+                                                                            right with QEMU LEFT+UP 007 -> 004, every pin low
+                                                                            07f -> 070 (still restarting); every axis value equal
+python3 tests/golden/golden.py --update; then golden.py                 0   with four cross-source cases added to the trace
+                                                                            ("[sources] opposing directions cancel"):
+                                                                            104 vectors, 0 mismatches
+tests/test_hid_gamepad.py                                               0   updated: it pinned the old per-axis USB calls
+#
+# --- QEMU (ESP32-C3) ----------------------------------------------------------------------------------------------------
+PRG32_QEMU=<9.2.2 source build> PRG32_CONSTRUCTION_KIT=/nonexistent     0   505 tests OK (1 skipped); full QEMU build with
+  script -q <log> python3 -m prg32 test </dev/null                          the same 3 warnings in unchanged files
+                                                                            (prg32_led.c, audio_i2s.c); "SMOKE TEST PASSED"
+python3 -m prg32 cartridge build arbitration_probe.c --out ... --name   0   arbitration_probe.prg32, sha256 5168fe7b...
+  arbitration-probe --entry-prefix arbitration_probe --portable
+python3 -m prg32 qemu run --no-audio; arbitration_probe.py              0   arbitration_probe_qemu_result.txt: uploaded and run
+  --cartridge arbitration_probe.prg32 (cart0 of the build-qemu image)       in cart0; the 12 changes the cartridge read equal
+                                                                            the expected ones: RIGHT held by KEY with LEFT held
+                                                                            by the QEMU keyboard reads 000 and axis 0, RIGHT
+                                                                            again when the keyboard lets go; KEY UP+DOWN+A
+                                                                            reads 010; KEY LEFT+UP reads 005 (-127, -127); KEY
+                                                                            DOWN with keyboard UP reads 000
+#
+# --- ESP32-C6 pcb1 ------------------------------------------------------------------------------------------------------
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   no warnings; PRG32.bin 1706864 bytes;
+                                                                            prg32_cart_exec still at 0x408023a0
+#
+# --- ESP32-P4 (bring-up, not supported) ---------------------------------------------------------------------------------
+python3 -m prg32 esp32p4 build -s -k                                    0   no warnings; PRG32.bin 1661280 bytes
+git checkout -- dependencies.lock                                       0   after the QEMU, C6 and P4 builds
+#
+# Slots: QEMU's cart0 (the build-qemu image) holds the probe; its save was deleted. No board
+# slot was touched.
+#
+# --- Not done ------------------------------------------------------------------------------------------------------------
+# - On a board: the C6's protocol port does not answer with pcb1 firmware; the P4 was not
+#   flashed. The USB choice among devices needs two analog USB devices at once, and only one
+#   (the wireless receiver's mouse) is at hand; it is host-tested only.
+# - The direction bits a stick presses still join the register while another stick drives the
+#   axes, so the register and the axis can disagree for a moment (documented).
+# - The same rules in PRG32-Qt and PRG32-iOS (docs/software/platform_port.md#input-rules).

@@ -90,6 +90,36 @@ int32_t prg32_input_digital_axis(uint32_t buttons, uint32_t negative, uint32_t p
     return 0;
 }
 
+uint32_t prg32_input_cancel_opposing(uint32_t buttons) {
+    if ((buttons & PRG32_BTN_LEFT) && (buttons & PRG32_BTN_RIGHT)) {
+        buttons &= ~(PRG32_BTN_LEFT | PRG32_BTN_RIGHT);
+    }
+    if ((buttons & PRG32_BTN_UP) && (buttons & PRG32_BTN_DOWN)) {
+        buttons &= ~(PRG32_BTN_UP | PRG32_BTN_DOWN);
+    }
+    return buttons;
+}
+
+static int off_rest(const int *x, const int *y, int index) {
+    return x[index] != 0 || y[index] != 0;
+}
+
+int prg32_input_analog_select(prg32_input_analog_arbiter_t *arbiter, const int *x,
+                              const int *y, int count) {
+    int active = (int)arbiter->active - 1;
+    if (active >= 0 && active < count && off_rest(x, y, active)) {
+        return active;
+    }
+    for (int i = 0; i < count; ++i) {
+        if (off_rest(x, y, i)) {
+            arbiter->active = (uint8_t)(i + 1);
+            return i;
+        }
+    }
+    arbiter->active = 0;
+    return -1;
+}
+
 int prg32_input_key_push(prg32_input_key_queue_t *queue, uint16_t key) {
     if (key == 0) {
         return 1;

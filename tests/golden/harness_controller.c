@@ -207,6 +207,23 @@ static void section_sources(void) {
     read_line("qemu A+B, diag DOWN");
     g_qemu_keys = 0;
     prg32_diag_set_input_state(0);
+    /* Phase E increment 6: the sources are joined, then LEFT with RIGHT and
+     * UP with DOWN cancel, whichever sources pressed them. */
+    out("[sources] opposing directions cancel");
+    prg32_diag_set_input_state(PRG32_BTN_LEFT);
+    g_qemu_keys = PRG32_BTN_RIGHT;
+    read_line("diag LEFT, qemu RIGHT");
+    prg32_diag_set_input_state(PRG32_BTN_RIGHT | PRG32_BTN_UP);
+    g_qemu_keys = PRG32_BTN_LEFT;
+    read_line("diag RIGHT+UP, qemu LEFT");
+    prg32_diag_set_input_state(PRG32_BTN_A);
+    g_qemu_keys = PRG32_BTN_DOWN;
+    prg32_controller_remote_press(PRG32_BTN_UP, 0);
+    read_line("diag A, qemu DOWN, remote UP");
+    prg32_controller_remote_release(UINT32_MAX);
+    read_line("diag A, qemu DOWN");
+    prg32_diag_set_input_state(0);
+    g_qemu_keys = 0;
 }
 
 typedef struct {

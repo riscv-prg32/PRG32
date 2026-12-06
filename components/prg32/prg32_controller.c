@@ -34,7 +34,8 @@ uint32_t prg32_qemu_input_read(void);
  * developer through the device protocol.
  *
  * The game sees only the stable PRG32 bitmask:
- * LEFT/RIGHT/UP/DOWN/SELECT/A/B/C/D/L/R.
+ * LEFT/RIGHT/UP/DOWN/SELECT/A/B/C/D/L/R. The sources' masks are joined, then
+ * LEFT with RIGHT and UP with DOWN cancel (prg32_input_cancel_opposing).
  * This is intentionally similar to memory-mapped input registers on 1980s
  * consoles, which makes it a useful Computer Architecture teaching example.
  */
@@ -242,13 +243,18 @@ uint32_t prg32_controller_read(void) {
     v |= prg32_diag_input_state();
     v |= read_remote_keys();
 #if PRG32_RESTART_HOTKEY_ENABLE
+    /* Checked before opposing directions cancel, so A+B+DOWN restarts even
+     * with UP held as well. */
     if ((v & PRG32_RESTART_HOTKEY_P1) == PRG32_RESTART_HOTKEY_P1) {
         ESP_LOGE(TAG, "ABOUT TO esp_restart() from %s:%d\n", __FILE__, __LINE__);
         vTaskDelay(pdMS_TO_TICKS(500));
         esp_restart();
     }
 #endif
-    return v;
+    /* The sources are joined first and opposing directions cancel on the
+     * result (Phase E increment 6), so LEFT from one source and RIGHT from
+     * another read as neither, in any order. */
+    return prg32_input_cancel_opposing(v);
 }
 
 const char *prg32_controller_name(uint32_t bit) {

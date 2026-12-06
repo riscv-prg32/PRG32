@@ -95,6 +95,8 @@ typedef struct {
 } usb_hid_event_t;
 
 static usb_hid_slot_t g_slots[PRG32_USB_HID_MAX_DEVICES];
+/* Which slot's stick or mouse drives the axes; read and written under g_lock. */
+static prg32_input_analog_arbiter_t g_axes_arbiter;
 static prg32_port_lock_t g_lock = PRG32_PORT_LOCK_INITIALIZER;
 static QueueHandle_t g_events;
 static volatile int g_ready;
@@ -644,10 +646,15 @@ int prg32_usb_hid_get_axes(int *out_x, int *out_y) {
     int has_axes = 0;
     if (g_ready) {
         uint32_t now_ms = prg32_ticks_ms();
+        /* Each slot offers two sources, its controller's stick (2 * i) and
+         * its mouse's movement (2 * i + 1); one of them, chosen by
+         * prg32_input_analog_select(), drives both axes (Phase E increment
+         * 6). Before, the first device moving each axis drove it, so X and Y
+         * could come from two devices. */
+        int xs[2 * PRG32_USB_HID_MAX_DEVICES] = {0};
+        int ys[2 * PRG32_USB_HID_MAX_DEVICES] = {0};
         prg32_port_lock(&g_lock);
         note_read_locked();
-        /* The first device, in slot order, that moves an axis drives it: a
-         * controller's stick or a mouse's movement. */
         for (int i = 0; i < PRG32_USB_HID_MAX_DEVICES; ++i) {
             const usb_hid_slot_t *slot = &g_slots[i];
             if (!slot->started) {
@@ -655,25 +662,19 @@ int prg32_usb_hid_get_axes(int *out_x, int *out_y) {
             }
             if (slot->state.has_axes) {
                 has_axes = 1;
-                if (x == 0) {
-                    x = slot->state.x;
-                }
-                if (y == 0) {
-                    y = slot->state.y;
-                }
+                xs[2 * i] = slot->state.x;
+                ys[2 * i] = slot->state.y;
             }
             if (slot->mouse.valid) {
-                int mouse_x;
-                int mouse_y;
-                prg32_hid_mouse_axes(&slot->mouse_state, now_ms, &mouse_x, &mouse_y);
+                prg32_hid_mouse_axes(&slot->mouse_state, now_ms, &xs[2 * i + 1], &ys[2 * i + 1]);
                 has_axes = 1;
-                if (x == 0) {
-                    x = mouse_x;
-                }
-                if (y == 0) {
-                    y = mouse_y;
-                }
             }
+        }
+        int source = prg32_input_analog_select(&g_axes_arbiter, xs, ys,
+                                               2 * PRG32_USB_HID_MAX_DEVICES);
+        if (source >= 0) {
+            x = xs[source];
+            y = ys[source];
         }
         prg32_port_unlock(&g_lock);
     }

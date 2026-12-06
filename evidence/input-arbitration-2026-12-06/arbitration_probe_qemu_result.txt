@@ -1,0 +1,17 @@
+upload+run over the protocol: running=True slot=cart0
+magic 31425241 changes 12
+  frame    46 buttons 002 axis_x  127 axis_y    0
+  frame    61 buttons 000 axis_x    0 axis_y    0
+  frame    82 buttons 002 axis_x  127 axis_y    0
+  frame   107 buttons 000 axis_x    0 axis_y    0
+  frame   128 buttons 010 axis_x    0 axis_y    0
+  frame   141 buttons 000 axis_x    0 axis_y    0
+  frame   153 buttons 005 axis_x -127 axis_y -127
+  frame   165 buttons 000 axis_x    0 axis_y    0
+  frame   177 buttons 008 axis_x    0 axis_y  127
+  frame   193 buttons 000 axis_x    0 axis_y    0
+  frame   213 buttons 008 axis_x    0 axis_y  127
+  frame   238 buttons 000 axis_x    0 axis_y    0
+expected: 002/127/0 000/0/0 002/127/0 000/0/0 010/0/0 000/0/0 005/-127/-127 000/0/0 008/0/127 000/0/0 008/0/127 000/0/0
+RESULT: all as expected
+save deleted: True

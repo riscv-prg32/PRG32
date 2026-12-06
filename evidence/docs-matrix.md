@@ -704,3 +704,15 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase E row and increment 5 | IN-01 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | `type_esp32c6.py`, `test_type_protocol.py`, the input rules and key request lines | DOC-01 | Review | Structure stays current |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase E increment 6 (input arbitration, ABI unchanged)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/framework_manual.md` | New "Several sources at once": joined then opposing directions cancel, the hotkey first, one analog device for both axes, disconnect release; the analog-axes fallback | IN-01, IN-02 | `tests/hid_keyboard_mouse_test.c`, golden traces, QEMU probe ([evidence](input-arbitration-2026-12-06/checks.txt)) | Cartridge authors see what the register means with several sources |
+| `docs/software/platform_port.md` | Two input rules; ports joining their own sources apply them | ARCH-01, IN-02 | Same | Qt and iOS must read the same register |
+| `docs/hardware/usb_keyboard_mouse.md`, `docs/hardware/usb_gamepad.md` | Opposite keys cancel; one device drives both axes | IN-01 | `tests/test_input_arbitration.py` | The old per-axis rule is gone |
+| `docs/software/golden_vectors.md` | Controller trace: cancelling across sources, vectors changed on purpose | QA-01, COMP-01 | `golden.py`: 104 vectors, 0 mismatches after the update | A changed vector needs its reason |
+| `docs/roadmap/README.md` | Phase E row and increment 6 | IN-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `test_input_arbitration.py`, the input rules and controller lines | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

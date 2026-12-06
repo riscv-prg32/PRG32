@@ -87,6 +87,11 @@ t=500 cleared -> 000 active=000 restarts=0
 [sources] restart hotkey A+B+DOWN
 t=500 remote A+B+DOWN -> 038 active=038 restarts=1
 t=500 qemu A+B, diag DOWN -> 038 active=000 restarts=2
+[sources] opposing directions cancel
+t=500 diag LEFT, qemu RIGHT -> 000 active=000 restarts=2
+t=500 diag RIGHT+UP, qemu LEFT -> 004 active=000 restarts=2
+t=500 diag A, qemu DOWN, remote UP -> 010 active=004 restarts=2
+t=500 diag A, qemu DOWN -> 018 active=000 restarts=2
 [remote]
 t=1000 press 001 hold 50
 t=1000 read -> 001 active=001 restarts=2
@@ -133,10 +138,10 @@ t=17 read -> 000 active=000 restarts=2
 keys 000 axis_x 0 axis_y 0 player0 000 player1 000 player2 000 menu 000
 keys 001 axis_x -127 axis_y 0 player0 001 player1 001 player2 000 menu 001
 keys 002 axis_x 127 axis_y 0 player0 002 player1 002 player2 000 menu 002
-keys 003 axis_x 0 axis_y 0 player0 003 player1 003 player2 000 menu 003
+keys 003 axis_x 0 axis_y 0 player0 000 player1 000 player2 000 menu 000
 keys 004 axis_x 0 axis_y -127 player0 004 player1 004 player2 000 menu 004
 keys 008 axis_x 0 axis_y 127 player0 008 player1 008 player2 000 menu 008
-keys 00c axis_x 0 axis_y 0 player0 00c player1 00c player2 000 menu 00c
+keys 00c axis_x 0 axis_y 0 player0 000 player1 000 player2 000 menu 000
 keys 009 axis_x -127 axis_y 127 player0 009 player1 009 player2 000 menu 009
 remote R+bit11, three reads: read c00 player1 400 menu 000
 axes_raw rc 0 x 1650 y 1700 has_analog 1
@@ -472,7 +477,7 @@ failing raw    0 1700 -> axes  109    0 rc 0 read 002 axis_x  109 axis_y    0
 recovered raw    0 1700 -> axes -127    0 rc 0 read 001 axis_x -127 axis_y    0
 [stick] centred stick lets QEMU keys steer
 qemu LEFT+UP raw 1650 1700 -> axes    0    0 rc 0 read 005 axis_x -127 axis_y -127
-stick right, qemu LEFT+UP raw 3000 1700 -> axes   64    0 rc 0 read 007 axis_x   64 axis_y -127
+stick right, qemu LEFT+UP raw 3000 1700 -> axes   64    0 rc 0 read 004 axis_x   64 axis_y -127
 [calibration]
 save x 200..1650..3900 y 250..1700..3950 -> rc 0 saved 1 now x 200..1650..3900 y 250..1700..3950
 save x 1400..1650..3900 y 250..1700..3950 -> rc -1 saved 1 now x 200..1650..3900 y 250..1700..3950
@@ -499,11 +504,11 @@ calibrated raw 4095 4095 -> axes  127  127 rc 0 read 00a axis_x  127 axis_y  127
 [api] QEMU keys through the axis and player calls
 keys 000 axis_x -106 axis_y -9 player0 001 player1 001 player2 000 menu 001
 keys 001 axis_x -106 axis_y -9 player0 001 player1 001 player2 000 menu 001
-keys 002 axis_x -106 axis_y -9 player0 003 player1 003 player2 000 menu 003
-keys 003 axis_x -106 axis_y -9 player0 003 player1 003 player2 000 menu 003
+keys 002 axis_x -106 axis_y -9 player0 000 player1 000 player2 000 menu 000
+keys 003 axis_x -106 axis_y -9 player0 000 player1 000 player2 000 menu 000
 keys 004 axis_x -106 axis_y -9 player0 005 player1 005 player2 000 menu 005
 keys 008 axis_x -106 axis_y -9 player0 009 player1 009 player2 000 menu 009
-keys 00c axis_x -106 axis_y -9 player0 00d player1 00d player2 000 menu 00d
+keys 00c axis_x -106 axis_y -9 player0 001 player1 001 player2 000 menu 001
 keys 009 axis_x -106 axis_y -9 player0 009 player1 009 player2 000 menu 009
 remote R+bit11, three reads: read c01 player1 401 menu 001
 axes_raw rc 0 x 300 y 1700 has_analog 1
@@ -514,10 +519,10 @@ rest raw  300 1700 -> axes -106   -9 rc 0 read 001 axis_x -106 axis_y   -9
 keys 000 axis_x 12 axis_y 6 player0 000 player1 000 player2 000 menu 000
 keys 001 axis_x 12 axis_y 6 player0 001 player1 001 player2 000 menu 001
 keys 002 axis_x 12 axis_y 6 player0 002 player1 002 player2 000 menu 002
-keys 003 axis_x 12 axis_y 6 player0 003 player1 003 player2 000 menu 003
+keys 003 axis_x 12 axis_y 6 player0 000 player1 000 player2 000 menu 000
 keys 004 axis_x 12 axis_y 6 player0 004 player1 004 player2 000 menu 004
 keys 008 axis_x 12 axis_y 6 player0 008 player1 008 player2 000 menu 008
-keys 00c axis_x 12 axis_y 6 player0 00c player1 00c player2 000 menu 00c
+keys 00c axis_x 12 axis_y 6 player0 000 player1 000 player2 000 menu 000
 keys 009 axis_x 12 axis_y 6 player0 009 player1 009 player2 000 menu 009
 remote R+bit11, three reads: read c00 player1 400 menu 000
 axes_raw rc 0 x 2048 y 2048 has_analog 1
@@ -529,10 +534,10 @@ left edge raw  100 1750 -> axes -127    0 rc 0 read 001 axis_x -127 axis_y    0
 keys 000 axis_x 0 axis_y 0 player0 000 player1 000 player2 000 menu 000
 keys 001 axis_x -127 axis_y 0 player0 001 player1 001 player2 000 menu 001
 keys 002 axis_x 127 axis_y 0 player0 002 player1 002 player2 000 menu 002
-keys 003 axis_x 0 axis_y 0 player0 003 player1 003 player2 000 menu 003
+keys 003 axis_x 0 axis_y 0 player0 000 player1 000 player2 000 menu 000
 keys 004 axis_x 0 axis_y -127 player0 004 player1 004 player2 000 menu 004
 keys 008 axis_x 0 axis_y 127 player0 008 player1 008 player2 000 menu 008
-keys 00c axis_x 0 axis_y 0 player0 00c player1 00c player2 000 menu 00c
+keys 00c axis_x 0 axis_y 0 player0 000 player1 000 player2 000 menu 000
 keys 009 axis_x -127 axis_y 127 player0 009 player1 009 player2 000 menu 009
 remote R+bit11, three reads: read c00 player1 400 menu 000
 axes_raw rc 0 x 1650 y 1700 has_analog 1
@@ -542,10 +547,10 @@ calibration saved 0 x 0..1650..4095 y 0..1700..4095
 keys 000 axis_x 0 axis_y 0 player0 000 player1 000 player2 000 menu 000
 keys 001 axis_x -127 axis_y 0 player0 001 player1 001 player2 000 menu 001
 keys 002 axis_x 127 axis_y 0 player0 002 player1 002 player2 000 menu 002
-keys 003 axis_x 0 axis_y 0 player0 003 player1 003 player2 000 menu 003
+keys 003 axis_x 0 axis_y 0 player0 000 player1 000 player2 000 menu 000
 keys 004 axis_x 0 axis_y -127 player0 004 player1 004 player2 000 menu 004
 keys 008 axis_x 0 axis_y 127 player0 008 player1 008 player2 000 menu 008
-keys 00c axis_x 0 axis_y 0 player0 00c player1 00c player2 000 menu 00c
+keys 00c axis_x 0 axis_y 0 player0 000 player1 000 player2 000 menu 000
 keys 009 axis_x -127 axis_y 127 player0 009 player1 009 player2 000 menu 009
 remote R+bit11, three reads: read c00 player1 400 menu 000
 axes_raw rc 0 x 1650 y 1700 has_analog 1

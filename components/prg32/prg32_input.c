@@ -79,14 +79,32 @@ static int32_t digital_axis(uint32_t negative, uint32_t positive) {
     return prg32_input_digital_axis(prg32_input_read(), negative, positive);
 }
 
+/* The analog sources in priority order: the GPIO stick, then the USB
+ * devices (ESP32-P4), which choose among themselves the same way. One of
+ * them drives both axes (Phase E increment 6,
+ * docs/software/framework_manual.md#input): the one that left rest first
+ * keeps them until it is back at rest. Called from the main loop only, the
+ * one task that reads the axes. */
+enum { ANALOG_GPIO, ANALOG_USB, ANALOG_SOURCES };
+static prg32_input_analog_arbiter_t s_analog;
+
+/* The active analog source's axes, or 0 when every source is at rest. */
+static void analog_axes(int *x, int *y) {
+    int xs[ANALOG_SOURCES] = {0};
+    int ys[ANALOG_SOURCES] = {0};
+    prg32_joystick_analog_get_axes(&xs[ANALOG_GPIO], &ys[ANALOG_GPIO]);
+    prg32_usb_hid_get_axes(&xs[ANALOG_USB], &ys[ANALOG_USB]);
+    int source = prg32_input_analog_select(&s_analog, xs, ys, ANALOG_SOURCES);
+    *x = source >= 0 ? xs[source] : 0;
+    *y = source >= 0 ? ys[source] : 0;
+}
+
 int32_t prg32_input_axis_x(void) {
-    int x = 0;
-    prg32_joystick_analog_get_axes(&x, NULL);
-    /* A resting stick lets a USB controller's stick steer (ESP32-P4)... */
-    if (x == 0) {
-        prg32_usb_hid_get_axes(&x, NULL);
-    }
-    /* ...and both resting still let the buttons, remote, and QEMU keys steer. */
+    int x;
+    int y;
+    analog_axes(&x, &y);
+    /* An axis the active stick leaves at rest, or no active stick, lets the
+     * buttons, remote, and QEMU keys steer. */
     if (x == 0) {
         return digital_axis(PRG32_BTN_LEFT, PRG32_BTN_RIGHT);
     }
@@ -94,11 +112,9 @@ int32_t prg32_input_axis_x(void) {
 }
 
 int32_t prg32_input_axis_y(void) {
-    int y = 0;
-    prg32_joystick_analog_get_axes(NULL, &y);
-    if (y == 0) {
-        prg32_usb_hid_get_axes(NULL, &y);
-    }
+    int x;
+    int y;
+    analog_axes(&x, &y);
     if (y == 0) {
         return digital_axis(PRG32_BTN_UP, PRG32_BTN_DOWN);
     }

@@ -64,6 +64,28 @@ uint32_t prg32_input_direction_bits(int x, int y, uint32_t held, int threshold);
  * directions, or neither, gives 0. */
 int32_t prg32_input_digital_axis(uint32_t buttons, uint32_t negative, uint32_t positive);
 
+/* ---- Arbitration between sources (Phase E increment 6) -------------------- */
+
+/* Opposing directions cancel: LEFT with RIGHT reads as neither, and UP with
+ * DOWN reads as neither, whichever sources pressed them. Applied once, to
+ * the joined button register, so the result does not depend on the order
+ * the sources are read in. Other bits are kept. */
+uint32_t prg32_input_cancel_opposing(uint32_t buttons);
+
+/* One analog device drives both axes at a time. A source is at rest when
+ * both its axes read 0 (inside its dead zone). The active source keeps the
+ * axes until it is back at rest; then the first source, in the caller's
+ * priority order, that is off rest takes them. A device that disconnects
+ * reads as at rest, so the axes pass on. Zero-initialize. */
+typedef struct {
+    uint8_t active;   /* source index + 1; 0 when no source is active */
+} prg32_input_analog_arbiter_t;
+
+/* Choose the active source among `count` (x[i], y[i]) readings and return
+ * its index, or -1 when every source is at rest. */
+int prg32_input_analog_select(prg32_input_analog_arbiter_t *arbiter, const int *x,
+                              const int *y, int count);
+
 /* ---- Typed keys (prg32_read_key) ----------------------------------------- */
 
 /* Characters typed and not yet read, oldest first. A full queue drops new
