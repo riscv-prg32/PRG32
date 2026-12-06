@@ -83,6 +83,42 @@ button, so a stick held right while another source holds LEFT reads neither
 direction in the register while `prg32_input_axis_x()` still follows the
 stick. The rules are `prg32_input_cancel_opposing()` and
 `prg32_input_analog_select()` ([input rules](platform_port.md#input-rules)).
+The [input trace](input_trace.md) checks that a cartridge reads the same
+events, and computes the same game state, on every target.
+
+### One snapshot per frame
+
+The firmware reads the input once per frame, before the cartridge's
+`init`, `update`, and `draw`. Until the frame ends, these calls return that
+snapshot:
+
+- `prg32_input_read()`, `prg32_input_read_player()` and
+  `prg32_input_read_menu()`;
+- `prg32_input_axis_x()` and `prg32_input_axis_y()`.
+
+Reading them twice in one frame gives the same values. The buttons and the
+axes always come from the same moment (Phase E increment 8). Before, each
+call read the sources again. On the ESP32-P4 a key press arriving between
+two calls could give a frame with the buttons from before the press and an
+axis from after it
+([evidence](../../evidence/input-trace-2026-12-06/checks.txt)).
+
+Some calls are not part of the snapshot and stay live:
+
+- `prg32_read_key()` and `prg32_read_mouse()`, which are queues and totals;
+- `prg32_controller_read()`, the raw register;
+- `prg32_input_axes_raw()`.
+
+Firmware calls that wait for input, such as `prg32_input_wait_released()`,
+text entry and score prompts, read live and refresh the snapshot. So after
+such a call returns, the rest of the frame sees the input as the call left
+it.
+
+A remote key pressed for 0 ms is still read twice
+([key messages](usb_protocol.md#key-messages)). Since every frame now reads
+the controller once, a cartridge sees such a press in two frames. Before,
+the firmware's read and the cartridge's own read often fell in the same
+frame.
 
 ### Typed keys and the mouse
 

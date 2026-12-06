@@ -445,7 +445,7 @@ Setup screens and cartridge programs use the same button bitmasks:
 
 | Symbol | Purpose |
 |---|---|
-| `prg32_input_read` | read the local player input bitmask |
+| `prg32_input_read` | read the local player input bitmask, as it was at the start of the frame ([one snapshot per frame](framework_manual.md#one-snapshot-per-frame)) |
 | `prg32_input_read_player` | read player 1 normalized to low bits; player 2 returns `0` |
 | `prg32_input_read_menu` | read local joystick input for setup/menu navigation |
 | `prg32_input_wait_released` | wait until selected menu bits are released |

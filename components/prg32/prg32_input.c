@@ -1,6 +1,7 @@
 #include "prg32.h"
 #include "prg32_config.h"
 #include "prg32_input_common.h"
+#include "prg32_input_frame.h"
 #include "driver/gpio.h"
 #include "esp_err.h"
 #include "esp_log.h"
@@ -63,22 +64,6 @@ void prg32_input_init(void) {
     ESP_LOGI(TAG, "prg32_input_init END");
 }
 
-uint32_t prg32_input_read(void) {
-    return prg32_controller_read();
-}
-
-uint32_t prg32_input_read_player(uint8_t player) {
-    if (player == 2) {
-        return 0;
-    }
-    return prg32_input_read() & PRG32_INPUT_BUTTONS_MASK;
-}
-
-/* One axis from the digital directions: -127, 0, or 127. */
-static int32_t digital_axis(uint32_t negative, uint32_t positive) {
-    return prg32_input_digital_axis(prg32_input_read(), negative, positive);
-}
-
 /* The analog sources in priority order: the GPIO stick, then the USB
  * devices (ESP32-P4), which choose among themselves the same way. One of
  * them drives both axes (Phase E increment 6,
@@ -99,26 +84,86 @@ static void analog_axes(int *x, int *y) {
     *y = source >= 0 ? ys[source] : 0;
 }
 
+/* An axis: the active stick's value, or, when the stick leaves it at rest
+ * (or there is none), -127, 0, or 127 from the buttons, the remote keys, and
+ * the QEMU keys in the same register. */
+static int32_t axis_from(int analog, uint32_t buttons, uint32_t negative, uint32_t positive) {
+    if (analog != 0) {
+        return analog;
+    }
+    return prg32_input_digital_axis(buttons, negative, positive);
+}
+
+/* One input snapshot per frame (prg32_input_frame.h). Written and read only
+ * by the task that began the frame. */
+static struct {
+    int active;
+    TaskHandle_t task;
+    uint32_t buttons;
+    int analog_x;
+    int analog_y;
+} s_frame;
+
+static int frame_owned(void) {
+    return s_frame.active && s_frame.task == xTaskGetCurrentTaskHandle();
+}
+
+static void frame_capture(void) {
+    s_frame.buttons = prg32_controller_read();
+    analog_axes(&s_frame.analog_x, &s_frame.analog_y);
+}
+
+uint32_t prg32_input_frame_begin(void) {
+    s_frame.task = xTaskGetCurrentTaskHandle();
+    frame_capture();
+    s_frame.active = 1;
+    return s_frame.buttons;
+}
+
+void prg32_input_frame_end(void) {
+    s_frame.active = 0;
+}
+
+uint32_t prg32_input_menu_live(void) {
+    if (frame_owned()) {
+        frame_capture();
+        return s_frame.buttons & PRG32_INPUT_BUTTONS_MASK;
+    }
+    return prg32_controller_read() & PRG32_INPUT_BUTTONS_MASK;
+}
+
+uint32_t prg32_input_read(void) {
+    if (frame_owned()) {
+        return s_frame.buttons;
+    }
+    return prg32_controller_read();
+}
+
+uint32_t prg32_input_read_player(uint8_t player) {
+    if (player == 2) {
+        return 0;
+    }
+    return prg32_input_read() & PRG32_INPUT_BUTTONS_MASK;
+}
+
 int32_t prg32_input_axis_x(void) {
+    if (frame_owned()) {
+        return axis_from(s_frame.analog_x, s_frame.buttons, PRG32_BTN_LEFT, PRG32_BTN_RIGHT);
+    }
     int x;
     int y;
     analog_axes(&x, &y);
-    /* An axis the active stick leaves at rest, or no active stick, lets the
-     * buttons, remote, and QEMU keys steer. */
-    if (x == 0) {
-        return digital_axis(PRG32_BTN_LEFT, PRG32_BTN_RIGHT);
-    }
-    return x;
+    return axis_from(x, prg32_controller_read(), PRG32_BTN_LEFT, PRG32_BTN_RIGHT);
 }
 
 int32_t prg32_input_axis_y(void) {
+    if (frame_owned()) {
+        return axis_from(s_frame.analog_y, s_frame.buttons, PRG32_BTN_UP, PRG32_BTN_DOWN);
+    }
     int x;
     int y;
     analog_axes(&x, &y);
-    if (y == 0) {
-        return digital_axis(PRG32_BTN_UP, PRG32_BTN_DOWN);
-    }
-    return y;
+    return axis_from(y, prg32_controller_read(), PRG32_BTN_UP, PRG32_BTN_DOWN);
 }
 
 int prg32_input_axes_raw(int *out_x, int *out_y) {
@@ -141,9 +186,9 @@ void prg32_input_wait_released(uint32_t mask) {
     printf("prg32_input_wait_released mask=%ld\n", mask);
     int stable = 0;
     while (stable < 2) {
-        printf("prg32_input_wait_released => prg32_input_read_menu()\n");
-        uint32_t input_read_menu = prg32_input_read_menu();
-        printf("prg32_input_read_menu() = %ld\n", input_read_menu);
+        printf("prg32_input_wait_released => prg32_input_menu_live()\n");
+        uint32_t input_read_menu = prg32_input_menu_live();
+        printf("prg32_input_menu_live() = %ld\n", input_read_menu);
         if ((input_read_menu & mask) == 0) {
             stable++;
         } else {

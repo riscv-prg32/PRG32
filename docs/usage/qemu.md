@@ -343,6 +343,9 @@ an arrow key. Arrow keys type nothing. The emulator has no mouse:
 `python3 -m prg32 qemu type "text"` types characters through the framed
 protocol instead, without pressing buttons
 ([TYPE](../software/usb_protocol.md#type-messages)).
+`python3 -m prg32 qemu input-trace` plays a scripted sequence of key presses
+and typed text and compares what a cartridge read with the expected trace
+([Input Trace](../software/input_trace.md)).
 
 **Key commands**: `python3 -m prg32 qemu key UP A` presses the same buttons as
 the keyboard through the framed protocol, including START; see

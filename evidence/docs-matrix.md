@@ -716,3 +716,28 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase E row and increment 6 | IN-01 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | `test_input_arbitration.py`, the input rules and controller lines | DOC-01 | Review | Structure stays current |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase E increment 7 (input trace, ABI unchanged) and the stopped BLE C6 measurement
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/input_trace.md` | New: running the trace on each target, what the cartridge records, the trace text, the game model, scripts, host tests, limits (protocol sources only, the axis read window, slot overwritten, Qt and iOS) | IN-01, IN-02, DOC-01 | `tests/test_input_trace.py`, QEMU runs ([evidence](input-trace-2026-12-06/checks.txt)) | The Phase E exit criterion needs a documented tool |
+| `tests/input_trace/README.md` | New: what the folder holds, link to the page | DOC-01 | Review | Folder explains itself |
+| `docs/usage/tooling.md`, `docs/usage/qemu.md`, `docs/usage/esp32p4.md` | `input-trace` on the three targets | IN-01 | `test_registered_on_every_target` | Command lists stay complete |
+| `docs/software/framework_manual.md`, `docs/software/platform_port.md` | Link to the trace; a new port shows its input matches with it | ARCH-01, IN-02 | Review | Ports know how they are compared |
+| `docs/roadmap/README.md` | Phase E row and increment 7; the BLE C6 measurement and why it stopped | IN-01 | Evidence above, [BLE evidence](ble-c6-feasibility-2026-12-06/checks.txt) | Status stays current |
+| `docs/repository_structure.md` | `prg32/input_trace.py`, `tests/input_trace/`, `test_input_trace.py` | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase E increment 8 (one input snapshot per frame, ABI unchanged)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/framework_manual.md` | New "One snapshot per frame": which calls return the snapshot, which stay live, firmware waiting loops, the 0 ms remote key in two frames | IN-01, IN-02, COMP-01 | Golden `[frame]` section, `tests/test_input_frame.py`, QEMU and P4 traces ([evidence](input-frame-2026-12-06/checks.txt)) | Cartridge authors see what one frame reads |
+| `docs/software/abi.md` | `prg32_input_read` row: as at the start of the frame | IN-02 | Same | The table names the behaviour |
+| `docs/software/platform_port.md` | Ports read input once per frame | ARCH-01, IN-02 | Review | Qt and iOS follow the same contract |
+| `docs/software/input_trace.md` | Split frames fixed, with both evidence links | IN-01 | P4 runs | The limit is resolved |
+| `docs/software/golden_vectors.md` | Controller trace: the frame snapshot, lines added only | QA-01, COMP-01 | `golden.py`: 104 vectors, 0 mismatches after the update | A changed vector needs its reason |
+| `docs/roadmap/README.md` | Phase E row and increment 8; increment 7 says the split frames are fixed | IN-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `prg32_input.c` line, `test_input_frame.py` | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

@@ -18,6 +18,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "prg32.h"
+#include "prg32_input_frame.h"
 #include "prg32_config.h"
 #include "prg32_multiplayer_wire.h"
 #include <stdio.h>
@@ -155,7 +156,7 @@ static void search_local_network(void) {
     if (prg32_setup_interrupted()) {
       return;
     }
-    if (prg32_input_read_menu() & MENU_CANCEL) {
+    if (prg32_input_menu_live() & MENU_CANCEL) {
       prg32_input_wait_released(MENU_CANCEL);
       show_message("SEARCH STOPPED", "SEARCHES AGAIN AT BOOT AND ON JOIN",
                    PRG32_COLOR_YELLOW, 0);
@@ -197,12 +198,12 @@ void prg32_setup_multiplayer_run(void) {
   };
   int choice = 0;
   prg32_input_wait_released(MENU_ACCEPT | MENU_CANCEL);
-  uint32_t last = prg32_input_read_menu();
+  uint32_t last = prg32_input_menu_live();
   while (1) {
     if (prg32_setup_interrupted()) {
       return;
     }
-    uint32_t input = prg32_input_read_menu();
+    uint32_t input = prg32_input_menu_live();
     if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
       choice--;
     }
@@ -231,7 +232,7 @@ void prg32_setup_multiplayer_run(void) {
       } else {
         return;
       }
-      input = prg32_input_read_menu();
+      input = prg32_input_menu_live();
     }
 
     prg32_gfx_clear(PRG32_COLOR_BLACK);

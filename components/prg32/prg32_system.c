@@ -2,6 +2,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "prg32.h"
+#include "prg32_input_frame.h"
 #include "prg32_led_internal.h"
 #include "prg32_config.h"
 #include <stdbool.h>
@@ -226,7 +227,7 @@ static cart_action_result_t cartridge_context_menu(uint8_t slot) {
     if (prg32_setup_interrupted()) {
       return CART_ACTION_NONE;
     }
-    uint32_t input = prg32_input_read_menu();
+    uint32_t input = prg32_input_menu_live();
     if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
       choice--;
     }
@@ -307,7 +308,7 @@ static int cartridge_picker(const char *title, bool force_choice) {
     if (prg32_setup_interrupted()) {
       return -1;
     }
-    uint32_t input = prg32_input_read_menu();
+    uint32_t input = prg32_input_menu_live();
     if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
       choice--;
     }
@@ -395,7 +396,7 @@ static int default_cartridge_picker(void) {
     if (prg32_setup_interrupted()) {
       return -1;
     }
-    uint32_t input = prg32_input_read_menu();
+    uint32_t input = prg32_input_menu_live();
     if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
       choice--;
     }
@@ -713,7 +714,7 @@ static void audio_menu(void) {
     if (prg32_setup_interrupted()) {
       return;
     }
-    uint32_t input = prg32_input_read_menu();
+    uint32_t input = prg32_input_menu_live();
     if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
       choice--;
     }
@@ -836,7 +837,7 @@ static void developer_menu(void) {
     if (prg32_setup_interrupted()) {
       return;
     }
-    uint32_t input = prg32_input_read_menu();
+    uint32_t input = prg32_input_menu_live();
     if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
       choice--;
     }
@@ -909,7 +910,7 @@ static void about_menu(void) {
     if (prg32_setup_interrupted()) {
       return;
     }
-    uint32_t input = prg32_input_read_menu();
+    uint32_t input = prg32_input_menu_live();
     if (((input & MENU_ACCEPT) && !(last & MENU_ACCEPT)) ||
         ((input & MENU_CANCEL) && !(last & MENU_CANCEL))) {
       prg32_input_wait_released(MENU_ACCEPT | MENU_CANCEL);
@@ -978,7 +979,7 @@ static void joystick_calibration_menu(void) {
     if (prg32_setup_interrupted()) {
       return;
     }
-    uint32_t input = prg32_input_read_menu();
+    uint32_t input = prg32_input_menu_live();
     int x = 0;
     int y = 0;
     /* Drawing a frame takes about 150 ms, so sample several times per frame
@@ -1063,7 +1064,7 @@ static void settings_menu(void) {
     if (prg32_setup_interrupted()) {
       return;
     }
-    uint32_t input = prg32_input_read_menu();
+    uint32_t input = prg32_input_menu_live();
     if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
       choice--;
     }
@@ -1151,8 +1152,8 @@ static int setup_menu(void) {
     if (choice >= option_count) {
       choice = option_count - 1;
     }
-    printf("setup_menu => prg32_input_read_menu()\n");
-    uint32_t last = prg32_input_read_menu();
+    printf("setup_menu => prg32_input_menu_live()\n");
+    uint32_t last = prg32_input_menu_live();
     while (1) {
       if (prg32_usb_protocol_busy()) {
         while (prg32_usb_protocol_busy()) {
@@ -1170,8 +1171,8 @@ static int setup_menu(void) {
         printf("setup_menu => cartridge loaded asynchronously\n");
         return 0;
       }
-      printf("setup_menu => prg32_input_read_menu()\n");
-      uint32_t input = prg32_input_read_menu();
+      printf("setup_menu => prg32_input_menu_live()\n");
+      uint32_t input = prg32_input_menu_live();
       if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
         choice--;
       }
@@ -1277,7 +1278,7 @@ void prg32_setup_wait_continue(uint32_t timeout_ms) {
   prg32_input_wait_released(MENU_ACCEPT | MENU_CANCEL);
   uint32_t start = prg32_ticks_ms();
   while (!prg32_setup_interrupted()) {
-    if (prg32_input_read_menu() & (MENU_ACCEPT | MENU_CANCEL)) {
+    if (prg32_input_menu_live() & (MENU_ACCEPT | MENU_CANCEL)) {
       break;
     }
     if (timeout_ms > 0 && prg32_ticks_ms() - start >= timeout_ms) {
@@ -1396,8 +1397,8 @@ void prg32_init(void) {
   printf("prg32_init => prg32_band_load_config()\n");
   prg32_band_load_config();
 #if PRG32_ENABLE_BOOT_SETUP_COMBO
-  printf("prg32_init => prg32_input_read_menu()\n");
-  uint32_t boot_input = prg32_input_read_menu();
+  printf("prg32_init => prg32_input_menu_live()\n");
+  uint32_t boot_input = prg32_input_menu_live();
 #endif
   printf("prg32_init => prg32_cart_stored_count()\n");
   int stored_count = prg32_cart_stored_count();

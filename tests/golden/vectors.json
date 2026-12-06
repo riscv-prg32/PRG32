@@ -328,20 +328,20 @@
       "bytes": 128000
     },
     "input_breadboard1_controller.txt": {
-      "sha256": "d7913c8b376414ec16e024a058f831d67d3abacdb447344aed07a92af40ac3a8",
-      "bytes": 4646
+      "sha256": "2b4979a2d1b762bda66142824182fa5eb0e5ad68e1f7e9fccc96978e26e39898",
+      "bytes": 5264
     },
     "input_breadboard2_controller.txt": {
-      "sha256": "f2aef3cb529ead5e6852d3f367998fccfc1ea490ab9bdb4ad96c8fd6e1e3c699",
-      "bytes": 33840
+      "sha256": "ebac954972b0da242fb8811db37885e2d454e900999d60f87b7cc89c415a150b",
+      "bytes": 34458
     },
     "input_pcb1_controller.txt": {
-      "sha256": "8eb8d666dc61a816fdad5f3f43d2fd0c8399298f487d66accd042f07d25c581f",
-      "bytes": 4639
+      "sha256": "20cd3be2caa46c5e14363a0953f138b0727bae0be79f275730b31d7aa39b639f",
+      "bytes": 5257
     },
     "input_qemu_controller.txt": {
-      "sha256": "06f21bf6a07cc6aa0546dd3849a6819bf03247595ccc17b9ef64b1502c1436dc",
-      "bytes": 4639
+      "sha256": "5e663111667899874bef5e7415f0df2023616fc6f79abe91184a4272cfa4199e",
+      "bytes": 5257
     },
     "input_qemu_keys.txt": {
       "sha256": "872641faabcee1b4c829c68070e020a3fdff08802b2df9aed7c4479c056d35dc",

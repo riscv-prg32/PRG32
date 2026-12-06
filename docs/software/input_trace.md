@@ -1,0 +1,159 @@
+# Input Trace
+
+The input trace plays one scripted input sequence on a running PRG32 and
+checks two things: which input the cartridge reads, and the game state the
+cartridge computes from it. The same script must give the same trace on
+every target. That is the exit criterion of
+[Phase E](../roadmap/unified_platform_plan.md#phase-e-input): "same input
+trace and game state across all five targets". This page covers the three
+firmware targets, ESP32-C6, ESP32-P4 and QEMU. PRG32-Qt and PRG32-iOS come
+later (see [Limits](#limits)).
+
+## Run It
+
+Start the target and pick a slot you can overwrite. The command builds the
+trace cartridge, uploads it to `--slot` (`cart7` by default) and runs it.
+Then it plays the script, reads the cartridge's save back and compares the
+trace:
+
+```bash
+python3 -m prg32 qemu input-trace
+```
+
+```bash
+python3 -m prg32 esp32p4 input-trace --port /dev/cu.usbmodemXXXX
+```
+
+```bash
+python3 -m prg32 esp32c6 input-trace --port /dev/cu.usbmodemXXXX
+```
+
+The build needs the ESP-IDF RISC-V toolchain (`source $HOME/esp-idf/export.sh`).
+`--cartridge FILE` takes a trace cartridge that is already built instead.
+`--out FILE` also writes the trace to a file. `--keep-save` keeps the
+cartridge's save on the device; by default the command deletes it.
+
+The command exits with 0 when two things hold:
+
+- the trace equals [`tests/input_trace/default.expected.txt`](../../tests/input_trace/default.expected.txt);
+- the cartridge's game state equals what the recorded events give when replayed.
+
+When the trace differs, it prints a diff. A target needs the
+[KEY](usb_protocol.md#key-messages) and [TYPE](usb_protocol.md#type-messages)
+messages. TYPE arrived in Phase E increment 5.
+
+## What the Cartridge Records
+
+[`tests/input_trace/trace.c`](../../tests/input_trace/trace.c) is a portable
+cartridge that requires the `read_key` feature (ABI 1.16). Every frame it
+reads `prg32_input_read()`, `prg32_input_axis_x()`, `prg32_input_axis_y()`
+and `prg32_read_key()`. It records two kinds of event:
+
+- **input**: the register or an axis changed, so it keeps the new register
+  and both axes;
+- **key**: a typed key was read.
+
+A tiny game runs on these events only, never on the frame count. A
+direction that goes down moves a cursor one cell on a 16 x 8 grid; a move
+off the grid counts as *blocked*. A going down scores 1 and B scores 2.
+Typed characters build a line of text, Backspace removes the last one, and
+Enter scores the line's length and clears it. Every event also goes into a
+32-bit FNV-1a hash.
+
+The cartridge keeps the first 128 events, the game state and the hash in
+save slot 0. It writes the save each time an event is added. The screen
+shows the grid, the score, the event count and the text.
+
+## The Trace
+
+The trace has no frame numbers or times, so a fast target and a slow one
+give the same lines:
+
+```text
+events 45
+  1 input 002 RIGHT x=127 y=0
+  2 input 000 none x=0 y=0
+...
+ 33 key Enter
+...
+state cursor=(10,1) score=10 moves=11 blocked=1 submits=1 text='PRG32 ok' hash=0xa4a422dd
+```
+
+The tool also replays the events through a Python model of the same rules
+(`replay()` in [`prg32/input_trace.py`](../../prg32/input_trace.py)). A game
+state the events do not give is reported, even when no expected file is
+used.
+
+## Scripts
+
+A script is a JSON file. Each step is one of these:
+
+| Step | Effect | Wait after it |
+|---|---|---|
+| `{"key": ["LEFT", "UP"], "hold_ms": 150}` | Press the keys together with one KEY message (default hold 150 ms) | `hold_ms` + `gap_ms` |
+| `{"type": "help\n"}` | Type the text with TYPE | `gap_ms` |
+| `{"wait_ms": 500}` | Wait | — |
+
+`gap_ms` (default 250) is set once for the whole script. Every step must give
+the cartridge time to see the keys go down and come up. The KEY hold already
+guarantees that a press is read in at least one frame
+([remote keys](platform_port.md#input-rules)), so a hold of a frame or more
+is enough.
+
+[`tests/input_trace/default.json`](../../tests/input_trace/default.json)
+covers several cases:
+
+- single moves, a diagonal and a blocked move;
+- A, B and A+B;
+- LEFT+RIGHT, which cancel, so no event is recorded
+  ([several sources](framework_manual.md#several-sources-at-once));
+- a long START hold;
+- typed text with Backspace, Enter, Tab and Escape (the game ignores Tab and
+  Escape, but the trace still records them).
+
+The comment at the top of the expected file shows how its state is worked out
+by hand.
+
+To try another script, pass `--script FILE`, and `--expected FILE` for its
+expected trace. Without `--expected`, only the game state is checked. To make
+an expected file, run the script on QEMU with `--out`. Check every line by
+hand, then keep the file.
+
+## Tests Without a Target
+
+[`tests/test_input_trace.py`](../../tests/test_input_trace.py) checks the
+following without a target:
+
+- the script checks;
+- that the record layout matches `trace.c`;
+- the trace text;
+- the game model against the expected file.
+
+It also compiles `trace.c` for the computer with a stub `prg32.h`, feeds it
+the expected events one frame at a time, and checks that the cartridge's own
+code saves exactly the expected trace.
+
+## Limits
+
+- The trace drives input through the device protocol (KEY and TYPE). That
+  makes it the same on every target, but it does not press a GPIO button, a
+  USB device or the QEMU keyboard. Those sources reach the same register
+  through the [input rules](platform_port.md#input-rules), and the golden
+  controller traces cover them.
+- **Split frames, fixed.** The trace first ran on the ESP32-P4 with firmware
+  where `prg32_input_axis_x()` and `_y()` read the register again for their
+  digital fallback. A KEY press that arrived between the reads of one frame
+  gave that frame buttons from before the press and an axis from after it.
+  Two of four runs showed one such event, `000 none x=0 y=-127` just before
+  `LEFT+UP`, because the protocol task runs on the other core
+  ([evidence](../../evidence/input-trace-2026-12-06/checks.txt)). Since
+  Phase E increment 8 the firmware reads the input
+  [once per frame](framework_manual.md#one-snapshot-per-frame). Six runs of
+  six on the P4 then gave the expected trace
+  ([evidence](../../evidence/input-frame-2026-12-06/checks.txt)).
+- The command overwrites `--slot` and deletes the cartridge's save. On a
+  board, back up the slot first if it matters.
+- PRG32-Qt and PRG32-iOS: they need to run the same cartridge and accept
+  KEY and TYPE (or an equivalent the tool can drive) before they can be
+  compared. That work is in their own repositories. The five-target exit
+  criterion stays open until then.

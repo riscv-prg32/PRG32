@@ -30,7 +30,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 | B | ESP32-P4 bring-up | Exit criterion met, task list open: [progress](#phase-b-progress) (board, build, native execution, Wi-Fi join with HTTP API and Store, ES8311 sound, Ethernet PHY, [completion checks](#phase-b-completion-checks)); backlight switch, Wi-Fi scores and multiplayer, Ethernet link, DSI, C6 firmware open |
 | C | Graphics backends, scaling, PPA/DMA | Started: [increment 1](#phase-c-progress), the software reference for scaling, letterbox, and rotation, used by the QEMU panel; DSI, PPA, P4 display parts open |
 | D | Portable audio engine, codec, MOD | Started: [increment 1](#phase-d-progress), the [engine inventory](../software/audio_engine.md) with golden vectors and one logical audio clock on every target (C6 music at its authored tempo); ES8311 output works on the P4 since Phase B; tempo timed on QEMU, a `pcb1` C6, and the P4; [increment 2](#phase-d-progress): one 22050 Hz engine rate with an output resampler (P4 at 16 kHz) and I2S underrun counters; increment 3: anti-aliasing filter and the SDK WAV import; increment 4: sample-accurate tracker and timed-note events, the same PCM at every buffer size; increment 5: 16-bit samples and interpolation (feature `audio_pcm16`); increment 6: music and SFX buses and counted voice losses (ABI 1.10, feature `audio_buses`), increments 1 to 6 checked on the C6 `pcb1` and the P4; increment 7: time-stamped cartridge calls at the first frame of their millisecond (ABI 1.11, feature `audio_schedule`); increment 8: 32 voices on the P4 and per-bus voice reserves (ABI 1.12, feature `audio_voices`); increment 9: PRG32's own 4-channel MOD player (ABI 1.13, feature `audio_mod`), run on QEMU, the C6 `pcb1`, and the P4; increment 10: samples of any length, 64-bit voice positions (finding 10, feature `audio_long_samples`, ABI unchanged), run on QEMU, the C6 `pcb1`, and the P4; increment 11: the P4's ES8311 at 48 kHz, a configurable P4 audio-task core (core 1), and audio-task CPU counters, measured on the P4 and the C6; increment 12: every MOD effect but `EFx` and modules of 1 to 32 channels (feature `audio_mod_extended`, ABI unchanged), and the `moddemo` cartridge; increment 13: a separate channel mix for the SFX bus (findings 4 and 9 avoidable, opt-in) and scheduled volume, pan and tempo calls (ABI 1.14, feature `audio_mix`), run on QEMU, the C6 `pcb1`, and the P4; [listening](#phase-d-progress) (2026-12-05): the P4 clean at 48 kHz; a C6 `pcb1` board buzzing from a hardware fault (its samples play clean elsewhere); a second `pcb1` board also plays one speaker only, with a steady hiss; increment 14: voice handles that reach only the sound they started and a defined sample lifetime with safe unload (ABI 1.15, feature `audio_handles`), run on QEMU, the C6 `pcb1`, and the P4; increment 15: the firmware renders the six legacy golden scenarios on the target and a host compares their SHA-256 with the golden vectors (`prg32 <target> audio-selftest`, ABI unchanged), 12 of 12 equal on QEMU, the C6 `pcb1`, and the P4; increment 16: the self-test renders every audio PCM vector (35 outputs, 37 on the P4: buses, scheduling, reserves, the per-bus mix, handles, both MOD songs, the Bach and Blackjack AUD0 tracks, the boards' cadence, the P4's 16 and 48 kHz output stage, 32 voices), all equal on QEMU, the C6 `pcb1`, and the P4; increment 17: a board stress test (`prg32 <target> audio-stress`: every voice busy, the scheduled queue full, the MOD player, bus and mix changes, under HTTP load), every limit met on the C6 `pcb1` and the P4 with 0 underruns, and on QEMU; increment 18: a 30-minute soak test with a stored cartridge, key presses over the new `POST /api/key`, and screenshot load (`prg32 <board> soak`), every limit met on the P4, and on the C6 `pcb1` all but one underrun under load (none without load) |
-| E | USB and BLE HID input | Started ([progress](#phase-e-progress)): USB HID game controllers on the P4; one joypad checked button by button on the board, others host-tested ([USB game controllers](../hardware/usb_gamepad.md)); increment 2 (2026-12-05): USB keyboards (the QEMU keys) and mice (movement as the stick axes, back to 0 when still) on the P4, a wired mouse and a wireless receiver's keyboard checked on the board ([USB keyboards and mice](../hardware/usb_keyboard_mouse.md)); increment 3 (2026-12-05): ABI 1.16 `prg32_read_key` (typed ASCII from the QEMU keyboard and USB keyboards) and `prg32_read_mouse` (USB mouse movement and buttons), checked on QEMU and with the wireless receiver's keyboard and mouse on the P4 ([typed keys](../software/abi.md#typed-keys), [mouse](../software/abi.md#mouse)); increment 4 (2026-12-06): USB input latency measured on the P4, decode p95 14-54 us, the wait for a game's read one frame ([input latency](../hardware/usb_keyboard_mouse.md#input-latency)); three separate devices BLOCKED (no hub support); increment 5 (2026-12-06): the device protocol's TYPE message types text for `prg32_read_key()` on every target, checked on QEMU and the P4 ([Type messages](../software/usb_protocol.md#type-messages)); increment 6 (2026-12-06): input arbitration, opposing directions cancel and one analog device drives both axes ([several sources](../software/framework_manual.md#several-sources-at-once)); the remaining keys, hubs, BLE open |
+| E | USB and BLE HID input | Started ([progress](#phase-e-progress)): USB HID game controllers on the P4; one joypad checked button by button on the board, others host-tested ([USB game controllers](../hardware/usb_gamepad.md)); increment 2 (2026-12-05): USB keyboards (the QEMU keys) and mice (movement as the stick axes, back to 0 when still) on the P4, a wired mouse and a wireless receiver's keyboard checked on the board ([USB keyboards and mice](../hardware/usb_keyboard_mouse.md)); increment 3 (2026-12-05): ABI 1.16 `prg32_read_key` (typed ASCII from the QEMU keyboard and USB keyboards) and `prg32_read_mouse` (USB mouse movement and buttons), checked on QEMU and with the wireless receiver's keyboard and mouse on the P4 ([typed keys](../software/abi.md#typed-keys), [mouse](../software/abi.md#mouse)); increment 4 (2026-12-06): USB input latency measured on the P4, decode p95 14-54 us, the wait for a game's read one frame ([input latency](../hardware/usb_keyboard_mouse.md#input-latency)); three separate devices BLOCKED (no hub support); increment 5 (2026-12-06): the device protocol's TYPE message types text for `prg32_read_key()` on every target, checked on QEMU and the P4 ([Type messages](../software/usb_protocol.md#type-messages)); increment 6 (2026-12-06): input arbitration, opposing directions cancel and one analog device drives both axes ([several sources](../software/framework_manual.md#several-sources-at-once)); increment 7 (2026-12-06): the input trace, one script of KEY and TYPE steps, the events a cartridge read and its game state, equal on QEMU, and on the P4 in two runs of four (a KEY press can split a frame between the register and the axes) ([Input Trace](../software/input_trace.md)); increment 8 (2026-12-06): one input snapshot per frame, so buttons and axes come from the same moment; the P4 then gave the expected trace six times out of six ([one snapshot per frame](../software/framework_manual.md#one-snapshot-per-frame)); BLE HID on the C6 measured as an opt-in build only (4% of the app partition left) and stopped, no BLE device at hand; the remaining keys, hubs, BLE, the five-target trace open |
 | F | Save/load ABI and `.prg32sav` | In progress: [increments 1 and 2](#phase-f-progress) done (ESP32-C6 and QEMU) |
 | G | SDK, Construction Kit, Qt, iOS, Store integration | Not started |
 
@@ -1136,6 +1136,53 @@ criterion) and the BLE parts are done.
    ([input rules](../software/platform_port.md#input-rules)), and the stick
    direction bits still join the register while another stick drives the
    axes (documented).
+7. **Input trace** (2026-12-06,
+   [evidence](../../evidence/input-trace-2026-12-06/checks.txt)): the
+   tool for the Phase E exit criterion. `prg32 {esp32c6,esp32p4,qemu}
+   input-trace` builds and runs a trace cartridge, plays a script of KEY
+   presses and TYPE text, and reads back each input change and typed key the
+   cartridge read, plus the game state a tiny game computed from those events
+   alone. It compares them with the expected trace, with no frame numbers or
+   times. The trace cartridge's own C code is host-tested against the
+   expected trace. On QEMU the default script (45 events) gave the expected
+   trace three times in a row, and a wrong expected file was caught. On the
+   ESP32-P4, two runs of four equalled the QEMU trace. The other two each had
+   one split frame: the buttons from before a KEY press and the Y axis from
+   after it, because the axis calls read the register again while the
+   protocol task runs on the other core. The game state matched in every run.
+   No firmware change, no ABI change. Increment 8 fixed the split frames.
+   **Not done**: the C6 board (its native USB does not answer), and PRG32-Qt
+   and PRG32-iOS, which must run the same cartridge and script for the
+   five-target exit.
+8. **One input snapshot per frame** (2026-12-06,
+   [evidence](../../evidence/input-frame-2026-12-06/checks.txt)): the main
+   loop reads the controller and the analog axes once, before the
+   cartridge's calls. `prg32_input_read()`, `_read_player()`, `_read_menu()`,
+   `prg32_input_axis_x()` and `_y()` return that snapshot on the main task for
+   the rest of the frame. The firmware's own waiting loops (setup menus, text
+   entry, `prg32_input_wait_released()`) read live through
+   `prg32_input_menu_live()`, which also refreshes the snapshot. A 0 ms
+   remote key press is now seen in two frames. No ABI change.
+
+   Checks:
+   - the golden controller traces gained a `[frame]` section, with no
+     existing line changed;
+   - QEMU's smoke test passed and its input trace gave the expected trace
+     three times;
+   - on the ESP32-P4, six runs of six gave the expected trace, where two of
+     four had failed before the fix;
+   - the C6 `pcb1` firmware builds.
+
+   **Not done**: the C6 board, and PRG32-Qt and PRG32-iOS (they should read
+   input once per frame too).
+
+BLE HID on the ESP32-C6 (2026-12-06,
+[evidence](../../evidence/ble-c6-feasibility-2026-12-06/checks.txt)) was
+measured and stopped, with no BLE keyboard, mouse or controller at hand.
+Started with `esp_hidh` on NimBLE, the firmware takes 27,294 bytes more static
+RAM and leaves 85,824 bytes (4%) of the 2 MB app partition free, before any
+pairing interface. It would fit only as an opt-in build. The experiment's
+code is not in the tree; the evidence says how to resume it.
 
 ## Phase F Progress
 

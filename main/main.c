@@ -11,6 +11,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "prg32.h"
+#include "prg32_input_frame.h"
 #include "prg32_audio_frame_clock.h"
 #include "prg32_config.h"
 #include "sdkconfig.h"
@@ -184,7 +185,7 @@ static void prg32_show_ready_screen(void) {
 /* True once A, START or SELECT goes down on the READY screen. A key still held
  * from leaving setup does not count until it is released. */
 static bool prg32_ready_screen_wants_setup(uint32_t *last_keys) {
-  uint32_t keys = prg32_input_read_menu() & MENU_ACCEPT;
+  uint32_t keys = prg32_input_menu_live() & MENU_ACCEPT;
   bool pressed = (keys & ~*last_keys) != 0;
   *last_keys = keys;
   return pressed;
@@ -229,7 +230,9 @@ void app_main(void) {
       ready_screen_shown = false;
       next_frame_ms = prg32_ticks_ms();
     }
-    uint32_t input_snapshot = prg32_controller_read();
+    /* One input snapshot per frame (prg32_input_frame.h): a cartridge's
+     * input calls return it until prg32_input_frame_end() below. */
+    uint32_t input_snapshot = prg32_input_frame_begin();
 
     if (prg32_cart_is_loaded()) {
       ready_screen_shown = false;
@@ -276,10 +279,12 @@ void app_main(void) {
         prg32_gfx_present();
         prg32_gfx_unlock();
       }
+      prg32_input_frame_end();
       prg32_diag_increment_frame();
       prg32_audio_cartridge_frame(PRG32_FRAME_MS);
       prg32_wait_for_frame_target(&next_frame_ms);
     } else {
+      prg32_input_frame_end();
       if (!ready_screen_shown) {
         prg32_audio_cartridge_stop();
         prg32_stop_metrics_run();

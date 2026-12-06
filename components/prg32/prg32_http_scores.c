@@ -1,4 +1,5 @@
 #include "prg32.h"
+#include "prg32_input_frame.h"
 #include "prg32_config.h"
 
 #include <stdio.h>
@@ -364,7 +365,7 @@ int prg32_scoreboard_show(const char *game, const char *title) {
         if (prg32_setup_interrupted()) {
             return -1;
         }
-        uint32_t input = prg32_input_read_menu();
+        uint32_t input = prg32_input_menu_live();
         if (input & (PRG32_BTN_A | PRG32_BTN_B | PRG32_BTN_SELECT)) {
             prg32_input_wait_released(PRG32_BTN_A | PRG32_BTN_B | PRG32_BTN_SELECT);
             return 0;

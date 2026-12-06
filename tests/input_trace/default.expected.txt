@@ -1,0 +1,53 @@
+# Expected input trace of tests/input_trace/default.json (docs/software/input_trace.md).
+# Every target must read these events, in this order, and compute this game state.
+# Lines starting with # are comments. Worked out by hand: the cursor goes from (8,4)
+# right twice, down, up-left (two moves), up five times (the fifth blocked at row 0),
+# then right and down; A, B, A+B score 1 + 2 + 3; "help" + Enter scores 4; LEFT+RIGHT
+# together cancel (no event); Tab and Escape are read but ignored by the game.
+events 45
+  1 input 002 RIGHT x=127 y=0
+  2 input 000 none x=0 y=0
+  3 input 002 RIGHT x=127 y=0
+  4 input 000 none x=0 y=0
+  5 input 008 DOWN x=0 y=127
+  6 input 000 none x=0 y=0
+  7 input 005 LEFT+UP x=-127 y=-127
+  8 input 000 none x=0 y=0
+  9 input 004 UP x=0 y=-127
+ 10 input 000 none x=0 y=0
+ 11 input 004 UP x=0 y=-127
+ 12 input 000 none x=0 y=0
+ 13 input 004 UP x=0 y=-127
+ 14 input 000 none x=0 y=0
+ 15 input 004 UP x=0 y=-127
+ 16 input 000 none x=0 y=0
+ 17 input 004 UP x=0 y=-127
+ 18 input 000 none x=0 y=0
+ 19 input 010 A x=0 y=0
+ 20 input 000 none x=0 y=0
+ 21 input 020 B x=0 y=0
+ 22 input 000 none x=0 y=0
+ 23 input 030 A+B x=0 y=0
+ 24 input 000 none x=0 y=0
+ 25 input 040 START x=0 y=0
+ 26 input 000 none x=0 y=0
+ 27 key 'h'
+ 28 key 'e'
+ 29 key 'l'
+ 30 key 'o'
+ 31 key Backspace
+ 32 key 'p'
+ 33 key Enter
+ 34 key Tab
+ 35 key 'P'
+ 36 key 'R'
+ 37 key 'G'
+ 38 key '3'
+ 39 key '2'
+ 40 key Escape
+ 41 key ' '
+ 42 key 'o'
+ 43 key 'k'
+ 44 input 00a RIGHT+DOWN x=127 y=127
+ 45 input 000 none x=0 y=0
+state cursor=(10,1) score=10 moves=11 blocked=1 submits=1 text='PRG32 ok' hash=0xa4a422dd

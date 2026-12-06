@@ -146,3 +146,14 @@ keys 009 axis_x -127 axis_y 127 player0 009 player1 009 player2 000 menu 009
 remote R+bit11, three reads: read c00 player1 400 menu 000
 axes_raw rc -1 x 2048 y 2048 has_analog 0
 calibration saved 0 x 0..2048..4095 y 0..2048..4095
+[frame] one input snapshot per frame
+begin -> 002
+source changed mid-frame, main task: read 002 axis_x 127 axis_y 0 player0 002 menu 002
+same frame, read again: read 002 axis_x 127 axis_y 0 player0 002 menu 002
+another task reads live: read 005 axis_x -127 axis_y -127 player0 005 menu 005
+menu_live -> 005 (refreshes the snapshot)
+after menu_live: read 005 axis_x -127 axis_y -127 player0 005 menu 005
+after frame_end, live: read 000 axis_x 0 axis_y 0 player0 000 menu 000
+remote A 0 ms, frame 1: begin 010 reads 010 010
+remote A 0 ms, frame 2: begin 010 reads 010 010
+remote A 0 ms, frame 3: begin 000 reads 000 000

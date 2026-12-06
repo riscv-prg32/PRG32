@@ -1,0 +1,39 @@
+# BLE HID host on the ESP32-C6: feasibility measurement (Phase E, stopped)
+# Date: 2026-12-06. Base commit 6ecc511 on development.
+# Request: "Proceed with phase E"; the user chose "BLE HOGP on the C6", then, after the numbers
+# below, "Stop this experiment and proceed with the next Phase E increment" (no BLE keyboard,
+# mouse or controller at hand). The experiment's code was removed from the firmware tree; the
+# files here are what was built and measured.
+#
+# What was built: prg32_ble_hid.c (here) started the Bluetooth LE controller, the NimBLE host in
+# the central role, and ESP-IDF 5.4's esp_hidh (nimble_hidh.c), and logged the free heap. No
+# device was scanned for or opened. Configuration: sdkconfig.ble_hid (here) on top of the pcb1
+# profile (128 KiB cartridge window). It was built into a scratch build directory, so the
+# tracked profiles and build-esp32c6/ were not changed; dependencies.lock was restored.
+# ESP-IDF v5.4.
+#
+# command                                                               exit  result
+python3 -m esp_idf_size build-esp32c6/PRG32.map (pcb1, no BLE)          0   size_pcb1_without_ble.txt: static D/IRAM
+                                                                            325256 B, 126856 B remain; image 1706767 B
+idf.py --ccache -B <scratch> ... SDKCONFIG_DEFAULTS=<pcb1 files>;       2   link error: esp_ble_hidh_init undefined; esp_hid's
+  sdkconfig.ble_hid build (first attempt)                                   NimBLE host also needs CONFIG_BT_NIMBLE_HID_SERVICE
+same with CONFIG_BT_NIMBLE_HID_SERVICE=y                                0   static D/IRAM 352558 B (99554 B remain); image
+                                                                            2015191 B; app partition 4% free
+same with Bluetooth 5 features off and NimBLE logging off               0   size_pcb1_with_ble.txt: static D/IRAM 352550 B
+                                                                            (99562 B remain); image 2011227 B; 0x14f40 =
+                                                                            85824 B (4%) free in the 2 MB app partition
+#
+# Results:
+# - Static RAM: +27294 B with Bluetooth (D/IRAM left 99562 B instead of 126856 B). The C6 had
+#   about 120 KB of heap at the setup menu with the 128 KiB window (docs/hardware/memory.md).
+# - Flash: the image grows by 304460 B, to 85824 B (4%) below the 2 MB app partition, before
+#   any pairing menu, report decoding, or bonding UI. Trimming Bluetooth 5 features and logs
+#   saved about 4 KB: nearly all of it is the precompiled controller and the NimBLE host. The
+#   partition cannot grow without moving the cartridge slots (0x210000 on) on every board.
+# - Not measured: the free heap at run time with Wi-Fi and BLE together (needs the board; the
+#   attached C6's protocol port does not answer, its console does), and any pairing.
+#
+# Conclusion: a BLE HID host fits the C6 only as an opt-in build, and with little flash left.
+# Not continued: no BLE HID device was available to test with. To resume, restore these two
+# files (the module needs CONFIG_PRG32_BLE_HID in components/prg32/Kconfig, `bt esp_hid` in the
+# C6 requirements of components/prg32/CMakeLists.txt, and a call from prg32_input_init()).

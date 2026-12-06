@@ -1,0 +1,48 @@
+events 46
+  1 input 002 RIGHT x=127 y=0
+  2 input 000 none x=0 y=0
+  3 input 002 RIGHT x=127 y=0
+  4 input 000 none x=0 y=0
+  5 input 000 none x=0 y=127
+  6 input 008 DOWN x=0 y=127
+  7 input 000 none x=0 y=0
+  8 input 005 LEFT+UP x=-127 y=-127
+  9 input 000 none x=0 y=0
+ 10 input 004 UP x=0 y=-127
+ 11 input 000 none x=0 y=0
+ 12 input 004 UP x=0 y=-127
+ 13 input 000 none x=0 y=0
+ 14 input 004 UP x=0 y=-127
+ 15 input 000 none x=0 y=0
+ 16 input 004 UP x=0 y=-127
+ 17 input 000 none x=0 y=0
+ 18 input 004 UP x=0 y=-127
+ 19 input 000 none x=0 y=0
+ 20 input 010 A x=0 y=0
+ 21 input 000 none x=0 y=0
+ 22 input 020 B x=0 y=0
+ 23 input 000 none x=0 y=0
+ 24 input 030 A+B x=0 y=0
+ 25 input 000 none x=0 y=0
+ 26 input 040 START x=0 y=0
+ 27 input 000 none x=0 y=0
+ 28 key 'h'
+ 29 key 'e'
+ 30 key 'l'
+ 31 key 'o'
+ 32 key Backspace
+ 33 key 'p'
+ 34 key Enter
+ 35 key Tab
+ 36 key 'P'
+ 37 key 'R'
+ 38 key 'G'
+ 39 key '3'
+ 40 key '2'
+ 41 key Escape
+ 42 key ' '
+ 43 key 'o'
+ 44 key 'k'
+ 45 input 00a RIGHT+DOWN x=127 y=127
+ 46 input 000 none x=0 y=0
+state cursor=(10,1) score=10 moves=11 blocked=1 submits=1 text='PRG32 ok' hash=0x36295a3f

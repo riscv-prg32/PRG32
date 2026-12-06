@@ -1,0 +1,11 @@
+Total sizes:
+Used stat D/IRAM:  352550 bytes (  99562 remain, 78.0% used)
+      .data size:   16909 bytes
+      .bss  size:  116912 bytes
+      .text size:  218726 bytes
+           other:       3 bytes
+Used Flash size : 1775592 bytes
+           .text: 1337448 bytes
+         .rodata:  437888 bytes
+Total image size: 2011227 bytes (.bin may be padded larger)
+PRG32.bin binary size 0x1eb0c0 bytes. Smallest app partition is 0x200000 bytes. 0x14f40 bytes (4%) free.

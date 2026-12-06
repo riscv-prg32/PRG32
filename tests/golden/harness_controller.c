@@ -18,6 +18,8 @@
 #include "prg32_config.h"
 #include "driver/gpio.h"
 #include "esp_adc/adc_oneshot.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "nvs.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -35,6 +37,7 @@
 
 void prg32_input_init(void);
 void prg32_diag_set_input_state(uint32_t input_state);
+#include "prg32_input_frame.h"
 
 static FILE *g_out;
 
@@ -58,6 +61,12 @@ int prg32_host_gpio_get_level(gpio_num_t p) {
 }
 uint32_t prg32_ticks_ms(void) { return g_now_ms; }
 uint32_t prg32_qemu_input_read(void) { return g_qemu_keys; }
+/* The task making the calls: the main loop's, or another (an HTTP or
+ * protocol task), for the frame snapshot section. */
+static int g_main_task;
+static int g_other_task;
+static TaskHandle_t g_task = &g_main_task;
+TaskHandle_t xTaskGetCurrentTaskHandle(void) { return g_task; }
 void esp_restart(void) { g_restarts++; }
 
 /* ADC: GPIO n is ADC1 channel n, as on the ESP32-C6 for GPIO0..6. */
@@ -309,6 +318,44 @@ static void section_api(void) {
         cal.max_x, cal.min_y, cal.center_y, cal.max_y);
 }
 
+static void frame_line(const char *label) {
+    unsigned read = (unsigned)prg32_input_read();
+    int ax = (int)prg32_input_axis_x();
+    int ay = (int)prg32_input_axis_y();
+    unsigned p0 = (unsigned)prg32_input_read_player(0);
+    unsigned menu = (unsigned)prg32_input_read_menu();
+    out("%s: read %03x axis_x %d axis_y %d player0 %03x menu %03x", label, read, ax, ay, p0, menu);
+}
+
+/* Phase E increment 8: during a frame the main task's input calls return one
+ * snapshot, so the register and the axes never come from two moments. */
+static void section_frame(void) {
+    out("[frame] one input snapshot per frame");
+    g_qemu_keys = PRG32_BTN_RIGHT;
+    out("begin -> %03x", (unsigned)prg32_input_frame_begin());
+    g_qemu_keys = PRG32_BTN_LEFT | PRG32_BTN_UP; /* changes mid-frame */
+    frame_line("source changed mid-frame, main task");
+    frame_line("same frame, read again");
+    g_task = &g_other_task;
+    frame_line("another task reads live");
+    g_task = &g_main_task;
+    out("menu_live -> %03x (refreshes the snapshot)", (unsigned)prg32_input_menu_live());
+    frame_line("after menu_live");
+    prg32_input_frame_end();
+    g_qemu_keys = 0;
+    frame_line("after frame_end, live");
+    /* A zero-length remote press is read once per frame now: two frames. */
+    prg32_controller_remote_press(PRG32_BTN_A, 0);
+    for (int frame = 1; frame <= 3; ++frame) {
+        unsigned begin = (unsigned)prg32_input_frame_begin();
+        unsigned first = (unsigned)prg32_input_read();
+        unsigned second = (unsigned)prg32_input_read();
+        prg32_input_frame_end();
+        out("remote A 0 ms, frame %d: begin %03x reads %03x %03x", frame, begin, first, second);
+    }
+    prg32_controller_remote_release(UINT32_MAX);
+}
+
 #if HARNESS_ANALOG
 #define PIN_X PRG32_PIN_JOYSTICK_X
 #define PIN_Y PRG32_PIN_JOYSTICK_Y
@@ -424,6 +471,7 @@ static void scenario_main(void) {
     section_sources();
     section_remote();
     section_api();
+    section_frame();
 #if HARNESS_ANALOG
     section_stick();
     section_calibration();

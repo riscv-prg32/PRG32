@@ -1,4 +1,5 @@
 #include "prg32.h"
+#include "prg32_input_frame.h"
 #include "prg32_config.h"
 #if __has_include("freertos/FreeRTOS.h")
 #include "freertos/FreeRTOS.h"
@@ -440,7 +441,7 @@ int prg32_text_input(char *buffer, size_t capacity, const char *title) {
         if (prg32_setup_interrupted()) {
             return -1;
         }
-        uint32_t input = prg32_input_read_menu();
+        uint32_t input = prg32_input_menu_live();
         prg32_keyboard_update(&keyboard, input);
         prg32_gfx_clear(PRG32_COLOR_BLACK);
         prg32_gfx_text8(8, 8, title ? title : "TEXT INPUT", 0xffff, 0);

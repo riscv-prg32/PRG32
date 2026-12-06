@@ -1,4 +1,5 @@
 #include "prg32.h"
+#include "prg32_input_frame.h"
 #include "prg32_config.h"
 
 #if PRG32_WIFI_ENABLE
@@ -651,7 +652,7 @@ static int choose_mode(prg32_wifi_config_t *config) {
         if (prg32_setup_interrupted()) {
             return -1;
         }
-        uint32_t input = prg32_input_read_menu();
+        uint32_t input = prg32_input_menu_live();
         if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
             choice--;
         }
@@ -982,7 +983,7 @@ static int confirm_sta_credentials(const prg32_wifi_config_t *config) {
         prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "B BACK", PRG32_COLOR_CYAN, 0);
         prg32_gfx_present();
         prg32_input_wait_released(MENU_ACCEPT | MENU_CANCEL);
-        while ((prg32_input_read_menu() & MENU_CANCEL) == 0 &&
+        while ((prg32_input_menu_live() & MENU_CANCEL) == 0 &&
                !prg32_setup_interrupted()) {
             vTaskDelay(pdMS_TO_TICKS(80));
         }
@@ -994,7 +995,7 @@ static int confirm_sta_credentials(const prg32_wifi_config_t *config) {
         if (prg32_setup_interrupted()) {
             return -1;
         }
-        uint32_t input = prg32_input_read_menu();
+        uint32_t input = prg32_input_menu_live();
         if ((input & MENU_ACCEPT) && !(last & MENU_ACCEPT)) {
             prg32_input_wait_released(MENU_ACCEPT);
             return 0;
@@ -1059,7 +1060,7 @@ static int choose_ssid(char *ssid, size_t ssid_size) {
         prg32_gfx_text8(8, 96, "B BACK", PRG32_COLOR_CYAN, 0);
         prg32_gfx_present();
         while (1) {
-            if ((prg32_input_read_menu() & PRG32_BTN_B) ||
+            if ((prg32_input_menu_live() & PRG32_BTN_B) ||
                 prg32_setup_interrupted()) {
                 return -1;
             }
@@ -1078,7 +1079,7 @@ static int choose_ssid(char *ssid, size_t ssid_size) {
             heap_caps_free(records);
             return -1;
         }
-        uint32_t input = prg32_input_read_menu();
+        uint32_t input = prg32_input_menu_live();
         if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
             choice--;
         }
@@ -1170,7 +1171,7 @@ static void show_wifi_message(const char *title, const char *line,
     prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "B BACK", PRG32_COLOR_CYAN, 0);
     prg32_gfx_present();
     prg32_input_wait_released(MENU_ACCEPT | MENU_CANCEL);
-    while ((prg32_input_read_menu() & MENU_CANCEL) == 0 &&
+    while ((prg32_input_menu_live() & MENU_CANCEL) == 0 &&
            !prg32_setup_interrupted()) {
         vTaskDelay(pdMS_TO_TICKS(80));
     }
@@ -1195,7 +1196,7 @@ static void forget_network_menu(void) {
         if (prg32_setup_interrupted()) {
             return;
         }
-        uint32_t input = prg32_input_read_menu();
+        uint32_t input = prg32_input_menu_live();
         if (!confirming) {
             if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
                 choice--;
@@ -1357,7 +1358,7 @@ int prg32_wifi_setup_run(void) {
             prg32_gfx_present();
             if (rc != 0 ||
                 strcmp(active_status, "CONNECTED") == 0 ||
-                (prg32_input_read_menu() & PRG32_BTN_B) ||
+                (prg32_input_menu_live() & PRG32_BTN_B) ||
                 prg32_setup_interrupted()) {
                 break;
             }
@@ -1652,7 +1653,7 @@ static void wifi_unavailable_screen(void) {
         if (prg32_setup_interrupted()) {
             break;
         }
-        uint32_t input = prg32_input_read_menu();
+        uint32_t input = prg32_input_menu_live();
         if (((input & MENU_ACCEPT) && !(last & MENU_ACCEPT)) ||
             ((input & MENU_CANCEL) && !(last & MENU_CANCEL))) {
             prg32_input_wait_released(MENU_ACCEPT | MENU_CANCEL);

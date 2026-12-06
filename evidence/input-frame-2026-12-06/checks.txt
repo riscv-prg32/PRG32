@@ -1,0 +1,70 @@
+# One input snapshot per frame (Phase E, increment 8)
+# Date: 2026-12-06. Base commit 6ecc511 on development, changes uncommitted (with increment 7).
+# Request: the input trace on the ESP32-P4 found split frames (evidence/input-trace-2026-12-06);
+# asked "Fix the split frame with one input snapshot per frame?", the user answered "Yes, fix it".
+# Builds agreed by the user for this session: QEMU and ESP32-C6 (pin profile pcb1), plus the
+# ESP32-P4 bring-up build; the user agreed to flash the P4 ("Yes, flash the P4").
+# ESP-IDF v5.4. QEMU: Espressif QEMU 9.2.2 built from source (PRG32_QEMU).
+#
+# What changed (docs/software/framework_manual.md#one-snapshot-per-frame):
+# - main/main.c calls prg32_input_frame_begin() (it replaces the loop's prg32_controller_read())
+#   before the cartridge's init/update/draw and prg32_input_frame_end() after them, or at once
+#   when no cartridge is loaded.
+# - prg32_input.c: during a frame, on the task that began it, prg32_input_read(), _read_player(),
+#   _read_menu(), prg32_input_axis_x() and _y() return the register and the analog axes captured
+#   together; other tasks and calls outside a frame read live.
+# - The firmware's waiting loops (setup menus, Wi-Fi, Store, multiplayer setup, text entry, score
+#   prompt, prg32_input_wait_released, the READY screen) call prg32_input_menu_live(), which reads
+#   live and, on the frame's task, refreshes the snapshot.
+# - Behaviour change (COMP-01, deliberate): a 0 ms remote key (two reads) is seen in two frames.
+# ABI unchanged (1.16, 0x61cd4735): same entries, same signatures.
+#
+# command                                                               exit  result
+# --- Host checks ------------------------------------------------------------------------------------------------------
+python3 tests/golden/golden.py (first build)                            1   harness_controller: xTaskGetCurrentTaskHandle
+                                                                            undefined; the harness now defines it (the task
+                                                                            is switchable) and includes the FreeRTOS stubs
+python3 tests/golden/golden.py (before --update)                        1   104 vectors, 4 mismatches: the controller traces,
+                                                                            with the new "[frame]" section
+python3 tests/golden/golden.py --update; git diff                       0   11 lines added to each controller trace, none
+                                                                            changed or removed; the same lines on every profile:
+                                                                            a source changing mid-frame is not seen until the
+                                                                            frame ends; another task reads live; menu_live
+                                                                            refreshes; a 0 ms remote A in two frames
+python3 -m unittest discover -s tests -p 'test_input_frame.py'          0   4 tests: the main loop brackets the cartridge calls,
+                                                                            the ABI input calls answer from the snapshot on the
+                                                                            frame's task, no firmware file but prg32_input.c
+                                                                            calls the snapshot reads, the golden section
+input tests (arbitration, HID gamepad, keyboard and mouse, TYPE, KEY,   0   unchanged
+  golden vectors, setup back, setup takeover)
+#
+# --- QEMU (ESP32-C3) ----------------------------------------------------------------------------------------------------
+PRG32_QEMU=<9.2.2 source build> PRG32_CONSTRUCTION_KIT=/nonexistent     0   523 tests OK (1 skipped); full QEMU build with
+  script -q <log> python3 -m prg32 test </dev/null                          the same 3 warnings in unchanged files
+                                                                            (prg32_led.c, audio_i2s.c); "SMOKE TEST PASSED"
+python3 -m prg32 qemu input-trace --cartridge input-trace.prg32 (x3)    0   the expected trace each time (cart7)
+#
+# --- ESP32-C6 pcb1 ------------------------------------------------------------------------------------------------------
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   no warnings; PRG32.bin 1707152 bytes;
+                                                                            prg32_cart_exec still at 0x408023a0
+#
+# --- ESP32-P4 (bring-up, not supported) ---------------------------------------------------------------------------------
+python3 -m prg32 esp32p4 build -s -k                                    0   no warnings; PRG32.bin 1661552 bytes
+esptool read_flash 0x210000 0x1a0000 (cart slots and saves)             0   backup outside the repository, sha256 7013f81f...
+python3 -m prg32 esp32p4 flash --port <P4 port>                         0   application only; slots and saves kept
+python3 -m prg32 esp32p4 input-trace --port <P4 port> --slot cart5      0   six runs, each byte for byte the expected trace
+  --cartridge input-trace.prg32 (x6)                                        (input_trace_p4_result.txt); before the fix two
+                                                                            runs of four had a split frame
+esptool write_flash 0x210000 <backup>; read_flash; cmp                  0   identical: cart5 empty again, saves as before
+git checkout -- dependencies.lock                                       0   after the QEMU, C6 and P4 builds and the flash
+#
+# Slots: the P4's cart5 was written (the trace cartridge) and restored to empty from the backup;
+# its save was deleted by the command. The P4 keeps the new firmware. QEMU's cart7 holds the trace
+# cartridge. No C6 slot was touched.
+#
+# --- Not done ------------------------------------------------------------------------------------------------------------
+# - The C6 board (its native USB port does not answer with pcb1 firmware); the firmware builds.
+# - Six clean runs do not prove the race gone; the reason it is gone is in the code: during a frame
+#   no cartridge input call reads the sources.
+# - The key gameplay check (tests/key_gameplay) was not rerun; a 0 ms press now lasts two frames.
+# - PRG32-Qt and PRG32-iOS should read input once per frame too.

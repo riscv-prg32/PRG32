@@ -1,0 +1,84 @@
+# Input trace (Phase E, increment 7)
+# Date: 2026-12-06. Base commit 6ecc511 on development, changes uncommitted.
+# Request: "Stop this experiment and proceed with the next Phase E increment" (after the BLE
+# feasibility measurement, evidence/ble-c6-feasibility-2026-12-06/checks.txt).
+# Builds agreed by the user for this session: QEMU and ESP32-C6 (pin profile pcb1), plus the
+# ESP32-P4 bring-up build. No firmware file changed in this increment, so no firmware was rebuilt:
+# the QEMU run used build-qemu/ from increment 6 (6ecc511). No board was flashed or written.
+# ESP-IDF v5.4. QEMU: Espressif QEMU 9.2.2 built from source (PRG32_QEMU).
+# Afterwards the user agreed to flash the ESP32-P4 ("Yes, flash the P4"); see the P4 section.
+#
+# What was added (docs/software/input_trace.md): the trace cartridge tests/input_trace/trace.c
+# (portable, requires read_key; every input change and typed key is an event; a tiny game runs
+# on the events only; first 128 events, game state, and FNV-1a hash in save slot 0), the default
+# script and expected trace, prg32/input_trace.py, and `prg32 {esp32c6,esp32p4,qemu} input-trace`.
+# ABI unchanged (1.16, 0x61cd4735).
+#
+# command                                                               exit  result
+# --- Host checks ------------------------------------------------------------------------------------------------------
+python3 -m unittest discover -s tests -p 'test_input_trace.py'          0   14 tests: script checks, the record layout against
+                                                                            trace.c, the trace text, the game model against
+                                                                            the expected file, and trace.c compiled for the
+                                                                            host with a stub prg32.h (cc -Wall -Wextra
+                                                                            -Werror) fed the expected events one frame at a
+                                                                            time, each followed by an unchanged frame: it
+                                                                            saved exactly the expected trace
+python3 -m prg32 cartridge build trace.c ... (first attempt)            1   undefined memcpy: a struct copy; trace.c now
+                                                                            copies the event fields one by one
+python3 -m prg32 qemu input-trace (builds the cartridge)                0   input-trace.prg32 sha256 4a5a4652...; 45 events,
+                                                                            game state as replayed;
+                                                                            input_trace_qemu_result.txt, checked by hand
+                                                                            and kept as tests/input_trace/default.expected.txt
+python3 -m prg32 qemu input-trace --cartridge input-trace.prg32         0   twice more: "the trace equals ...", the three
+  (two runs)                                                                traces byte for byte identical
+python3 -m prg32 qemu input-trace --expected <score changed to 11>      1   input_trace_qemu_wrong_expected.txt: the diff shows
+                                                                            the state line; "input trace FAILED"
+#
+# What the QEMU trace shows: single moves, a diagonal (LEFT+UP 005, -127/-127), a move blocked
+# at row 0, A, B, A+B, a 600 ms START hold as one press, LEFT+RIGHT from one KEY message giving
+# no event (increment 6 cancelling), and the typed keys h e l o Backspace p Enter Tab P R G 3 2
+# Escape space o k, in order; final state cursor (10,1), score 10, text 'PRG32 ok'.
+#
+# --- Fast checks (AGENTS.md Phase 4) --------------------------------------------------------------------------------------
+git diff --check                                                        0
+python3 -m compileall prg32 tests tools                                 0
+python3 -m prg32 doctor                                                 0
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test --unit-only   0   519 tests OK (2 skipped)
+python3 -m prg32 abi check                                              0
+devicedemo, bachdemo, poing, poingwall cartridge checks; blackjack      0
+  rules test and SHA256SUMS
+#
+# --- ESP32-P4 (bring-up, not supported) ---------------------------------------------------------------------------------
+python3 -m prg32 esp32p4 build -s -k                                    0   6ecc511, no firmware change pending; no warnings;
+                                                                            PRG32.bin 1660192 bytes
+esptool read_flash 0x210000 0x1a0000 (cart slots and saves)             0   backup outside the repository, sha256 7013f81f...
+                                                                            (as in increment 5); cart5 the only empty slot
+python3 -m prg32 esp32p4 flash --port <P4 port>                         0   application only; slots and saves kept
+python3 -m prg32 esp32p4 input-trace --port <P4 port> --slot cart5      1   run 1: input_trace_p4_run1_split_frame.txt
+  --cartridge input-trace.prg32 (four runs)                                 run 2: input_trace_p4_run2_split_frame.txt
+                                                                        0   runs 3 and 4: byte for byte the QEMU trace
+#   Runs 1 and 2 read 46 events: one extra event just before a press, "000 none x=0 y=-127"
+#   before LEFT+UP (run 1) and "000 none x=0 y=127" before DOWN (run 2). In that frame the
+#   cartridge read the register before the KEY press arrived and the Y axis after it:
+#   prg32_input_axis_x() and _y() each read the register again for their digital fallback, and on
+#   the P4's two cores the device protocol task can apply a KEY message between those reads. The
+#   game state (cursor, score, text) was the same in all four runs; the event lists and hashes
+#   differ. A cartridge can therefore read buttons and axes from two moments within one frame.
+#   This is a firmware behaviour, not a trace tool fault (docs/software/input_trace.md#limits).
+esptool write_flash 0x210000 <backup>; read_flash; cmp                  0   identical: cart5 empty again, saves as before
+git checkout -- dependencies.lock                                       0   after the P4 build and flash
+#
+# Slots: QEMU's cart7 (the build-qemu image) holds the trace cartridge; its save was deleted after
+# each run. On the P4, cart5 was written (the trace cartridge) and restored to empty from the
+# backup; its save was deleted by the command. The restore reset the P4. No C6 slot was touched.
+#
+# --- Not done ------------------------------------------------------------------------------------------------------------
+# - The P4 matches QEMU only in two runs of four, because of the split frame above; a fix (one
+#   input snapshot per frame, or axes derived from the same register read) is a firmware change
+#   not made in this increment; increment 8 made it (evidence/input-frame-2026-12-06/checks.txt).
+# - The ESP32-C6 board: its native USB port, which carries the device protocol, does not answer
+#   with pcb1 firmware.
+# - PRG32-Qt and PRG32-iOS: they must run the same cartridge and accept KEY and TYPE (their own
+#   repositories). The five-target exit criterion stays open.
+# - Physical sources (GPIO buttons, USB devices, the QEMU keyboard) are not driven by the trace;
+#   the golden controller traces cover their path into the register.

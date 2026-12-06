@@ -6,6 +6,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "prg32.h"
+#include "prg32_input_frame.h"
 #include "prg32_config.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -740,7 +741,7 @@ static int run_detail(const char *base_url, int index) {
     prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "U/D SLOT SELECT DOWNLOAD  B BACK", action_color,
                     0);
     prg32_gfx_present();
-    uint32_t input = prg32_input_read_menu();
+    uint32_t input = prg32_input_menu_live();
     if (input & PRG32_BTN_UP) {
       slot = (slot + PRG32_CART_SLOT_COUNT - 1) % PRG32_CART_SLOT_COUNT;
       prg32_input_wait_released(PRG32_BTN_UP);
@@ -773,7 +774,7 @@ static int run_detail(const char *base_url, int index) {
           prg32_gfx_text8(8, 64, "A             RUN NOW", PRG32_COLOR_CYAN, 0);
           prg32_gfx_text8(8, 80, "B             BACK", PRG32_COLOR_CYAN, 0);
           prg32_gfx_present();
-          uint32_t run_input = prg32_input_read_menu();
+          uint32_t run_input = prg32_input_menu_live();
           if (run_input & PRG32_BTN_SELECT) {
             /* START and SELECT are the same key: leave the store for the
              * PRG32 SETUP main menu, where RUN CARTRIDGE lists the new game. */
@@ -813,12 +814,12 @@ void prg32_setup_store_run(void) {
   while (1) {
     char current[PRG32_STORE_URL_MAX_LEN];
     int has_current = prg32_store_url_resolve(current, sizeof(current)) == 0;
-    uint32_t last = prg32_input_read_menu();
+    uint32_t last = prg32_input_menu_live();
     while (1) {
       if (prg32_setup_interrupted()) {
         return;
       }
-      uint32_t input = prg32_input_read_menu();
+      uint32_t input = prg32_input_menu_live();
       if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
         choice--;
       }
@@ -839,7 +840,7 @@ void prg32_setup_store_run(void) {
               if (prg32_setup_interrupted()) {
                 return;
               }
-              uint32_t save_input = prg32_input_read_menu();
+              uint32_t save_input = prg32_input_menu_live();
               prg32_gfx_clear(PRG32_COLOR_BLACK);
               prg32_gfx_text8(8, 8, "CARTRIDGE STORE", PRG32_COLOR_WHITE, 0);
               prg32_gfx_text8(8, 40, "FOUND:", PRG32_COLOR_GREEN, 0);
@@ -949,7 +950,7 @@ void prg32_setup_store_browse_run(void) {
       goto done;
     }
     draw_store_list(selected, page, note);
-    uint32_t input = prg32_input_read_menu();
+    uint32_t input = prg32_input_menu_live();
     if (input & MENU_CANCEL) {
       prg32_input_wait_released(MENU_CANCEL);
       goto done;

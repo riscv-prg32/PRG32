@@ -1,0 +1,7 @@
+[INFO] cartridge: build/input-trace/input-trace.prg32
+[INFO] uploading to cart7 (it replaces that slot's cartridge) and running it
+--- expected
++++ read
+@@ -44,4 +44,4 @@
+-state cursor=(10,1) score=11 moves=11 blocked=1 submits=1 text='PRG32 ok' hash=0xa4a422dd
++state cursor=(10,1) score=10 moves=11 blocked=1 submits=1 text='PRG32 ok' hash=0xa4a422dd

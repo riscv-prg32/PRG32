@@ -139,6 +139,13 @@ controllers) applies `prg32_input_cancel_opposing()` to the joined register
 and `prg32_input_analog_select()` to its analog sources, so a game reads the
 same register on every target. The
 [golden controller traces](golden_vectors.md) check them for every pin profile.
+Like the firmware's main loop (`prg32_input_frame_begin()` and `_end()` in
+`include/prg32_input_frame.h`), a port reads the input once per frame and
+answers a cartridge's input calls from that snapshot
+([one snapshot per frame](framework_manual.md#one-snapshot-per-frame)).
+A new port shows that it reads input as the firmware does when the
+[input trace](input_trace.md) gives the expected trace on it. That is the
+Phase E exit criterion.
 
 ## Storage (`prg32_storage`)
 
