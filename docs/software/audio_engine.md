@@ -283,7 +283,11 @@ difference. This counts a stall that is followed by too slow a refill, which
 the time between two writes alone does not; increment 4's first counter did
 only that and called the C6's sector erases clean. The measure is good to
 about one buffer (5.8 ms at 22050 Hz, 2.7 ms at 48 kHz). QEMU reports 0 for
-all three.
+all three. Under load it reports late writes that are not: in Phase F
+increment 7's 30-minute soaks it counted 243 (303.5 ms) on the C6 and 7,176
+(413.8 ms) on the P4 with no underrun, because a busy task's write returns
+later than the buffer it waited for. Read it with `underruns`, which counts
+only a queue that really ran out.
 
 **The I2S interrupt in internal RAM.** Since increment 5 the common profile
 sets `CONFIG_I2S_ISR_IRAM_SAFE` and `CONFIG_GDMA_ISR_IRAM_SAFE` (the I2S one
@@ -1467,15 +1471,32 @@ network load without proving it. The P4, whose audio task has core 1 to
 itself, kept a longest buffer of 2.4 ms all run. Not fixed in this
 increment: a deeper C6 DMA queue (each buffer 5.8 ms of latency) or other
 task priorities is a design choice (Phase F increment 6 chose a 46 ms C6
-queue, for save compactions; the soak was not run again), and `/api/runtime` would need a
+queue, for save compactions, and the [rerun](#soak-with-the-deeper-queues) met every limit), and `/api/runtime` would need a
 resettable longest buffer for a soak to see each run's own. Evidence:
 [`evidence/phase-d-inc18-2026-12-05/`](../../evidence/phase-d-inc18-2026-12-05/checks.txt).
 
+#### Soak With the Deeper Queues
+
+Phase F increment 7 (2026-12-06) ran the same 30 minutes again, with
+screenshot load, after the C6's queue went to 46 ms and the P4's to 64 ms
+([audio during a compaction](save_abi.md#audio-during-a-compaction)):
+
+| Board | HTTP load | Time | Underruns | Frames/s median (lowest) | Heap first poll / after / least since boot | Keys | Screenshots | Result |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| ESP32-P4 (bring-up) | screenshots | 30 min | 0 | 20.0 (19.97) | 117,688 / 117,692 / 78,196 | 494 | 989 | every limit met |
+| ESP32-C6 `pcb1` | screenshots | 30 min | 0 | 5.4 (3.9) | 100,952 / 100,952 / 58,828 | 524 | 1,627 | every limit met |
+
+The C6's longest buffer rose from 13.2 ms to 20.7 ms during the run, within
+its 46.4 ms queue (`render_max_us` is a maximum since boot; the P4's
+46.3 ms came from the stress run before the soak). The least free heap since
+boot includes the save and stress tests run before. Evidence:
+[`evidence/phase-f-inc7-2026-12-06/`](../../evidence/phase-f-inc7-2026-12-06/checks.txt).
+
 ## Not Done Yet
 
-The rest of Phase D: external I2S stereo on the boards; the ESP32-C6's one
+The rest of Phase D: external I2S stereo on the boards (the ESP32-C6's one
 underrun in the 30-minute [soak](#board-soak-test-results) under network
-load (the P4 met every limit); and the host engines (PRG32-QT, PRG32-iOS), which should render
+load is gone with its 46 ms queue: [rerun](#soak-with-the-deeper-queues)); and the host engines (PRG32-QT, PRG32-iOS), which should render
 the same [self-test scenarios](#board-pcm-self-test) to show the same hashes. Done in the common
 engine: sample-accurate events (increment 4), 16-bit samples and
 interpolation (increment 5), buses with counted voice losses (increment 6),

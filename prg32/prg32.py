@@ -337,8 +337,12 @@ def main(argv: list[str]) -> int:
                        help=f"Compacting writes to measure (default {SAVE_AUDIO_COMPACTIONS})")
         p.add_argument("--idle", type=float, default=DEFAULT_IDLE_S,
                        help=f"Seconds of the idle baseline window (default {DEFAULT_IDLE_S:g})")
-        p.add_argument("--stress", action="store_true",
-                       help="Run the audio stress test meanwhile (every voice busy; no cartridge may run)")
+        load = p.add_mutually_exclusive_group()
+        load.add_argument("--stress", action="store_true",
+                          help="Run the audio stress test meanwhile (every voice busy; no cartridge may run)")
+        load.add_argument("--cartridge", help="Run this stored cartridge meanwhile (by name, e.g. MODDemo); "
+                          "selecting its slot writes none, and it keeps running afterwards")
+        load.add_argument("--slot", help="Run the stored cartridge in this slot (cart0 to cart7) meanwhile")
         p.add_argument("--out", help="Write every window and the result as JSON to this file")
         p.set_defaults(func=save_audio_cli)
         return p

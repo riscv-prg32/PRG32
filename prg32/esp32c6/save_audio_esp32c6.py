@@ -22,6 +22,11 @@ then deletes the test saves and checks that every other application's save
 is unchanged. It passes when no window ran the output dry. ``--stress`` runs
 the firmware's audio stress test meanwhile (every voice busy; refused while a
 cartridge runs), so the audio task also has the most rendering to do.
+``--cartridge NAME`` (or ``--slot cartN``) instead runs a stored cartridge
+(Phase F increment 7), as ``soak`` does: selecting a slot loads it and writes
+none. The test then also checks that the cartridge stayed loaded (one
+generation) and that its MOD song, if one plays, moved on; the cartridge keeps
+running afterwards.
 
 HTTP only: the counters are in ``/api/runtime``, and the saves move over the
 same connection. No reset, no cartridge slot written.
@@ -32,6 +37,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+import urllib.error
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -63,6 +69,9 @@ class SaveAudioTest:
     idle_s: float = DEFAULT_IDLE_S
     sleep: Callable[[float], None] = time.sleep
     log: Callable[[str], None] = print
+    # The "cart" object and the audio "mod_position" of /api/runtime, when a
+    # cartridge runs during the test (increment 7).
+    cartridge: Callable[[], dict] | None = None
     record: dict = field(default_factory=dict)
 
     def window(self, kind: str, action: Callable[[], dict | None]) -> dict:
@@ -98,6 +107,7 @@ class SaveAudioTest:
         self.record = {"output_rate": first.get("output_rate"), "windows": [], "problems": []}
         problems = self.record["problems"]
 
+        cart_first = self.cartridge() if self.cartridge else None
         idle = self.window("idle", lambda: self.sleep(self.idle_s))
         self.log(f"idle {self.idle_s:g} s: {self.describe(idle)}")
 
@@ -127,6 +137,8 @@ class SaveAudioTest:
             self.faults.board.saves.delete(TEST_APPS[app], slot)
         problems += [f"at the end: {p}" for p in self.faults.check_others(others)]
 
+        if cart_first is not None:
+            problems += self.check_cartridge(cart_first, self.cartridge())
         self.record["summary"] = self.summary()
         for kind, numbers in self.record["summary"].items():
             if numbers["restarted"]:
@@ -137,6 +149,22 @@ class SaveAudioTest:
                                 f"counted) in {numbers['windows']} windows")
         self.record["passed"] = not problems
         return self.record
+
+    def check_cartridge(self, first: dict, last: dict) -> list[str]:
+        """The cartridge ran the whole test: still loaded, not reloaded, and
+        its MOD song (when one played) moved on."""
+        self.record["cartridge"] = {"first": first, "last": last}
+        problems = []
+        if not first.get("loaded") or not first.get("name"):
+            problems.append("no cartridge was loaded when the test began")
+        elif (not last.get("loaded") or last.get("name") != first.get("name")
+              or last.get("generation") != first.get("generation")):
+            problems.append(f"the cartridge did not run throughout: {first.get('name')} generation "
+                            f"{first.get('generation')}, then {last.get('name') or 'none'} generation "
+                            f"{last.get('generation')} (loaded {bool(last.get('loaded'))})")
+        if int(first.get("mod_position", -1)) >= 0 and first.get("mod_position") == last.get("mod_position"):
+            problems.append("the cartridge's MOD song did not move during the test")
+        return problems
 
     @staticmethod
     def describe(entry: dict) -> str:
@@ -181,20 +209,48 @@ def _stress(saves: HttpSaves, body: dict) -> dict:
     return reply
 
 
+def _run_cartridge(saves: HttpSaves, args: argparse.Namespace) -> str:
+    """Select a stored slot, as soak does (no slot written), and wait for it
+    to start its music. Returns the slot."""
+    from prg32.esp32c6.soak_esp32c6 import SETTLE_SECONDS, _Board, _find_slot
+
+    board = _Board(saves.url)
+    slot = args.slot or _find_slot(board, args.cartridge)
+    try:
+        board.select(slot)
+    except urllib.error.HTTPError as exc:
+        raise SystemExit(f"save-audio: the board refused to run {slot}: HTTP {exc.code} "
+                         f"{exc.read().decode('utf-8', 'replace')}") from exc
+    time.sleep(SETTLE_SECONDS)
+    return slot
+
+
 def save_audio_cli(args: argparse.Namespace) -> None:
     if args.compactions < 1 or args.idle < 0:
         raise SystemExit("--compactions must be at least 1 and --idle at least 0")
+    with_cartridge = bool(args.cartridge or args.slot)
+    if with_cartridge and args.stress:
+        raise SystemExit("--stress and --cartridge/--slot exclude each other: the stress test refuses "
+                         "to run while a cartridge runs")
     saves = HttpSaves(args.url, float(args.timeout))
     saves.require()
 
     def audio() -> dict:
         return _json(saves, "/api/runtime").get("audio", {})
 
+    def cartridge() -> dict:
+        runtime = _json(saves, "/api/runtime")
+        return {**runtime.get("cart", {}), "mod_position": runtime.get("audio", {}).get("mod_position", -1)}
+
     def unused(*_args) -> None:
         raise SystemExit("save-audio does not reset the board")
 
+    slot = _run_cartridge(saves, args) if with_cartridge else None
     faults = SaveFaultTest(Board(saves, unused, unused, unused))
-    test = SaveAudioTest(faults, audio, compactions=args.compactions, idle_s=float(args.idle))
+    test = SaveAudioTest(faults, audio, compactions=args.compactions, idle_s=float(args.idle),
+                         cartridge=cartridge if with_cartridge else None)
+    if slot:
+        log_info(f"running the cartridge in {slot} while the store writes")
     stressing = False
     try:
         if args.stress:
@@ -208,6 +264,7 @@ def save_audio_cli(args: argparse.Namespace) -> None:
             record_stress = _json(saves, "/api/audio/stress")
         saves.close()
     record["stress"] = record_stress if stressing else None
+    record["slot"] = slot
     compaction = record["summary"].get("compaction", {})
     log_info(f"compactions: {compaction.get('windows', 0)}, longest {compaction.get('compact_us_max', 0)} us "
              f"(erase {compaction.get('erase_us_max', 0)} us); output dry {compaction.get('starved', 0)} times, "

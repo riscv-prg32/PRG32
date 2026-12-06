@@ -9,6 +9,8 @@ compactions. These checks cover:
 * the test against a model board whose audio runs dry during compactions
   (fails, naming the compactions), during every write, or never (passes);
 * firmware without the gap counters, and a board whose audio is off;
+* a stored cartridge running throughout (increment 7): reloaded, with a
+  song that stands still, or none loaded fails; --stress excludes it;
 * the firmware sources: the gap counters measured after every I2S write,
   reported by /api/runtime, and the store's erase loop.
 
@@ -109,6 +111,67 @@ class SaveAudioModelTests(unittest.TestCase):
         silent = sa.SaveAudioTest(faults, ModelAudio(store, running=False), log=lambda _line: None)
         with self.assertRaisesRegex(SystemExit, "not running"):
             silent.run()
+
+
+class ModelCartridge:
+    """The cartridge object of /api/runtime, with the MOD position, for a
+    model board running MODDemo. ``reload_at`` reloads it on that read;
+    ``song`` False keeps the song still."""
+
+    def __init__(self, reload_at: int = 0, song: bool = True, name: str = "MODDemo") -> None:
+        self.reads = 0
+        self.reload_at = reload_at
+        self.song = song
+        self.name = name
+
+    def __call__(self) -> dict:
+        self.reads += 1
+        generation = 2 if self.reload_at and self.reads >= self.reload_at else 1
+        position = self.reads if self.song else 3
+        return {"loaded": bool(self.name), "name": self.name, "generation": generation,
+                "mod_position": position}
+
+
+def run_cartridge(cartridge):
+    board, store, _saves = model_board()
+    faults = sf.SaveFaultTest(board, size=SMALL, log=lambda _line: None)
+    store.BANK = 8192
+    store.end = store.BANK - 2000
+    test = sa.SaveAudioTest(faults, ModelAudio(store), compactions=2, idle_s=0, sleep=lambda _s: None,
+                            log=lambda _line: None, cartridge=cartridge)
+    return test.run()
+
+
+class SaveAudioCartridgeTests(unittest.TestCase):
+    """--cartridge runs a stored cartridge during the test (increment 7)."""
+
+    def test_a_cartridge_that_plays_throughout_passes(self):
+        record = run_cartridge(ModelCartridge())
+        self.assertTrue(record["passed"], record["problems"])
+        self.assertEqual(record["cartridge"]["first"]["name"], "MODDemo")
+
+    def test_a_reloaded_cartridge_fails(self):
+        record = run_cartridge(ModelCartridge(reload_at=2))
+        self.assertFalse(record["passed"])
+        self.assertTrue(any("did not run throughout" in p for p in record["problems"]), record["problems"])
+
+    def test_a_still_song_fails_and_no_cartridge_is_named(self):
+        record = run_cartridge(ModelCartridge(song=False))
+        self.assertTrue(any("MOD song did not move" in p for p in record["problems"]), record["problems"])
+        record = run_cartridge(ModelCartridge(name=""))
+        self.assertTrue(any("no cartridge was loaded" in p for p in record["problems"]), record["problems"])
+
+    def test_stress_and_cartridge_exclude_each_other(self):
+        import contextlib, io
+        from prg32 import prg32 as cli
+        for board in ("esp32c6", "esp32p4"):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as caught:
+                cli.main([board, "save-audio", "--url", "http://x", "--stress", "--cartridge", "MODDemo"])
+            self.assertEqual(caught.exception.code, 2)     # argparse: not allowed together
+        args = type("Args", (), {"compactions": 3, "idle": 5, "cartridge": "MODDemo", "slot": None,
+                                 "stress": True, "url": "http://x", "timeout": 1})()
+        with self.assertRaisesRegex(SystemExit, "exclude each other"):
+            sa.save_audio_cli(args)
 
 
 class FirmwareSourceTests(unittest.TestCase):

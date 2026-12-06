@@ -875,3 +875,15 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | The C6 profile's queue | DOC-01 | Review | Required after every change |
 | `evidence/*` | New increment folder, traceability SAVE-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase F increment 7 (compactions under load, the soak again)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/save_abi.md` | "Audio During a Compaction": step 7 (every voice busy, MODDemo), what is not measured; status and increments | SAVE-01 | `save-audio --stress` and `--cartridge MODDemo` on the C6 `pcb1` and the P4 | Plan section 4, Phase F: never block the real-time audio task |
+| `docs/software/audio_engine.md` | Output gaps read with `underruns` under load; "Soak With the Deeper Queues"; Not Done Yet | AUD-03, SAVE-01 | 30-minute soaks on both boards | Plan's stress validation |
+| `docs/usage/tooling.md`, `docs/usage/esp32p4.md` | `save-audio --cartridge`/`--slot`; the P4's saves row | DOC-01 | `--help`; `tests/test_save_audio.py`; board runs | Commands are documented where users look |
+| `docs/roadmap/README.md` | Phase F row, increment 7, next increments | QA-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `save_audio_esp32c6.py`'s new options | DOC-01 | Review | Required after every change |
+| `evidence/*` | New increment folder, traceability SAVE-01 and AUD-03, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

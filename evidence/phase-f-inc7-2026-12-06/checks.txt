@@ -1,0 +1,50 @@
+# Phase F increment 7: compactions under load, and the 30-minute soak again (2026-12-06). Base commit 04deee7 on
+# development; ESP-IDF v5.4; macOS arm64. Boards: the ESP32-C6 pcb1 board and the ESP32-P4 DEV-KIT (bring-up, not
+# supported), running the firmware of phase-f-inc6 (C6, 83914afd...) and phase-f-inc5 (P4, 111ebf18...), measured
+# over their HTTP API on Wi-Fi. Network names and addresses left out (<board>). No firmware change, no build.
+# Request: "Proceed with the next Phase F increment"; builds as agreed earlier in the session (none needed).
+#
+# Change: save-audio --cartridge NAME / --slot cartN (exclusive with --stress) selects a stored slot as soak does
+# (POST /api/games/select, no slot written), waits 5 s, and also fails when the cartridge was unloaded or reloaded
+# or its MOD song stood still; the cartridge keeps running afterwards.
+#
+# Command                                                              exit  result
+cd tests; python3 -m unittest test_save_audio                           0   11 tests (4 new: a cartridge throughout, reloaded,
+                                                                            a still song or none, --stress with --cartridge)
+caffeinate -i python3 -m prg32 <board> save-audio --url http://<board> --timeout 20 --compactions 10 --stress
+  --out save_audio_<b>_stress.json   (both boards at once)
+                                                                        1   C6: compactions 2.80-3.07 s; 15 late writes, 24.8 ms;
+                                                                            idle 1 (0.8 ms); 0 underruns. P4: 6.36-7.88 s; 17 late
+                                                                            writes, 66.2 ms; idle 11 (5.0 ms); plain writes 3
+                                                                            (1.7 ms); 1 underrun, compaction 1 (58.0 ms). Stress
+                                                                            reply: C6 0 underruns, longest buffer 8.2 ms of 46.4;
+                                                                            P4 1 underrun, longest buffer 43.0 ms of 64.0
+caffeinate -i python3 -m prg32 <board> save-audio --url http://<board> --timeout 20 --compactions 10
+  --cartridge MODDemo --out save_audio_<b>_moddemo.json   (both at once)
+                                                                        1   C6 (cart1): 2.51-2.68 s; 13 late writes, 21.1 ms; idle
+                                                                            1 (1.4 ms); 0 underruns. P4 (cart4): 4.29-4.40 s; 10
+                                                                            late writes, 22.4 ms; 0 underruns. MODDemo stayed
+                                                                            loaded, generation 1, song 40 -> 520 (C6), 40 -> 1035 (P4)
+#   Every run exits 1 on the sound-end counter's late writes; the underrun interrupt (in IRAM since phase-f-inc5)
+#   counted none of them but the P4's one under stress. Late writes also appear in idle windows under load.
+caffeinate -i python3 -m prg32 <board> soak --url http://<board> --minutes 30 --log soak30_<b>.jsonl
+  --out soak30_<b>.json   (both at once, MODDemo already running, screenshot load)
+                                                                        0   C6: every limit met; 0 underruns; 5.38 frames/s median
+                                                                            (3.9 lowest); heap 100,952 -> 100,952, least 58,828;
+                                                                            524 keys, 1,627 screenshots; longest buffer 13.2 -> 20.7
+                                                                            ms. P4: every limit met; 0 underruns; 20.0 (19.97); heap
+                                                                            117,688 -> 117,692, least 78,196; 494 keys, 989
+                                                                            screenshots. Sound-end counter during the soak: C6 243
+                                                                            late writes (303.5 ms), P4 7,176 (413.8 ms), 0 underruns
+#
+python3 tests/golden/golden.py                                          0   105 vectors, 0 mismatches
+source export.sh; python -m unittest discover -s tests                  1   612 tests, 1 failure: the Construction Kit parity
+                                                                            test, pre-existing (phase-f-inc1 to inc6)
+bash fast_checks.sh (git diff --check, compileall, doctor, abi check,
+  devicedemo, bachdemo, poing, poingwall, blackjack rules, SHA256SUMS)  0   all 0 (abi check: no ABI change)
+python3 -m prg32 test / firmware builds                                 -   not run: no firmware, Kconfig or profile change
+#
+# Cartridge slots: none written or erased; C6 cart1 and P4 cart4 (MODDemo) selected and left running. Save store:
+# test saves written and deleted (20 compactions per board); afterwards C6 0 other saves, P4 2 (SaveDataC), as before.
+# NOT RUN: listening; a power cut; a second P4 stress run (the stress test refuses while MODDemo runs, and no route
+# unloads a cartridge without a reset).

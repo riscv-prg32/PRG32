@@ -143,11 +143,16 @@ python3 -m prg32 esp32c6 save-faults --url http://<board> --reset-port /dev/cu.u
   long the output played old sound, deletes the test saves, checks that the
   other saves are unchanged, and exits 1 when any window ran the output dry.
   `--stress` runs the [audio stress test](../software/audio_engine.md#board-stress-test)
-  meanwhile (no cartridge may run); `--out FILE` keeps every window as JSON.
+  meanwhile (no cartridge may run). `--cartridge NAME` (or `--slot cartN`)
+  instead runs a stored cartridge meanwhile, as `soak` does (increment 7):
+  selecting its slot writes none, the test also fails when the cartridge was
+  unloaded or reloaded or its MOD song stood still, and the cartridge keeps
+  running afterwards. `--out FILE` keeps every window as JSON.
   HTTP only; no reset and no cartridge slot written.
 
 ```bash
 python3 -m prg32 esp32c6 save-audio --url http://<board> --out c6_audio.json
+python3 -m prg32 esp32c6 save-audio --url http://<board> --cartridge MODDemo --compactions 10
 ```
 - `audio-selftest`: the firmware renders the audio engine's self-test
   scenarios and the command compares each output's SHA-256 with
