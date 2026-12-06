@@ -191,6 +191,14 @@ The ESP32-P4 is in bring-up and not supported yet; what works is listed in
   `prg32_read_key()` returned; exits with 1 when a step differs
   ([checking the keys](../hardware/usb_keyboard_mouse.md#checking-the-keys)).
   ESP32-P4 only.
+- `input-mouse --url URL [--slot cart7] [--step-seconds 120]`: runs the mouse
+  check cartridge in `--slot` (overwriting it) and asks you to move, click
+  and turn the wheel of a USB mouse one step at a time, checking what
+  `prg32_read_mouse()`, the input register and the stick axes gave; a left
+  click skips the buttons and wheel a mouse does not have; exits with 1 when
+  a step fails
+  ([checking the mouse](../hardware/usb_keyboard_mouse.md#checking-the-mouse)).
+  ESP32-P4 only.
 
 ```bash
 python3 -m prg32 esp32p4 build

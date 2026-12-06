@@ -135,6 +135,45 @@ host adds each report's movement to the firmware's total as it arrives
 The window and the full-deflection count are first values, not yet tuned with
 a mouse on the board.
 
+### Checking the Mouse
+
+```bash
+python3 -m prg32 esp32p4 input-mouse --url http://<board> --slot cart7
+```
+
+checks the mouse with a person at it (Phase E increment 15). It uploads the
+mouse check cartridge
+([`tests/input_mouse/mouse.c`](../../tests/input_mouse/mouse.c)) to `--slot`,
+overwriting it. The cartridge keeps in its save:
+
+- the counts `prg32_read_mouse()` returned, added up;
+- the mouse buttons, the input register and the stick axes;
+- when the axes last came back to 0;
+- a ring of the last 64 button, wheel, axis and register changes.
+
+The command asks for one thing at a time, reads the save over HTTP, and
+checks each step:
+
+| Step | Passes when |
+|---|---|
+| Move right, left, toward you, away, each in a straight line, then hold still | the counts went the asked way, at least twice as far as across it; the axis went the same way; the axes were at 0 within 50 ms (two windows) plus two frames of the last movement |
+| Click left, right, middle, back, forward | that button went down and up alone, and the register showed its PRG32 button ([table](#mouse)) while it was down |
+| Turn the wheel away, then toward you | the wheel counts went that way |
+
+A left click skips the middle, back, forward and wheel steps, for a mouse
+without them. The command exits with 1 when a step fails or times out
+(`--step-seconds`, 120). The times come from the cartridge's frames
+(`prg32_ticks_ms()`), so they are exact to a frame. The command reads
+`prg32_read_mouse()` live, but the axes once per frame
+([one snapshot per frame](../software/framework_manual.md#one-snapshot-per-frame)),
+so it can read the last movement in the frame where the axes are
+already at 0.
+
+On 2026-12-06 a wired two-button mouse without a wheel passed every step it
+has ([evidence](../../evidence/usb-mouse-2026-12-06/checks.txt)). Its four
+moves read 803 to 1594 counts, and the axes were at 0 49 to 50 ms after the
+last movement (the frames took up to 61 ms). Left read as A and right as B.
+
 ## Several Devices
 
 Up to four HID interfaces are open at once: game controllers, keyboards, and
@@ -335,8 +374,12 @@ changing it.
   `prg32_read_mouse()`. Its wheel sends 5 to 11 counts per turn and its wheel
   click is button 2, not 3, so on it the middle button cannot be pressed.
   Escape, Delete, and Caps Lock with and without Shift were
-  [checked](#checking-the-keys) on 2026-12-06; the keypad and the wired mouse
-  were not tried with these calls.
+  [checked](#checking-the-keys) on 2026-12-06; the keypad was not tried. The
+  wired mouse's movement, left and right buttons, and the axes' return to 0
+  were [checked](#checking-the-mouse) on 2026-12-06. A middle, back or
+  forward button read through `prg32_read_mouse()` has not been seen on the
+  board: the wired mouse has none, and the receiver's wheel click is sent
+  as button 2.
 - Bluetooth keyboards and mice are not read (BLE HID is open in
   [Phase E](../roadmap/unified_platform_plan.md#phase-e-input)).
 

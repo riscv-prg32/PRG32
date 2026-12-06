@@ -806,3 +806,13 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase E row and increment 14; the progress note on IN-01 and IN-02 | IN-01, IN-02 | Evidence above | Status stays current |
 | `evidence/traceability.md` | IN-01 and IN-02: the five-target evidence; still NOT RUN (BLE) | IN-01, IN-02 | Evidence above | No PASS without BLE |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase E increment 15 (a wired mouse through prg32_read_mouse on the ESP32-P4, no firmware change)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/usb_keyboard_mouse.md` | New "Checking the Mouse": the cartridge, the steps and what passes, skips, timing accuracy, the board result; Limits updated | IN-01, DOC-01 | `tests/test_input_mouse.py`, P4 runs ([evidence](usb-mouse-2026-12-06/checks.txt)) | The wired mouse and the axes' return to 0 were unchecked on the board |
+| `docs/usage/tooling.md`, `docs/usage/esp32p4.md` | `input-mouse` | IN-01 | `test_registered_for_the_p4` | Command lists stay complete |
+| `docs/roadmap/README.md` | Phase E row and increment 15 | IN-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `input_mouse.py`, `tests/input_mouse/`, `test_input_mouse.py` | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

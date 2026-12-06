@@ -100,12 +100,13 @@ python3 -m prg32 esp32p4 input-latency --url http://<board> --seconds 30
 python3 -m prg32 esp32p4 input-hotplug --url http://<board> --slot cart7
 python3 -m prg32 esp32p4 connectivity --url http://<board> --port PORT --slot cart7
 python3 -m prg32 esp32p4 input-keys --url http://<board> --slot cart7
+python3 -m prg32 esp32p4 input-mouse --url http://<board> --slot cart7
 ```
 
 These are the [`esp32c6`](tooling.md#esp32c6-soc-tasks-esp32c6) device
 protocol commands with `--port` required (`soak` uses the board's HTTP server
 instead, see [Board Soak Test](../software/audio_engine.md#board-soak-test), and so
-does `input-latency`, see [input latency](../hardware/usb_keyboard_mouse.md#input-latency), and `input-hotplug`, see [hotplug](../hardware/usb_keyboard_mouse.md#hotplug); `connectivity` uses both, see [Wi-Fi and USB together](../hardware/usb_keyboard_mouse.md#wi-fi-and-usb-together)); `upload` reads the window size from
+does `input-latency`, see [input latency](../hardware/usb_keyboard_mouse.md#input-latency), and `input-hotplug`, see [hotplug](../hardware/usb_keyboard_mouse.md#hotplug), `input-keys` and `input-mouse`, see [checking the mouse](../hardware/usb_keyboard_mouse.md#checking-the-mouse); `connectivity` uses both, see [Wi-Fi and USB together](../hardware/usb_keyboard_mouse.md#wi-fi-and-usb-together)); `upload` reads the window size from
 `build-esp32p4/sdkconfig`. The board has no START button: menus accept with A,
 and START can be pressed remotely as above.
 

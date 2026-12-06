@@ -338,10 +338,11 @@ class HttpTransport:
 
     NEEDED = ("/api/key", "/api/type", "/api/saves/export", "/api/saves/delete")
 
-    def __init__(self, url: str, timeout: float = 10.0) -> None:
+    def __init__(self, url: str, timeout: float = 10.0, app_id: str = APP_ID) -> None:
         self.url = url.rstrip("/")
         self.timeout = timeout
-        self.save_query = urllib.parse.urlencode({"app": APP_ID, "slot": SAVE_SLOT})
+        # app_id: another check cartridge's save (prg32/esp32p4/input_mouse.py).
+        self.save_query = urllib.parse.urlencode({"app": app_id, "slot": SAVE_SLOT})
 
     def request(self, path: str, data: bytes | None = None,
                 kind: str = "application/json", timeout: float | None = None) -> bytes:

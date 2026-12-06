@@ -33,6 +33,7 @@ from prg32.esp32p4.input_latency import (DEFAULT_MIN_INTERFACES, DEFAULT_SECONDS
 from prg32.esp32p4.input_hotplug import add_input_hotplug_command
 from prg32.esp32p4.connectivity import add_connectivity_command
 from prg32.esp32p4.input_keys import add_input_keys_command
+from prg32.esp32p4.input_mouse import add_input_mouse_command
 
 from prg32.qemu.launch_qemu import launch_qemu
 from prg32.qemu.upload_qemu import upload_qemu
@@ -485,6 +486,7 @@ def main(argv: list[str]) -> int:
     add_input_hotplug_command(esp32p4_sub)
     add_connectivity_command(esp32p4_sub)
     add_input_keys_command(esp32p4_sub)
+    add_input_mouse_command(esp32p4_sub)
     for name in ("save-list", "save-export", "save-import", "save-delete"):
         require_port(esp32p4_sub.choices[name])
 

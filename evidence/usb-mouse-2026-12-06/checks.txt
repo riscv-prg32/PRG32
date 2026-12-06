@@ -1,0 +1,70 @@
+# A wired USB mouse through prg32_read_mouse() on the ESP32-P4 (Phase E, increment 15)
+# Date: 2026-12-06. Base commit ba45c4f on development, changes uncommitted.
+# Request: "Proceed with phase E"; increment chosen by the user: "Wired mouse read_mouse".
+# The P4 kept the increment-11 firmware (no firmware change here). Its cart5 (its only empty
+# slot) was written, with 0x210000-0x3affff backed up first and restored after. The user swapped
+# the wireless receiver for the wired mouse in USB-A port 1. The user said the mouse has two
+# buttons, no wheel and no side buttons. No board's network address is recorded.
+#
+# What changed: tests/input_mouse/mouse.c (mouse check cartridge), prg32/esp32p4/input_mouse.py,
+# `prg32 esp32p4 input-mouse --url`, HttpTransport(app_id=) in prg32/input_trace.py
+# (docs/hardware/usb_keyboard_mouse.md#checking-the-mouse). No firmware or ABI change (1.16,
+# 0x61cd4735).
+#
+# command                                                               exit  result
+# --- Host checks ------------------------------------------------------------------------------------------------------
+python3 -m unittest discover -s tests -p 'test_input_mouse.py'          0   13 tests: mouse.c compiled for the host
+                                                                            (-Wall -Wextra -Werror) with a stub prg32.h and
+                                                                            driven by a simulated person and mouse: every
+                                                                            step right; a slow rest, a move across, a wrong
+                                                                            register button, another button, the wheel the
+                                                                            wrong way fail their step only; left-click skips;
+                                                                            a time-out; the event ring kept across polls;
+                                                                            record layout; the click steps follow the
+                                                                            firmware's MOUSE_BUTTONS table; registered
+python3 -m unittest discover -s tests -p 'test_input_trace*.py'         0   unchanged (HttpTransport's app_id defaults to the
+                                                                            trace's)
+python3 -m prg32 ... build_mouse_cartridge                              0   input-mouse.prg32, code 4524 bytes, mem 5624,
+                                                                            required feature read_mouse
+#
+# --- ESP32-P4 p4devkit1 (bring-up, not a supported target) -------------------------------------------------------------
+esptool read_flash 0x210000 0x1a0000 (backup)                           0   SHA-256 7013f81f... (as in increments 11-14)
+GET /api/input/latency before                                           0   the receiver (1 mouse + 2 keyboard interfaces);
+                                                                            after the swap: 1 interface, mouse
+input-mouse --url http://<board> --slot cart5, run 1                    -   stopped by the user's request to repeat it
+                                                                            after step 3 (run1.log). Steps 1 and 3 failed:
+                                                                            the moves went as far across as along, and the
+                                                                            command read the cartridge's 64-event ring only
+                                                                            at the end of a step, so long moves lost events.
+                                                                            Fixed before run 2: it keeps every event at each
+                                                                            poll; the prompts ask for a straight line
+input-mouse --url http://<board> --slot cart5, run 2                    1   run2.log: steps 1, 2, 5, 6 pass; the user missed
+                                                                            the later prompts (step 3 moved away, then nothing
+                                                                            for steps 4 and 7-11: time-outs)
+input-mouse --url http://<board> --slot cart5, run 3                    0   mouse_run.log; 11 steps, 5 skipped:
+  step 1 right                                                              1594 counts along, 195 across; axis x +; RIGHT
+                                                                            pressed; axes at 0 50 ms after the last movement
+  step 2 left                                                               -1272 along, 95 across; axis x -; LEFT; 50 ms
+  step 3 toward you                                                         803 along, 80 across; axis y +; DOWN; 49 ms
+  step 4 away                                                               -1554 along, -141 across; axis y -; UP; 49 ms
+  steps 5, 6                                                                left 0x01 down 213 ms, register A; right 0x02
+                                                                            down 160 ms, register B; no other button
+  steps 7-11                                                                skipped with a left click: no middle, side
+                                                                            buttons or wheel on this mouse
+                                                                            (limit for the rest: 50 ms + 2 frames = 172 ms;
+                                                                            longest frame 61 ms)
+GET /api/input/latency after                                            0   since boot: connects 4, disconnects 3, ignored 0,
+                                                                            failed 0
+esptool write_flash 0x210000 + read_flash + cmp                         0   identical to the backup
+#
+# Reading: the axes reached 0 49-50 ms after the last movement the cartridge read, the two 25 ms
+# windows the docs state; the cartridge reads prg32_read_mouse() live and the axes once per frame,
+# so the time is exact to a frame (run 1 once showed 0 ms: the last movement and the rest fell in
+# one frame). Counts are the mouse's own (this one: 800-1600 for a few centimetres).
+#
+# Slots written: cart5 on the ESP32-P4 (the mouse check cartridge), restored. Saves: the
+# cartridge's name:input-mouse slot 0 written and deleted (the slot restore covers the saves
+# partition).
+#
+# Not done: middle and side buttons on a mouse that sends them; the wheel steps (the receiver's
+# wheel was read in increment 3); tuning the window and full-deflection count.
