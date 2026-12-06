@@ -1,0 +1,40 @@
+# The input trace cartridge retries a save refused as busy (2026-12-07, local time). Base commit 2c75b69 on
+# development, uncommitted changes; ESP-IDF v5.4; macOS arm64. Request: "Fix it here", after PRG32-iOS's input trace
+# (riscv-prg32/PRG32-iOS#5) stopped at 26 of 45 events.
+#
+# Cause: since Phase F increment 12 the firmware refuses a cartridge's changed write of a slot less than
+# PRG32_SAVE_MIN_INTERVAL_MS (1000 ms) after its last write (PRG32_SAVE_ERR_BUSY, -8). tests/input_trace/trace.c wrote
+# the record only when an event was added and marked it saved whatever the write returned, so a refused write was
+# never tried again: the save kept the record of the last accepted write, and the events after it were lost.
+# Change: trace.c counts a write as saved only when it returns 0 (the first write in init too), so a refused one is
+# tried again on the next frames. prg32/input_trace.py reads the save until two reads more than the interval apart
+# agree (SAVE_MIN_INTERVAL_S, 1.25 s between reads, up to 8 s). The record layout and the expected trace are
+# unchanged. No firmware, ABI, protocol or golden change.
+#
+# Command                                                              exit  result
+python -m unittest discover -s tests -p test_input_trace.py             0   16 tests; new: trace.c on the host with a stub
+                                                                            save refusing the 30 calls after each accepted
+                                                                            write saves all 45 events once the frames come
+                                                                            to rest (and lags without them); the host waits
+                                                                            longer than PRG32_SAVE_MIN_INTERVAL_MS
+same test against trace.c of 2c75b69                                    1   fails (the old cartridge writes once per event
+                                                                            and never again after a refusal)
+script python3 -m prg32 qemu run (the increment 14 build-qemu firmware,
+  ESP32-C3 machine; device protocol on socket://127.0.0.1:5555)          -   QEMU flash image only
+prg32 qemu input-trace --cartridge <trace.c of 2c75b69>                 1   events 26 of 45, state cursor=(9,0) score=6
+                                                                            hash 0x89efed43: the loss PRG32-iOS reported
+                                                                            (qemu_old_cartridge.log, qemu_old_trace.txt)
+prg32 qemu input-trace (the fixed trace.c), three runs                  0   3 of 3: 45 events, the expected trace, hash
+                                                                            0xa4a422dd (qemu_run1..3.log)
+source export.sh; python -m unittest discover -s tests                  1   661 tests, 1 failure: the Construction Kit
+                                                                            parity test, pre-existing
+bash fast_checks.sh (git diff --check, compileall, doctor, abi check,
+  devicedemo, bachdemo, poing, poingwall, blackjack rules, SHA256SUMS)  0   all 0 (abi check: no ABI change)
+python3 tests/golden/golden.py                                          0   107 vectors, 0 mismatches
+#
+# Not run: firmware builds (no firmware change; the cartridge is built by input-trace itself), the boards (the C6's
+# cartridge slots are full; the P4's input trace not repeated). The Phase E five-target traces (2026-12-06) ran before
+# increment 12's limit and stand; a target now gives them again only with this cartridge.
+# Cartridge slots: QEMU cart7 received the old, then the fixed trace cartridge (QEMU's flash image only); no board
+# touched. Saves: QEMU's name:input-trace slot 0 written and deleted by each run; other saves unchanged.
+# NOT DONE: PRG32-Qt and PRG32-iOS with this cartridge (their repositories; PRG32-iOS can drop its workaround).

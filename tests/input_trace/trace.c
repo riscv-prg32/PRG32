@@ -15,6 +15,9 @@
  * - every event goes into a 32-bit FNV-1a hash, byte by byte.
  *
  * The whole record is kept in save slot 0, written when an event is added.
+ * The firmware refuses a changed write of a slot within a second of its last
+ * one (PRG32_SAVE_ERR_BUSY, Phase F increment 12), so a refused write is
+ * tried again on later frames until the save holds every event.
  * The host (prg32/input_trace.py, `prg32 <target> input-trace`) presses keys
  * and types text over the device protocol, reads the save back, and compares
  * the trace with tests/input_trace/default.expected.txt. See
@@ -61,7 +64,7 @@ typedef struct {
 } trace_record_t;
 
 static trace_record_t rec;
-static uint32_t s_saved_events;
+static uint32_t s_saved_events;   /* events in the last accepted save */
 static uint32_t s_buttons;   /* last register read */
 static int32_t s_axis_x;
 static int32_t s_axis_y;
@@ -163,7 +166,9 @@ void input_trace_init(void) {
     s_axis_y = prg32_input_axis_y();
     while (prg32_read_key() != PRG32_KEY_NONE) {
     }
-    prg32_save_write(0, 1, &rec, sizeof(rec));
+    /* A refused first write (none saved: no event count matches) is tried
+     * again by input_trace_update. */
+    s_saved_events = prg32_save_write(0, 1, &rec, sizeof(rec)) == 0 ? 0u : 0xffffffffu;
 }
 
 void input_trace_update(void) {
@@ -196,9 +201,11 @@ void input_trace_update(void) {
         play_key(key);
     }
 
-    if (rec.events != s_saved_events) {
+    /* Counted as saved only once the firmware accepted the write: a write
+     * refused as busy (another event within a second) is tried again on the
+     * next frames, so the last events reach the save. */
+    if (rec.events != s_saved_events && prg32_save_write(0, 1, &rec, sizeof(rec)) == 0) {
         s_saved_events = rec.events;
-        prg32_save_write(0, 1, &rec, sizeof(rec));
     }
 }
 

@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from prg32 import input_trace as it
 
@@ -51,13 +52,18 @@ void prg32_gfx_text8(int x, int y, const char *s, uint16_t fg, uint16_t bg);
 """
 
 # Plays frames read from stdin, one per line: "buttons axis_x axis_y key"
-# (key 0 for none), then prints the last save as hex.
+# (key 0 for none), then prints the last save as hex. With an argument N the
+# fake save refuses the N calls after each accepted write as busy, as the
+# firmware does within a second of a slot's last write (Phase F increment 12;
+# a second is about 30 frames).
 STUB_DRIVER = r"""
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "trace.c"
 static uint32_t g_buttons; static int32_t g_x, g_y; static uint16_t g_key;
 static unsigned char g_save[4096]; static uint32_t g_save_size;
+static int g_busy_calls, g_busy_left, g_refused;
 uint32_t prg32_input_read(void) { return g_buttons; }
 int32_t prg32_input_axis_x(void) { return g_x; }
 int32_t prg32_input_axis_y(void) { return g_y; }
@@ -65,13 +71,15 @@ uint16_t prg32_read_key(void) { uint16_t k = g_key; g_key = 0; return k; }
 int prg32_save_write(uint32_t slot, uint32_t schema, const void *data, uint32_t size) {
     (void)slot; (void)schema;
     if (size > sizeof(g_save)) return -1;
-    memcpy(g_save, data, size); g_save_size = size; return 0;
+    if (g_busy_left > 0) { g_busy_left--; g_refused++; return -8; } /* PRG32_SAVE_ERR_BUSY */
+    memcpy(g_save, data, size); g_save_size = size; g_busy_left = g_busy_calls; return 0;
 }
 void prg32_gfx_clear(uint16_t c) { (void)c; }
 void prg32_gfx_rect(int x, int y, int w, int h, uint16_t c) { (void)x; (void)y; (void)w; (void)h; (void)c; }
 void prg32_gfx_text8(int x, int y, const char *s, uint16_t f, uint16_t b) { (void)x; (void)y; (void)s; (void)f; (void)b; }
-int main(void) {
+int main(int argc, char **argv) {
     unsigned b, k; int x, y;
+    g_busy_calls = argc > 1 ? atoi(argv[1]) : 0;
     input_trace_init();
     while (scanf("%x %d %d %u", &b, &x, &y, &k) == 4) {
         g_buttons = b; g_x = x; g_y = y; g_key = (uint16_t)k;
@@ -80,6 +88,7 @@ int main(void) {
     }
     for (uint32_t i = 0; i < g_save_size; ++i) printf("%02x", g_save[i]);
     printf("\n");
+    fprintf(stderr, "refused %d\n", g_refused);
     return 0;
 }
 """
@@ -222,15 +231,13 @@ class ExpectedTraceTests(unittest.TestCase):
             self.assertNotEqual(event.buttons & 0xC, 0xC)
 
     @unittest.skipUnless(shutil.which("cc"), "no host C compiler")
-    def test_trace_c_computes_the_expected_trace(self) -> None:
-        """trace.c on the host, fed the expected events one per frame, saves
-        exactly the expected trace and game state."""
-        events = events_from_trace(expected_lines())
-        # One frame per event, each followed by a frame where nothing changes
-        # (it must add no event). The first frame is at rest.
+    @staticmethod
+    def expected_frames() -> list[str]:
+        """One frame per expected event, each followed by a frame where
+        nothing changes (it must add no event). The first frame is at rest."""
         frames = ["0 0 0 0"]
         buttons, axis_x, axis_y = 0, 0, 0
-        for event in events:
+        for event in events_from_trace(expected_lines()):
             key = 0
             if event.kind == it.EVENT_INPUT:
                 buttons, axis_x, axis_y = event.buttons, event.axis_x, event.axis_y
@@ -238,6 +245,11 @@ class ExpectedTraceTests(unittest.TestCase):
                 key = event.key
             frames.append(f"{buttons:x} {axis_x} {axis_y} {key}")
             frames.append(f"{buttons:x} {axis_x} {axis_y} 0")
+        return frames
+
+    @staticmethod
+    def run_trace_c(frames: list[str], busy_calls: int = 0) -> tuple[it.Record, int]:
+        """trace.c on the host: the last save and how many writes were refused."""
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             (tmp_path / "prg32.h").write_text(STUB_HEADER, encoding="utf-8")
@@ -246,11 +258,53 @@ class ExpectedTraceTests(unittest.TestCase):
             binary = tmp_path / "driver"
             subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", tmp,
                             str(tmp_path / "driver.c"), "-o", str(binary)], check=True)
-            run = subprocess.run([str(binary)], input="\n".join(frames) + "\n",
+            run = subprocess.run([str(binary), str(busy_calls)], input="\n".join(frames) + "\n",
                                  capture_output=True, text=True, check=True)
-        record = it.parse_record(bytes.fromhex(run.stdout.strip()))
+        refused = int(re.search(r"refused (\d+)", run.stderr)[1])
+        return it.parse_record(bytes.fromhex(run.stdout.strip())), refused
+
+    def test_trace_c_computes_the_expected_trace(self) -> None:
+        """trace.c on the host, fed the expected events one per frame, saves
+        exactly the expected trace and game state."""
+        record, refused = self.run_trace_c(self.expected_frames())
+        self.assertEqual(refused, 0)
         self.assertEqual(it.format_trace(record), expected_lines())
         self.assertEqual(it.check_state(record), [])
+
+    def test_trace_c_retries_a_save_refused_as_busy(self) -> None:
+        """The firmware refuses a changed write within a second of the last
+        one (PRG32_SAVE_ERR_BUSY). trace.c tries again on later frames, so
+        once the events stop the save still holds all of them; before the
+        fix it stopped at the event of the last accepted write."""
+        busy = 30   # about a second of frames
+        frames = self.expected_frames()
+        # The events arrive far faster than one a second: most writes are
+        # refused. Then a second of frames at rest, as the host waits.
+        record, refused = self.run_trace_c(frames + [frames[-1]] * (busy + 1), busy)
+        self.assertGreater(refused, len(frames) // 2)
+        self.assertEqual(it.format_trace(record), expected_lines())
+        self.assertEqual(it.check_state(record), [])
+        # Without the frames at rest the save lags behind the events.
+        lagging, _ = self.run_trace_c(frames, busy)
+        self.assertLess(lagging.events_seen, record.events_seen)
+
+
+    def test_the_host_waits_longer_than_the_save_interval(self) -> None:
+        header = (ROOT / "components/prg32/include/prg32.h").read_text(encoding="utf-8")
+        ms = int(re.search(r"#define PRG32_SAVE_MIN_INTERVAL_MS (\d+)u", header)[1])
+        self.assertEqual(it.SAVE_MIN_INTERVAL_S, ms / 1000.0)
+        reads = []
+
+        def read(device):
+            reads.append(time_now[0])
+            return it.parse_record(pack_record([], it.replay([])))
+        time_now = [0.0]
+
+        def sleep(seconds):
+            time_now[0] += seconds
+        with mock.patch.object(it, "_read_record", read), mock.patch.object(it.time, "sleep", sleep):
+            it._settled_record(object())
+        self.assertGreater(reads[1] - reads[0], it.SAVE_MIN_INTERVAL_S)
 
 
 class CommandTests(unittest.TestCase):

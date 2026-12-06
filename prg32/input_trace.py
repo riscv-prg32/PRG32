@@ -438,12 +438,19 @@ def play(device, script: Script, log=print) -> None:
             time.sleep(step["wait_ms"] / 1000.0)
 
 
-def _settled_record(device, seconds: float = 5.0) -> Record:
-    """Read the record until two reads agree, so the last events are in."""
+# The firmware refuses a cartridge's changed write of a slot within this long
+# of the slot's last write (PRG32_SAVE_MIN_INTERVAL_MS, Phase F increment 12);
+# the cartridge tries again, so its last events reach the save this late.
+SAVE_MIN_INTERVAL_S = 1.0
+
+
+def _settled_record(device, seconds: float = 8.0) -> Record:
+    """Read the record until two reads more than the save interval apart
+    agree, so the last events are in."""
     previous = _read_record(device)
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
-        time.sleep(0.4)
+        time.sleep(SAVE_MIN_INTERVAL_S + 0.25)
         current = _read_record(device)
         if current.events_seen == previous.events_seen:
             return current

@@ -87,8 +87,13 @@ Enter scores the line's length and clears it. Every event also goes into a
 32-bit FNV-1a hash.
 
 The cartridge keeps the first 128 events, the game state and the hash in
-save slot 0. It writes the save each time an event is added. The screen
-shows the grid, the score, the event count and the text.
+save slot 0. It writes the save each time an event is added. The firmware
+refuses a changed write within a second of the slot's last one
+(`PRG32_SAVE_ERR_BUSY`, see [Save ABI](save_abi.md)), so the cartridge
+counts a write as saved only when it is accepted and tries a refused one
+again on the next frames. The host reads the save back until two reads more
+than a second apart agree, so the last events are in. The screen shows the
+grid, the score, the event count and the text.
 
 ## The Trace
 
@@ -177,7 +182,10 @@ following without a target:
 
 It also compiles `trace.c` for the computer with a stub `prg32.h`, feeds it
 the expected events one frame at a time, and checks that the cartridge's own
-code saves exactly the expected trace.
+code saves exactly the expected trace. It runs it again with a stub save that
+refuses the 30 calls (about a second of frames) after each accepted write as
+busy, and checks that the save still ends with every event once the frames
+come to rest.
 
 ## Limits
 

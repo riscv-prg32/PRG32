@@ -976,4 +976,7 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase F row, increment 14, findings, next increments | QA-01 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | `prg32_port.c`'s reset reason, `transfer.py`'s runtime, `test_reset_reason.py` | DOC-01 | Review | Required after every change |
 | `evidence/*` | New increment folder, traceability SAVE-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `docs/software/input_trace.md` | The cartridge retries a save refused as busy; the host waits past the interval; the busy host test | IN-02, SAVE-01 | `tests/test_input_trace.py`, QEMU ([checks](input-trace-busy-2026-12-07/checks.txt)) | Documents the fix where the cartridge is described |
+| `docs/software/save_abi.md` | Minimum time between writes: a cartridge that saves only on change must retry | SAVE-01 | Review | Corrects "loses only that write" for such cartridges |
+| `evidence/*` | New folder `input-trace-busy-2026-12-07`, traceability IN-02 and SAVE-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

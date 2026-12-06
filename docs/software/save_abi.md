@@ -641,7 +641,12 @@ cartridge the store has the limit; it adds no table entry, so the ABI stays at
 1.16 with the same hash, as `PRG32_FEATURE_AUDIO_LONG_SAMPLES` did. A cartridge
 built for older firmware sees a new negative error from a call that already
 returned errors; one that ignores the result loses only that write, and its
-next write a second later stores the current data.
+next write a second later stores the current data. A cartridge that writes
+only when its data changes has no next write once the changes stop, so it
+must keep a refused write pending and try again: the
+[input trace cartridge](input_trace.md#what-the-cartridge-records) counts a write as saved
+only when it returns `0` (fixed after it lost its last events in PRG32-iOS's
+input trace).
 
 With the limit, the fastest wear one cartridge can cause is every slot changed
 every second at its full 64 KiB quota: about 64 KiB a second, a compaction
