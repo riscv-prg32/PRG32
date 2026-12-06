@@ -6,8 +6,9 @@ cartridge computes from it. The same script must give the same trace on
 every target. That is the exit criterion of
 [Phase E](../roadmap/unified_platform_plan.md#phase-e-input): "same input
 trace and game state across all five targets". This page covers the three
-firmware targets, ESP32-C6, ESP32-P4 and QEMU. PRG32-Qt and PRG32-iOS come
-later (see [Limits](#limits)).
+firmware targets, ESP32-C6, ESP32-P4 and QEMU. PRG32-Qt and PRG32-iOS run
+the same cartridge in their own repositories (see
+[Five Targets](#five-targets)).
 
 ## Run It
 
@@ -144,6 +145,26 @@ expected trace. Without `--expected`, only the game state is checked. To make
 an expected file, run the script on QEMU with `--out`. Check every line by
 hand, then keep the file.
 
+## Five Targets
+
+On 2026-12-06 the default script gave the expected trace, 45 events with
+`hash=0xa4a422dd`, on all five targets
+([evidence](../../evidence/input-trace-five-targets-2026-12-06/checks.txt)):
+
+| Target | How the trace ran | Runs |
+|---|---|---|
+| ESP32-C3 QEMU | `prg32 qemu input-trace` | 3 of 3 |
+| ESP32-C6 `pcb1` | `prg32 esp32c6 input-trace --url` ([over HTTP](#over-http)) | 3 of 3 |
+| ESP32-P4 `p4devkit1` (bring-up) | `prg32 esp32p4 input-trace --port`, and `--url` | 3 of 3, and the earlier runs |
+| PRG32-Qt | `prg32 qemu input-trace --port` against the app's device protocol server, on macOS and on an iPhone | 6 of 6 and 3 of 3 |
+| PRG32-iOS | its own Swift port of the tool, playing the script into the player's input calls (Debug builds only), headless, on the Simulator and on an iPhone | each run equal |
+
+PRG32-Qt and PRG32-iOS reached ABI 1.16 (saves and `prg32_read_key`) and the
+[input rules](platform_port.md#input-rules) for this. Their work is in pull
+requests [riscv-prg32/PRG32-QT#6](https://github.com/riscv-prg32/PRG32-QT/pull/6)
+and [riscv-prg32/PRG32-iOS#3](https://github.com/riscv-prg32/PRG32-iOS/pull/3);
+how to run the trace there is in each repository's `docs/TESTING.md`.
+
 ## Tests Without a Target
 
 [`tests/test_input_trace.py`](../../tests/test_input_trace.py) checks the
@@ -179,7 +200,8 @@ code saves exactly the expected trace.
   ([evidence](../../evidence/input-frame-2026-12-06/checks.txt)).
 - The command overwrites `--slot` and deletes the cartridge's save. On a
   board, back up the slot first if it matters.
-- PRG32-Qt and PRG32-iOS: they need to run the same cartridge and accept
-  KEY and TYPE (or an equivalent the tool can drive) before they can be
-  compared. That work is in their own repositories. The five-target exit
-  criterion stays open until then.
+- PRG32-iOS does not run a device protocol server, so this tool cannot
+  drive it: its Swift port plays the same script and compares the same
+  expected file. A change to the script, the cartridge or the trace text
+  must be copied there too. Neither Qt nor iOS was checked on its other
+  platforms (Windows, Linux, Android, TV).

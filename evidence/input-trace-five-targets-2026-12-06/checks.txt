@@ -1,0 +1,66 @@
+# The input trace on all five targets: the Phase E exit criterion (Phase E, increment 14)
+# Date: 2026-12-06. Base commit 6e873e5 on development, changes uncommitted (docs and evidence).
+# Request: "Proceed with phase E"; increment chosen by the user: "Record the five-target exit".
+# The plan's exit for Phase E: "same input trace and game state across all five targets"
+# (docs/roadmap/unified_platform_plan.md#phase-e-input). Script tests/input_trace/default.json,
+# expected tests/input_trace/default.expected.txt: 45 events, state
+#   cursor=(10,1) score=10 moves=11 blocked=1 submits=1 text='PRG32 ok' hash=0xa4a422dd
+# No firmware, ABI (1.16, 0x61cd4735) or tool change here. No board's network address is recorded.
+#
+# target / command                                                       exit  result
+# --- ESP32-C3 QEMU (this tree) ----------------------------------------------------------------------------------------
+python3 -m prg32 qemu build -s -k                                       0   firmware from 6e873e5 (dependencies.lock unchanged)
+python3 -m prg32 qemu input-trace --out qemu_trace.txt                  0   3 runs of 3: the expected trace and a game state
+                                                                            equal to the replayed events (qemu_trace.txt)
+#
+# --- ESP32-P4 p4devkit1 (bring-up, not a supported target; this tree) --------------------------------------------------
+# Firmware on the board: built from 9e27e70 (increment 11). Since then no firmware source changed
+# (git diff 9e27e70 6e873e5 -- components main profiles Kconfig: empty).
+esptool read_flash 0x210000 0x1a0000 (backup)                           0   SHA-256 7013f81f... (as in increments 11-13)
+python3 -m prg32 esp32p4 input-trace --port <port> --slot cart5         0   3 runs of 3 over the USB-UART bridge: the expected
+  --out p4_trace.txt                                                        trace (p4_trace.txt, byte for byte qemu_trace.txt)
+esptool write_flash 0x210000 + read_flash + cmp                         0   identical to the backup
+#
+# --- ESP32-C6 pcb1 (this tree) -----------------------------------------------------------------------------------------
+# The C6 board was not connected for this increment. Its result is increment 10's
+# (../input-trace-http-2026-12-06/checks.txt, c6_http_trace.txt): 3 runs of 3 over HTTP, the
+# expected trace. The C6 firmware has not changed since: the only firmware file changed after
+# increment 10 is components/prg32/prg32_usb_hid.c, built for the ESP32-P4 only.
+#
+# --- PRG32-Qt (riscv-prg32/PRG32-QT, branch claude/input-trace-e3b0c9, commit c307ebc) ----------------------------------
+# PR riscv-prg32/PRG32-QT#6, open, not merged. Qt moved to ABI 1.16 with saves, prg32_read_key,
+# TYPE and the save messages on its device protocol server, and the opposing-direction and hold
+# rules (docs/software/platform_port.md#input-rules). Driven by this tree's own command
+# (`python3 -m prg32 qemu input-trace` against the app's device protocol endpoint), reported in
+# that PR and session:
+  macOS desktop app                                                     0   6 runs of 6: the expected trace (three while the
+                                                                            Store certification loaded the computer)
+  iPhone 12 Pro Max (Release, port forwarded over USB)                  0   3 runs of 3: the expected trace
+# Not run there: Windows, Linux, Raspberry Pi OS, Android and TV builds (left to its CI).
+#
+# --- PRG32-iOS (riscv-prg32/PRG32-iOS, branch claude/input-trace-2ccfe3, commits 112e1a5, 62293e7) ----------------------
+# PR riscv-prg32/PRG32-iOS#3, open, not merged. iOS moved to ABI 1.16 with saves and
+# prg32_read_key, cancels opposing directions, and ports prg32/input_trace.py to Swift. Its rules
+# forbid porting the desktop device server, so a Debug-only hook plays the same script into the
+# player's input calls; the fixtures are copies from 6e873e5 (default.expected.txt identical to
+# this tree's, checked with diff). Reported in that PR and session:
+  swift test on macOS (headless, also 40 ms and 400 ms holds)           0   the expected trace; the state equals the replay
+  UI test, iPhone 17 Pro Simulator (iOS 26.5)                           0   the expected trace
+  UI test, iPhone 12 Pro Max (physical)                                 0   the expected trace
+# Not run there: the trace on Apple TV (the tvOS target builds only).
+#
+# --- Host checks (this tree, after the doc edits) --------------------------------------------------------------------
+git diff --check; python3 -m compileall prg32 tests tools               0   clean
+python3 -m prg32 doctor; python3 -m prg32 abi check                     0   ABI unchanged
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test --unit-only   0   unit tests passed (docs validation included)
+devicedemo, bachdemo, poing, poingwall, blackjack checks and sums       0   all pass
+#
+# Reading: the five targets give the same 45 events and the same game state, hash 0xa4a422dd:
+# the Phase E exit criterion holds for the script, with the Qt and iOS work on open PRs. IN-01
+# and IN-02 stay NOT RUN: BLE HID, pairing and bonding, hubs and three devices at once are open.
+# The trace drives input through KEY and TYPE (or iOS's equivalent hook), not through each
+# target's own buttons (docs/software/input_trace.md#limits).
+#
+# Slots written: cart5 on the ESP32-P4 (the trace cartridge), restored and verified. Saves: the
+# trace's name:input-trace slot 0 written and deleted (the slot restore covers the saves
+# partition). QEMU's cart7 in its flash image. The C6 board was not touched.

@@ -797,3 +797,12 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase E row and increment 13 | IN-01 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | `input_keys.py`, `test_input_keys.py` | DOC-01 | Review | Structure stays current |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase E increment 14 (the input trace on five targets, the exit criterion; no firmware change)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/input_trace.md` | New "Five Targets": how the trace ran on each target and the runs; intro and Limits no longer say Qt and iOS come later; iOS's Swift port must follow script changes | IN-01, IN-02, DOC-01 | QEMU and P4 runs, the C6's increment-10 runs, the Qt and iOS pull requests ([evidence](input-trace-five-targets-2026-12-06/checks.txt)) | The Phase E exit criterion is recorded |
+| `docs/roadmap/README.md` | Phase E row and increment 14; the progress note on IN-01 and IN-02 | IN-01, IN-02 | Evidence above | Status stays current |
+| `evidence/traceability.md` | IN-01 and IN-02: the five-target evidence; still NOT RUN (BLE) | IN-01, IN-02 | Evidence above | No PASS without BLE |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
