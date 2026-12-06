@@ -1,0 +1,85 @@
+# Typed text over HTTP: POST /api/type (Phase E, increment 9)
+# Date: 2026-12-06. Base commit 533b44f on development, changes uncommitted.
+# Request: "Proceed with phase E"; increment chosen by the user: "HTTP typed text".
+# Builds agreed by the user for this session: QEMU and ESP32-C6 (pin profile pcb1), plus the
+# ESP32-P4 bring-up build. The P4 was flashed and its cart5 written, as for increments 7 and 8,
+# with the slots backed up and restored. Asked afterwards "Test on C6 too", the ESP32-C6 was
+# flashed and tested over HTTP the same way. No board's network address is recorded.
+# ESP-IDF v5.4. QEMU: Espressif QEMU 9.2.2 built from source (PRG32_QEMU).
+#
+# What changed (docs/software/api.md#typed-text): POST /api/type in prg32_http_games.c, parsed by
+# prg32_type_request_apply() like the TYPE message, reply {"ok":true,"typed":n,"pending":m},
+# refusals HTTP 400 with the TYPE texts plus "type request too long" (a body of 224 bytes or more);
+# listed in GET /api; 17 of 18 HTTP handlers used. Host side: type_text_with() (any transport) in
+# prg32/usb_protocol.py, http_type_sender() and `type --url` on every target. ABI unchanged (1.16,
+# 0x61cd4735).
+#
+# command                                                               exit  result
+# --- Host checks ------------------------------------------------------------------------------------------------------
+python3 -m unittest discover -s tests -p 'test_type_http.py'            0   8 tests: the route registered and listed, the
+                                                                            shared parser, 400 refusals, the body size; the
+                                                                            HTTP client against a local server (pieces of 32,
+                                                                            resend while full, other refusals at once, old
+                                                                            firmware named); `type --url`; the P4 needing
+                                                                            --port or --url
+test_type_protocol, test_input_latency (index), test_http_status_codes, 0   unchanged
+  test_prg32_soak, test_prg32_audio_stress, test_prg32_audio_selftest,
+  test_key_protocol
+#
+# --- QEMU (ESP32-C3) ----------------------------------------------------------------------------------------------------
+PRG32_QEMU=<9.2.2 source build> PRG32_CONSTRUCTION_KIT=/nonexistent     0   532 tests OK (1 skipped); full QEMU build with
+  script -q <log> python3 -m prg32 test </dev/null                          the same 3 warnings in unchanged files
+                                                                            (prg32_led.c, audio_i2s.c); "SMOKE TEST PASSED"
+qemu run with a forwarded HTTP port (hostfwd, tried and removed)        -   no answer: QEMU's Ethernet comes up only for
+                                                                            multiplayer and the HTTP server starts only in
+                                                                            setup (CONFIG_PRG32_WIFI_SCORES_ENABLE is off), so
+                                                                            the route was tested on the P4; the option was not
+                                                                            kept
+#
+# --- ESP32-C6 pcb1 ------------------------------------------------------------------------------------------------------
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   no warnings; PRG32.bin 1707616 bytes
+esptool read_flash 0x210000 0x1a0000 over the USB-UART bridge           0   backup outside the repository, sha256 37b27e6e...;
+                                                                            cart0 to cart2 used, cart3 to cart7 empty
+idf.py --ccache -B build-esp32c6 ... sdkconfig.pins.pcb1 -p <bridge>    0   application only; the console showed the board join
+  flash                                                                     Wi-Fi as a station and open the setup menu (HTTP on)
+type_http_probe_c6.py --url http://<board> --slot cart5                 0   type_http_probe_c6_result.txt, 14 PASS, all over
+  --cartridge input-trace.prg32 --screenshot ...                            HTTP (the board's native USB port does not answer):
+                                                                            /api lists the route; 32 characters accepted in
+                                                                            setup and the 33rd refused; the trace cartridge
+                                                                            uploaded and run over HTTP; 7 malformed requests
+                                                                            refused; 51 characters typed, more than the queue
+                                                                            holds; c6_screenshot.png shows SCORE 40, EVENTS 51
+                                                                            and the line "C6 HTTP ok", as those keys give
+esptool write_flash 0x210000 <backup>; read_flash; cmp                  0   identical: cart5 empty again, saves as before
+#
+# --- ESP32-P4 (bring-up, not supported) ---------------------------------------------------------------------------------
+python3 -m prg32 esp32p4 build -s -k                                    0   no warnings; PRG32.bin 1662016 bytes
+esptool read_flash 0x210000 0x1a0000 (cart slots and saves)             0   backup outside the repository, sha256 7013f81f...
+python3 -m prg32 esp32p4 flash --port <P4 port>                         0   application only; slots and saves kept; it booted
+                                                                            into setup with its HTTP server on Wi-Fi
+type_http_probe.py (first attempt)                                      1   stopped at the upload: the shell's Python had no
+                                                                            pyserial; 32 characters stayed queued, so the board
+                                                                            was reset (esptool run) before the next attempt
+type_http_probe.py --url http://<board> --protocol <P4 port>            0   type_http_probe_p4_result.txt, 15 PASS: /api lists
+  --slot cart5 --cartridge input-trace.prg32                                the route; 32 characters accepted with no reader and
+                                                                            the 33rd refused; 7 malformed requests refused
+                                                                            (invalid JSON, empty, not a string, 33 characters,
+                                                                            a bell, non-ASCII, a 300-byte body); 68 characters
+                                                                            typed in three requests and read in order by the
+                                                                            trace cartridge; game state as replayed
+python3 -m prg32 esp32p4 input-trace --port <P4 port> --slot cart5      0   the expected trace (45 events)
+python3 -m prg32 esp32p4 type --url http://<board> -e 'cli\tok' --enter 0   "typed 7 character(s)"; the cartridge read them
+python3 -m prg32 esp32p4 type --url http://<board> 'café'               1   refused by the host before sending
+esptool write_flash 0x210000 <backup>; read_flash; cmp                  0   identical: cart5 empty again, saves as before
+git checkout -- dependencies.lock                                       0   after the QEMU, C6 and P4 builds and the flash
+#
+# Slots: the P4's cart5 was written (the trace cartridge) and restored to empty from the backup;
+# the cartridge's save was deleted. The P4 keeps the new firmware. The C6's cart5 was written
+# (the trace cartridge, which also wrote a save) and the slot and save region restored from the
+# backup; the C6 keeps the new firmware. QEMU's cart slots are those of the prg32 test build.
+#
+# --- Not done ------------------------------------------------------------------------------------------------------------
+# - QEMU: no HTTP server outside multiplayer and setup (see above).
+# - The input trace on the C6: it needs the device protocol (save export), which the board's
+#   native USB port does not answer with pcb1 firmware; HTTP has no save export.
+# - A text box in the browser client or the Cartridge Store (other repositories).

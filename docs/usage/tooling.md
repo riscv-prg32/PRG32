@@ -83,7 +83,8 @@ These scripts are used to prepare and flashing single-file firmwares. They are u
   `--enter` types Enter afterwards, `-e` reads `\n`, `\t`, `\b`, `\e`
   (Escape), `\\` and `\xHH`. Long texts go in pieces of 32 characters;
   the command waits up to `--wait` seconds (10) for the cartridge to read a
-  full queue. Presses no button. See
+  full queue. Presses no button. `--url http://<board>` types over HTTP
+  instead ([`POST /api/type`](../software/api.md#typed-text)). See
   [Type messages](../software/usb_protocol.md#type-messages).
 - `input-trace [--script FILE] [--expected FILE] [--slot cart7] [--out FILE]`:
   builds the trace cartridge, runs it in `--slot` (overwriting that slot), and

@@ -77,7 +77,9 @@ could send it, in pieces of 32 characters with a resend while the device
 answers `typed keys not read yet`; PRG32-Qt, which must provide
 `prg32_read_key()` before it loads ABI 1.16 cartridges, should then answer
 TYPE from the same queue, and keep `type` out of its HELLO capabilities until
-it does.
+it does. A page that reaches the board over the network rather than USB can
+send the same JSON to [`POST /api/type`](api.md#typed-text) (Phase E
+increment 9), which refuses with HTTP 400 and the same error texts.
 
 Firmware from 2026-12-05 onward answers a refused HTTP request with its real
 status (400 for a bad request, 403 when upload is disabled) instead of 500

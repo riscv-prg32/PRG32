@@ -741,3 +741,15 @@ file reviewed; unchanged files say why.
 | `docs/roadmap/README.md` | Phase E row and increment 8; increment 7 says the split frames are fixed | IN-01 | Evidence above | Status stays current |
 | `docs/repository_structure.md` | `prg32_input.c` line, `test_input_frame.py` | DOC-01 | Review | Structure stays current |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-06: Phase E increment 9 (typed text over HTTP, ABI unchanged)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/api.md` | New "Typed Text": `POST /api/type`, body, reply, refusals, resend, when the HTTP server runs | IN-01, DOC-01 | `tests/test_type_http.py`, P4 and C6 probes ([evidence](type-http-2026-12-06/checks.txt)) | The route needs its contract |
+| `docs/software/usb_protocol.md` | TYPE section: `type_text_with()` and the HTTP route | IN-01 | Same | One rule set, two transports |
+| `docs/software/web_usb_deployment.md` | Pages on the network can use `POST /api/type` | IN-02 | Review | Browser follow-up has a route |
+| `docs/usage/tooling.md`, `docs/usage/esp32p4.md` | `type --url` | IN-01 | `test_cli_url` | Command lists stay complete |
+| `docs/roadmap/README.md` | Phase E row and increment 9 | IN-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `test_type_http.py` | DOC-01 | Review | Structure stays current |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

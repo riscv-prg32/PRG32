@@ -576,6 +576,49 @@ Expected behavior:
 - unlike the KEY message, it is not refused while a cartridge upload over the
   device protocol is in progress: the press waits for the next input read.
 
+### Typed Text
+
+```http
+POST /api/type
+```
+
+Added on 2026-12-06 (Phase E increment 9). It types text for
+[`prg32_read_key()`](abi.md#typed-keys) on the running device, the same way
+the device protocol's [TYPE message](usb_protocol.md#type-messages) does. It
+is for a host that reaches the board only over the network, such as a
+browser page or `prg32 esp32p4 type --url http://<board> "hello"`. The body
+is the TYPE message's JSON, and the firmware parses both with the same code
+(`prg32_type_request_apply()` in `components/prg32/prg32_key_request.c`). So
+the characters, the 32-character limit, the whole-or-nothing rule and the
+errors are the same. It presses no button.
+
+```bash
+curl -X POST -d '{"text":"hello\n"}' http://<board>/api/type
+```
+
+Success response, the characters typed and the keys now waiting:
+
+```json
+{"ok":true,"typed":6,"pending":6}
+```
+
+Expected behavior:
+
+- a refused request is status 400 with the error text and types nothing:
+  `invalid type request`, `missing text`, `text too long`,
+  `cannot type character 0xNN`, `typed keys not read yet`, and
+  `type request too long` (a body of 224 bytes or more, room for 32
+  characters written as `\u` escapes);
+- `typed keys not read yet` means the queue has too little room: send the
+  same text again once the cartridge has read its keys. The `--url` option of
+  `type` does this, for up to `--wait` seconds without progress;
+- unlike the TYPE message, it is not refused while a cartridge upload over
+  the device protocol is in progress;
+- the HTTP server must be running: on a board, it runs once the board has
+  booted into setup or opened its Wi-Fi or Store menu, or when
+  `CONFIG_PRG32_WIFI_SCORES_ENABLE` is set. QEMU starts none outside
+  multiplayer and setup, so use the TYPE message there.
+
 ### Input Latency
 
 ```http

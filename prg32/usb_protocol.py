@@ -426,23 +426,29 @@ def type_chunks(text: str) -> list[str]:
     return [text[i:i + TYPE_MAX_CHARS] for i in range(0, len(text), TYPE_MAX_CHARS)]
 
 
-def type_text(client: ProtocolClient, text: str, *, wait: float = 10.0,
-              poll: float = 0.05) -> int:
-    """Type text for prg32_read_key(), in requests of up to TYPE_MAX_CHARS
-    characters. When the device's queue is full, wait for the cartridge to read
-    it, for at most ``wait`` seconds without progress. Returns the characters
-    typed."""
+def type_request(client: ProtocolClient, chunk: str) -> dict:
+    """Send one TYPE request; return the device's reply, refused or not."""
+    frame = client.request(TYPE, json.dumps({"text": chunk}, separators=(",", ":")).encode("utf-8"))
+    try:
+        return json.loads(frame.payload.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise SystemExit("device returned an invalid protocol JSON response") from exc
+
+
+def type_text_with(send: Callable[[str], dict], text: str, *, wait: float = 10.0,
+                   poll: float = 0.05) -> int:
+    """Type text through ``send``, which takes one piece of up to
+    TYPE_MAX_CHARS characters and returns the device's reply: the TYPE
+    message (:func:`type_request`) or ``POST /api/type``. When the device's
+    queue is full, wait for the cartridge to read it, for at most ``wait``
+    seconds without progress. Returns the characters typed."""
     chunks = type_chunks(text)
     total = sum(len(chunk) for chunk in chunks)
     typed = 0
     for chunk in chunks:
         deadline = time.monotonic() + wait
         while True:
-            frame = client.request(TYPE, json.dumps({"text": chunk}, separators=(",", ":")).encode("utf-8"))
-            try:
-                reply = json.loads(frame.payload.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                raise SystemExit("device returned an invalid protocol JSON response") from exc
+            reply = send(chunk)
             if reply.get("ok"):
                 typed += int(reply.get("typed", len(chunk)))
                 break
@@ -455,6 +461,13 @@ def type_text(client: ProtocolClient, text: str, *, wait: float = 10.0,
                     f"{wait:g} s (is a cartridge that calls prg32_read_key() running?)")
             time.sleep(poll)
     return typed
+
+
+def type_text(client: ProtocolClient, text: str, *, wait: float = 10.0,
+              poll: float = 0.05) -> int:
+    """Type text for prg32_read_key() with TYPE messages; see
+    :func:`type_text_with`."""
+    return type_text_with(lambda chunk: type_request(client, chunk), text, wait=wait, poll=poll)
 
 
 # ---- Saves (docs/software/usb_protocol.md, "Save messages") ----

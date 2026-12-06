@@ -1,0 +1,15 @@
+PASS index: [{'method': 'POST', 'path': '/api/type', 'available': True}]
+PASS 32 characters with no reader: 200 {"ok":true,"typed":32,"pending":32}
+PASS 33rd character refused: 400 typed keys not read yet
+PASS cartridge loaded, queue emptied: 0 events
+PASS refused: invalid JSON: 400 invalid type request
+PASS refused: no text: 400 missing text
+PASS refused: not a string: 400 missing text
+PASS refused: 33 characters: 400 text too long
+PASS refused: a bell: 400 cannot type character 0x07
+PASS refused: non-ASCII: 400 cannot type character 0xc3
+PASS refused: body too long: 400 type request too long
+PASS typed over HTTP: 68 of 68 characters
+PASS read in order: 68 keys read, first refused request typed none
+PASS game state: text '', submits 2
+ALL PASS

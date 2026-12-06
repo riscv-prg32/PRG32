@@ -234,6 +234,7 @@ def main(argv: list[str]) -> int:
         parser.add_argument("--timeout", type=float, default=10.0, help="Protocol response timeout")
         parser.add_argument("--wait", type=float, default=10.0,
                             help="Seconds to wait for the cartridge to read a full queue before giving up")
+        parser.add_argument("--url", help="Type over HTTP instead (POST /api/type), e.g. http://<board>")
         parser.set_defaults(func=type_esp32c6)
 
     p = esp32c6_sub.add_parser("type", help="type text for prg32_read_key() on a running board over the device protocol")
@@ -445,9 +446,13 @@ def main(argv: list[str]) -> int:
     add_key_command(p, None)
     require_port(p)
 
-    p = esp32p4_sub.add_parser("type", help="type text for prg32_read_key() on a running ESP32-P4 over the device protocol")
+    p = esp32p4_sub.add_parser("type", help="type text for prg32_read_key() on a running ESP32-P4 over the device protocol or HTTP")
     add_type_command(p, None)
-    require_port(p)
+    # --port is needed unless --url is given (the bridge cannot be found automatically).
+    for action in p._actions:
+        if action.dest == "port":
+            action.help = p4_port_help + " Or --url for HTTP."
+    p.set_defaults(port_required=True)
 
     p = add_input_trace_command(esp32p4_sub, "ESP32-P4", None, p4_port_help)
     require_port(p)

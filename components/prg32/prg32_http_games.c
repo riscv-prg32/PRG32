@@ -91,6 +91,7 @@ static esp_err_t send_api_index(httpd_req_t *req) {
                        "{\"method\":\"POST\",\"path\":\"/api/audio/stress\",\"available\":true},"
                        "{\"method\":\"GET\",\"path\":\"/api/audio/stress\",\"available\":true},"
                        "{\"method\":\"POST\",\"path\":\"/api/key\",\"available\":true},"
+                       "{\"method\":\"POST\",\"path\":\"/api/type\",\"available\":true},"
                        "{\"method\":\"GET\",\"path\":\"/api/input/latency\",\"available\":true}"
                        "]}");
     return ESP_OK;
@@ -359,6 +360,50 @@ static esp_err_t post_key(httpd_req_t *req) {
     httpd_resp_set_type(req, "application/json");
     httpd_resp_sendstr(req, json);
     cJSON_free(json);
+    return ESP_OK;
+}
+
+/* POST /api/type (Phase E increment 9): text for prg32_read_key(), as the
+ * device protocol's TYPE message types it, for a host that reaches the device
+ * only over the network (the browser client, the Cartridge Store,
+ * `prg32 ... type --url`). The same JSON, rules, and errors
+ * (prg32_key_request.c): {"text":"hello\n"}, 1 to 32 characters, typed whole
+ * or refused with no key added. The reply is {"ok":true,"typed":n,
+ * "pending":m}; a refused request is HTTP 400 with its error text, so a host
+ * that reads "typed keys not read yet" can send it again later
+ * (docs/software/api.md#typed-text). Every character may arrive as a six-byte
+ * \u escape, so the body holds 32 of them and the braces. */
+#define TYPE_BODY_MAX (PRG32_TYPE_MAX_CHARS * 6u + 32u)
+
+static esp_err_t post_type(httpd_req_t *req) {
+    char body[TYPE_BODY_MAX];
+    int length = 0;
+    if (req->content_len >= sizeof(body)) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "type request too long");
+        return ESP_FAIL;
+    }
+    while (length < (int)req->content_len) {
+        int n = httpd_req_recv(req, body + length, req->content_len - (size_t)length);
+        if (n <= 0) {
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "type request not received");
+            return ESP_FAIL;
+        }
+        length += n;
+    }
+    body[length] = '\0';
+    char reason[32];
+    unsigned typed = 0;
+    unsigned pending = 0;
+    const char *error = prg32_type_request_apply(body, (size_t)length, reason, sizeof(reason),
+                                                 &typed, &pending);
+    if (error) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, error);
+        return ESP_FAIL;
+    }
+    char json[64];
+    snprintf(json, sizeof(json), "{\"ok\":true,\"typed\":%u,\"pending\":%u}", typed, pending);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, json);
     return ESP_OK;
 }
 
@@ -824,8 +869,8 @@ void prg32_scores_api_start(void) {
         return;
     }
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    /* 16 handlers are registered (with the two of prg32_http_scores.c); 18
-     * leaves room for two more. */
+    /* 17 handlers are registered (with the two of prg32_http_scores.c); 18
+     * leaves room for one more. */
     cfg.max_uri_handlers = 18;
     cfg.recv_wait_timeout = 10;
     cfg.send_wait_timeout = 60;
@@ -914,6 +959,12 @@ void prg32_scores_api_start(void) {
         .handler = post_key
     };
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &key_post));
+    httpd_uri_t type_post = {
+        .uri = "/api/type",
+        .method = HTTP_POST,
+        .handler = post_type
+    };
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &type_post));
     httpd_uri_t input_latency = {
         .uri = "/api/input/latency",
         .method = HTTP_GET,

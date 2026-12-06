@@ -297,7 +297,9 @@ or a cartridge that never calls `prg32_read_key()` in front, the queue fills
 after 32 characters and later requests are refused with `typed keys not read
 yet`. Hosts send longer texts in pieces of at most 32 characters and resend a
 refused piece until the cartridge has read the queue. `type_text()` in
-`prg32/usb_protocol.py` does this and gives up after 10 s without progress;
+`prg32/usb_protocol.py` does this and gives up after 10 s without progress
+(`type_text_with()` does the same over any transport, such as
+[`POST /api/type`](api.md#typed-text), the same request over HTTP);
 it also turns `\r\n` and `\r` into one newline. `prg32 {esp32c6,esp32p4,qemu}
 type` uses it ([tooling](../usage/tooling.md)).
 
