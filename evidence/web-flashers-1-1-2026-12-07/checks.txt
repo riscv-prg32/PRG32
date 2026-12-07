@@ -17,8 +17,9 @@
 # esptool-js 0.6.1 maps to 0xF for every chip: wrong for the ESP32-C6).
 # esptool-js: both vendored bundles (0.6.1 Store, 0.7.0 Kit) know the ESP32-P4 and choose the
 # stub for chip revisions below v3 (32p4rc1 / esp32p4-rev1), as on the DEV-KIT's v1.3 chip.
-# Not done: no board written from either page (Chrome's port chooser needs a person); nothing
-# pushed from the companion repositories (committed locally only); the deployed Store and Kit are unchanged.
+# Not done: no board written from either page (Chrome's port chooser needs a person); the
+# deployed Store and Kit are unchanged. Both commits pushed on 2026-12-07 (CartridgeStore
+# development; the Kit's firmware/web-flashing branch, not merged into its development).
 # No cartridge slot was written or erased.
 #
 # command                                                                       exit  result
