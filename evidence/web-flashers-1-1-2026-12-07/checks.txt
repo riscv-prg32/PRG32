@@ -2,9 +2,9 @@
 # Date: 2026-12-07. PRG32 base commit e9696f0 (v1.9.0) on development.
 # Request (user): "update the web flashers to read format 1.1".
 # Where the changes are (companion repositories, not this one):
-#   CartridgeStore, branch development (base 156368b): cartridge_store/firmware.py,
+#   CartridgeStore, branch development, commit 6adaf5d (base 156368b): cartridge_store/firmware.py,
 #     static/js/firmware_flash.js, templates/firmware.html, tests/test_firmware.py, docs.
-#   PRG32-Construction-Kit, branch firmware/web-flashing (base 3951e6f, worktree
+#   PRG32-Construction-Kit, branch firmware/web-flashing, commit ccb7c89 (base 3951e6f, worktree
 #     PRG32-Construction-Kit-firmware): prg32_construction_kit/firmware.py,
 #     static/js/prg32_firmware.js, static/js/firmware_flash.js, templates/firmware.html,
 #     the six i18n catalogs, the service worker cache name (v66), tests, docs.
@@ -18,7 +18,7 @@
 # esptool-js: both vendored bundles (0.6.1 Store, 0.7.0 Kit) know the ESP32-P4 and choose the
 # stub for chip revisions below v3 (32p4rc1 / esp32p4-rev1), as on the DEV-KIT's v1.3 chip.
 # Not done: no board written from either page (Chrome's port chooser needs a person); nothing
-# committed or pushed in the companion repositories; the deployed Store and Kit are unchanged.
+# pushed from the companion repositories (committed locally only); the deployed Store and Kit are unchanged.
 # No cartridge slot was written or erased.
 #
 # command                                                                       exit  result
@@ -67,3 +67,11 @@ python3 -m prg32 test --unit-only                                               
                                                                                       on another branch); not touched here
 python3 -m prg32 abi check; cartridge checks (devicedemo, bachdemo, poing,      0
   poingwall, blackjack rules, blackjack SHA256SUMS)
+# --- PRG32-Construction-Kit full suite (PRG32_REQUIRE_BROWSER=1 python3 -m pytest -q)
+first run                                                                       1     2600 passed, 5 failed, 33 errors
+  tests/test_docs_check.py [names]: "ABI 1.17 is not the kit's ABI 1.8" in docs/firmware.md, caused by this change;
+  reworded; tests/test_docs_check.py and tests/test_doc_consistency.py then 223 passed
+  the other 4 failed and 33 errors (test_audio_conformance, test_audio_contract, test_prg32qt_firmware_audio,
+  test_wasm_runtime): the same 4 failed and 33 errors on an unchanged copy of 3951e6f with the same sibling
+  PRG32 and PRG32-QT checkouts, so not caused by this change (they compare the kit's audio port with newer SDK
+  and PRG32-QT sources)
