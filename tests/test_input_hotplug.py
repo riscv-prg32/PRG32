@@ -207,6 +207,34 @@ class FirmwareTests(unittest.TestCase):
         self.assertEqual(body.count("hid_host_device_close("), 0)
         self.assertIn("slot_owns(slot, handle)", function_body(USB, "static void give_up_slot("))
 
+    def test_transfer_error_releases_and_restarts(self) -> None:
+        # usb_host_hid does not resubmit the IN transfer after an error: the
+        # firmware releases the interface's input and restarts it, a bounded
+        # number of times, from usb_hid_task (never on the driver's task).
+        self.assertIn('"transfer_errors"', function_body(USB, "char *prg32_usb_hid_latency_json(void)"))
+        self.assertIn('"restarts"', function_body(USB, "char *prg32_usb_hid_latency_json(void)"))
+        self.assertIn('"lost_events"', function_body(USB, "char *prg32_usb_hid_latency_json(void)"))
+        body = function_body(USB, "static void interface_event(")
+        case = body[body.index("case HID_HOST_INTERFACE_EVENT_TRANSFER_ERROR:"):]
+        case = case[:case.index("break;")]
+        self.assertLess(case.index("release_input_locked(slot);"), case.index("post_message(&message);"))
+        self.assertIn("USB_HID_MSG_RESTART", case)
+        self.assertNotIn("hid_host_device_start(", case)
+        restart = function_body(USB, "static void restart_device(")
+        self.assertIn("PRG32_USB_HID_MAX_RESTARTS", restart)
+        self.assertLess(restart.index("hid_host_device_stop(handle)"),
+                        restart.index("hid_host_device_start(handle)"))
+        self.assertIn("give_up_slot(slot, handle);", restart)
+        self.assertEqual(restart.count("hid_host_device_close("), 0)
+        # A good report ends a run of restarts.
+        report = body[body.index("case HID_HOST_INTERFACE_EVENT_INPUT_REPORT:"):]
+        report = report[:report.index("case HID_HOST_INTERFACE_EVENT_DISCONNECTED:")]
+        self.assertIn("slot->restarts_in_row = 0;", report)
+        # The release lets go of buttons, keys, axes and mouse buttons.
+        release = function_body(USB, "static void release_input_locked(")
+        for field in ("slot->state", "slot->keyboard_buttons", "slot->mouse_state"):
+            self.assertIn(field, release)
+
     def test_stub_build_has_no_usb_hid(self) -> None:
         stub = USB[USB.index("#else /* !CONFIG_PRG32_USB_HID"):]
         self.assertIn('{\\"usb_hid\\":false}', stub)

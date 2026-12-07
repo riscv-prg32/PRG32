@@ -40,8 +40,10 @@
 #define PROTOCOL_MAX_PAYLOAD (16u * 1024u)
 #define PROTOCOL_CHUNK_MAX 4096u
 /* Measured worst case on 2026-10-29 (uploads, runs, and streaming a 5 KB
- * performance result): 2,712 bytes. The rest is margin. */
-#define PROTOCOL_TASK_STACK 4608u
+ * performance result): 2,712 bytes; the audio self-test over this link left
+ * 2,216 of 4,608 free (2,392 used, evidence/phase-d-inc16-2026-12-05). 4,096
+ * since 2026-12-07 (docs/hardware/memory.md#free-heap-while-playing). */
+#define PROTOCOL_TASK_STACK 4096u
 /* The USB Serial/JTAG driver drops received bytes that do not fit in its
  * ring, so the receive ring stays close to one 4,124-byte UPLOAD_DATA frame
  * while the protocol task drains it. */

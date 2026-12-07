@@ -15,4 +15,9 @@ static inline esp_err_t spi_bus_add_device(int host, const spi_device_interface_
     static int dummy; (void)host; (void)d; *h = (spi_device_handle_t)(void *)&dummy; return ESP_OK;
 }
 static inline esp_err_t spi_device_polling_transmit(spi_device_handle_t h, spi_transaction_t *t) { (void)h; (void)t; return ESP_OK; }
+#ifndef portMAX_DELAY
+#define portMAX_DELAY 0xffffffffu
+#endif
+static inline esp_err_t spi_device_queue_trans(spi_device_handle_t h, spi_transaction_t *t, unsigned ticks) { (void)h; (void)t; (void)ticks; return ESP_OK; }
+static inline esp_err_t spi_device_get_trans_result(spi_device_handle_t h, spi_transaction_t **t, unsigned ticks) { (void)h; (void)ticks; if (t) *t = NULL; return ESP_OK; }
 static inline esp_err_t spi_device_get_actual_freq(spi_device_handle_t h, int *freq_khz) { (void)h; *freq_khz = 0; return ESP_OK; }

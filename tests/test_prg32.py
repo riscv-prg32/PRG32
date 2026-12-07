@@ -467,7 +467,10 @@ class CartRamProfileTests(unittest.TestCase):
         for line in (
             "# CONFIG_ESP_WIFI_IRAM_OPT is not set",
             "# CONFIG_ESP_WIFI_RX_IRAM_OPT is not set",
-            "CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=6",
+            "CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=4",
+            "CONFIG_ESP_WIFI_RX_MGMT_BUF_NUM_DEF=3",
+            "CONFIG_MDNS_TASK_STACK_SIZE=2560",
+            "CONFIG_LWIP_TCPIP_TASK_STACK_SIZE=2560",
             "CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y",
             "# CONFIG_SPI_MASTER_ISR_IN_IRAM is not set",
         ):

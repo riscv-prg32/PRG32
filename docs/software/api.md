@@ -747,6 +747,10 @@ Other targets have no USB HID and answer `{"usb_hid":false}`.
   failed, all since boot; `interfaces` the open ones, each
   `{"address":9,"interface":0,"controller":true,"keyboard":false,"mouse":false}`
   (the USB address changes when a device is plugged in again).
+- Since 2026-12-07, for [transfer errors](../hardware/usb_keyboard_mouse.md#transfer-errors):
+  `transfer_errors` errors reported by the HID driver, `restarts` interfaces
+  brought back after one, `lost_events` messages to the opening task lost to
+  a full queue, all since boot.
 - Each histogram: `bucket_us` the bucket width, `buckets` the non-empty
   buckets as `[index, count]` (index `i` holds `i * bucket_us` up to
   `(i + 1) * bucket_us - 1`), `overflow` the times past the last of 128

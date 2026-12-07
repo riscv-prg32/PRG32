@@ -229,6 +229,31 @@ switched off, the receiver's keyboard also passed three cycles of three (a
 held RIGHT arrow released at each unplug; the three interfaces back each
 time; [evidence](../../evidence/usb-keys-2026-12-06/checks.txt)).
 
+## Transfer Errors
+
+The ESP-IDF HID class driver (`espressif/usb_host_hid`) reads each interface
+with one interrupt IN transfer that it submits again after every report. After
+a failed transfer (a stall, a CRC or bus error, an overflow) it only reports
+the error and does not submit it again: no report would ever arrive, and the
+interface would keep its last buttons held until it was unplugged.
+
+Since 2026-12-07 the firmware handles the error (`prg32_usb_hid.c`):
+
+1. On the HID driver's task, it releases the interface's buttons, keys, axes
+   and mouse buttons at once, as a disconnection does, and asks the `usb_hid`
+   task to restart the interface (the driver's task must not block).
+2. The `usb_hid` task stops the interface (halt, flush and clear of its IN
+   endpoint), waits 10 ms times the try number, and starts it again, which
+   submits a new IN transfer.
+3. A good report ends the run of tries. After three restarts with no good
+   report in between the interface is closed; unplug and plug it in again.
+
+`GET /api/input/latency` counts `transfer_errors`, `restarts`, and
+`lost_events` (messages to the `usb_hid` task lost because its queue was
+full). The recovery is source-tested (`tests/test_input_hotplug.py`); no
+device that produces transfer errors was at hand, so it has not run on the
+board.
+
 ## Boot Protocol
 
 Every keyboard and mouse is read through its report descriptor, in the report
@@ -296,7 +321,7 @@ receiver sends a report about every 8 ms while in use.
 The plan asks to verify that the board's development links work at the same
 time. On the ESP32-P4 they are Wi-Fi (the HTTP API, through the ESP32-C6
 coprocessor), the USB-UART bridge (console and device protocol), and the USB
-host. BLE is not available yet.
+host. Bluetooth is not part of PRG32.
 
 ```bash
 python3 -m prg32 esp32p4 connectivity --url http://<board> --port PORT --slot cart7
@@ -380,8 +405,8 @@ changing it.
   forward button read through `prg32_read_mouse()` has not been seen on the
   board: the wired mouse has none, and the receiver's wheel click is sent
   as button 2.
-- Bluetooth keyboards and mice are not read (BLE HID is open in
-  [Phase E](../roadmap/unified_platform_plan.md#phase-e-input)).
+- Bluetooth keyboards and mice are not read: Bluetooth input was removed
+  from the plan ([roadmap](../roadmap/README.md#bluetooth-removed)).
 
 ## Related Documentation
 
@@ -389,4 +414,4 @@ changing it.
 - [QEMU input](../usage/qemu.md#input-and-controls): the same keys in QEMU
 - [Framework manual: input](../software/framework_manual.md#input): the input API
 - [Input rules](../software/platform_port.md#input-rules): axis and direction rules
-- [Roadmap Phase E](../roadmap/unified_platform_plan.md#phase-e-input): USB and BLE HID plan
+- [Roadmap Phase E](../roadmap/unified_platform_plan.md#phase-e-input): USB HID plan

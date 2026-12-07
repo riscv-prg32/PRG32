@@ -1178,7 +1178,9 @@ void prg32_scores_api_start(void) {
     cfg.max_uri_handlers = 22;
     cfg.recv_wait_timeout = 10;
     cfg.send_wait_timeout = 60;
-    cfg.stack_size = 8192;
+    /* 6,144 bytes (8,192 before 2026-12-07): the deepest handler measured on
+     * a pcb1 board used 3,744 (docs/hardware/memory.md#free-heap-while-playing). */
+    cfg.stack_size = 6144;
     esp_err_t err = httpd_start(&server, &cfg);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "HTTP server start failed: %s", esp_err_to_name(err));

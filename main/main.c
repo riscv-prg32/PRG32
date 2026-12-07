@@ -249,7 +249,9 @@ void app_main(void) {
       }
       if (prg32_metrics_is_enabled()) {
         int64_t frame_start_us = esp_timer_get_time();
-        prg32_gfx_lock();
+        /* Not prg32_gfx_lock(): the previous frame may still be on its way
+         * to the panel while the cartridge updates (prg32_gfx_internal.h). */
+        prg32_gfx_lock_nowait();
         int64_t update_start_us = esp_timer_get_time();
         prg32_cart_call_update();
         int64_t update_end_us = esp_timer_get_time();
@@ -269,7 +271,9 @@ void app_main(void) {
                                   update_end_us, draw_start_us, draw_end_us,
                                   present_start_us, present_end_us);
       } else {
-        prg32_gfx_lock();
+        /* Not prg32_gfx_lock(): the previous frame may still be on its way
+         * to the panel while the cartridge updates (prg32_gfx_internal.h). */
+        prg32_gfx_lock_nowait();
         prg32_cart_call_update();
         prg32_cart_call_draw();
 #if PRG32_DEBUG

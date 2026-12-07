@@ -11,6 +11,11 @@ uint16_t *prg32_gfx_row_unlocked(int y);
 uint8_t *prg32_gfx_indexed_row_unlocked(int y);
 uint8_t prg32_gfx_index_for_rgb565_unlocked(uint16_t color);
 int prg32_gfx_palette_matches_unlocked(uint8_t index, uint16_t color);
+/* Wait until an asynchronous flush has finished reading the framebuffer
+ * (CONFIG_PRG32_DISPLAY_ASYNC_FLUSH); returns at once otherwise. Called by
+ * prg32_gfx_lock() before anything may change the framebuffer, the
+ * palette, or the band caches the flush reads. */
+void prg32_gfx_flush_wait(void);
 
 static inline uint16_t prg32_gfx_native_color(uint16_t color) {
 #if defined(CONFIG_PRG32_DISPLAY_ILI9341) && CONFIG_PRG32_DISPLAY_ILI9341

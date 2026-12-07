@@ -19,6 +19,15 @@
 #include <stdio.h>
 #include <string.h>
 
+#if defined(CONFIG_PRG32_DISPLAY_ASYNC_FLUSH) && CONFIG_PRG32_DISPLAY_ASYNC_FLUSH
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#define PRG32_ASYNC_FLUSH 1
+#else
+#define PRG32_ASYNC_FLUSH 0
+#endif
+
 static const char *TAG = "prg32_gfx";
 
 #define PRG32_VIEWPORT_Y ((PRG32_LCD_H - PRG32_GAME_H) / 2)
@@ -47,6 +56,64 @@ const char *prg32_band_render_text(uint8_t band, uint32_t now_ms);
 void prg32_gfx_lock_init(void);
 
 static void dirty_reset(void) { prg32_gfx_dirty_reset(&g_dirty); }
+
+/* ---- Asynchronous flush (CONFIG_PRG32_DISPLAY_ASYNC_FLUSH) ----
+ *
+ * prg32_gfx_present() gives the dirty rectangle to the flush task and returns,
+ * so the cartridge computes its next frame while the panel driver sends this
+ * one (docs/software/display_presentation.md#asynchronous-flush). The flush
+ * reads g_game_fb, g_palette, and the band caches without the graphics lock;
+ * everything that changes them takes that lock first, and prg32_gfx_lock()
+ * waits in prg32_gfx_flush_wait() until the flush is done. A cartridge that
+ * keeps its own frame (Pompeii renders into its own buffer) works while the
+ * flush runs; one that draws straight into the framebuffer waits at its
+ * first drawing call, as it waited inside prg32_gfx_present() before. */
+#if PRG32_ASYNC_FLUSH
+#define PRG32_FLUSH_TASK_STACK 2560
+#define PRG32_FLUSH_TASK_PRIORITY 4   /* under the audio task, over the main loop */
+
+static TaskHandle_t g_flush_task;
+static SemaphoreHandle_t g_flush_done;
+static StaticSemaphore_t g_flush_done_storage;
+static volatile int g_flush_busy;
+static int g_flush_x0, g_flush_y0, g_flush_x1, g_flush_y1;
+
+static void flush_task(void *arg) {
+    (void)arg;
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        prg32_panel_flush(g_flush_x0, g_flush_y0, g_flush_x1, g_flush_y1);
+        g_flush_busy = 0;
+        xSemaphoreGive(g_flush_done);
+    }
+}
+
+static void flush_start(void) {
+    g_flush_done = xSemaphoreCreateBinaryStatic(&g_flush_done_storage);
+    if (g_flush_done == NULL ||
+        xTaskCreate(flush_task, "prg32_flush", PRG32_FLUSH_TASK_STACK, NULL,
+                    PRG32_FLUSH_TASK_PRIORITY, &g_flush_task) != pdPASS) {
+        g_flush_task = NULL;
+        ESP_LOGW(TAG, "no flush task: frames are sent inside prg32_gfx_present()");
+    }
+}
+#endif
+
+void prg32_gfx_flush_wait(void) {
+#if PRG32_ASYNC_FLUSH
+    /* One volatile read on every drawing call while no flush runs. */
+    if (!g_flush_busy || xTaskGetCurrentTaskHandle() == g_flush_task) {
+        return;
+    }
+    while (g_flush_busy) {
+        /* Hand the token back so every waiting task wakes; a token left
+         * over is cleared before the next flush starts. */
+        if (xSemaphoreTake(g_flush_done, portMAX_DELAY) == pdTRUE) {
+            xSemaphoreGive(g_flush_done);
+        }
+    }
+#endif
+}
 
 static void dirty_add_raw(int x, int y, int w, int h) {
     prg32_gfx_dirty_add_raw(&g_dirty, x, y, w, h);
@@ -216,6 +283,11 @@ void prg32_display_init(void) {
              (unsigned)sizeof(g_game_fb), (unsigned)sizeof(g_palette));
     g_panel_ready = prg32_panel_init();
     dirty_reset();
+#if PRG32_ASYNC_FLUSH
+    if (g_panel_ready) {
+        flush_start();
+    }
+#endif
 }
 
 void prg32_gfx_set_fullscreen(int enabled) {
@@ -363,8 +435,25 @@ void prg32_gfx_present(void) {
     }
     update_bands();
     if (g_dirty.x1 >= g_dirty.x0) {
+#if PRG32_ASYNC_FLUSH
+        if (g_flush_task != NULL) {
+            /* prg32_gfx_lock() above waited for the previous flush. */
+            g_flush_x0 = g_dirty.x0;
+            g_flush_y0 = g_dirty.y0;
+            g_flush_x1 = g_dirty.x1;
+            g_flush_y1 = g_dirty.y1;
+            dirty_reset();
+            (void)xSemaphoreTake(g_flush_done, 0);  /* drop a stale token */
+            g_flush_busy = 1;
+            xTaskNotifyGive(g_flush_task);
+        } else {
+            prg32_panel_flush(g_dirty.x0, g_dirty.y0, g_dirty.x1, g_dirty.y1);
+            dirty_reset();
+        }
+#else
         prg32_panel_flush(g_dirty.x0, g_dirty.y0, g_dirty.x1, g_dirty.y1);
         dirty_reset();
+#endif
     }
     prg32_band_note_frame(prg32_ticks_ms());
     prg32_gfx_unlock();

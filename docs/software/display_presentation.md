@@ -121,6 +121,43 @@ The default 320x240 build takes the identity path and does the same work as
 before. Acceleration (the ESP32-P4's PPA) must be shown by the counters and
 A/B runs, not assumed.
 
+## Asynchronous Flush
+
+On the ILI9341 boards (ESP32-C6, and the ESP32-P4 in bring-up)
+`CONFIG_PRG32_DISPLAY_ASYNC_FLUSH` (default `y`, since 2026-12-07) sends each
+frame to the panel while the cartridge computes the next one:
+
+1. `prg32_gfx_present()` (`prg32_framebuffer.c`), under the graphics lock,
+   copies the dirty rectangle, marks a flush busy, and wakes the
+   `prg32_flush` task (priority 4: below the audio task, above the main loop).
+   It returns at once.
+2. The flush task calls `prg32_panel_flush()`. The ILI9341 driver renders two
+   3-row RGB565 strips (3,840 bytes in all) and keeps both in flight as
+   queued DMA transactions (`spi_device_queue_trans()`): it converts the next
+   strip while the SPI bus sends the previous one. When the flush ends it
+   clears the busy flag and gives a semaphore.
+3. Everything that changes what the flush reads (the framebuffer, the
+   palette, the status bands) takes the graphics lock first, and
+   `prg32_gfx_lock()` then waits in `prg32_gfx_flush_wait()` until the flush
+   is done. While no flush runs this is one volatile read.
+4. The main loop's own frame bracket takes the lock with
+   `prg32_gfx_lock_nowait()`, so a cartridge's `update()` runs while the
+   previous frame is still on its way. A cartridge that renders into its own
+   buffer (Pompeii) overlaps the whole flush. One that draws straight into
+   the framebuffer waits at its first drawing call, which costs no more than
+   the synchronous flush did inside `prg32_gfx_present()`.
+
+The ABI and the cartridges are unchanged, and the screenshot API still reads
+the framebuffer under the lock. With the option off, or with no flush task,
+`prg32_gfx_present()` sends the frame itself as before; QEMU and the RGB
+panels have no SPI transfer to overlap and do not build the task.
+
+Measured on an ESP32-C6 `pcb1` board with an instrumented Pompeii 2.2.0
+(-O2) on 2026-12-07: a frame while walking took 50-75 ms instead of 85-115 ms
+with the synchronous flush, and the audio task's underrun counter did not
+move in 40 s of play. Free heap stayed above 110 KiB
+([free heap while playing](../hardware/memory.md#free-heap-while-playing)).
+
 ## Tests
 
 - `tests/golden/harness_present.c` lays a console scene (palette extremes,

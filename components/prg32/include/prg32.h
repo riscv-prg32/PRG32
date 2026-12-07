@@ -692,6 +692,9 @@ void prg32_gfx_clear(uint16_t color);
 void prg32_gfx_clear_indexed(uint8_t index);
 void prg32_gfx_present(void);
 void prg32_gfx_lock(void);
+/* Firmware only (not in the ABI): prg32_gfx_lock() without waiting for an
+ * asynchronous display flush; the main loop's frame bracket uses it. */
+void prg32_gfx_lock_nowait(void);
 int prg32_gfx_try_lock(uint32_t timeout_ms);
 void prg32_gfx_unlock(void);
 void prg32_gfx_set_fullscreen(int enabled);

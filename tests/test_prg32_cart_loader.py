@@ -50,7 +50,7 @@ def test_usb_protocol_task_and_rings_stay_small() -> None:
     text = (ROOT / "components" / "prg32" / "prg32_usb_protocol.c").read_text(encoding="utf-8")
 
     # Sized from the measured worst case; see docs/hardware/memory.md.
-    assert "#define PROTOCOL_TASK_STACK 4608u" in text
+    assert "#define PROTOCOL_TASK_STACK 4096u" in text
     assert "#define PROTOCOL_TX_RING_BYTES 1024u" in text
 
 

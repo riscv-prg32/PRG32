@@ -13,7 +13,8 @@
  *   usb_hid   opens a newly connected HID interface, reads its report
  *             descriptor, and starts it when it holds a game controller, a
  *             keyboard, or a mouse (one interface can hold a keyboard and a
- *             mouse, as wireless receivers do);
+ *             mouse, as wireless receivers do); it also restarts an
+ *             interface after a transfer error (see restart_device);
  *   usb_log   logs every device the host enumerates (VID:PID, speed,
  *             interface classes), HID or not, so a controller that is not
  *             read can be told apart from one that never reached the host.
@@ -63,6 +64,10 @@
 #define PRG32_USB_HID_LOG_REPORTS 0
 #endif
 
+/* Restarts of one interface after transfer errors with no good report in
+ * between; past it the interface is closed (unplug and replug it). */
+#define PRG32_USB_HID_MAX_RESTARTS 3
+
 #define PRG32_USB_HID_TASK_STACK 4096
 #define PRG32_USB_HID_TASK_PRIORITY 5
 #define PRG32_USB_LIB_TASK_PRIORITY 2
@@ -90,11 +95,22 @@ typedef struct {
     /* For the hotplug listing in /api/input/latency; under g_lock. */
     uint8_t address;
     uint8_t interface_number;
+    /* Restarts since its last good report; under g_lock. */
+    uint8_t restarts_in_row;
 } usb_hid_slot_t;
 
+/* Messages to usb_hid_task: a driver event (a device connected), or an
+ * interface to restart after a transfer error. */
+typedef enum {
+    USB_HID_MSG_DRIVER,
+    USB_HID_MSG_RESTART,
+} usb_hid_msg_kind_t;
+
 typedef struct {
+    usb_hid_msg_kind_t kind;
     hid_host_device_handle_t handle;
-    hid_host_driver_event_t event;
+    hid_host_driver_event_t event;  /* USB_HID_MSG_DRIVER */
+    usb_hid_slot_t *slot;           /* USB_HID_MSG_RESTART */
 } usb_hid_event_t;
 
 static usb_hid_slot_t g_slots[PRG32_USB_HID_MAX_DEVICES];
@@ -137,6 +153,12 @@ typedef struct {
     uint32_t disconnects;
     uint32_t ignored;
     uint32_t failed;
+    /* Transfer errors (the driver stops reading the interface after one),
+     * restarts that brought an interface back, and messages to usb_hid_task
+     * lost because its queue was full. */
+    uint32_t transfer_errors;
+    uint32_t restarts;
+    uint32_t lost_events;
 } usb_hid_timing_t;
 
 static usb_hid_timing_t g_timing;
@@ -265,18 +287,37 @@ static void start_device_log(void) {
 
 /* ---- Input reports (HID driver task) ------------------------------------- */
 
+/* With g_lock held: let go of every button, key, axis, and mouse button the
+ * interface holds, as if it had sent an empty report. */
+static void release_input_locked(usb_hid_slot_t *slot) {
+    memset(&slot->state, 0, sizeof(slot->state));
+    slot->keyboard_buttons = 0;
+    memset(&slot->mouse_state, 0, sizeof(slot->mouse_state));
+}
+
 static void clear_slot(usb_hid_slot_t *slot) {
     prg32_port_lock(&g_lock);
     slot->in_use = 0;
     slot->started = 0;
     slot->handle = NULL;
-    memset(&slot->state, 0, sizeof(slot->state));
-    slot->keyboard_buttons = 0;
-    memset(&slot->mouse_state, 0, sizeof(slot->mouse_state));
+    release_input_locked(slot);
     memset(&slot->keyboard_text, 0, sizeof(slot->keyboard_text));
     slot->has_last_report = 0;
     slot->address = 0;
     slot->interface_number = 0;
+    slot->restarts_in_row = 0;
+    prg32_port_unlock(&g_lock);
+}
+
+/* Queue a message for usb_hid_task without waiting: the senders run on the
+ * HID driver's task, which must not block. A lost message is counted. */
+static void post_message(const usb_hid_event_t *message) {
+    if (g_events != NULL && xQueueSend(g_events, message, 0) == pdTRUE) {
+        return;
+    }
+    ESP_LOGW(TAG, "USB HID queue full: message %d lost", (int)message->kind);
+    prg32_port_lock(&g_lock);
+    g_timing.lost_events++;
     prg32_port_unlock(&g_lock);
 }
 
@@ -402,6 +443,8 @@ static void interface_event(hid_host_device_handle_t handle,
                 prg32_input_latency_add(&g_timing.interval,
                                         gap > UINT32_MAX ? UINT32_MAX : (uint32_t)gap);
             }
+            /* A good report: a restart after a later error starts afresh. */
+            slot->restarts_in_row = 0;
             prg32_port_unlock(&g_lock);
             slot->last_report_us = arrived_us;
             slot->has_last_report = 1;
@@ -416,9 +459,27 @@ static void interface_event(hid_host_device_handle_t handle,
             g_timing.disconnects++;
             prg32_port_unlock(&g_lock);
             break;
-        case HID_HOST_INTERFACE_EVENT_TRANSFER_ERROR:
-            ESP_LOGW(TAG, "USB HID transfer error");
+        case HID_HOST_INTERFACE_EVENT_TRANSFER_ERROR: {
+            /* The driver does not submit the interface's IN transfer again
+             * after an error, so no report would ever come: the device would
+             * stay with its last buttons held until it is unplugged. Release
+             * its input now and let usb_hid_task restart the interface. */
+            ESP_LOGW(TAG, "USB HID transfer error on address %d interface %d",
+                     slot->address, slot->interface_number);
+            prg32_port_lock(&g_lock);
+            release_input_locked(slot);
+            g_timing.transfer_errors++;
+            prg32_port_unlock(&g_lock);
+            memset(&slot->keyboard_text, 0, sizeof(slot->keyboard_text));
+            slot->has_last_report = 0;
+            const usb_hid_event_t message = {
+                .kind = USB_HID_MSG_RESTART,
+                .handle = handle,
+                .slot = slot,
+            };
+            post_message(&message);
             break;
+        }
         default:
             break;
     }
@@ -591,18 +652,67 @@ static void open_device(hid_host_device_handle_t handle) {
 static void driver_event(hid_host_device_handle_t handle,
                          const hid_host_driver_event_t event, void *arg) {
     (void)arg;
-    usb_hid_event_t message = {.handle = handle, .event = event};
-    if (g_events) {
-        xQueueSend(g_events, &message, 0);
+    const usb_hid_event_t message = {
+        .kind = USB_HID_MSG_DRIVER,
+        .handle = handle,
+        .event = event,
+    };
+    post_message(&message);
+}
+
+/* After a transfer error: stop the interface (halt, flush, and clear its IN
+ * endpoint) and start it again, which submits a new IN transfer. A device
+ * that keeps failing is closed after PRG32_USB_HID_MAX_RESTARTS tries in a
+ * row; unplugging and replugging it opens it afresh. */
+static void restart_device(usb_hid_slot_t *slot, hid_host_device_handle_t handle) {
+    prg32_port_lock(&g_lock);
+    int owned = slot->in_use && slot->started && slot->handle == handle;
+    int tries = owned ? ++slot->restarts_in_row : 0;
+    prg32_port_unlock(&g_lock);
+    if (!owned) {
+        return;  /* unplugged or closed meanwhile */
     }
+    if (tries > PRG32_USB_HID_MAX_RESTARTS) {
+        ESP_LOGW(TAG, "USB HID interface at address %d keeps failing: closed; replug it",
+                 slot->address);
+        give_up_slot(slot, handle);
+        prg32_port_lock(&g_lock);
+        g_timing.failed++;
+        prg32_port_unlock(&g_lock);
+        return;
+    }
+    /* The stop may report an endpoint already halted by the error; the
+     * start below tells whether the interface came back. */
+    (void)hid_host_device_stop(handle);
+    vTaskDelay(pdMS_TO_TICKS(10 * tries));
+    if (!slot_owns(slot, handle)) {
+        return;
+    }
+    esp_err_t err = hid_host_device_start(handle);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "USB HID restart failed: %s", esp_err_to_name(err));
+        give_up_slot(slot, handle);
+        prg32_port_lock(&g_lock);
+        g_timing.failed++;
+        prg32_port_unlock(&g_lock);
+        return;
+    }
+    prg32_port_lock(&g_lock);
+    g_timing.restarts++;
+    prg32_port_unlock(&g_lock);
+    ESP_LOGI(TAG, "USB HID interface at address %d restarted (try %d)", slot->address, tries);
 }
 
 static void usb_hid_task(void *arg) {
     (void)arg;
     usb_hid_event_t message;
     for (;;) {
-        if (xQueueReceive(g_events, &message, portMAX_DELAY) == pdTRUE &&
-            message.event == HID_HOST_DRIVER_EVENT_CONNECTED) {
+        if (xQueueReceive(g_events, &message, portMAX_DELAY) != pdTRUE) {
+            continue;
+        }
+        if (message.kind == USB_HID_MSG_RESTART) {
+            restart_device(message.slot, message.handle);
+        } else if (message.event == HID_HOST_DRIVER_EVENT_CONNECTED) {
             open_device(message.handle);
         }
     }
@@ -814,6 +924,9 @@ char *prg32_usb_hid_latency_json(void) {
         cJSON_AddNumberToObject(root, "disconnects", copy->disconnects);
         cJSON_AddNumberToObject(root, "ignored", copy->ignored);
         cJSON_AddNumberToObject(root, "failed", copy->failed);
+        cJSON_AddNumberToObject(root, "transfer_errors", copy->transfer_errors);
+        cJSON_AddNumberToObject(root, "restarts", copy->restarts);
+        cJSON_AddNumberToObject(root, "lost_events", copy->lost_events);
         cJSON *list = cJSON_AddArrayToObject(root, "interfaces");
         for (uint32_t i = 0; list != NULL && i < devices; ++i) {
             cJSON *item = cJSON_CreateObject();

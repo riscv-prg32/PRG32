@@ -3,9 +3,11 @@
 The ESP32-C6 is a highly capable SoC, but memory management is critical for performance and stability, especially in gaming environments like PRG32. This document explains the hardware memory layout and the tools available to analyze it.
 
 The ILI9341 backend reserves 64,000 bytes for the 320x200 indexed game
-framebuffer, 512 bytes for its 256-entry RGB565 palette, and 5,120 bytes for the
-retained 8-row RGB565 SPI strip. This is 63,488 bytes less than the former
-128,000-byte RGB565 game framebuffer plus the same strip buffer. Boot logs
+framebuffer, 512 bytes for its 256-entry RGB565 palette, and 3,840 bytes for
+two 3-row RGB565 SPI strips (5,120 bytes for one 8-row strip before
+2026-12-07; see [asynchronous flush](../software/display_presentation.md#asynchronous-flush)).
+Indexed pixels saved 64,000 bytes against the former 128,000-byte RGB565 game
+framebuffer. Boot logs
 record free heap, largest free block, and minimum-ever free heap after display
 initialization, before cartridge loading, and immediately before cartridge
 initialization.
@@ -51,19 +53,21 @@ ESP32-C6 prototype and in QEMU.
    the Wi-Fi driver's throughput paths (`ESP_WIFI_IRAM_OPT`,
    `ESP_WIFI_EXTRA_IRAM_OPT`, `ESP_WIFI_RX_IRAM_OPT`, `ESP_WIFI_SLP_IRAM_OPT`),
    task-context ring-buffer functions, and the SPI master interrupt handler and
-   HAL, which the ILI9341 driver never needs because it uses polling
-   transactions only. ISR-safe ring-buffer functions and the flash driver stay
+   HAL (the ILI9341 driver's queued strips only complete a little later while
+   flash is written). ISR-safe ring-buffer functions and the flash driver stay
    in IRAM. Classroom uploads and score traffic do not need peak Wi-Fi
    throughput. FreeRTOS stays in IRAM on purpose:
    `FREERTOS_PLACE_FUNCTIONS_INTO_FLASH` would free about 10 KiB but enlarges
    the newlib lock code placed before `prg32_cart_exec` and moves the window
    from 0x408023a0, the address legacy cartridges are linked against (see
    [cartridge ABI compatibility](../agents/cartridge_abi_compatibility.md)).
-4. **Fewer Wi-Fi receive buffers.** `ESP_WIFI_STATIC_RX_BUFFER_NUM` is 6
-   instead of 10, saving 6.8 KiB.
-5. **Smaller device-protocol task.** The USB protocol task stack is 4,608
-   bytes instead of 8,192; its measured worst case, including streaming a
-   5 KB performance result, is 2,712 bytes. Its transmit ring is 1,024 bytes
+4. **Fewer Wi-Fi receive buffers.** `ESP_WIFI_STATIC_RX_BUFFER_NUM` is 4
+   instead of 10 (6 until 2026-12-07), and `ESP_WIFI_RX_MGMT_BUF_NUM_DEF` 3
+   instead of 5.
+5. **Smaller device-protocol task.** The USB protocol task stack is 4,096
+   bytes instead of 8,192 (4,608 until 2026-12-07); its measured worst case,
+   including streaming a 5 KB performance result, is 2,712 bytes (the audio
+   self-test 2,392). Its transmit ring is 1,024 bytes
    instead of 4,096 and replies are written in pieces. The receive ring stays
    at 4,096 bytes because the USB Serial/JTAG driver drops bytes that do not
    fit while a 4,124-byte upload frame arrives.
@@ -75,9 +79,9 @@ ESP32-C6 prototype and in QEMU.
    ESP32-C3 machine this left 74,364 bytes of heap free at boot (largest block
    55,296), on the ESP32-C6 machine 216,416.
 
-The `httpd` (8,192 bytes), mDNS, lwIP, and esp_timer stacks are unchanged
-because the HTTP and Wi-Fi paths could not be exercised under load when these
-measurements were taken.
+Since 2026-12-07 the `httpd`, mDNS, lwIP, esp_timer and audio stacks are
+smaller too, sized from measurements under load
+([free heap while playing](#free-heap-while-playing)).
 
 ### Measured Effect
 
@@ -154,6 +158,50 @@ received its state, and free heap stayed above 106,864 B.
 
 One board and simulated peers were used, not several boards. An HTTPS Store
 session with a multiplayer connection open was not exercised.
+
+## Free Heap While Playing
+
+Since 2026-12-07 the firmware keeps at least **110 KiB (112,640 bytes) of
+heap free on the ESP32-C6** and **140 KiB (143,360 bytes) on the ESP32-P4**
+while a cartridge runs, next to the unchanged 128 KiB cartridge window. Free
+heap is `heap_free` of `GET /api/runtime` or of the device-protocol HELLO
+reply, read with Pompeii 2.2.0 (the largest Store cartridge in memory,
+`mem_size` 127,840 bytes) playing.
+
+| Board | Before | After, setup menu | After, Pompeii playing |
+|---|---:|---:|---:|
+| ESP32-C6 `pcb1` | 100,356 B | 113,852 B | 113,788 to 113,912 B (lowest ever 106,232 B) |
+| ESP32-P4 `p4devkit1` (bring-up) | 132,864 B | 153,668 B | 152,432 B |
+
+The P4 "before" is the same tree with Bluetooth already removed (83,804 B
+with the Bluetooth LE host of commit `6d75ac4`, see the
+[roadmap](../roadmap/README.md#bluetooth-removed)).
+
+**ESP32-C6** (`profiles/sdkconfig.defaults.esp32c6` and the sources):
+
+| Item | Before | After | Measured use |
+|---|---:|---:|---|
+| Wi-Fi static receive buffers | 6 | 4 | uploads, Store and scores still work |
+| Wi-Fi management receive buffers | 5 | 3 | - |
+| HTTP server stack (`prg32_http_games.c`) | 8,192 B | 6,144 B | 3,744 B, deepest handler under uploads |
+| mDNS task stack | 4,096 B | 2,560 B | 1,240 B |
+| lwIP task stack | 3,072 B | 2,560 B | 544 B |
+| esp_timer task stack | 3,584 B | 2,048 B | almost none |
+| Audio task stack (`audio.c`, boards only) | 4,096 B | 3,072 B | 1,096 B in the stress test; QEMU keeps 4,096 B for its larger mix buffer |
+| Device-protocol task stack (`prg32_usb_protocol.c`) | 4,608 B | 4,096 B | 2,712 B, streaming a performance result |
+| ILI9341 strip buffer | 5,120 B | 3,840 B | two 3-row strips ([asynchronous flush](../software/display_presentation.md#asynchronous-flush), which adds a 2,560-byte flush task) |
+
+The stack uses were read with `uxTaskGetStackHighWaterMark()` on a `pcb1`
+board while Pompeii played and the HTTP API took uploads, screenshots, and
+key presses. FreeRTOS stays in IRAM on the C6 (see item 3 above).
+
+**ESP32-P4** (`profiles/sdkconfig.defaults.esp32p4`): code in IRAM and the
+heap share the same internal SRAM, and no legacy cartridge fixes the window
+address on the P4, so `FREERTOS_PLACE_FUNCTIONS_INTO_FLASH`,
+`RINGBUF_PLACE_FUNCTIONS_INTO_FLASH` and the SPI master driver out of IRAM
+move 20,594 bytes of code to flash (IRAM `.text` 88,276 to 67,682 bytes).
+ISR-safe functions stay in IRAM. Removing the Bluetooth LE host freed the
+rest.
 
 ## ESP32-C6 Memory Layout
 

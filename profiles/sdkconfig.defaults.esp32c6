@@ -11,12 +11,23 @@ CONFIG_PRG32_DISPLAY_ILI9341=y
 # CONFIG_ESP_WIFI_EXTRA_IRAM_OPT is not set
 # CONFIG_ESP_WIFI_RX_IRAM_OPT is not set
 # CONFIG_ESP_WIFI_SLP_IRAM_OPT is not set
-CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=6
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=4
+# Three static Wi-Fi management receive buffers instead of five (1 KB).
+CONFIG_ESP_WIFI_RX_MGMT_BUF_NUM_DEF=3
+# Smaller service task stacks (2026-12-07, docs/hardware/memory.md#free-heap-while-playing):
+# measured on a pcb1 board with Pompeii running, uploads, and HTTP load, mDNS
+# used at most 1,240 bytes, lwIP 544, and the esp_timer task almost none. With
+# the 6,144-byte HTTP server stack (prg32_http_games.c) these keep at least
+# 110 KiB of heap free while a game plays.
+CONFIG_MDNS_TASK_STACK_SIZE=2560
+CONFIG_ESP_TIMER_TASK_STACK_SIZE=2048
+CONFIG_LWIP_TCPIP_TASK_STACK_SIZE=2560
 # Ring-buffer task-context functions run from flash; their ISR variants stay
 # in IRAM for the USB Serial/JTAG and UART drivers.
 CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
-# The ILI9341 driver uses polling SPI transactions only, so the SPI master
-# interrupt handler and HAL do not need to stay in IRAM.
+# The SPI master interrupt handler and HAL do not need to stay in IRAM: the
+# ILI9341 driver's queued DMA strips (docs/software/display_presentation.md#asynchronous-flush)
+# only wait a little longer while flash is written.
 # FreeRTOS functions stay in IRAM: moving them to flash enlarges the newlib
 # lock code placed before prg32_cart_exec and shifts the cartridge window away
 # from 0x408023a0, the address legacy Store cartridges are linked against.

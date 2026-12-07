@@ -27,6 +27,19 @@ config PRG32_DISPLAY_QEMU_RGB
 
 endchoice
 
+config PRG32_DISPLAY_ASYNC_FLUSH
+    bool "Send each frame to the panel while the next one is computed"
+    depends on PRG32_DISPLAY_ILI9341
+    default y
+    help
+        prg32_gfx_present() hands the frame's dirty rectangle to a flush task
+        and returns; the ILI9341 driver sends it in interrupt-driven DMA
+        strips, so a cartridge computes its next frame meanwhile. The first
+        drawing call that follows waits until the flush has read the
+        framebuffer, so no frame is ever sent half drawn
+        (docs/software/display_presentation.md#asynchronous-flush). Turn it
+        off to flush inside prg32_gfx_present(), as before 2026-12-07.
+
 config PRG32_QEMU_FAIL_ON_REAL_HW
     bool "Fail fast when QEMU backend is run on real hardware"
     depends on PRG32_DISPLAY_QEMU_RGB

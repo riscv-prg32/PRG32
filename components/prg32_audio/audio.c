@@ -410,10 +410,20 @@ bool prg32_audio_init(const prg32_audio_config_t *config) {
    * CONFIG_PRG32_AUDIO_TASK_CORE, core 1 by default, away from the main task
    * on core 0 that runs the cartridge; -1, the only value on single-core
    * chips, leaves it free (docs/software/audio_engine.md#audio-task-core). */
+  /* On the boards 3,072 bytes (4,096 before 2026-12-07): the stress test,
+   * every voice busy with the MOD player, left 3,000 of 4,096 free on the C6
+   * and the P4 (evidence/phase-d-inc17-2026-12-05/checks.txt); its limit is
+   * 512. QEMU keeps 4,096: its mix buffer on this stack is 441 frames
+   * (1,764 bytes) instead of 128 (512 bytes), and 3,072 overflowed. */
+#if PRG32_QEMU_AUDIO_REDIRECT
+  enum { PRG32_AUDIO_TASK_STACK = 4096 };
+#else
+  enum { PRG32_AUDIO_TASK_STACK = 3072 };
+#endif
   const BaseType_t core = CONFIG_PRG32_AUDIO_TASK_CORE < 0
                               ? tskNO_AFFINITY
                               : (BaseType_t)CONFIG_PRG32_AUDIO_TASK_CORE;
-  xTaskCreatePinnedToCore(audio_task, "prg32_audio", 4096, NULL, priority,
+  xTaskCreatePinnedToCore(audio_task, "prg32_audio", PRG32_AUDIO_TASK_STACK, NULL, priority,
                           &g_prg32_audio.task, core);
   return g_prg32_audio.i2s_ready;
 #endif

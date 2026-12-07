@@ -45,7 +45,10 @@ static const char *TAG = "prg32_lcd";
 
 
 #define PRG32_VIEWPORT_Y ((PRG32_LCD_H - PRG32_GAME_H) / 2)
-#define PRG32_LCD_FLUSH_ROWS 8
+/* g_flush_buf holds two strips of PRG32_LCD_STRIP_ROWS rows: the CPU fills
+ * one while the SPI DMA sends the other (prg32_panel_flush). */
+#define PRG32_LCD_STRIP_ROWS 3
+#define PRG32_LCD_FLUSH_ROWS (2 * PRG32_LCD_STRIP_ROWS)
 
 #if !PRG32_LCD_SOFT_SPI
 static spi_device_handle_t g_lcd;
@@ -57,7 +60,7 @@ static int g_lcd_ready;
 #if PRG32_LCD_BOOT_TEST_MS > 0
 static uint16_t g_line_buf[PRG32_LCD_W];
 #endif
-/* One strip of panel rows in wire order, filled by the framebuffer. */
+/* Two strips of panel rows in wire order, filled by the framebuffer. */
 static uint16_t g_flush_buf[PRG32_LCD_W * PRG32_LCD_FLUSH_ROWS];
 
 static esp_err_t lcd_prepare_output_pin(int pin, const char *name) {
@@ -236,7 +239,7 @@ static void lcd_cmd(uint8_t cmd) {
     lcd_deselect();
 }
 
-static void lcd_data(const void *data, int len) {
+static inline void lcd_data(const void *data, int len) {
     if (!data || len <= 0) {
         return;
     }
@@ -508,7 +511,7 @@ int prg32_panel_init(void) {
         .sclk_io_num = PRG32_PIN_LCD_SCLK,
         .quadwp_io_num = -1,
         .quadhd_io_num = -1,
-        .max_transfer_sz = PRG32_LCD_W * PRG32_LCD_FLUSH_ROWS * 2
+        .max_transfer_sz = PRG32_LCD_W * PRG32_LCD_STRIP_ROWS * 2
     };
     spi_device_interface_config_t dev = {
         .clock_source = PRG32_PORT_LCD_SPI_CLK_SRC,
@@ -616,12 +619,65 @@ void prg32_display_log_memory(const char *checkpoint) {
              (unsigned)esp_get_minimum_free_heap_size());
 }
 
+#if !PRG32_LCD_SOFT_SPI
+/* Send rows y0..y1 as strips, two in flight: while the SPI DMA sends one
+ * strip, the CPU expands the next one into the other half of g_flush_buf.
+ * Each transaction is interrupt driven (spi_device_queue_trans), so the task
+ * that flushes sleeps while the DMA runs and other tasks use the CPU
+ * (docs/software/display_presentation.md#asynchronous-flush). */
+static void lcd_send_strips(int x0, int y0, int y1, int width) {
+    spi_transaction_t transactions[2];
+    int in_flight = 0;
+    int half = 0;
+    gpio_set_level(PRG32_PIN_LCD_DC, 1);
+    lcd_select();
+    for (int y = y0; y <= y1;) {
+        int rows = y1 - y + 1;
+        if (rows > PRG32_LCD_STRIP_ROWS) {
+            rows = PRG32_LCD_STRIP_ROWS;
+        }
+        if (in_flight == 2) {
+            /* Results come back in order: the oldest one used this half. */
+            spi_transaction_t *done = NULL;
+            spi_device_get_trans_result(g_lcd, &done, portMAX_DELAY);
+            in_flight--;
+        }
+        uint16_t *strip = &g_flush_buf[half * PRG32_LCD_W * PRG32_LCD_STRIP_ROWS];
+        for (int row = 0; row < rows; ++row) {
+            prg32_framebuffer_render_row(y + row, x0, width, &strip[row * width]);
+        }
+        size_t bytes = (size_t)width * (size_t)rows * sizeof(g_flush_buf[0]);
+        spi_transaction_t *t = &transactions[half];
+        memset(t, 0, sizeof(*t));
+        t->length = bytes * 8;
+        t->tx_buffer = strip;
+        prg32_port_dma_sync_for_device(strip, bytes);
+        esp_err_t err = spi_device_queue_trans(g_lcd, t, portMAX_DELAY);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "LCD SPI strip of %u bytes failed: %s", (unsigned)bytes,
+                     esp_err_to_name(err));
+            break;
+        }
+        in_flight++;
+        half ^= 1;
+        y += rows;
+    }
+    while (in_flight > 0) {
+        spi_transaction_t *done = NULL;
+        spi_device_get_trans_result(g_lcd, &done, portMAX_DELAY);
+        in_flight--;
+    }
+    lcd_deselect();
+}
+#endif
+
 void prg32_panel_flush(int x0, int y0, int x1, int y1) {
     if (!g_lcd_ready) {
         return;
     }
     int width = x1 - x0 + 1;
     lcd_addr_raw(x0, y0, x1, y1);
+#if PRG32_LCD_SOFT_SPI
     for (int y = y0; y <= y1;) {
         int rows = y1 - y + 1;
         if (rows > PRG32_LCD_FLUSH_ROWS) {
@@ -631,10 +687,11 @@ void prg32_panel_flush(int x0, int y0, int x1, int y1) {
             prg32_framebuffer_render_row(y + row, x0, width, &g_flush_buf[row * width]);
         }
         lcd_data(g_flush_buf, width * rows * (int)sizeof(g_flush_buf[0]));
-#if PRG32_LCD_SOFT_SPI
         vTaskDelay(pdMS_TO_TICKS(1));
-#endif
         y += rows;
     }
+#else
+    lcd_send_strips(x0, y0, y1, width);
+#endif
     prg32_shared_rgb_led_off(PRG32_PIN_SHARED_RGB_LED);
 }

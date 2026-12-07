@@ -43,3 +43,13 @@ CONFIG_PRG32_AUDIO_TASK_CORE_1=y
 # old sound; every sound reaches the codec up to 64 ms later
 # (docs/software/save_abi.md#audio-during-a-compaction).
 CONFIG_PRG32_AUDIO_QUEUE_MIN_MS=64
+# Free heap while a game plays (2026-12-07, docs/hardware/memory.md#free-heap-while-playing):
+# on the P4 code in IRAM and the heap share the same internal SRAM, and no
+# legacy cartridge pins the window's address (it is a C6-only constraint), so
+# FreeRTOS, the ring buffer and the SPI master driver run from flash. Their
+# ISR-safe parts stay in IRAM; the SPI interrupt is deferred while flash is
+# written, as on the C6.
+CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y
+CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
+# CONFIG_SPI_MASTER_ISR_IN_IRAM is not set
+# CONFIG_HAL_SPI_MASTER_FUNC_IN_IRAM is not set
