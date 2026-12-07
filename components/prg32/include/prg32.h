@@ -744,6 +744,11 @@ void prg32_memory_log_stats(void);
  */
 uint32_t prg32_random_number(uint32_t min, uint32_t max);
 
+/** Prints a debug statement to the serial console.
+ * It uses the same format as the standard C printf().
+ */
+void prg32_debug(const char *format, ...);
+
 #ifdef __cplusplus
 }
 #endif

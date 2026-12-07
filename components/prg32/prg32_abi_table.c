@@ -160,5 +160,6 @@ const prg32_abi_table_t prg32_abi_table = {
         [PRG32_ABI_FN_PRG32_INPUT_AXIS_Y] = (const void *)prg32_input_axis_y,
         [PRG32_ABI_FN_PRG32_INPUT_AXES_RAW] = (const void *)prg32_input_axes_raw,
         [PRG32_ABI_FN_PRG32_INPUT_HAS_ANALOG] = (const void *)prg32_input_has_analog,
+        [PRG32_ABI_FN_PRG32_DEBUG] = (const void *)prg32_debug,
     },
 };

@@ -1011,6 +1011,13 @@
       "args": [],
       "feature": "core",
       "notes": "Return 1 when an analog stick is sampled, 0 when axis values come from digital directions."
+    },
+    {
+      "name": "prg32_debug",
+      "return": "void",
+      "args": [],
+      "feature": "core",
+      "notes": "Prints a debug statement to the serial console."
     }
   ]
 }
