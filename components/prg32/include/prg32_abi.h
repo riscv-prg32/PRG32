@@ -43,7 +43,8 @@
 /* The full MOD player (Phase D increment 12): modules of 1 to 32 channels
  * (up to the voice count; more return PRG32_AUDIO_MOD_ERR_CHANNELS), every E
  * command (E0x filter, E3x glissando, E4x and E7x waveforms, E5x finetune,
- * E8x panning; EFx is read and ignored) and 8xx panning. A bit without new
+ * E8x panning; EFx is read and ignored, until PRG32_FEATURE_AUDIO_MOD_INVERT_LOOP)
+ * and 8xx panning. A bit without new
  * table entries: the ABI hash and minor do not change. Older firmware refuses
  * a module of other than 4 channels and ignores those effects. */
 #define PRG32_FEATURE_AUDIO_MOD_EXTENDED (1u << 16)
@@ -72,6 +73,12 @@
  * entries: the ABI hash and minor do not change. Older firmware takes every
  * write. */
 #define PRG32_FEATURE_SAVE_MIN_INTERVAL (1u << 21)
+/* EFx, ProTracker's invert loop, in the MOD player (Phase D increment 19):
+ * the effect inverts the bytes of a sample's loop one by one, kept in RAM
+ * so the module itself is never written. A bit without new table entries:
+ * the ABI hash and minor do not change. Older firmware reads EFx and
+ * ignores it. */
+#define PRG32_FEATURE_AUDIO_MOD_INVERT_LOOP (1u << 22)
 
 typedef struct prg32_abi_table {
     uint32_t magic;

@@ -842,7 +842,9 @@ static int32_t sample_value(const prg32_audio_sample_slot_t *sample, uint32_t in
     return (int32_t)(int16_t)raw;
   }
   if (sample->signed8) {
-    return (int32_t)(int8_t)sample->data[index] * 256;
+    /* A MOD sample: EFx may have inverted this byte (increment 19). */
+    uint8_t byte = (uint8_t)(sample->data[index] ^ prg32_audio_mod_funk_mask(sample, index));
+    return (int32_t)(int8_t)byte * 256;
   }
   return ((int32_t)sample->data[index] - 128) * 256;
 }

@@ -120,8 +120,12 @@
       "bytes": 5340
     },
     "audio_mod_ext.txt": {
-      "sha256": "6eef4191b74f6d14ba0b12a0ccfa59c0a24f7a10ff5932f5dec3da1c8ffc97dc",
-      "bytes": 3275
+      "sha256": "23184066dfe0b291f09c490efaaba25df4db73532dceaa00135f3e2ebbbd91fa",
+      "bytes": 3282
+    },
+    "audio_mod_funk.txt": {
+      "sha256": "181570c4243f5bc51f5105581ec1f93210c0070efcdc142c967ef6c235ecc59b",
+      "bytes": 1548
     },
     "audio_mod_mono.pcm": {
       "sha256": "8b1c38f846e2aabd2e0b368acb376d2d4056aae97eade8625f1ad94e043e68fc",
@@ -129,6 +133,18 @@
     },
     "audio_mod_stereo.pcm": {
       "sha256": "34a6562788431da509b147689374c2b293e11ddf17277184f4dbc53fe2637238",
+      "bytes": 1058400
+    },
+    "audio_modfunk_mono.pcm": {
+      "sha256": "5257989067c61dea5879ed16fc5b922ba02b3c17aa42c6a665db6a3d4ef81dd3",
+      "bytes": 529200
+    },
+    "audio_modfunk_song.mod": {
+      "sha256": "b658c942370d9e0566621c5874c3791d15658f87f254d932fe2ab399c9c546c7",
+      "bytes": 4316
+    },
+    "audio_modfunk_stereo.pcm": {
+      "sha256": "27f64322436f92efc0b0c0974124dc61ec315463383414fbaecead333d47a52d",
       "bytes": 1058400
     },
     "audio_pcm16.txt": {

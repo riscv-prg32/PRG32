@@ -979,6 +979,14 @@ file reviewed; unchanged files say why.
 | `docs/software/input_trace.md` | The cartridge retries a save refused as busy; the host waits past the interval; the busy host test | IN-02, SAVE-01 | `tests/test_input_trace.py`, QEMU ([checks](input-trace-busy-2026-12-07/checks.txt)) | Documents the fix where the cartridge is described |
 | `docs/software/save_abi.md` | Minimum time between writes: a cartridge that saves only on change must retry | SAVE-01 | Review | Corrects "loses only that write" for such cartridges |
 | `evidence/*` | New folder `input-trace-busy-2026-12-07`, traceability IN-02 and SAVE-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+| `docs/software/audio_engine.md` | MOD playback: the `EFx` row and its rules (regions, counter, walk, the 512-byte bitmap, differences from ProTracker), the new golden checks, the `modfunk` self-test scenario and the output count; Not Done Yet | AUD-02 | `tests/golden/golden.py` (111 vectors), `mutate.py` (16 of 16), sanitizer run ([checks](phase-d-inc19-2026-12-07/checks.txt)) | The specification the player and harness follow |
+| `docs/software/abi.md` | `PRG32_FEATURE_AUDIO_MOD_INVERT_LOOP` (`1 << 22`), no table entry | AUD-02 | `python3 -m prg32 abi check`, `tests/test_prg32_abi_gen.py` | Feature bits are documented with the ABI |
+| `docs/software/api.md`, `docs/software/usb_protocol.md` | The self-test's output count (37, 39 on the P4); validation record "audio self-test with the EFx song" | AUD-01 | `tests/test_prg32_audio_selftest.py`; QEMU, C6 and P4 self-tests | The reply lists one entry per output; protocol changes get a dated record |
+| `components/prg32_audio/selftest/README.md` | `modfunk_song.mod` | AUD-01 | `tests/test_prg32_audio_selftest.py` | The firmware's copies are listed with their vectors |
+| `docs/roadmap/README.md` | Phase D row and increment 19 | QA-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `audio_mod.c`'s EFx bitmap; the golden harness's EFx outputs | DOC-01 | Review | Required after every change |
+| `evidence/*` | New folder `phase-d-inc19-2026-12-07`, traceability AUD-02, this matrix | QA-01 | `checks.txt` | Evidence bundle |
 | `docs/software/save_abi.md` | A Full Store: the delete that could not happen, the fix, `full_deletes`, `save_full.txt`, `save-limits`; counters table; increment 15 | SAVE-01, SAVE-02 | `tests/test_save_limits.py`, `golden.py`, boards ([checks](phase-f-inc15-2026-12-07/checks.txt)) | One home for the limits |
 | `docs/usage/tooling.md` | `save-limits` | SAVE-01 | `tests/test_save_limits.py` | New command |
 | `docs/usage/esp32p4.md` | `save-limits` on the P4 | SAVE-01 | P4 run | Command list |

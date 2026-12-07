@@ -211,4 +211,5 @@ FEATURE_BITS = {
     'read_key': 524288,
     'read_mouse': 1048576,
     'save_min_interval': 2097152,
+    'audio_mod_invert_loop': 4194304,
 }

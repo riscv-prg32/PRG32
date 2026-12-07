@@ -1,0 +1,81 @@
+# Phase D increment 19: EFx, the MOD player's invert loop (feature audio_mod_invert_loop, ABI 1.16 kept)
+# Date: 2026-12-07. Base commit 6337156 (development); changes uncommitted at the run.
+# Request: "implement the EFx MOD effect".
+# Host: macOS (Darwin 25.6.0), ESP-IDF v5.4 from $HOME/esp-idf. The ESP32-P4 is in bring-up, not a
+# supported target.
+# Shared tree: the Phase F session (increment 15, save store) had uncommitted changes to
+# prg32_save.c, prg32_save_host.h, prg32_usb_protocol.c, prg32_http_games.c, saves_esp32c6.py,
+# harness_save.c, golden.py (TEXT_OUTPUTS save_full.txt) in the same checkout during these runs.
+#
+# Change (docs/software/audio_engine.md#mod-playback):
+# - components/prg32_audio/audio_mod.c: EFx sets the channel's speed and takes a step; a step on
+#   every tick after the first; ProTracker's FunkTable; a sample number puts the walk back on the
+#   region's first byte; each sample's region (header loop, one word without one, cut at the bytes
+#   played); bitmaps handed out from a 512-byte pool on the first inversion, a region that no
+#   longer fits refused (funk_refused).
+# - audio_internal.h: region, channel and module state; prg32_audio_mod_funk_mask().
+# - audio_mixer.c: a MOD byte is read as byte ^ mask.
+# - prg32_abi.h, prg32_abi_table.c, abi_gen.py, abi_generated.py: PRG32_FEATURE_AUDIO_MOD_INVERT_LOOP
+#   (1 << 22), no table entry (abi check: ABI 1.16, hash 0x61cd4735 unchanged).
+# - Self-test: scenario modfunk, data selftest/modfunk_song.mod (37 outputs, 39 on the P4).
+# - tests/golden/harness_audio.c: audio_mod_funk.txt (copied here) and the song vectors;
+#   tests/test_prg32_audio_mod_extended.py checks that EFx is handled.
+#
+# command                                                              exit  result
+python3 tests/golden/golden.py (before the change)                      0   107 vectors, 0 mismatches
+python3 tests/golden/golden.py (after, before --update)                 1   audio_mod_ext.txt differs: only the trace name
+                                                                            "EFx ignored" -> "EFx keeps the note" (the old hash
+                                                                            reproduced with the old name); 4 new outputs
+python3 tests/golden/golden.py --update --write-selftest-data           0   111 vectors; selftest copies: only modfunk_song.mod new
+python3 tests/golden/golden.py                                          0   111 vectors, 0 mismatches (8- and 32-voice builds equal)
+python3 evidence/phase-d-inc19-2026-12-07/mutate.py                     0   16 mutations, 16 caught (mutations.txt); a first run
+                                                                            had 15 of 16 (the region's start unchecked: every test
+                                                                            loop began at byte 0), so a loop from byte 32 was added
+python3 evidence/phase-d-inc19-2026-12-07/golden_sanitized.py           1   112 outputs under ASan + UBSan, 1 mismatch:
+                                                                            save_full.txt not recorded yet (Phase F's work, not
+                                                                            this change); every audio output equal
+python3 tests/test_prg32_audio_mod_extended.py                          0   7 tests OK
+python3 tests/test_prg32_audio_selftest.py, test_prg32_audio_mod.py     0   14 and 11 tests OK
+PYTHONPATH=. python3 tests/test_prg32_abi_gen.py, test_abi_freeze.py    0   OK
+#
+# AGENTS fast checks (tree with the Phase F session's changes):
+git diff --check                                                        0
+python3 -m compileall prg32 tests tools                                 0
+python3 -m prg32 doctor                                                 0
+python3 -m prg32 test --unit-only                                       1   661 tests, 4 failures, none from this change:
+                                                                            test_golden_vectors (save_full.txt unrecorded),
+                                                                            test_save_faults and test_save_interval (Phase F's
+                                                                            new counter, in progress), the Construction Kit
+                                                                            parity test (failing since b90b28c)
+python3 -m prg32 abi check                                              0
+cartridges/devicedemo/tests/check_source.sh                             0
+cartridges/bachdemo/scripts/test.sh                                     0
+cartridges/poing/tests/run.sh                                           0
+cartridges/poingwall/tests/run.sh                                       0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules             0
+sha256sum --check cartridges/blackjack/SHA256SUMS                       0   OK
+#
+# Firmware (the same tree, with the Phase F session's save-store fix compiled in; its own evidence
+# covers that fix):
+PRG32_CONSTRUCTION_KIT=/nonexistent PRG32_QEMU=<patched QEMU 9.2.2>      0   676 tests OK (1 skipped: the Kit parity test),
+  python3 -m prg32 test (full QEMU build)                                    SMOKE TEST PASSED (HELLO, upload and run of pong in
+                                                                             cart0, frames advance); 3 existing compiler warnings
+git checkout -- dependencies.lock                                        0
+QEMU: python3 -m prg32 qemu run; python3 -m prg32 qemu audio-selftest    0   37 of 37 equal, modfunk mono and stereo included;
+                                                                             rendered in 9.12 s (selftest_qemu.*)
+# The boards run builds the Phase F session made from this tree at 01:19 (build-esp32c6 with pcb1,
+# build-esp32p4 with p4devkit1), after this change's last firmware source edit (01:05); both ELFs
+# hold _binary_modfunk_song_mod_start. Not rebuilt or flashed here.
+P4: python3 -m prg32 esp32p4 audio-selftest --url http://<board>         0   39 of 39 equal, modfunk included; 20.29 s (selftest_p4.*)
+P4: python3 -m prg32 esp32p4 audio-stress --url http://<board>           0   every limit met over 60 s: 0 underruns, longest buffer
+  --seconds 60 --load-url http://<board>                                     8.3 ms of a 64 ms queue, audio task CPU 60.1 %, engine
+                                                                             22047.8 frames/s, 102 screenshots, 0 errors (stress_p4.*)
+C6 pcb1: at first the board answered neither HTTP nor ping and its USB-UART bridge was not on the
+  Mac; the user reconnected it ("Reconnected, go on"). GET /api/runtime: firmware
+  v1.8.1-71-g6337156-dirty, cart_abi_features 0x7fffff (bit 22 audio_mod_invert_loop set),
+  cart_abi_hash 0x61cd4735, reset_reason POWERON.
+C6: python3 -m prg32 esp32c6 audio-selftest --url http://<board>         0   37 of 37 equal, modfunk included; 44.05 s (selftest_c6.*)
+C6: python3 -m prg32 esp32c6 audio-stress --url http://<board>           0   every limit met over 60 s: 0 underruns, longest buffer
+  --seconds 60 --load-url http://<board>                                     7.6 ms of a 46.4 ms queue, audio task CPU 43.6 %, engine
+                                                                             22050.8 frames/s, 55 screenshots, 0 errors (stress_c6.*)
+# Cartridge slots: none written or erased (QEMU's flash image: cart0 holds pong from the smoke test).

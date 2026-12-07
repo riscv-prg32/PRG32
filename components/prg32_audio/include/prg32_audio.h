@@ -329,7 +329,9 @@ int prg32_audio_release_sample(uint16_t sample_id);
  * 32 channels ("6CHN", "8CHN", "16CH", ...), channel c on voice c, up to the
  * engine's voice count (prg32_audio_voice_count), and the E commands, 8xx and
  * E8x panning play; older firmware refuses such a module with
- * PRG32_AUDIO_MOD_ERR_FORMAT and ignores the E commands it lacks.
+ * PRG32_AUDIO_MOD_ERR_FORMAT and ignores the E commands it lacks. With
+ * PRG32_FEATURE_AUDIO_MOD_INVERT_LOOP (increment 19) EFx inverts the bytes
+ * of a sample's loop, kept in RAM: the module's memory is still only read.
  * It replaces a playing AUD0 track, and prg32_audio_play_track stops it.
  * prg32_audio_mod_play returns 0, or a PRG32_AUDIO_MOD_ERR_* value and plays
  * nothing. prg32_audio_mod_position is (order << 8) | row while it plays,

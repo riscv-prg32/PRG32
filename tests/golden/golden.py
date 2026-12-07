@@ -51,6 +51,7 @@ SELFTEST_DATA = {
     "aud0_blackjack.bin": "blackjack.aud0",
     "audio_mod_demo.mod": "mod_demo.mod",
     "audio_mod8_song.mod": "mod8_song.mod",
+    "audio_modfunk_song.mod": "modfunk_song.mod",
 }
 
 # Text outputs are also kept in expected/ so that a change shows as a diff.

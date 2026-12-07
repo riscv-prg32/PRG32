@@ -1,0 +1,42 @@
+[INFO] target esp32c6: audio stress run 1 for 60 s, 8 voices, output 22050 Hz
+[INFO] loading the board's HTTP server with screenshot requests
+     2.1 s  ticks 106  underruns 0  longest 5669 us  heap min 79440
+     4.2 s  ticks 211  underruns 0  longest 6511 us  heap min 79440
+     6.5 s  ticks 326  underruns 0  longest 6511 us  heap min 79260
+     9.3 s  ticks 467  underruns 0  longest 6511 us  heap min 79244
+    11.8 s  ticks 591  underruns 0  longest 6511 us  heap min 79104
+    14.2 s  ticks 709  underruns 0  longest 6511 us  heap min 79104
+    16.3 s  ticks 816  underruns 0  longest 6596 us  heap min 79104
+    18.4 s  ticks 922  underruns 0  longest 7090 us  heap min 79104
+    20.5 s  ticks 1027  underruns 0  longest 7090 us  heap min 79104
+    23.2 s  ticks 1159  underruns 0  longest 7090 us  heap min 75888
+    25.7 s  ticks 1286  underruns 0  longest 7090 us  heap min 75888
+    28.1 s  ticks 1406  underruns 0  longest 7090 us  heap min 75888
+    30.4 s  ticks 1519  underruns 0  longest 7090 us  heap min 75888
+    32.4 s  ticks 1623  underruns 0  longest 7090 us  heap min 75888
+    35.5 s  ticks 1776  underruns 0  longest 7090 us  heap min 75888
+    38.2 s  ticks 1911  underruns 0  longest 7090 us  heap min 75888
+    40.7 s  ticks 2037  underruns 0  longest 7090 us  heap min 75888
+    43.1 s  ticks 2158  underruns 0  longest 7090 us  heap min 75888
+    45.4 s  ticks 2271  underruns 0  longest 7090 us  heap min 75888
+    47.5 s  ticks 2378  underruns 0  longest 7623 us  heap min 75888
+    49.6 s  ticks 2481  underruns 0  longest 7623 us  heap min 75888
+    52.2 s  ticks 2609  underruns 0  longest 7623 us  heap min 75888
+    54.9 s  ticks 2744  underruns 0  longest 7623 us  heap min 75888
+    57.3 s  ticks 2865  underruns 0  longest 7623 us  heap min 75888
+    59.8 s  ticks 2990  underruns 0  longest 7623 us  heap min 75888
+    60.0 s  ticks 3001  underruns 0  longest 7623 us  heap min 75888
+  state                          done  done                         ok
+  underruns                         0  <= 0                         ok
+  longest buffer us              7623  < queue 46439 us             ok
+  audio task CPU               0.4363  <= 0.8                       ok
+  engine frames/s             22050.8  22050 +/- 0.5%               ok
+  audio task stack free          3040  >= 512 bytes                 ok
+  driver stack free              3392  >= 512 bytes                 ok
+  heap after                    97784  >= before 87768 - 1024       ok
+  driver ticks                   3001  >= 90% of 3001               ok
+  queue kept full                3001  >= 90% of ticks 3001         ok
+  losses: stolen 5252, overridden 450, dropped 0, sched_late 0, sched_refused 3001, reserve_refused 16, stale 5716, mod_restarts 0; 50974 engine calls
+  HTTP load: 55 screenshots, 0 errors
+[OK] audio stress test: every limit met over 60.0 s
+exit 0

@@ -1,0 +1,19 @@
+unmutated: passes
+EF1 adds 6 instead of 5: caught: exit 4 audio harness check failed: EFx inverted the wrong bytes
+a byte at 127 instead of 128: caught: audio_mod_funk.txt, audio_modfunk_mono.pcm, audio_modfunk_stereo.pcm differ
+the counter keeps counting past 128: caught: exit 4 audio harness check failed: EFx inverted the wrong bytes
+the walk starts on the first byte: caught: exit 4 audio harness check failed: EFx inverted the wrong bytes
+a sample number keeps the walk where it was: caught: exit 4 audio harness check failed: EFx inverted the wrong bytes
+no step on the EFx cell's own tick: caught: exit 4 audio harness check failed: EFx inverted the wrong bytes
+no step on the ticks after the first: caught: exit 4 audio harness check failed: EFx inverted the wrong bytes
+EF0 does not stop the walk: caught: exit 4 audio harness check failed: EFx inverted the wrong bytes
+a sample without a loop walks one byte: caught: exit 4 audio harness check failed: EFx inverted the wrong bytes
+the walk wraps to the second byte: caught: exit 4 audio harness check failed: EFx inverted the wrong bytes
+bitmap bytes rounded down: caught: exit 4 audio harness check failed: EFx inverted the wrong bytes
+a refused sample not counted: caught: exit 4 audio harness check failed: EFx shared its bitmap wrongly
+bits of a byte folded to four: caught: exit 4 audio harness check failed: EFx inverted the wrong bytes
+the voices ignore the inverted bytes: caught: exit 4 audio harness check failed: a voice did not read the bytes EFx inverted
+the mask's quick test inverted: caught: exit 4 audio harness check failed: EFx inverted the wrong bytes
+the region starts at byte 0, not the loop start: caught: exit 4 audio harness check failed: EFx inverted the wrong bytes
+16 mutations, 16 caught, 0 survived
+exit 0

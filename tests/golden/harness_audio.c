@@ -2633,14 +2633,14 @@ static void mod_ext_effect_traces(FILE *text) {
     static const uint8_t e71[] = {48, 48, 48, 48, 48, 48, 48, 48, 52, 56, 60, 33};
     mod_trace(text, &m, 0, "E71 ramp tremolo", 12, g_ext_428, e71);
 
-    /* EFx is read and ignored: the note plays on unchanged (the module is
-     * const memory the player never writes). */
+    /* EFx keeps the note (since increment 19 it inverts sample bytes, see
+     * mod_funk_checks), and the player never writes the module. */
     effect_pattern_clear(&m);
     modb_cell(&m, 0, 0, 0, 1, c2, 0xe, 0xf5);
     modb_cell(&m, 0, 1, 0, 0, 0, 0xe, 0xff);
     uint8_t before[64];
     memcpy(before, m.data + m.size - 2048u - 64u * 4u, 64);
-    mod_trace(text, &m, 0, "EFx ignored", 12, g_ext_428, g_ext_64);
+    mod_trace(text, &m, 0, "EFx keeps the note", 12, g_ext_428, g_ext_64);
     if (memcmp(before, m.data + m.size - 2048u - 64u * 4u, 64) != 0) {
         fail("EFx changed sample bytes");
     }
@@ -2969,6 +2969,307 @@ static void scenario_mod_ext_checks(const char *dir) {
 #if CONFIG_PRG32_AUDIO_MAX_VOICES >= 32
     scenario_mod32(dir);
 #endif
+}
+
+/* ---- EFx, ProTracker's invert loop (Phase D increment 19) ---------------- */
+
+/* EFx inverts a sample's loop byte by byte: a channel's counter grows by
+ * k_funk[x] = {0, 5, 6, 7, 8, 10, 11, 13, 16, 19, 22, 26, 32, 43, 64, 128}
+ * on the tick of its EFx cell and on every tick after the first of each row;
+ * at 128 it starts again from 0 and the channel inverts the next byte of the
+ * region (the loop, one word without a loop), the second byte first after a
+ * sample number. The bytes are bits in RAM, never written to the module.
+ * Expected sets below are worked out by hand from those rules
+ * (docs/software/audio_engine.md#mod-playback). */
+
+/* Bit i of the result: byte i (0..63) of MOD sample `number` is inverted. */
+static uint64_t funk_set(uint8_t number) {
+    const prg32_audio_sample_slot_t *slot = &g_prg32_audio.mod.samples[number - 1u];
+    uint64_t set = 0;
+    for (uint32_t i = 0; i < 64u && i < slot->desc.length; ++i) {
+        if (prg32_audio_mod_funk_mask(slot, i) == 0xffu) {
+            set |= (uint64_t)1u << i;
+        }
+    }
+    return set;
+}
+
+/* Bytes first..last inverted. */
+static uint64_t funk_bits(uint32_t first, uint32_t last) {
+    uint64_t set = 0;
+    for (uint32_t i = first; i <= last; ++i) {
+        set |= (uint64_t)1u << i;
+    }
+    return set;
+}
+
+/* Play `m` and check the inverted bytes of sample `number` after each of
+ * `ticks` ticks. */
+static void funk_trace(FILE *text, const modb_t *m, uint8_t number, const char *name,
+                       uint8_t ticks, const uint64_t *expected) {
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    expect_int(prg32_audio_mod_play(m->data, m->size, 0), 0, name);
+    fprintf(text, "%s:", name);
+    for (uint8_t t = 0; t < ticks; ++t) {
+        if (t > 0) {
+            mod_tick();
+        }
+        uint64_t set = funk_set(number);
+        fprintf(text, " %llx", (unsigned long long)set);
+        if (set != expected[t]) {
+            fprintf(stderr, "%s tick %u: inverted %llx, expected %llx\n", name, t,
+                    (unsigned long long)set, (unsigned long long)expected[t]);
+            fail("EFx inverted the wrong bytes");
+        }
+    }
+    fprintf(text, "\n");
+}
+
+static void mod_funk_traces(FILE *text) {
+    static modb_t m;
+    effect_module(&m); /* sample 1: the 64-byte square, looped 0..64 */
+    const uint16_t c2 = k_mod_period[MOD_C2];
+    uint64_t want[30];
+
+    /* EF5 (step 10) on row 0: 10, 20 .. 60 over its six ticks, no byte.
+     * EFF (step 128) on row 1: a byte on each tick, from byte 1. */
+    effect_pattern_clear(&m);
+    modb_cell(&m, 0, 0, 0, 1, c2, 0xe, 0xf5);
+    modb_cell(&m, 0, 1, 0, 0, 0, 0xe, 0xff);
+    for (uint8_t t = 0; t < 12; ++t) {
+        want[t] = t < 6 ? 0 : funk_bits(1, t - 5u);
+    }
+    funk_trace(text, &m, 1, "EF5 then EFF", 12, want);
+
+    /* EF0 stops the walk: bytes 1..6 stay inverted. */
+    effect_pattern_clear(&m);
+    modb_cell(&m, 0, 0, 0, 1, c2, 0xe, 0xff);
+    modb_cell(&m, 0, 1, 0, 0, 0, 0xe, 0xf0);
+    for (uint8_t t = 0; t < 12; ++t) {
+        want[t] = funk_bits(1, t < 6 ? t + 1u : 6u);
+    }
+    funk_trace(text, &m, 1, "EFF then EF0", 12, want);
+
+    /* The speed stays without a new EFx; a sample number (row 1, no note)
+     * puts the walk back on byte 0, so ticks 7..11 invert bytes 1..5 again
+     * and only byte 6 stays inverted. */
+    effect_pattern_clear(&m);
+    modb_cell(&m, 0, 0, 0, 1, c2, 0xe, 0xff);
+    modb_cell(&m, 0, 1, 0, 1, 0, 0x0, 0x00);
+    for (uint8_t t = 0; t < 12; ++t) {
+        want[t] = t < 7 ? funk_bits(1, t < 6 ? t + 1u : 6u) : funk_bits(t - 5u, 6);
+    }
+    funk_trace(text, &m, 1, "EFF, a sample number restarts the walk", 12, want);
+
+    /* EF1, step 5: the counter reaches 128 on the 26th step (5 x 26 = 130).
+     * Rows 1..4 have no EFx cell, so their first ticks (6, 12, 18, 24) take
+     * no step: steps on ticks 0..5, 7..11, 13..17, 19..23, 25..29, the 26th
+     * on tick 29. */
+    effect_pattern_clear(&m);
+    modb_cell(&m, 0, 0, 0, 1, c2, 0xe, 0xf1);
+    for (uint8_t t = 0; t < 30; ++t) {
+        want[t] = t < 29 ? 0 : funk_bits(1, 1);
+    }
+    funk_trace(text, &m, 1, "EF1 counts to 128", 30, want);
+
+    /* Sample 3 has no loop: the region is its first word, bytes 0 and 1. EFF
+     * walks 1, 0, 1, 0 .. and each byte goes back at its second inversion. */
+    effect_pattern_clear(&m);
+    modb_cell(&m, 0, 0, 0, 3, c2, 0xe, 0xff);
+    static const uint64_t word[6] = {0x2, 0x3, 0x1, 0x0, 0x2, 0x3};
+    funk_trace(text, &m, 3, "EFF on a sample without a loop", 6, word);
+
+    /* A loop from byte 32 for 16 bytes (the saw, played to byte 48): EFF on
+     * rows 0..2 walks bytes 33..47, wraps to 32 on tick 15, then inverts 33
+     * and 34 back. */
+    static modb_t late;
+    const uint8_t order0 = 0;
+    modb_init(&late, 1, &order0, 1);
+    modb_sample(&late, 1, g_mod_saw, 64, 0, 64, 32, 16);
+    for (uint8_t row = 0; row < 3; ++row) {
+        modb_cell(&late, 0, row, 0, row == 0 ? 1 : 0, row == 0 ? c2 : 0, 0xe, 0xff);
+    }
+    for (uint8_t t = 0; t < 18; ++t) {
+        /* funk_bits(33, 32) is empty: nothing inverted back on tick 15. */
+        want[t] = t < 15 ? funk_bits(33, 33u + t)
+                         : funk_bits(32, 47) & ~funk_bits(33, 32u + (t - 15u));
+    }
+    funk_trace(text, &late, 1, "EFF on a loop from byte 32", 18, want);
+
+    /* An EEx repeat runs EFx as the ticks after the first, its first tick
+     * included. Row 1 (EE1, no EFx) takes no step on its first tick, 6; its
+     * repeat, ticks 12..17, a step on each. */
+    effect_pattern_clear(&m);
+    modb_cell(&m, 0, 0, 0, 1, c2, 0xe, 0xff);
+    modb_cell(&m, 0, 1, 0, 0, 0, 0xe, 0xe1);
+    for (uint8_t t = 0; t < 18; ++t) {
+        want[t] = funk_bits(1, t < 6 ? t + 1u : t == 6 ? 6u : t);
+    }
+    funk_trace(text, &m, 1, "EFF with an EEx repeat", 18, want);
+
+    /* A new start of the module starts from its own bytes, and the module is
+     * never written. */
+    effect_pattern_clear(&m);
+    modb_cell(&m, 0, 0, 0, 1, c2, 0xe, 0xff);
+    uint8_t before[64];
+    memcpy(before, m.data + m.size - 2048u - 64u * 4u, 64);
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    prg32_audio_mod_play(m.data, m.size, 0);
+    for (int t = 0; t < 20; ++t) {
+        mod_tick();
+    }
+    /* Steps on ticks 0..5, 7..11, 13..17 and 19, 20: bytes 1..18. */
+    uint64_t played = funk_set(1);
+    prg32_audio_mod_play(m.data, m.size, 0);
+    uint64_t again = funk_set(1);
+    fprintf(text, "restart: %llx after 21 ticks, %llx after a new start, module %s\n",
+            (unsigned long long)played, (unsigned long long)again,
+            memcmp(before, m.data + m.size - 2048u - 64u * 4u, 64) == 0 ? "unchanged"
+                                                                     : "WRITTEN");
+    if (played != funk_bits(1, 18) || again != funk_bits(1, 1) ||
+        memcmp(before, m.data + m.size - 2048u - 64u * 4u, 64) != 0) {
+        fail("EFx kept its bytes across a new start, or wrote the module");
+    }
+}
+
+/* The bitmap: 512 bytes, 4096 sample bytes. Three 2048-byte loops under EFF
+ * on channels 0..2: the first two take it all, the third is refused (counted
+ * once) and plays its own bytes. */
+static void mod_funk_room(FILE *text) {
+    static modb_t m;
+    const uint8_t order = 0;
+    modb_init(&m, 1, &order, 1);
+    for (uint8_t s = 1; s <= 3; ++s) {
+        modb_sample(&m, s, g_mod_noise, 2048, 0, 40, 0, 2048);
+        modb_cell(&m, 0, 0, (uint8_t)(s - 1u), s, k_mod_period[MOD_C2], 0xe, 0xff);
+    }
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    expect_int(prg32_audio_mod_play(m.data, m.size, 0), 0, "EFx room");
+    mod_tick();
+    const prg32_audio_mod_state_t *mod = &g_prg32_audio.mod;
+    uint64_t sets[3] = {funk_set(1), funk_set(2), funk_set(3)};
+    fprintf(text, "room: %u of %u bitmap bytes, %u refused, inverted %llx %llx %llx\n",
+            mod->funk_used, PRG32_AUDIO_MOD_FUNK_BITMAP_BYTES, mod->funk_refused,
+            (unsigned long long)sets[0], (unsigned long long)sets[1],
+            (unsigned long long)sets[2]);
+    if (mod->funk_used != 512u || mod->funk_refused != 1u || sets[0] != funk_bits(1, 2) ||
+        sets[1] != funk_bits(1, 2) || sets[2] != 0) {
+        fail("EFx shared its bitmap wrongly");
+    }
+}
+
+/* The voices read the inverted bytes. EFF on row 0 inverts byte 1 before
+ * the first frame; for the next 10 ms (half a tick) the module sounds as the
+ * same module without EFx whose sample has byte 1 inverted in the file, and
+ * not as the module without either. */
+static void mod_funk_pcm(FILE *text) {
+    static modb_t funk, flipped, plain;
+    static int16_t a[220], b[220], c[220];
+    const uint16_t c2 = k_mod_period[MOD_C2];
+    modb_t *mods[3] = {&funk, &flipped, &plain};
+    int16_t *out[3] = {a, b, c};
+    for (int i = 0; i < 3; ++i) {
+        effect_module(mods[i]);
+        effect_pattern_clear(mods[i]);
+        modb_cell(mods[i], 0, 0, 0, 1, c2, i == 0 ? 0xe : 0x0, i == 0 ? 0xff : 0x00);
+    }
+    /* Sample 1 starts after the 64 x 4-byte pattern of 4 channels. */
+    flipped.data[1084u + 1024u + 1u] = (uint8_t)~flipped.data[1084u + 1024u + 1u];
+    for (int i = 0; i < 3; ++i) {
+        engine_start(PRG32_AUDIO_MODE_MONO);
+        prg32_audio_mod_play(mods[i]->data, mods[i]->size, 0);
+        render_frames(out[i], 220, 220);
+    }
+    bool same = memcmp(a, b, sizeof(a)) == 0;
+    bool differs = memcmp(a, c, sizeof(a)) != 0;
+    fprintf(text, "voices: EFF %s the file with byte 1 inverted, %s the file without\n",
+            same ? "sounds as" : "DIFFERS FROM", differs ? "differs from" : "SOUNDS AS");
+    if (!same || !differs) {
+        fail("a voice did not read the bytes EFx inverted");
+    }
+}
+
+/* An original 4-channel song that walks its loops with EFx: 0 bass on the
+ * square (EF4, then EF9 from row 32), 1 lead on the saw (EF7, EFD from row
+ * 16, EF0 from row 48), 2 drums on the noise, 3 pad on the triangle (EFF,
+ * EFB from row 32). One pattern at speed 6: it ends after 7.68 s. With
+ * `with_funk` false every EFx is an empty effect: the same song unfunked. */
+static void funk_module_build(modb_t *m, bool with_funk) {
+    const uint8_t order = 0;
+    modb_init(m, 1, &order, 1);
+    modb_sample(m, 1, g_mod_square, 64, 0, 40, 0, 64);
+    modb_sample(m, 2, g_mod_saw, 64, 0, 36, 0, 64);
+    modb_sample(m, 3, g_mod_noise, 2048, 0, 40, 0, 0);
+    modb_sample(m, 4, g_mod_triangle, 32, 0, 40, 0, 32);
+    static const uint8_t roots[4] = {0, 8, 3, 10};      /* C, G#, D#, A# */
+    static const uint8_t lead[16] = {24, 27, 31, 27, 29, 27, 24, 22,
+                                     20, 22, 24, 27, 26, 22, 19, 22};
+    for (uint8_t row = 0; row < 64; ++row) {
+        uint8_t root = roots[row / 16u];
+        uint8_t fx = with_funk ? 0xe : 0x0;
+        if (row % 8u == 0) {
+            modb_cell(m, 0, row, 0, 1, k_mod_period[MOD_C1 + root], fx,
+                      with_funk ? (row < 32 ? 0xf4 : 0xf9) : 0x00);
+        }
+        if (row % 4u == 0) {
+            uint8_t param = row < 16 ? 0xf7 : row < 48 ? 0xfd : 0xf0;
+            modb_cell(m, 0, row, 1, 2, k_mod_period[MOD_C1 + lead[row / 4u]], fx,
+                      with_funk ? param : 0x00);
+            modb_cell(m, 0, row, 2, 3, k_mod_period[MOD_C2 + (row % 8u ? 7u : 0u)], 0x0, 0x00);
+        } else if (row % 4u == 2) {
+            modb_cell(m, 0, row, 1, 0, 0, 0xa, 0x02);
+        }
+        if (row % 16u == 0) {
+            modb_cell(m, 0, row, 3, 4, k_mod_period[MOD_C2 + root + 7u], fx,
+                      with_funk ? (row < 32 ? 0xff : 0xfb) : 0x00);
+        }
+    }
+}
+
+static void funk_song_module(modb_t *m) {
+    funk_module_build(m, true);
+}
+
+/* The song differs from itself unfunked (the pad's EFF inverts a byte on
+ * the first tick). */
+static void mod_funk_song_check(FILE *text) {
+    static modb_t funk, plain;
+    static int16_t a[441 * 40], b[441 * 40];
+    funk_module_build(&funk, true);
+    funk_module_build(&plain, false);
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    prg32_audio_mod_play(funk.data, funk.size, 0);
+    render_frames(a, 441 * 40, 441);
+    engine_start(PRG32_AUDIO_MODE_MONO);
+    prg32_audio_mod_play(plain.data, plain.size, 0);
+    render_frames(b, 441 * 40, 441);
+    size_t first = 441u * 40u;
+    for (size_t i = 0; i < 441u * 40u; ++i) {
+        if (a[i] != b[i]) {
+            first = i;
+            break;
+        }
+    }
+    fprintf(text, "song: first sample unlike the song without EFx at frame %zu (%.1f ms)\n",
+            first, first * 1000.0 / PRG32_AUDIO_ENGINE_RATE);
+    if (first == 441u * 40u) {
+        fail("the EFx song does not differ from itself without EFx");
+    }
+}
+
+static void scenario_mod_funk_checks(const char *dir) {
+    FILE *text = open_text(dir, "audio_mod_funk.txt");
+    mod_samples_fill();
+    mod_funk_traces(text);
+    mod_funk_room(text);
+    mod_funk_pcm(text);
+    mod_funk_song_check(text);
+    mod_song_render(dir, text, PRG32_AUDIO_MODE_MONO, "mono", funk_song_module, "EFx song",
+                    "modfunk", PRG32_AUDIO_SELFTEST_DATA_MOD_FUNK, "audio_modfunk_song.mod");
+    mod_song_render(dir, text, PRG32_AUDIO_MODE_STEREO, "stereo", funk_song_module,
+                    "EFx song", "modfunk", PRG32_AUDIO_SELFTEST_DATA_MOD_FUNK,
+                    "audio_modfunk_song.mod");
+    fclose(text);
 }
 
 /* ---- Long samples (Phase D increment 10, finding 10) --------------------- */
@@ -4053,6 +4354,7 @@ int main(int argc, char **argv) {
     scenario_reserve_checks(dir);
     scenario_mod_checks(dir);
     scenario_mod_ext_checks(dir);
+    scenario_mod_funk_checks(dir);
     scenario_long_checks(dir);
     scenario_mix_checks(dir);
     scenario_handle_checks(dir);

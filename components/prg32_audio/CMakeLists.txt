@@ -23,10 +23,12 @@ idf_component_register(
     PRIV_INCLUDE_DIRS "."
     PRIV_REQUIRES ${PRG32_AUDIO_PRIV_REQUIRES}
     # The audio self-test's data (Phase D increment 16): two AUD0 blocks and
-    # two MOD songs, copies of golden outputs (selftest/README.md).
+    # three MOD songs (the EFx song since increment 19), copies of golden
+    # outputs (selftest/README.md).
     EMBED_FILES
         "selftest/bachdemo.aud0"
         "selftest/blackjack.aud0"
         "selftest/mod_demo.mod"
         "selftest/mod8_song.mod"
+        "selftest/modfunk_song.mod"
 )

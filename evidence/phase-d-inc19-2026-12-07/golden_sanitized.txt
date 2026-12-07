@@ -1,0 +1,3 @@
+save_full.txt: new output without a recorded vector
+112 outputs under ASan + UBSan, 1 mismatches
+exit 1

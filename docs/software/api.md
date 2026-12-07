@@ -510,7 +510,8 @@ compares with the golden vectors
 ([board PCM self-test](audio_engine.md#board-pcm-self-test)). The request
 body is ignored. The reply is the JSON of the device protocol's
 [AUDIO_SELFTEST](usb_protocol.md#audio-self-test): one entry of `outputs` per
-output (35 since Phase D increment 16, 37 on the 32-voice ESP32-P4 build), with
+output (37 since Phase D increment 19, 39 on the 32-voice ESP32-P4 build; 35 and 37
+since increment 16), with
 `file`, `bytes`, `sha256` and `render_us`, and `render_us` and `stack_free`
 for the whole run.
 

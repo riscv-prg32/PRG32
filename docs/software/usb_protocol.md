@@ -394,8 +394,9 @@ the `audio_selftest` capability first; firmware without it replies
 
 An empty payload, or `{"start":0}`, runs the test. The receiver answers only
 when the run ends, which takes seconds on a board (the console plays silence
-meanwhile): hosts allow 120 s. The outputs (35 since Phase D increment 16, 37
-on the 32-voice ESP32-P4 build; 12 in increment 15) do not fit in one
+meanwhile): hosts allow 120 s. The outputs (37 since Phase D increment 19, 39
+on the 32-voice ESP32-P4 build; 35 and 37 since increment 16, 12 in increment
+15) do not fit in one
 1,024-byte frame, so the reply lists the first outputs that fit and `next`:
 
 ```json
@@ -573,6 +574,17 @@ development uses the running-device protocol and does not require network
 connectivity.
 
 ## Validation record
+
+### 2026-12-07: audio self-test with the EFx song
+
+Phase D increment 19 adds the `modfunk` scenario: 37 outputs (39 on the
+ESP32-P4), with no change to the message. On Espressif QEMU (ESP32-C3
+machine, device protocol over the socket) 37 of 37 equal in 9.1 s, the
+protocol task keeping 2,224 bytes of stack. The ESP32-C6 `pcb1` (37 of 37 in
+44.1 s) and the ESP32-P4 (bring-up, 39 of 39 in 20.3 s) were run over HTTP.
+Evidence:
+[`evidence/phase-d-inc19-2026-12-07/`](../../evidence/phase-d-inc19-2026-12-07/checks.txt).
+No cartridge slot was written.
 
 ### 2026-12-07: `full_deletes` in SAVE_LIST, unchecked imports
 

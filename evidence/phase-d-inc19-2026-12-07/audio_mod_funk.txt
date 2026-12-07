@@ -1,0 +1,20 @@
+EF5 then EFF: 0 0 0 0 0 0 2 6 e 1e 3e 7e
+EFF then EF0: 2 6 e 1e 3e 7e 7e 7e 7e 7e 7e 7e
+EFF, a sample number restarts the walk: 2 6 e 1e 3e 7e 7e 7c 78 70 60 40
+EF1 counts to 128: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2
+EFF on a sample without a loop: 2 3 1 0 2 3
+EFF on a loop from byte 32: 200000000 600000000 e00000000 1e00000000 3e00000000 7e00000000 fe00000000 1fe00000000 3fe00000000 7fe00000000 ffe00000000 1ffe00000000 3ffe00000000 7ffe00000000 fffe00000000 ffff00000000 fffd00000000 fff900000000
+EFF with an EEx repeat: 2 6 e 1e 3e 7e 7e fe 1fe 3fe 7fe ffe 1ffe 3ffe 7ffe fffe 1fffe 3fffe
+restart: 7fffe after 21 ticks, 2 after a new start, module unchanged
+room: 512 of 512 bitmap bytes, 1 refused, inverted 6 6 0
+voices: EFF sounds as the file with byte 1 inverted, differs from the file without
+song: first sample unlike the song without EFx at frame 2 (0.1 ms)
+EFx song mono: 4316 bytes, energy 8252660394, last sound at frame 169343, ended
+EFx song ends at engine ms 7680 (frame 169344)
+EFx song mono, 128-frame buffers: 0 samples differ from 441-frame buffers
+EFx song mono, 97-frame buffers: 0 samples differ from 441-frame buffers
+EFx song mono, 1-frame buffers: 0 samples differ from 441-frame buffers
+EFx song stereo: 4316 bytes, energy 10283177905, last sound at frame 169343, ended
+EFx song stereo, 128-frame buffers: 0 samples differ from 441-frame buffers
+EFx song stereo, 97-frame buffers: 0 samples differ from 441-frame buffers
+EFx song stereo, 1-frame buffers: 0 samples differ from 441-frame buffers

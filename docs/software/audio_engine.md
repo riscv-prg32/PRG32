@@ -1043,6 +1043,7 @@ the 9xx offset if the cell has one. The effects:
 | `ECx` note cut | volume 0 when x is 0 | volume 0 on tick x |
 | `EDx` note delay | | the cell's note starts on tick x |
 | `EEx` pattern delay | the row lasts x more rows; the repeats run the effects of ticks after 0 only | |
+| `EFx` invert loop (increment 19) | the channel's EFx speed becomes x (0 stops it), then one EFx step | one EFx step on every tick, whatever the row's effect (see below) |
 | `Fxx` speed or tempo | below 32 the speed, otherwise the BPM; F00 is ignored (ProTracker stops there) | |
 
 `wave(pos)` is a magnitude 0..255 at index `i = (pos / 4) mod 32`, as
@@ -1060,10 +1061,51 @@ each sample `x` a MOD voice reads becomes `y += (x - y) x 19881 >> 15` at the
 the voice's volumes. The Amiga's LED filter is a two-pole filter near 3.3 kHz,
 so this is a stand-in that softens the same high notes, not a copy. It starts
 off, so a module without `E00` plays exactly as in increment 9; a voice that
-starts while it is on starts from 0. `EFx` (ProTracker's "invert loop", also
-called funk repeat) is read and ignored: it rewrites the sample bytes in
-memory, and PRG32 plays the module in place from the cartridge and never
-writes it. A jump to an order at or past the song length, or the end of the
+starts while it is on starts from 0.
+
+**`EFx`, invert loop** (increment 19, feature `audio_mod_invert_loop`;
+ProTracker's "invert loop", also called funk repeat). ProTracker inverts the
+sample bytes in memory, and the inverted bytes stay until the module is
+loaded again. PRG32 plays the module in place from the cartridge and never
+writes it, so it keeps the inverted bytes as bits in RAM and every voice of
+the module reads `byte ^ 0xff` where a bit is set (ProTracker's `-1 - byte`
+on a signed byte). The rules, as ProTracker 2's:
+
+- Each sample has a region: its loop as the header gives it (loop start, loop
+  length; one word when the sample has no loop), cut at the bytes the
+  sample plays. A region that starts past them is empty, and EFx changes
+  nothing in it.
+- Each channel keeps its EFx speed x (0 off) until its next `EFx`, a counter,
+  and a place in the region of its last sample number; a cell with a sample
+  number puts the channel back on the region's first byte. The counter starts
+  at 0 when the module starts.
+- An EFx step: if the speed is not 0, the counter grows by
+  `{0, 5, 6, 7, 8, 10, 11, 13, 16, 19, 22, 26, 32, 43, 64, 128}[x]`; when it
+  reaches 128 it goes back to 0, and the channel moves to the next byte of
+  the region (back to its first byte after its last) and inverts it. So the
+  first byte inverted after a sample number is the region's second.
+- A channel takes a step on the first tick of a row with an `EFx` cell (after
+  the cell's note) and on every tick after the first, whatever its row's
+  effect; an `EEx` repeat counts as ticks after the first, its first tick
+  included (ProTracker also reads the `EFx` cell again there, so a repeated
+  `EFx` row takes one step more in ProTracker).
+- A second inversion of a byte gives the byte back. Two channels on the same
+  sample invert the same bytes.
+
+The bits of one module share `PRG32_AUDIO_MOD_FUNK_BITMAP_BYTES`, 512 bytes:
+4096 sample bytes. A sample takes its share, a bit per byte of its region,
+the first time EFx inverts one of its bytes; a sample whose region no longer
+fits is refused and plays its own bytes for the rest of the module (the
+player counts it in `funk_refused`, which the golden harness reads; it is not
+reported elsewhere). ProTracker writes past a sample's end when its loop says
+so, into the next sample; PRG32's region stops at the sample's last byte. A
+new `prg32_audio_mod_play` clears every bit, so a module always starts from
+its own bytes, where ProTracker keeps the bytes of the last play; a loop of
+the song keeps them, as in ProTracker. A module without `EFx` costs the mixer
+one test a sample and plays exactly as before. Firmware before increment 19
+(without the `audio_mod_invert_loop` bit) reads `EFx` and ignores it.
+
+A jump to an order at or past the song length, or the end of the
 last row of the last order, ends the song: it stops, or restarts at the
 restart position with the loop flag.
 
@@ -1106,6 +1148,17 @@ on 8 channels; and an 8-channel song using the new effects
 32-voice build plays 16- and 32-channel modules (`audio_mod32.txt`). 22
 mutations of the new rules stop the harness
 ([`mutate.py`](../../evidence/phase-d-inc12-2026-12-05/mutate.py)).
+Increment 19 adds `audio_mod_funk.txt`: the bytes `EFx` inverts, tick by
+tick, against hand-worked sets (speeds 1, 5 and 15, `EF0`, a sample number
+restarting the walk, a sample without a loop, a loop that starts at byte 32
+wrapping, an `EEx` repeat), a new start clearing them with the module bytes
+unchanged, three 2048-byte regions sharing the bitmap (the third refused),
+a voice that sounds as the same module with the byte inverted in its file;
+and an original 4-channel song that walks its loops with `EFx`
+(`audio_modfunk_*.pcm`, `audio_modfunk_song.mod`), unlike the same song
+without `EFx` and alike at every buffer size. 16 mutations of the `EFx`
+rules stop the harness
+([`mutate.py`](../../evidence/phase-d-inc19-2026-12-07/mutate.py)).
 
 ## Tracker
 
@@ -1207,13 +1260,14 @@ go to the same text files as before, and the move changed no vector.
 | `pcm16`, `buses`, `schedule`, `reserve`: 16-bit samples, buses, scheduled calls, reserves | increment 16 | mono and stereo |
 | `mix_schedule`, `handles`: the per-bus mix with scheduled mix calls, voice handles (whose results the scenario checks) | increment 16 | mono and stereo |
 | `mod`, `mod8`: the harness's 4- and 8-channel MOD songs, 12 s | increment 16 | mono and stereo |
+| `modfunk`: the harness's 4-channel song with `EFx`, 12 s | increment 19 | mono and stereo |
 | `bachdemo`, `blackjack`: track 0 of each cartridge's AUD0 block, 10 s | increment 16 | mono and stereo |
 | `bachdemo_c6_cadence`: the Bach track in 128-frame renders, the boards' cadence | increment 16 | mono |
 | `bachdemo_p4_cadence`, `bachdemo_p4_48000`: the Bach track through the output stage at 16 and 48 kHz, 128 output frames at a time | increment 16 | mono |
 | `voices32`: 32 voices at once (32-voice builds only, the ESP32-P4) | increment 16 | mono and stereo |
 
-That is 35 outputs, 37 on the ESP32-P4, and about 148 s of audio (12 outputs and
-16.5 s in increment 15). Every scenario uses the golden reference
+That is 37 outputs, 39 on the ESP32-P4, and about 172 s of audio (12 outputs and
+16.5 s in increment 15; 35 and 37 outputs, 148 s, in increments 16 to 18). Every scenario uses the golden reference
 configuration: the engine rate, 8 voices (also on the P4's 32-voice build,
 except `voices32`), master volume 96, and calls timed in 441-frame buffers
 (`PRG32_AUDIO_SELFTEST_FRAMES`), whatever buffer the target's audio task
@@ -1261,6 +1315,20 @@ SHA-256 with `tests/golden/vectors.json`; it exits 1 when one differs.
 Results: [board PCM self-test results](#board-pcm-self-test-results).
 
 ### Board PCM Self-Test Results
+
+Increment 19 (2026-12-07), with the `modfunk` song: every output equal to its
+golden vector.
+
+| Target | Transport | Outputs equal | Run time | Caller stack left |
+|---|---|---|---|---|
+| QEMU (ESP32-C3 machine) | device protocol, socket | 37 of 37 | 9.1 s | 2,224 bytes |
+| ESP32-P4 (`p4devkit1`, bring-up) | HTTP | 39 of 39 | 20.3 s | 4,368 bytes |
+| ESP32-C6 (`pcb1`) | HTTP | 37 of 37 | 44.1 s | 4,484 bytes |
+
+The C6 reported feature bit 22 (`audio_mod_invert_loop`) and the unchanged
+ABI hash `0x61cd4735`. 60 s [stress tests](#board-stress-test) with screenshot
+load met every limit on both boards afterwards. Evidence:
+[`evidence/phase-d-inc19-2026-12-07/`](../../evidence/phase-d-inc19-2026-12-07/checks.txt).
 
 Increment 16 (2026-12-05), with no cartridge loaded: every output equal, size
 and SHA-256, to its golden vector.
@@ -1523,7 +1591,8 @@ interpolation (increment 5), buses with counted voice losses (increment 6),
 time-stamped cartridge calls with a counted queue (increment 7), 32 voices on
 the ESP32-P4 with per-bus reserves (increment 8), 4-channel MOD playback
 (increment 9), samples of any length (increment 10), every MOD effect but
-`EFx` with 1 to 32 channels and a demo cartridge (increment 12), a mix per bus
+`EFx` with 1 to 32 channels and a demo cartridge (increment 12), `EFx` kept in
+RAM (increment 19), a mix per bus
 and scheduled volume, pan, bus volume and tempo calls (increment 13), and
 voice handles, sample release and a safe cartridge load and unload
 (increment 14). The board PCM self-test is done: the six legacy scenarios

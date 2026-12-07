@@ -53,11 +53,16 @@ class FeatureBitTest(unittest.TestCase):
 class PlayerSourceTest(unittest.TestCase):
     def test_no_effect_left_unread(self) -> None:
         """Every E command is handled on the row (a case) or on later ticks
-        (ex == 0xN), or is the documented EFx default."""
+        (ex == 0xN); EFx, the last, since Phase D increment 19."""
         source = read("components/prg32_audio/audio_mod.c")
-        for sub in "0123456789abcde":
+        for sub in "0123456789abcdef":
             self.assertRegex(source, rf"case 0x{sub}:|ex == 0x{sub}\b", f"E{sub.upper()}x")
-        self.assertIn("EFx (ProTracker's \"invert loop\")", source)
+        self.assertIn("EFx (ProTracker's \"invert loop\", increment 19)", source)
+        # EFx steps on its own row and on every later tick, and the mixer
+        # reads the inverted bytes.
+        self.assertEqual(source.count("funk_update(ch);"), 2)
+        self.assertIn("prg32_audio_mod_funk_mask(sample, index)",
+                      read("components/prg32_audio/audio_mixer.c"))
 
     def test_channel_state_follows_the_voice_count(self) -> None:
         internal = read("components/prg32_audio/audio_internal.h")

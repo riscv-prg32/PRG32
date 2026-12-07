@@ -20,7 +20,8 @@ const prg32_abi_table_t prg32_abi_table = {
                          PRG32_FEATURE_AUDIO_MOD | PRG32_FEATURE_AUDIO_LONG_SAMPLES |
                          PRG32_FEATURE_AUDIO_MOD_EXTENDED | PRG32_FEATURE_AUDIO_MIX |
                          PRG32_FEATURE_AUDIO_HANDLES | PRG32_FEATURE_READ_KEY |
-                         PRG32_FEATURE_READ_MOUSE | PRG32_FEATURE_SAVE_MIN_INTERVAL,
+                         PRG32_FEATURE_READ_MOUSE | PRG32_FEATURE_SAVE_MIN_INTERVAL |
+                         PRG32_FEATURE_AUDIO_MOD_INVERT_LOOP,
     .functions = {
         [PRG32_ABI_FN_PRG32_TICKS_MS] = (const void *)prg32_ticks_ms,
         [PRG32_ABI_FN_PRG32_INPUT_READ] = (const void *)prg32_input_read,

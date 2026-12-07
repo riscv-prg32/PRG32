@@ -598,6 +598,11 @@ static int scenario_mod8(const selftest_t *t) {
     return mod_song(t, PRG32_AUDIO_SELFTEST_DATA_MOD8);
 }
 
+/* The harness's 4-channel song that walks its loops with EFx (increment 19). */
+static int scenario_modfunk(const selftest_t *t) {
+    return mod_song(t, PRG32_AUDIO_SELFTEST_DATA_MOD_FUNK);
+}
+
 /* An AUD0 block loaded as the cartridge loader does, then `track` 0 played. */
 static int play_block(const selftest_t *t, prg32_audio_selftest_data_id_t id) {
     const prg32_audio_selftest_blob_t *block = blob(t, id);
@@ -710,6 +715,7 @@ static const struct {
     {"handles", scenario_handles, MODE_BOTH, true},
     {"mod", scenario_mod, MODE_BOTH, false},
     {"mod8", scenario_mod8, MODE_BOTH, false},
+    {"modfunk", scenario_modfunk, MODE_BOTH, false},
     {"bachdemo", scenario_bachdemo, MODE_BOTH, false},
     {"blackjack", scenario_blackjack, MODE_BOTH, false},
     {"bachdemo_c6_cadence", scenario_c6_cadence, MODE_MONO, false},

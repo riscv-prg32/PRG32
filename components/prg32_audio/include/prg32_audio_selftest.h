@@ -34,14 +34,15 @@ extern "C" {
  * output stage 128 output frames at a time. */
 #define PRG32_AUDIO_SELFTEST_FRAMES 441u
 
-/* The scenarios: 16 rendered in mono and then in stereo, 3 in mono only, and
- * on a 32-voice build (the ESP32-P4) `voices32` in mono and stereo. */
+/* The scenarios: 17 rendered in mono and then in stereo (`modfunk` since
+ * increment 19), 3 in mono only, and on a 32-voice build (the ESP32-P4)
+ * `voices32` in mono and stereo. */
 #if defined(CONFIG_PRG32_AUDIO_MAX_VOICES) && CONFIG_PRG32_AUDIO_MAX_VOICES >= 32
+#define PRG32_AUDIO_SELFTEST_SCENARIOS 21u
+#define PRG32_AUDIO_SELFTEST_OUTPUTS 39u
+#else
 #define PRG32_AUDIO_SELFTEST_SCENARIOS 20u
 #define PRG32_AUDIO_SELFTEST_OUTPUTS 37u
-#else
-#define PRG32_AUDIO_SELFTEST_SCENARIOS 19u
-#define PRG32_AUDIO_SELFTEST_OUTPUTS 35u
 #endif
 
 /* Results. */
@@ -55,7 +56,7 @@ extern "C" {
 
 /* The data some scenarios play, which the self-test does not build itself:
  * the AUD0 blocks of the Bach demo and Blackjack cartridges, packed by
- * tools/prg32audio_pack.py, and the two MOD songs the golden harness builds
+ * tools/prg32audio_pack.py, and the three MOD songs the golden harness builds
  * byte by byte. The harness passes its own copies; the firmware passes the
  * copies in components/prg32_audio/selftest/ (audio_selftest_data.c), whose
  * SHA-256 tests/golden/vectors.json records. */
@@ -64,6 +65,7 @@ typedef enum {
     PRG32_AUDIO_SELFTEST_DATA_BLACKJACK,    /* vector aud0_blackjack.bin */
     PRG32_AUDIO_SELFTEST_DATA_MOD_DEMO,     /* vector audio_mod_demo.mod */
     PRG32_AUDIO_SELFTEST_DATA_MOD8,         /* vector audio_mod8_song.mod */
+    PRG32_AUDIO_SELFTEST_DATA_MOD_FUNK,     /* vector audio_modfunk_song.mod */
     PRG32_AUDIO_SELFTEST_DATA_COUNT,
 } prg32_audio_selftest_data_id_t;
 

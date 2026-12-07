@@ -96,6 +96,23 @@ typedef struct {
  * stand-in for the Amiga's two-pole LED filter (cut-off about 3.3 kHz). The
  * engine always mixes at 22050 Hz (PRG32_AUDIO_ENGINE_RATE). */
 #define PRG32_AUDIO_MOD_FILTER_Q15 19881
+/* EFx, ProTracker's invert loop (Phase D increment 19): the bytes EFx has
+ * inverted are kept as bits in RAM, one bit per sample byte, because the
+ * module itself is never written. This many bitmap bytes are shared by the
+ * samples of one module: 512 cover 4096 sample bytes. */
+#define PRG32_AUDIO_MOD_FUNK_BITMAP_BYTES 512u
+/* A sample's bitmap: not given yet, or refused for want of room. */
+#define PRG32_AUDIO_MOD_FUNK_NONE (-1)
+#define PRG32_AUDIO_MOD_FUNK_REFUSED (-2)
+
+/* The bytes EFx inverts in one sample: ProTracker's loop, from the header's
+ * loop start for its loop length (one word without a loop), cut at the
+ * bytes the sample plays. `bitmap` is the offset of its bits in funk_bits. */
+typedef struct {
+    uint32_t start;
+    uint32_t length;         /* 0: EFx changes nothing in this sample */
+    int16_t bitmap;          /* >= 0, or PRG32_AUDIO_MOD_FUNK_NONE / _REFUSED */
+} prg32_audio_mod_funk_region_t;
 
 typedef struct {
     uint8_t sample;          /* 1..31, 0 = none yet */
@@ -116,6 +133,14 @@ typedef struct {
     uint8_t vib_wave;        /* E4x: waveform 0..3, +4 keeps the position */
     uint8_t trem_wave;       /* E7x: the same for the tremolo */
     bool glissando;          /* E3x: tone portamento in semitones */
+    /* EFx (increment 19): the speed x (0 off), the counter that inverts a
+     * byte each time it reaches 128, the sample whose loop it walks (1..31,
+     * the last sample number on the channel; 0 none) and the last byte it
+     * inverted, from the loop start. */
+    uint8_t funk_speed;
+    uint8_t funk_count;
+    uint8_t funk_sample;
+    uint32_t funk_pos;
     /* What the channel sends to its voice after this tick's effects. */
     uint16_t out_period;
     uint8_t out_volume;
@@ -148,6 +173,15 @@ typedef struct {
     uint8_t jump_order;
     uint8_t jump_row;
     prg32_audio_mod_channel_t ch[PRG32_AUDIO_MOD_MAX_CHANNELS];
+    /* EFx (increment 19): each sample's region, the bits of the inverted
+     * bytes (bit i of a region is its byte start + i), the bitmap bytes
+     * handed out, and the samples refused because their region did not fit
+     * in what was left. A module start clears them all, so a module always
+     * starts from its own bytes; a loop of the song keeps them. */
+    prg32_audio_mod_funk_region_t funk[PRG32_AUDIO_MOD_SAMPLES];
+    uint8_t funk_bits[PRG32_AUDIO_MOD_FUNK_BITMAP_BYTES];
+    uint16_t funk_used;
+    uint8_t funk_refused;
 } prg32_audio_mod_state_t;
 
 /* One scheduled cartridge call (audio_schedule.c, increment 7). */
@@ -354,6 +388,26 @@ static inline void prg32_audio_mod_stop_locked(void) {
     }
     g_prg32_audio.mod.active = false;
     g_prg32_audio.mod.data = NULL;
+}
+/* EFx (increment 19): 0xff when byte `index` of a MOD sample slot is
+ * inverted, else 0. The mixer reads byte ^ mask, which is ProTracker's
+ * -1 - byte on a signed byte. Costs one test while no EFx has inverted any
+ * byte of the module (funk_used == 0). Lock held, as for every mix. */
+static inline uint8_t prg32_audio_mod_funk_mask(const prg32_audio_sample_slot_t *sample,
+                                                uint32_t index) {
+    const prg32_audio_mod_state_t *mod = &g_prg32_audio.mod;
+    if (mod->funk_used == 0u || sample < &mod->samples[0] ||
+        sample >= &mod->samples[PRG32_AUDIO_MOD_SAMPLES]) {
+        return 0;
+    }
+    const prg32_audio_mod_funk_region_t *region = &mod->funk[sample - &mod->samples[0]];
+    uint32_t i = index - region->start; /* wraps above length below the start */
+    if (region->bitmap < 0 || i >= region->length) {
+        return 0;
+    }
+    return (uint8_t)(((mod->funk_bits[(uint32_t)region->bitmap + (i >> 3)] >> (i & 7u)) & 1u)
+                         ? 0xffu
+                         : 0u);
 }
 /* Start voice `channel` (below the voice count) on a MOD sample, on the music
  * bus, under the reserve rules of increment 8. Lock held. Returns the channel,

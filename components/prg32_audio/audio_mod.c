@@ -1,5 +1,5 @@
-/* MOD playback (Phase D increment 9; every E command, 8xx panning and 1 to
- * 32 channels since increment 12).
+/* MOD playback (Phase D increment 9; every E command but EFx, 8xx panning
+ * and 1 to 32 channels since increment 12; EFx since increment 19).
  *
  * A ProTracker module, played from the cartridge's own memory, channel c on
  * voice c and the music bus. Written for PRG32 from the published MOD
@@ -16,7 +16,11 @@
  * calls prg32_audio_mod_step() at every millisecond boundary while a module
  * plays, with ticks counted in units of ms x bpm, so the average tick length
  * is exact and every tick starts on the first frame of a millisecond: the same
- * PCM at every buffer size, as for the tracker. */
+ * PCM at every buffer size, as for the tracker.
+ *
+ * EFx (increment 19) inverts sample bytes, as ProTracker does, without
+ * writing the module: the inverted bytes are bits in M.funk_bits, which the
+ * mixer applies to every byte it reads (prg32_audio_mod_funk_mask). */
 #include "audio_internal.h"
 #include <string.h>
 
@@ -50,6 +54,12 @@ static const uint32_t k_finetune_q16[16] = {
 static const uint8_t k_sine[32] = {
     0,   24,  49,  74,  97,  120, 141, 161, 180, 197, 212, 224, 235, 244, 250, 253,
     255, 253, 250, 244, 235, 224, 212, 197, 180, 161, 141, 120, 97,  74,  49,  24,
+};
+
+/* EFx: what x adds to a channel's counter each tick, ProTracker's FunkTable.
+ * A byte is inverted each time the counter reaches 128. */
+static const uint8_t k_funk[16] = {
+    0, 5, 6, 7, 8, 10, 11, 13, 16, 19, 22, 26, 32, 43, 64, 128,
 };
 
 /* Stereo placement of channel c: left, right, right, left, repeated every
@@ -186,6 +196,57 @@ static void tone_porta(prg32_audio_mod_channel_t *ch) {
   }
 }
 
+/* The bitmap of a sample's EFx region, handed out the first time EFx inverts
+ * one of its bytes: false when the region did not fit in what was left of
+ * M.funk_bits, then and ever after for this module (counted once). */
+static bool funk_bitmap(prg32_audio_mod_funk_region_t *region) {
+  if (region->bitmap >= 0) {
+    return true;
+  }
+  if (region->bitmap == PRG32_AUDIO_MOD_FUNK_REFUSED) {
+    return false;
+  }
+  uint32_t need = (region->length + 7u) / 8u;
+  if (need > PRG32_AUDIO_MOD_FUNK_BITMAP_BYTES - M.funk_used) {
+    region->bitmap = PRG32_AUDIO_MOD_FUNK_REFUSED;
+    M.funk_refused++;
+    return false;
+  }
+  region->bitmap = (int16_t)M.funk_used;
+  M.funk_used = (uint16_t)(M.funk_used + need);
+  return true;
+}
+
+/* EFx, once a tick (ProTracker's UpdateFunk): the counter grows by the
+ * speed's step; when it reaches 128 it starts again from 0, the channel moves
+ * to the next byte of its sample's region (back to the region's first byte
+ * after its last) and inverts it. A sample number puts the channel back on
+ * the region's first byte, so the first byte inverted is the second. */
+static void funk_update(prg32_audio_mod_channel_t *ch) {
+  if (ch->funk_speed == 0) {
+    return;
+  }
+  ch->funk_count = (uint8_t)(ch->funk_count + k_funk[ch->funk_speed]);
+  if (ch->funk_count < 128u) {
+    return;
+  }
+  ch->funk_count = 0;
+  if (ch->funk_sample == 0) {
+    return;
+  }
+  prg32_audio_mod_funk_region_t *region = &M.funk[ch->funk_sample - 1u];
+  if (region->length == 0) {
+    return;
+  }
+  if (++ch->funk_pos >= region->length) {
+    ch->funk_pos = 0;
+  }
+  if (funk_bitmap(region)) {
+    M.funk_bits[(uint32_t)region->bitmap + (ch->funk_pos >> 3)] ^=
+        (uint8_t)(1u << (ch->funk_pos & 7u));
+  }
+}
+
 /* The magnitude 0..255 of a vibrato or tremolo waveform (E4x, E7x) at a
  * position 0..255, as ProTracker 2: 0 sine, 1 ramp down, 2 and 3 square (3 is
  * random in some other trackers). The sign is + in the first half of the
@@ -275,6 +336,8 @@ static bool read_row(void) {
       ch->sample = sample;
       ch->volume = M.sample_volume[sample - 1u];
       ch->finetune = M.finetune[sample - 1u];
+      ch->funk_sample = sample; /* EFx walks this sample's loop from its start */
+      ch->funk_pos = 0;
     }
     if (effect == 0x9 && param) {
       ch->offset = param;
@@ -398,11 +461,14 @@ static bool read_row(void) {
           M.pattern_delay = ey;
         }
         break;
-      default:
-        /* EFx (ProTracker's "invert loop") rewrites the sample bytes in
-         * memory; PRG32 plays samples in place from the cartridge, which it
-         * never writes, so EFx is read and ignored. */
+      case 0xf:
+        /* EFx (ProTracker's "invert loop", increment 19): the speed, kept
+         * until the next EFx (EF0 stops it), and on this tick a first step. */
+        ch->funk_speed = ey;
+        funk_update(ch);
         break;
+      default:
+        break; /* E9x and EDx act on the ticks after the first */
       }
       break;
     case 0xf:
@@ -432,6 +498,7 @@ static void tick_effects(void) {
     uint8_t ex = ch->param >> 4;
     uint8_t ey = ch->param & 0x0f;
     uint16_t out = ch->period;
+    funk_update(ch); /* EFx runs on every tick, whatever this row's effect */
     switch (ch->effect) {
     case 0x0:
       if (ch->param) {
@@ -662,6 +729,16 @@ static int parse(const uint8_t *mod, uint32_t size) {
     }
     slot->desc.length = played;
     slot->present = played > 0;
+    /* EFx's region (increment 19): ProTracker's loop, one word without one,
+     * cut at the bytes played. */
+    prg32_audio_mod_funk_region_t *funk = &M.funk[s];
+    funk->start = loop_start;
+    funk->length = 0;
+    funk->bitmap = PRG32_AUDIO_MOD_FUNK_NONE;
+    if (loop_start < played) {
+      uint32_t span = loop_length > 2u ? loop_length : 2u;
+      funk->length = span < played - loop_start ? span : played - loop_start;
+    }
     M.sample_volume[s] = volume;
     M.finetune[s] = signed_nibble(finetune);
     offset += length;

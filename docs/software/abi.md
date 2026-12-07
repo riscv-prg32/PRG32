@@ -88,6 +88,14 @@ firmware refuses a module of other than 4 channels and ignores those effects,
 so a cartridge that relies on them is built with `--required-feature
 audio_mod_extended`.
 
+`PRG32_FEATURE_AUDIO_MOD_INVERT_LOOP` (`1 << 22`, Phase D increment 19) marks
+firmware whose MOD player plays `EFx`, ProTracker's invert loop, keeping the
+inverted bytes in RAM so that the module is still only read
+([MOD playback](audio_engine.md#mod-playback)). No table entry: the ABI stays
+1.16 with the hash `0x61cd4735`. Older firmware reads `EFx` and ignores it, so a
+cartridge whose module needs it is built with `--required-feature
+audio_mod_invert_loop`.
+
 ## Cartridge Package ABI
 
 The executable cartridge ABI remains `PRG2` major `1`, minor `1`. Header v2

@@ -1,0 +1,24 @@
+"""Phase D increment 19: the golden harnesses under AddressSanitizer and
+UndefinedBehaviorSanitizer (-fno-sanitize-recover=all). Every output, the EFx
+traces and song included, must equal its recorded vector.
+
+Usage (repository root): python3 evidence/phase-d-inc19-2026-12-07/golden_sanitized.py
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tests" / "golden"))
+
+import golden  # noqa: E402
+
+golden.CFLAGS = [*golden.CFLAGS, "-g", "-fsanitize=address,undefined",
+                 "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
+actual, _ = golden.compute()
+problems = golden.compare(actual)
+for problem in problems:
+    print(problem)
+print(f"{len(actual)} outputs under ASan + UBSan, {len(problems)} mismatches")
+sys.exit(1 if problems else 0)
