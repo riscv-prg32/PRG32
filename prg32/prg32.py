@@ -461,7 +461,7 @@ def main(argv: list[str]) -> int:
     # ==========================================
     # 'esp32p4' Subcommand Menu (Phase B bring-up, docs/usage/esp32p4.md)
     # ==========================================
-    esp32p4_p = sub.add_parser("esp32p4", help="ESP32-P4 SoC tasks (bring-up: build, flash, device protocol)")
+    esp32p4_p = sub.add_parser("esp32p4", help="ESP32-P4 SoC tasks (build, flash, device protocol)")
     esp32p4_sub = esp32p4_p.add_subparsers(dest="sub_cmd", required=True, action=AbbrevSubParsersAction)
     p4_port_help = ("The board's USB-UART bridge port (see `prg32 esp32p4 ports`), "
                     "or socket://HOST:PORT. Required: the bridge cannot be told from other serial devices.")

@@ -37,7 +37,7 @@ Game cartridges also live in their own repositories in the organization; the
 ## One Cartridge, Five Targets
 
 The [roadmap](roadmap/README.md) makes the cartridge contract common to five
-targets: the ESP32-C6, the ESP32-P4 (in bring-up, not supported), and ESP32-C3 QEMU from this
+targets: the ESP32-C6, the ESP32-P4, and ESP32-C3 QEMU from this
 firmware tree, and the PRG32-QT and PRG32-iOS hosts with their own engines.
 A portable cartridge is compiled once and the same bytes run everywhere; the
 shared ABI manifest `prg32/abi/prg32_abi.json` keeps the hosts aligned.

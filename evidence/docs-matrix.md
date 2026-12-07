@@ -1023,3 +1023,18 @@ file reviewed; unchanged files say why.
 | `CONTRIBUTORS.md`, `CONTRIBUTING.md` | Giuseppe Coviello: `prg32_debug()` | — | Review | Metadata rules; colophon role unchanged (`CONTRIBUTOR`) |
 | `evidence/*` | New folder `pr60-debug-2026-12-07`, traceability COMP-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
 | `README.md` | Updated on request: Giuseppe Coviello's `prg32_debug()` credit, the pin profiles with `prg32-pad`, a Debug Output link, and the Bluetooth LE mentions removed (Bluetooth left the plan on 2026-12-07) | DOC-01 | Review; documentation tests | The user asked for the README update |
+
+## 2026-12-07: ESP32-P4 declared supported; ABI 1.17 alignment; firmware architecture
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/usage/esp32p4.md` | Renamed from "Bring-Up"; Support Status table (supported areas with evidence, items not covered yet); ESP32-P4 Features (dual core, USB host, DEV-KIT pin profile, audio, memory, networking); Wi-Fi and Bluetooth Through the ESP32-C6 (what runs on which chip, Bluetooth not used) | P4-01, IN-01, NET-01, DOC-01 | Review against the linked evidence ([record](p4-supported-2026-12-07/checks.txt)) | The user declared the P4 supported, with its limits stated |
+| `docs/software/firmware_architecture.md` | New: RISC-V cores of each target, components, task and core allocation (cartridge core 0, audio core 1 on the P4), the ESP32-C6 companion, portable audio engine and MOD player overview | ARCH-01, AUD-01, AUD-02, AUD-03 | Task, priority, stack, and affinity values read from the source and `build-*/sdkconfig`; ISA from `compile_commands.json` | One page for the architecture; details stay in the linked references |
+| `docs/software/abi.md` | Current version statement: ABI 1.17, 182 entries, hash `0xfe1f7da3`, 13 compatible hashes, one table on every target | COMP-01 | `python3 -m prg32 abi check` | The current version was only implied by the history |
+| `docs/usage/firmware_releases.md` | Manifest example carries ABI 1.17 and its hash | COMP-01 | Review | Example aligned with the current ABI |
+| `docs/software/audio_engine.md`, `docs/software/platform_port.md` | Links to the architecture page; audio task stack 3 KB on boards, 4 KB on QEMU (as `audio.c`) | AUD-03 | Review | Was 4 KB everywhere |
+| `docs/roadmap/README.md`, `docs/README.md`, `docs/agents/*.md`, `AGENTS.md`, `docs/hardware/*`, `docs/usage/*`, `docs/software/*`, `docs/ecosystem.md`, `docs/cartridge_store/cartridge_store.md` | "Bring-up, not supported" wording replaced by the supported status; measurement tables label the board "ESP32-P4"; the `audio.md` ES8311 heading anchor renamed with its links | DOC-01 | `tests/test_docs.py`, review | Consistent status everywhere; dated history kept in the roadmap and evidence |
+| `prg32/prg32.py` | `esp32p4` subcommand help without "bring-up" | DOC-01 | `python3 -m compileall`, unit tests | CLI text matches the docs |
+| `docs/repository_structure.md` | `firmware_architecture.md`; P4 entries without "bring-up" | DOC-01 | Review | Required after every change |
+| `evidence/*` | New folder `p4-supported-2026-12-07`, traceability P4-01 and IN-01 PASS, the profiles row, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

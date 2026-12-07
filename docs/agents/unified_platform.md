@@ -39,7 +39,10 @@ PRG32-iOS). Current status is in the [roadmap](../roadmap/README.md).
 
 - Do not invent board revisions, pins, panel timings, codec wiring, or USB
   routing. Read them from the manufacturer schematic and record the source.
-- Do not claim a P4 feature works until it ran on real hardware. QEMU timing is
+- The ESP32-P4 is a supported target (2026-12-07); its
+  [support status](../usage/esp32p4.md#support-status) lists what that covers.
+  Do not claim a P4 feature works until it ran on real hardware, and add it to
+  that table only with its evidence. QEMU timing is
   never physical performance; acceleration is shown by counters and A/B runs.
 - Bluetooth and Bluetooth LE input are not part of the plan (removed
   2026-12-07); do not add or advertise Bluetooth on any target.

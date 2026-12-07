@@ -125,9 +125,9 @@ If and only if you are using `Custom Profile` mode in `menuconfig`:
 - `CONFIG_PRG32_AUDIO_I2S_DIN_GPIO`: GPIO number for Data In.
 - `CONFIG_PRG32_AUDIO_I2S_SD_GPIO`: Optional GPIO for hardware shutdown control (`-1` when hardwired).
 
-### ESP32-P4: ES8311 Codec (bring-up)
+### ESP32-P4: ES8311 Codec
 
-On the ESP32-P4 ([bring-up](../usage/esp32p4.md), not supported yet) the
+On the [ESP32-P4](../usage/esp32p4.md) the
 **Audio output device** choice (`PRG32 Audio` in menuconfig) selects where
 I2S goes:
 

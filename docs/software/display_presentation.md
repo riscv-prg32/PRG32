@@ -8,8 +8,8 @@ evidence are in the [roadmap](../roadmap/README.md#phase-c-progress).
 
 > [!IMPORTANT]
 > Today only the **QEMU** panel uses it, and only when a build sets a panel
-> size other than 320x240 or a rotation. The ILI9341 boards (ESP32-C6, and the
-> ESP32-P4 in bring-up) send 320x240 as before. A DSI panel and PPA
+> size other than 320x240 or a rotation. The ILI9341 boards (ESP32-C6 and
+> ESP32-P4) send 320x240 as before. A DSI panel and PPA
 > acceleration on the ESP32-P4 are not done: see the
 > [roadmap](../roadmap/README.md#phase-c-progress).
 
@@ -123,7 +123,7 @@ A/B runs, not assumed.
 
 ## Asynchronous Flush
 
-On the ILI9341 boards (ESP32-C6, and the ESP32-P4 in bring-up)
+On the ILI9341 boards (ESP32-C6, and the ESP32-P4)
 `CONFIG_PRG32_DISPLAY_ASYNC_FLUSH` (default `y`, since 2026-12-07) sends each
 frame to the panel while the cartridge computes the next one:
 

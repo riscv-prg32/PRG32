@@ -5,9 +5,11 @@ Hardware docs should reinforce the architecture:
 ESP32-C6 is the main RISC-V teaching MCU. Do not document it as a general USB HID
 host for arbitrary gamepads. Multiplayer uses the ESP32-C6 native Wi-Fi radio.
 
-The ESP32-P4 is a target in bring-up, not supported yet ([roadmap](../roadmap/README.md); [`p4devkit1`](../hardware/profiles/p4devkit1.md) records where its pins came from). USB
-HID input belongs to the P4 plan (Bluetooth input was removed from it); do not document it as available until the
-[traceability matrix](../../evidence/traceability.md) marks it PASS. Do not
+The ESP32-P4 is a supported target ([ESP32-P4](../usage/esp32p4.md#support-status); [`p4devkit1`](../hardware/profiles/p4devkit1.md) records where its pins came from). USB
+HID input on the P4 is supported (IN-01 PASS in the
+[traceability matrix](../../evidence/traceability.md)); Bluetooth input was removed from the plan. Document
+a P4 feature as supported only when it is in the support table of
+[ESP32-P4](../usage/esp32p4.md#support-status) with its evidence. Do not
 write P4 pins, panels, or codec wiring that were not read from the verified
 board schematic ([unified platform rules](unified_platform.md)).
 

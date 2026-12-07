@@ -6,7 +6,7 @@ Markdown
 **PRIME DIRECTIVE:** Prioritize reproducibility, explicit code, clear names, and teachable examples over clever, compact abstractions. Treat this as an academic-style software artifact. 
 **HOW YOU OPERATE**: Before doing any task, you must gain a complete understanding of the architecture of the project and how what you are going to modify is implemented. This is because working in embedded is a thorough task and must be done perfectly. 
 
-**ROADMAP:** The [unified platform implementation plan](docs/roadmap/unified_platform_plan.md) governs work on ESP32-P4 support, the portable audio engine, USB input, the save ABI, and the five-target cartridge contract (ESP32-C6, ESP32-P4, ESP32-C3 QEMU, PRG32-QT, PRG32-iOS). For such work also follow the [unified platform rules](docs/agents/unified_platform.md) and record results in [`evidence/`](evidence/README.md). ESP32-P4 is in bring-up (Phase B), not supported: check the [roadmap status](docs/roadmap/README.md) and [ESP32-P4](docs/usage/esp32p4.md) before documenting or building anything for it, and never describe a P4 feature as supported.
+**ROADMAP:** The [unified platform implementation plan](docs/roadmap/unified_platform_plan.md) governs work on ESP32-P4 support, the portable audio engine, USB input, the save ABI, and the five-target cartridge contract (ESP32-C6, ESP32-P4, ESP32-C3 QEMU, PRG32-QT, PRG32-iOS). For such work also follow the [unified platform rules](docs/agents/unified_platform.md) and record results in [`evidence/`](evidence/README.md). ESP32-P4 is a supported target (since 2026-12-07) built from the same source: check the [roadmap status](docs/roadmap/README.md) and the [ESP32-P4 support status](docs/usage/esp32p4.md#support-status) before documenting or building anything for it, and describe a P4 feature as supported only when that table lists it with its evidence.
 
 **MISSION CRITICAL: YOU MUST RUN THESE PHASES COMPLETELY, OTHERWISE THE OUTPUT WILL BE REJECTED**
 
@@ -28,7 +28,7 @@ The possible answers should include:
 
 If the user's request already says to build or test on QEMU and/or ESP32-C6, that is the answer to both questions; do not ask again.
 
-If the user asks for ESP32-P4, check the [roadmap status](docs/roadmap/README.md). The tree has a bring-up P4 build (`python3 -m prg32 esp32p4 build`, pin profile `p4devkit1`, see [ESP32-P4](docs/usage/esp32p4.md)); build it in addition to the targets they chose, and tell the user the P4 is not a supported target yet. There is no QEMU P4 build: record a QEMU P4 request as BLOCKED in [`evidence/`](evidence/README.md).
+If the user asks for ESP32-P4, check the [roadmap status](docs/roadmap/README.md). The tree has a P4 build (`python3 -m prg32 esp32p4 build`, pin profile `p4devkit1`, see [ESP32-P4](docs/usage/esp32p4.md)); build it in addition to the targets they chose. There is no QEMU P4 build: record a QEMU P4 request as BLOCKED in [`evidence/`](evidence/README.md).
 
 4. IF AND ONLY IF the answer is yes AND the user is building for ESP32C6, you should then ask:
 "What pin configuration are you targeting?"
@@ -172,7 +172,7 @@ python3 -m prg32 qemu build        # full
 python3 -m prg32 qemu build -s -k  # incremental
 ```
 
-If you are working on the ESP32-P4 (bring-up), build it after the other
+If you are working on the ESP32-P4, build it after the other
 targets, never at the same time. Without `Kconfig`, `profiles/*` or `sdkconfig*`
 changes and with an existing `build-esp32p4/`, add `-s -k`:
 ```bash

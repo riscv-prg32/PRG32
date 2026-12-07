@@ -48,7 +48,7 @@ buttons on a running board or emulator with
 `python3 -m prg32 esp32c6 key UP --port /dev/cu.usbmodem101`; cartridges need
 no change to receive them.
 
-On the ESP32-P4 (bring-up), a USB HID gamepad or joystick plugged into the
+On the ESP32-P4, a USB HID gamepad or joystick plugged into the
 USB host port presses the same bits and drives the analog axes below
 ([USB game controllers](../hardware/usb_gamepad.md)); so do a USB keyboard,
 with the QEMU keys, and a USB mouse, whose movement drives the axes and

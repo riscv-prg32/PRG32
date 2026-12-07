@@ -23,6 +23,9 @@ and the [board PCM self-test](#board-pcm-self-test) that compares a board's
 engine with the golden vectors (increment 15, extended to every audio PCM
 vector in increment 16).
 
+For an overview of the engine and the MOD player, and of where the audio task
+runs among the firmware's tasks and cores, read the
+[firmware architecture](firmware_architecture.md#portable-audio-engine).
 For how to use the API, read [audio polyphony](audio_polyphony.md),
 [notes and instruments](audio_note_internals.md), and the
 [audio tools guide](../tools/audio.md). For the tracker's control flow, read
@@ -43,7 +46,7 @@ platform part: the audio task, the lock, and the output (I2S, or QEMU's UART);
 |---|---:|---:|---:|---:|---:|---|
 | ESP32-C3 QEMU (reference) | 22050 Hz | 22050 Hz | 8 | 441 | 20 ms | UART to the host player |
 | ESP32-C6, every profile | 22050 Hz | 22050 Hz | 8 | 128 | 5.805 ms | I2S to MAX98357A |
-| ESP32-P4 (bring-up) | 22050 Hz | 48000 Hz (resampled) | 32 | 128 | 2.667 ms | I2S to the ES8311 codec |
+| ESP32-P4 | 22050 Hz | 48000 Hz (resampled) | 32 | 128 | 2.667 ms | I2S to the ES8311 codec |
 
 The engine rate is `PRG32_AUDIO_ENGINE_RATE` (22050 Hz, in
 `include/prg32_audio_stats.h`), the same on every target. The output rate is
@@ -128,7 +131,7 @@ Until increment 4 the check allowed 21 ms; the measured differences were
 **Timed on the targets (2026-12-04).** A 20.000 s probe track
 ([evidence](../../evidence/phase-d-inc1-2026-12-04/board_checks.txt)) took
 19.976 to 19.994 s on QEMU, 19.995 to 19.999 s on an ESP32-C6 `pcb1` board,
-and 19.988 to 19.994 s on the ESP32-P4 (bring-up). With the old stepping the
+and 19.988 to 19.994 s on the ESP32-P4. With the old stepping the
 same board took 23.200 s (86% tempo, as the host model predicted) and the P4
 20.837 s (96%). The times are host timestamps of console lines; nobody
 listened to the output for this check.
@@ -189,7 +192,7 @@ from that response, not measured at the speaker); the tone itself loses
 48 kHz (`p4_48000`, mono, 10 s) beside the old 16 kHz vector (`p4_cadence`) and
 checks every sample at 48 kHz mono and stereo and at 44.1 kHz against the
 reference resampler. At 48 kHz MCLK is 256 x fs = 12.288 MHz from the audio
-PLL ([ES8311 clock](../hardware/audio.md#esp32-p4-es8311-codec-bring-up)).
+PLL ([ES8311 clock](../hardware/audio.md#esp32-p4-es8311-codec)).
 
 **DMA queue.** A buffer is always 128 frames, so at 48 kHz it lasts 2.667 ms
 instead of 8 ms at 16 kHz. `audio_i2s.c` sizes the I2S DMA queue to hold at
@@ -322,7 +325,8 @@ interrupt writes, and it returned early.
 ### Audio Task Core
 
 Increment 11 (2026-12-04). One audio task runs on every target, at priority
-`tskIDLE_PRIORITY + 6` with a 4 KB stack (`audio.c`). On a chip with two cores
+`tskIDLE_PRIORITY + 6` with a 3 KB stack on the boards and 4 KB on QEMU
+(`audio.c`). On a chip with two cores
 it is pinned to the core chosen by the Kconfig choice
 `PRG32_AUDIO_TASK_CORE_CHOICE` in `components/prg32_audio/Kconfig` (menu
 PRG32 Audio, "Audio task core"): any core, core 0, or core 1, the default.
@@ -341,8 +345,8 @@ while a host fetched `/api/screenshot.bmp` back to back:
 
 | Board | Output | Task core | Idle | Every voice | Longest buffer | Underruns |
 |---|---|---|---:|---:|---:|---:|
-| ESP32-P4 (bring-up) | 48000 Hz, 32 voices | 1 | 7.6 % | 58.8 % (57.7 % with HTTP load) | 4.2 ms | 0 |
-| ESP32-P4 (bring-up) | 48000 Hz, 32 voices | 0 | 6.6 % | 59.1 % (62.0 % with HTTP load) | 8.1 ms | 0 |
+| ESP32-P4 | 48000 Hz, 32 voices | 1 | 7.6 % | 58.8 % (57.7 % with HTTP load) | 4.2 ms | 0 |
+| ESP32-P4 | 48000 Hz, 32 voices | 0 | 6.6 % | 59.1 % (62.0 % with HTTP load) | 8.1 ms | 0 |
 | ESP32-C6 `pcb1` | 22050 Hz, 8 voices | none (one core) | 3.0 % | 35.0 % (38.8 % with HTTP load) | 6.4 ms | 0 |
 
 The percentages are shares of one core. The share hardly depends on the core;
@@ -479,7 +483,7 @@ On the targets, two probe cartridges play through the ABI table a 70000-frame
 AUD0 one-shot (it stops on frame 70000, 3174.6 engine ms after the start) and
 a module with a 70000-byte sample at B-3 (frame 49175, 2230.2 ms). The probe
 sees each stop at its next frame: QEMU 3200 and 2240 ms, the ESP32-C6 `pcb1`
-3210 and 2276 ms, the ESP32-P4 (bring-up) 3216 and 2275 ms, each within the
+3210 and 2276 ms, the ESP32-P4 3216 and 2275 ms, each within the
 longest gap between two of its frames (40 to 75 ms); firmware with 32-bit
 positions never stops the first and refuses the second
 (`evidence/phase-d-inc10-2026-12-04/`).
@@ -1322,7 +1326,7 @@ golden vector.
 | Target | Transport | Outputs equal | Run time | Caller stack left |
 |---|---|---|---|---|
 | QEMU (ESP32-C3 machine) | device protocol, socket | 37 of 37 | 9.1 s | 2,224 bytes |
-| ESP32-P4 (`p4devkit1`, bring-up) | HTTP | 39 of 39 | 20.3 s | 4,368 bytes |
+| ESP32-P4 (`p4devkit1`) | HTTP | 39 of 39 | 20.3 s | 4,368 bytes |
 | ESP32-C6 (`pcb1`) | HTTP | 37 of 37 | 44.1 s | 4,484 bytes |
 
 The C6 reported feature bit 22 (`audio_mod_invert_loop`) and the unchanged
@@ -1336,8 +1340,8 @@ and SHA-256, to its golden vector.
 | Target | Transport | Outputs equal | Run time | Caller stack left |
 |---|---|---|---|---|
 | QEMU (ESP32-C3 machine) | device protocol, socket | 35 of 35, twice | 8.3 s | 2,240 bytes |
-| ESP32-P4 (`p4devkit1`, bring-up) | device protocol, USB-UART | 37 of 37 | 18.7 s | 2,216 bytes |
-| ESP32-P4 (`p4devkit1`, bring-up) | HTTP | 37 of 37 | 18.8 s | 4,428 bytes |
+| ESP32-P4 (`p4devkit1`) | device protocol, USB-UART | 37 of 37 | 18.7 s | 2,216 bytes |
+| ESP32-P4 (`p4devkit1`) | HTTP | 37 of 37 | 18.8 s | 4,428 bytes |
 | ESP32-C6 (`pcb1`) | HTTP | 35 of 35 | 39.7 s | 4,540 bytes |
 
 The longest output on both boards is `bachdemo_p4_cadence` (the 47-tap
@@ -1357,8 +1361,8 @@ cartridge loaded:
 | Target | Transport | Outputs equal | Run time | Caller stack left |
 |---|---|---|---|---|
 | QEMU (ESP32-C3 machine) | device protocol, socket | 12 of 12, twice | 0.56 s | 2,252 bytes |
-| ESP32-P4 (`p4devkit1`, bring-up) | device protocol, USB-UART | 12 of 12 | 0.99 s | 2,216 bytes |
-| ESP32-P4 (`p4devkit1`, bring-up) | HTTP | 12 of 12 | 1.00 s | 4,384 bytes |
+| ESP32-P4 (`p4devkit1`) | device protocol, USB-UART | 12 of 12 | 0.99 s | 2,216 bytes |
+| ESP32-P4 (`p4devkit1`) | HTTP | 12 of 12 | 1.00 s | 4,384 bytes |
 | ESP32-C6 (`pcb1`) | HTTP | 12 of 12 | 1.94 s | 4,528 bytes |
 
 The longest output, `audio_tracker_stereo.pcm` (8.9 s of audio), took
@@ -1464,8 +1468,8 @@ Increment 17 (2026-12-05), every limit met, no cartridge loaded:
 | QEMU (ESP32-C3 machine) | protocol, none | 20 s | n/a | n/a | n/a | n/a | 1,856 bytes | 15,563 |
 | ESP32-C6 `pcb1`, 8 voices | HTTP, none | 60 s | 0 | 5.3 ms (23.2 ms) | 33.7 % | 22,049.9 | 3,044 bytes | 50,979 |
 | ESP32-C6 `pcb1`, 8 voices | HTTP, 105 screenshots | 120 s | 0 | 7.8 ms (23.2 ms) | 43.3 % | 22,050.2 | 3,044 bytes | 102,029 |
-| ESP32-P4 (bring-up), 32 voices | protocol, none | 60 s | 0 | 7.7 ms (24.0 ms) | 57.2 % | 22,048.6 | 3,000 bytes | 111,963 |
-| ESP32-P4 (bring-up), 32 voices | HTTP, 132 screenshots | 120 s | 0 | 8.5 ms (24.0 ms) | 58.0 % | 22,049.9 | 3,000 bytes | 223,951 |
+| ESP32-P4, 32 voices | protocol, none | 60 s | 0 | 7.7 ms (24.0 ms) | 57.2 % | 22,048.6 | 3,000 bytes | 111,963 |
+| ESP32-P4, 32 voices | HTTP, 132 screenshots | 120 s | 0 | 8.5 ms (24.0 ms) | 58.0 % | 22,049.9 | 3,000 bytes | 223,951 |
 
 Every run made all its ticks (one per 20 ms) and filled the queue in each.
 Compared with [increment 11](#audio-task-core), where every voice held one
@@ -1539,7 +1543,7 @@ Increment 18 (2026-12-05), MODDemo from a stored slot, a key every 3 s:
 
 | Board | HTTP load | Time | Underruns | Frames/s median (lowest) | Heap first poll / after / least since boot | Audio task CPU | Keys | Screenshots | Result |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| ESP32-P4 (bring-up) | screenshots | 30 min | 0 | 17.5 (17.2) | 156,060 / 154,952 / 136,292 | not measured | 455 | 1,355 | every limit met |
+| ESP32-P4 | screenshots | 30 min | 0 | 17.5 (17.2) | 156,060 / 154,952 / 136,292 | not measured | 455 | 1,355 | every limit met |
 | ESP32-C6 `pcb1` | screenshots | 30 min | **1** | 5.5 (3.9) | 108,156 / 108,168 / 82,732 | 24.2 % | 515 | 1,717 | **underruns failed** |
 | ESP32-C6 `pcb1` | none | 30 min | 0 | 16.5 (16.4) | 108,168 / 108,168 / 82,732 | 18.7 % | 592 | - | every limit met |
 
@@ -1571,7 +1575,7 @@ screenshot load, after the C6's queue went to 46 ms and the P4's to 64 ms
 
 | Board | HTTP load | Time | Underruns | Frames/s median (lowest) | Heap first poll / after / least since boot | Keys | Screenshots | Result |
 |---|---|---:|---:|---:|---:|---:|---:|---|
-| ESP32-P4 (bring-up) | screenshots | 30 min | 0 | 20.0 (19.97) | 117,688 / 117,692 / 78,196 | 494 | 989 | every limit met |
+| ESP32-P4 | screenshots | 30 min | 0 | 20.0 (19.97) | 117,688 / 117,692 / 78,196 | 494 | 989 | every limit met |
 | ESP32-C6 `pcb1` | screenshots | 30 min | 0 | 5.4 (3.9) | 100,952 / 100,952 / 58,828 | 524 | 1,627 | every limit met |
 
 The C6's longest buffer rose from 13.2 ms to 20.7 ms during the run, within

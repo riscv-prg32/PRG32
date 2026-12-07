@@ -581,7 +581,7 @@ Phase D increment 19 adds the `modfunk` scenario: 37 outputs (39 on the
 ESP32-P4), with no change to the message. On Espressif QEMU (ESP32-C3
 machine, device protocol over the socket) 37 of 37 equal in 9.1 s, the
 protocol task keeping 2,224 bytes of stack. The ESP32-C6 `pcb1` (37 of 37 in
-44.1 s) and the ESP32-P4 (bring-up, 39 of 39 in 20.3 s) were run over HTTP.
+44.1 s) and the ESP32-P4 (39 of 39 in 20.3 s) were run over HTTP.
 Evidence:
 [`evidence/phase-d-inc19-2026-12-07/`](../../evidence/phase-d-inc19-2026-12-07/checks.txt).
 No cartridge slot was written.
@@ -597,7 +597,7 @@ sends a container without its own check, so that `save-limits` can see the
 device refuse 13 malformed ones, each with its reason (the 112-byte first
 chunk, magic, version, header size, length, slot, flags, reserved bytes,
 identity, a chunk past the length, CRC). Checked on Espressif QEMU (ESP32-C3
-machine, QEMU 9.2.2 built from source, `PRG32_QEMU`) and on the ESP32-P4 (bring-up) over its
+machine, QEMU 9.2.2 built from source, `PRG32_QEMU`) and on the ESP32-P4 over its
 UART port; the ESP32-C6 `pcb1` over HTTP. Evidence:
 [`evidence/phase-f-inc15-2026-12-07/`](../../evidence/phase-f-inc15-2026-12-07/checks.txt).
 
@@ -608,7 +608,7 @@ increment 14); the change is additive and keeps `prg32-io-1.0`, and hosts
 that do not know the fields ignore them. `tests/test_reset_reason.py` checks
 the fields and that the widest reply fits the 704-byte buffer. On Espressif
 QEMU (ESP32-C3 machine) the smoke test's HELLO, upload and `run` passed. On
-the ESP32-P4 (bring-up) over its UART port HELLO answered
+the ESP32-P4 over its UART port HELLO answered
 `"uptime_ms":12418,"reset_reason":"POWERON"` after a flash. The ESP32-C6
 `pcb1` board, whose native USB port does not work, was read over HTTP only
 (`GET /api/runtime`: `POWERON` after each of three flashes). Evidence:
@@ -620,7 +620,7 @@ SAVE_LIST's first page gained the `store` object (additive; `prg32-io-1.0`
 unchanged; hosts without it are unaffected, and `save-list` prints it when
 present). `tests/test_save_faults.py` checks that the reply and
 `GET /api/saves` name the same 18 counters as `prg32_save_stats_t`. Checked
-on Espressif QEMU (ESP32-C3 machine, 9.2.2) and on the ESP32-P4 (bring-up)
+on Espressif QEMU (ESP32-C3 machine, 9.2.2) and on the ESP32-P4
 over its UART port: `save-list` showed the counters, a save went from the P4
 to an ESP32-C6 `pcb1` board (over its HTTP API) and one from that board to
 the P4, each identical except its sequence, and `save-faults` ran on the P4
@@ -638,7 +638,7 @@ the firmware source; `tests/hid_keyboard_mouse_test.c` checks the firmware's
 whole-or-nothing queueing and the characters it types. The
 `evidence/type-text-2026-12-06/type_probe.py` script ran the same steps on
 Espressif QEMU (ESP32-C3 machine) over the socket and on the ESP32-P4
-(bring-up) over its UART port: 32 characters filled the queue with no reader
+over its UART port: 32 characters filled the queue with no reader
 and the 33rd was refused; the read-key probe cartridge then read 62
 characters typed in three requests, control keys included, in order; seven
 malformed requests were refused with the errors above and typed nothing.
@@ -661,7 +661,7 @@ refuses to send (frames are at most 1,024 bytes): QEMU logged `reply frame of
 described above. On Espressif QEMU (ESP32-C3 machine) the test ran over the
 socket with all twelve outputs equal to the golden vectors, the protocol task
 keeping 2,252 bytes of stack; with a cartridge running it was refused with
-the error above. On the ESP32-P4 (bring-up) over its UART port: twelve equal,
+the error above. On the ESP32-P4 over its UART port: twelve equal,
 2,216 bytes of stack left. HELLO, uploads and `RUN` behaved as before (the
 QEMU smoke test). The ESP32-C6 `pcb1` board, whose native USB port does not
 work, was tested over HTTP only. Evidence:
@@ -679,7 +679,7 @@ errors did not change, and `prg32-io-1.0` is kept. On Espressif QEMU
 release of all keys, `unknown key X`, `invalid hold_ms` for 0 and 60001,
 `keys must be an array`, `invalid key action`, `missing keys`, and a
 fractional `hold_ms` (200.7, accepted) answered as before. The same requests
-over HTTP on the ESP32-C6 `pcb1` and the ESP32-P4 (bring-up) gave the same
+over HTTP on the ESP32-C6 `pcb1` and the ESP32-P4 gave the same
 answers, refusals as status 400. `tests/test_key_protocol.py` and
 `tests/test_prg32_soak.py` check the shared parser. Evidence:
 [`evidence/phase-d-inc18-2026-12-05/`](../../evidence/phase-d-inc18-2026-12-05/checks.txt).
@@ -700,7 +700,7 @@ during a run was refused with the error above, a stop ended a run as
 run ended it as `aborted`, a start was then refused with the cartridge
 running, and the self-test afterwards matched all 35 golden vectors. QEMU's
 flash image `cart1` holds that cartridge. On the ESP32-P4
-(bring-up) over its UART port: a 60 s run met every limit, the reply 552
+over its UART port: a 60 s run met every limit, the reply 552
 bytes. The ESP32-C6 `pcb1` was tested over HTTP only. Evidence:
 [`evidence/phase-d-inc17-2026-12-05/`](../../evidence/phase-d-inc17-2026-12-05/checks.txt).
 No cartridge slot was written on a board.
@@ -710,8 +710,8 @@ No cartridge slot was written on a board.
 Phase D increment 16 raised the self-test to 35 outputs (37 on the ESP32-P4)
 with no change to the message: the host read the longer result page by page,
 each page within the 1,024-byte frame. On QEMU (socket) 35 of 35 equal in 8.3 s,
-the protocol task keeping 2,240 bytes of stack; on the ESP32-P4 (bring-up,
-UART port) 37 of 37 in 18.7 s, 2,216 bytes left. Evidence:
+the protocol task keeping 2,240 bytes of stack; on the ESP32-P4 (UART
+port) 37 of 37 in 18.7 s, 2,216 bytes left. Evidence:
 [`evidence/phase-d-inc16-2026-12-05/`](../../evidence/phase-d-inc16-2026-12-05/checks.txt).
 No cartridge slot was written.
 

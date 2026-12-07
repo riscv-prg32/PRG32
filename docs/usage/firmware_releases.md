@@ -106,7 +106,7 @@ The parts are separate on purpose. A merged single image fills the gap from
   "commit": "<git commit>",
   "esp_idf": "v5.4.1",
   "chip": "esp32c6",
-  "abi": { "major": 1, "minor": 8, "hash": "0x71b93e23" },
+  "abi": { "major": 1, "minor": 17, "hash": "0xfe1f7da3" },
   "flash": { "flash_mode": "dio", "flash_size": "4MB", "flash_freq": "80m" },
   "preserves": ["nvs", "phy_init", "cart0", "...", "cart7", "scores", "saves"],
   "profiles": [

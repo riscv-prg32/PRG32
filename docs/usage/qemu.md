@@ -329,7 +329,7 @@ from PWM duty, and sends PCM through the UART audio path.
 | L bumper | `Q` |
 | R bumper | `E` |
 
-A USB keyboard on the ESP32-P4 bring-up board presses the same keys
+A USB keyboard on the ESP32-P4 `p4devkit1` board presses the same keys
 ([USB keyboards and mice](../hardware/usb_keyboard_mouse.md#keyboard)).
 
 **Typed characters**: the same bytes are also characters for

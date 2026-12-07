@@ -160,7 +160,7 @@ On 2026-12-06 the default script gave the expected trace, 45 events with
 |---|---|---|
 | ESP32-C3 QEMU | `prg32 qemu input-trace` | 3 of 3 |
 | ESP32-C6 `pcb1` | `prg32 esp32c6 input-trace --url` ([over HTTP](#over-http)) | 3 of 3 |
-| ESP32-P4 `p4devkit1` (bring-up) | `prg32 esp32p4 input-trace --port`, and `--url` | 3 of 3, and the earlier runs |
+| ESP32-P4 `p4devkit1` | `prg32 esp32p4 input-trace --port`, and `--url` | 3 of 3, and the earlier runs |
 | PRG32-Qt | `prg32 qemu input-trace --port` against the app's device protocol server, on macOS and on an iPhone | 6 of 6 and 3 of 3 |
 | PRG32-iOS | its own Swift port of the tool, playing the script into the player's input calls (Debug builds only), headless, on the Simulator and on an iPhone | each run equal |
 

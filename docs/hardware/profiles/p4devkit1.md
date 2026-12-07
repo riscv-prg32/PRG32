@@ -1,15 +1,17 @@
 # PRG32 Hardware Pin Profile: P4 DEV-KIT 1
 
 This document specifies the pinout and wiring for the **`p4devkit1`**
-hardware profile (`profiles/sdkconfig.pins.p4devkit1`), the ESP32-P4 bring-up
-board of [Phase B](../../roadmap/README.md#phase-b-progress): a Waveshare
+hardware profile (`profiles/sdkconfig.pins.p4devkit1`), the supported
+ESP32-P4 board ([ESP32-P4](../../usage/esp32p4.md)), first brought up in
+[Phase B](../../roadmap/README.md#phase-b-progress): a Waveshare
 ESP32-P4-Module DEV-KIT with an ILI9341 display, an analog joystick with a
 push switch, four action buttons, the board's ES8311 audio codec, and an
 optional external MAX98357A on the 40-pin header.
 
 > [!IMPORTANT]
-> The ESP32-P4 is in bring-up, **not supported**: see the
-> [roadmap](../../roadmap/README.md) and the
+> The ESP32-P4 is a **supported target**; the features it supports and the
+> ones not covered yet are listed in [ESP32-P4](../../usage/esp32p4.md#support-status),
+> with their evidence in the
 > [traceability matrix](../../../evidence/traceability.md). This profile builds
 > only for the ESP32-P4 (`python3 -m prg32 esp32p4 build`); the ESP32-C6 build
 > refuses it.
@@ -152,7 +154,7 @@ Mono only: the mixer duplicates the mono stream into both I2S slots.
 |---|---|
 | Buzzer | `CONFIG_PRG32_PIN_BUZZER=-1` |
 | RGB LED | `CONFIG_PRG32_PIN_RGB_LED=-1`, `CONFIG_PRG32_PIN_SHARED_RGB_LED=-1` |
-| Wi-Fi | Through the onboard ESP32-C6 over SDIO, GPIO 14 to 19 and reset GPIO 54, which this profile leaves free ([ESP32-P4 Wi-Fi](../../usage/esp32p4.md#wi-fi-through-the-esp32-c6)) |
+| Wi-Fi | Through the onboard ESP32-C6 over SDIO, GPIO 14 to 19 and reset GPIO 54, which this profile leaves free ([ESP32-P4 Wi-Fi](../../usage/esp32p4.md#wi-fi-and-bluetooth-through-the-esp32-c6)) |
 
 ### GPIO Usage Summary
 
@@ -204,7 +206,7 @@ what PRG32 does with each. The schematic PDF was not read.
 | ES8311 codec I2C (shared with the DSI/CSI connectors) | SDA 7, SCL 8 | Codec control |
 | ES8311 I2S | DOUT 9, LRCK 10, DIN 11, BCLK 12, MCLK 13 | Output on 9, 10, 12, 13; DIN (microphone) unused |
 | Speaker amplifier enable (PA_CTRL) | 53 | Switched on with the codec |
-| ESP32-C6 companion, SDIO | D0-D3 14-17, CLK 18, CMD 19 | ESP-Hosted Wi-Fi ([ESP32-P4](../../usage/esp32p4.md#wi-fi-through-the-esp32-c6)) |
+| ESP32-C6 companion, SDIO | D0-D3 14-17, CLK 18, CMD 19 | ESP-Hosted Wi-Fi ([ESP32-P4](../../usage/esp32p4.md#wi-fi-and-bluetooth-through-the-esp32-c6)) |
 | ESP32-C6 enable (C6_EN) | 54 | Reset by ESP-Hosted at boot |
 | ESP32-C6 extra line (C6_GPIO2) | 6 | Also the profile's LCD CS (below) |
 | Ethernet RMII (IP101 PHY) | RXDV 28, RXD0 29, RXD1 30, TXD0 34, TXD1 35, TXEN 49, REF_CLK 50 | [Ethernet](../../usage/network.md#ethernet), ESP-IDF defaults |

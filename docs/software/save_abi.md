@@ -4,7 +4,7 @@
 to 14 ([roadmap](../roadmap/README.md#phase-f-progress)): the cartridge calls,
 [export and import](#export-and-import) through the device protocol, the
 board's HTTP API, and the CLI, the store [on real flash](#on-real-flash)
-of an ESP32-C6 `pcb1` board and the ESP32-P4 (bring-up, not supported), and
+of an ESP32-C6 `pcb1` board and the ESP32-P4, and
 [audio during a compaction](#audio-during-a-compaction) (increments 4 to 8),
 which no longer interrupts the sound on either board, with a cartridge's
 music or every voice of the stress test busy, and
@@ -395,8 +395,8 @@ python3 -m prg32 save-matrix --target qemu-c3=socket://127.0.0.1:5555 \
 ```
 
 Run 2026-12-06 between the QEMU ESP32-C3 machine, the QEMU ESP32-C6 machine
-(instance 1), an ESP32-C6 `pcb1` board over HTTP, and the ESP32-P4
-(bring-up, not supported) over the device protocol, twice, in two target
+(instance 1), an ESP32-C6 `pcb1` board over HTTP, and the ESP32-P4 over
+ the device protocol, twice, in two target
 orders: 12 of 12 directed transfers equal each time, with the 16 KiB and the
 empty save starting once from QEMU and once from the boards; the P4's own
 saves unchanged. Evidence:
@@ -406,8 +406,8 @@ PRG32-Qt and PRG32-iOS are not covered yet (their repositories).
 ## On Real Flash
 
 Phase F increment 3 (2026-12-06) ran the store on the flash of an ESP32-C6
-`pcb1` board (over its HTTP API) and of the ESP32-P4 (bring-up, not
-supported; over the device protocol), with `save-faults`
+`pcb1` board (over its HTTP API) and of the ESP32-P4 (over the
+device protocol), with `save-faults`
 ([tooling](../usage/tooling.md)): 16 KiB saves of two test applications, six
 live saves (about 97 KiB) copied by each compaction. Evidence:
 [`evidence/phase-f-inc3-2026-12-06/`](../../evidence/phase-f-inc3-2026-12-06/checks.txt).
@@ -456,11 +456,11 @@ no cartridge loaded, the console's own audio output running:
 | Firmware | Board | Compactions | Compaction | Old sound in all | Underruns counted |
 |---|---|---:|---:|---:|---:|
 | Increment 3: whole-bank erase (64 KiB blocks) | ESP32-C6 `pcb1` | 3 | 0.69 to 0.71 s | 779 ms (4 gaps per compaction) | 0 |
-| | ESP32-P4 (bring-up) | 3 | 0.89 to 0.92 s | 1,074 ms (4 gaps per compaction) | 0 |
+| | ESP32-P4 | 3 | 0.89 to 0.92 s | 1,074 ms (4 gaps per compaction) | 0 |
 | 4 KiB sectors and the pause, interrupt not in IRAM | ESP32-C6 `pcb1` | 5 | 2.15 to 2.20 s | 3,149 ms (one per sector) | 0 |
-| The same and a 64 ms queue | ESP32-P4 (bring-up) | 10 | 3.65 to 3.80 s | 22,097 ms (one per sector) | 0 |
+| The same and a 64 ms queue | ESP32-P4 | 10 | 3.65 to 3.80 s | 22,097 ms (one per sector) | 0 |
 | Increment 5: sectors, IRAM-safe I2S interrupt, 64 ms P4 queue (kept) | ESP32-C6 `pcb1` | 5 | 2.15 to 2.26 s | 131 ms (6 to 17 late writes per compaction) | 21 |
-| | ESP32-P4 (bring-up) | 10 | 3.70 to 3.77 s | 41 ms (0 to 3 late writes per compaction) | 0 |
+| | ESP32-P4 | 10 | 3.70 to 3.77 s | 41 ms (0 to 3 late writes per compaction) | 0 |
 | Increment 6: and a 46 ms C6 queue (kept) | ESP32-C6 `pcb1` | 10 | 2.15 to 2.24 s | none | 0 |
 
 The first two rows are the gap counter of increment 4; the others the
@@ -522,9 +522,9 @@ either board.
    | Load | Board | Compaction | Late writes (old sound in all) | Underruns counted |
    |---|---|---:|---:|---:|
    | every voice busy | ESP32-C6 `pcb1` | 2.80 to 3.07 s | 15 (24.8 ms); idle window 1 (0.8 ms) | 0 |
-   | | ESP32-P4 (bring-up) | 6.36 to 7.88 s | 17 (66.2 ms); idle 11 (5.0 ms); plain writes 3 (1.7 ms) | **1**, in the first compaction (58.0 ms by the sound-end counter) |
+   | | ESP32-P4 | 6.36 to 7.88 s | 17 (66.2 ms); idle 11 (5.0 ms); plain writes 3 (1.7 ms) | **1**, in the first compaction (58.0 ms by the sound-end counter) |
    | MODDemo | ESP32-C6 `pcb1` | 2.51 to 2.68 s | 13 (21.1 ms); idle 1 (1.4 ms) | 0 |
-   | | ESP32-P4 (bring-up) | 4.29 to 4.40 s | 10 (22.4 ms) | 0 |
+   | | ESP32-P4 | 4.29 to 4.40 s | 10 (22.4 ms) | 0 |
 
    Under load the sound-end counter reports small late writes (0.2 to
    about 7 ms each) in the idle windows too, where nothing touches the
@@ -607,9 +607,9 @@ both boards; the C6 over HTTP, the P4 over the device protocol):
 | Board | Save | Writes | Compactions | Writes between compactions (rule) | Compaction |
 |---|---|---:|---:|---|---|
 | ESP32-C6 `pcb1` | 16 KiB | 150 | 11 | 14 (14) | 1.29-1.36 s |
-| ESP32-P4 (bring-up) | 16 KiB | 150 | 11 | 14 (14) | 3.46-3.79 s |
+| ESP32-P4 | 16 KiB | 150 | 11 | 14 (14) | 3.46-3.79 s |
 | ESP32-C6 `pcb1` | 1 KiB | 600 | 2 | 229 (229) | 1.27-1.28 s |
-| ESP32-P4 (bring-up) | 1 KiB | 600 | 2 | 229 (229) | 3.48-3.59 s |
+| ESP32-P4 | 1 KiB | 600 | 2 | 229 (229) | 3.48-3.59 s |
 
 After these runs the C6's store is at generation 195 (about 98 erases per
 sector since its format) and the P4's at 251 (about 126), nearly all from
@@ -653,7 +653,7 @@ cartridge running), `save-wear --same` wrote one 16 KiB save 200 times:
 | Board | Writes | Skipped | Compactions | Calls per second |
 |---|---:|---:|---:|---:|
 | ESP32-C6 `pcb1` (HTTP) | 200 | 199 | 0 | 9.4 |
-| ESP32-P4 (bring-up, device protocol) | 200 | 199 | 0 | 0.63 |
+| ESP32-P4 (device protocol) | 200 | 199 | 0 | 0.63 |
 
 With a new payload at every write the store still compacted every 14 writes
 on both boards, as the rule gives.

@@ -21,11 +21,14 @@ Targets differ only in:
   protocol transport in `prg32_usb_protocol.c` (USB Serial/JTAG on ESP32-C6
   boards, UART0 elsewhere), and the QEMU panel.
 
+How the firmware's tasks are spread over the cores of each target is in the
+[firmware architecture](firmware_architecture.md#tasks-and-core-allocation).
+
 `tests/test_single_source.py` fails when a source list depends on the target
 or a target check appears in any other firmware file. Put such code here
 instead.
 
-| Group | Function | Purpose | ESP32-C6 and ESP32-C3 QEMU | ESP32-P4 (bring-up) |
+| Group | Function | Purpose | ESP32-C6 and ESP32-C3 QEMU | ESP32-P4 |
 |---|---|---|---|---|
 | Executable memory | `prg32_port_exec_check(code, size)` | 1 when every byte of the region can be fetched as instructions | `esp_ptr_executable()` on the first and last byte; the window is in IRAM | Same call; the window is in `.bss`, which is executable because `CONFIG_ESP_SYSTEM_PMP_IDRAM_SPLIT` is off (see below) |
 | | `prg32_port_exec_prepare(code, size)` | Called by the loader before it overwrites the window with a new cartridge, once no task runs the old one | Nothing: internal SRAM is always writable and executable | Nothing |
@@ -47,7 +50,7 @@ board:
 I (3147) prg32_port: target=esp32c6 cores=1 display=ili9341 game=320x200 exec=0x408023a0+131072 slots=8 audio=mono voices=8 rate=22050
 ```
 
-and on the ESP32-P4 `p4devkit1` bring-up board
+and on the ESP32-P4 `p4devkit1` board
 ([evidence](../../evidence/phase-b-inc1-2026-12-03/checks.txt)):
 
 ```text
@@ -59,7 +62,7 @@ with `engine=22050`, the engine's one logical rate
 ([output stage](audio_engine.md#output-stage)); the lines above were recorded
 before. A window that fails `prg32_port_exec_check()` adds ` NOT-EXECUTABLE` after
 its size. FreeRTOS tasks, queues, and mutexes are the operating system of
-every firmware target (ESP32-C6, ESP32-C3 QEMU, and the ESP32-P4 in bring-up), so
+every firmware target (ESP32-C6, ESP32-C3 QEMU, and the ESP32-P4), so
 firmware code keeps using them directly; the lock above exists because a
 critical section must also hold off the second core of the ESP32-P4.
 
@@ -215,7 +218,7 @@ Rules:
   [unified platform plan](../roadmap/unified_platform_plan.md) asks of Phase A
   (executable memory, cache maintenance, synchronization, clocks, DMA) is in
   place, with the ESP32-C6 and QEMU implementations above; the ESP32-P4
-  bring-up (Phase B) fills in cache maintenance and DMA alignment.
+  implementation (Phase B) fills in cache maintenance and DMA alignment.
 - New input sources map to the existing button bits and axes through these
   rules; they add no input ABI.
 - Golden vectors and the ABI freeze ([golden vectors](golden_vectors.md)) must

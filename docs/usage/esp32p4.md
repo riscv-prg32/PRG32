@@ -1,21 +1,87 @@
-# ESP32-P4 (Bring-Up)
+# ESP32-P4
 
 > [!IMPORTANT]
-> The ESP32-P4 is in bring-up ([Phase B](../roadmap/README.md#phase-b-progress)),
-> **not a supported target**. This page describes what the firmware tree
-> builds and what ran on one board. Nothing here counts as supported until
-> its requirement is PASS in the
-> [traceability matrix](../../evidence/traceability.md).
+> The ESP32-P4 is a **supported PRG32 target** (since 2026-12-07), built
+> with the same-source approach: one firmware tree, one ESP-IDF project, and
+> one source list for the ESP32-C6, the ESP32-P4, and QEMU, and one cartridge
+> file for all of them. The supported board is the Waveshare
+> ESP32-P4-Module DEV-KIT with the [`p4devkit1`](../hardware/profiles/p4devkit1.md)
+> pin profile. The [support status](#support-status) below lists what the
+> support covers, each with its evidence, and what it does not cover yet.
 
 The ESP32-P4 builds from the same ESP-IDF project as the ESP32-C6 and QEMU, into
-its own `build-esp32p4/` directory. There is one pin profile,
-[`p4devkit1`](../hardware/profiles/p4devkit1.md) (Waveshare ESP32-P4-Module
-DEV-KIT). Cartridges are not built per target: the portable (`abi-table`)
-cartridges built for the ESP32-C6 run on the P4 unchanged.
+its own `build-esp32p4/` directory. The `esp32c6` (`pcb1`) and `esp32p4`
+(`p4devkit1`) builds compile the same source files; targets differ only in
+Kconfig defaults, `profiles/`, component requirements, and the
+[platform primitives](../software/platform_port.md#one-source-for-every-target)
+(`tests/test_single_source.py` keeps it so). Cartridges are not built per
+target: the portable (`abi-table`) cartridges built for the ESP32-C6 run on
+the P4 unchanged, with the same [ABI 1.17](../software/abi.md) table, hash,
+and feature bits, and the whole Cartridge Store ran on it on 2026-12-07
+([whole-Store check](../cartridge_store/cartridge_store.md#whole-store-check-2026-12-07)).
 
-## What Works and What Does Not
+## Support Status
 
-Checked on the bring-up board on 2026-12-03 and 2026-12-04
+| Area | Supported | Requirement and evidence |
+|---|---|---|
+| Native execution of portable cartridges, hot replacement, malformed images refused, safe unloading | Yes | P4-01 PASS ([Phase B](../../evidence/phase-b-inc1-2026-12-03/checks.txt), [completion](../../evidence/phase-b-completion-2026-12-03/checks.txt)) |
+| Dual-core runtime: cartridge on core 0, audio on core 1 | Yes | P4-01, AUD-03 ([core allocation](../software/firmware_architecture.md#tasks-and-core-allocation)) |
+| ILI9341 display, 320x200 indexed framebuffer | Yes | GFX-01 ([display](#differences-from-the-esp32-c6)) |
+| ES8311 audio at 48 kHz, 32 voices, MOD player | Yes | AUD-01 to AUD-03 ([audio](#esp32-p4-features)) |
+| Analog joystick and buttons of `p4devkit1` | Yes | [profile](../hardware/profiles/p4devkit1.md) |
+| USB HID game controllers, keyboards, and mice on USB-A port 1 | Yes | IN-01 PASS, IN-02 ([controllers](../hardware/usb_gamepad.md), [keyboards and mice](../hardware/usb_keyboard_mouse.md)) |
+| Saves and `.prg32sav` export and import | Yes | SAVE-01, SAVE-02 ([save ABI](../software/save_abi.md)) |
+| Wi-Fi through the ESP32-C6 companion: join, HTTP API, Store, scores, multiplayer | Yes | NET-01 ([Wi-Fi](#wi-fi-and-bluetooth-through-the-esp32-c6), [multiplayer](../software/multiplayer_protocol.md)) |
+| Device protocol over the USB-UART bridge | Yes | [commands](#upload-run-and-control) |
+| Bluetooth and Bluetooth LE | **No**: removed from the plan and the firmware on 2026-12-07 | [below](#bluetooth) |
+| USB hubs (DEV-KIT ports 2 to 4 behind the CH334 hub) | **Not covered yet** | [limits](../hardware/usb_gamepad.md#limits) |
+| Ethernet link, DHCP, and services | **Not covered yet**: the PHY and driver start, no cable test | [Ethernet](network.md#ethernet) |
+| MIPI-DSI panel, PPA acceleration, microSD, PSRAM | **Not covered yet** | GFX-02 ([roadmap](../roadmap/README.md#phase-c-progress)) |
+| Updating the companion C6's ESP-Hosted firmware | **Not covered yet** | [below](#wi-fi-and-bluetooth-through-the-esp32-c6) |
+| Legacy absolute-import cartridges | **No**: bound to the ESP32-C6 address `0x408023a0` | [ABI compatibility](../agents/cartridge_abi_compatibility.md) |
+| A QEMU ESP32-P4 machine | **No** | [QEMU](qemu.md) |
+
+## ESP32-P4 Features
+
+What the P4 adds over the ESP32-C6, from the same source:
+
+- **Dual-core RISC-V.** Two HP cores (`rv32imafc` with Espressif's `xesppie`
+  extension, 360 MHz on the v1.3 chip) against the C6's one 160 MHz core.
+  The main task, which runs the cartridge, is pinned to core 0 and the audio
+  task to core 1 (`CONFIG_PRG32_AUDIO_TASK_CORE_1`); the services float
+  between the two. The cartridge lock and the instruction-cache invalidate
+  of both cores keep a replacement safe while the other core runs. Details:
+  [firmware architecture](../software/firmware_architecture.md#tasks-and-core-allocation).
+- **USB host.** The USB-OTG port runs as a USB host
+  (`CONFIG_PRG32_USB_HID`, P4 only): game controllers, keyboards, and mice
+  press the same buttons and move the same axes as the built-in controls,
+  keyboards type text for `prg32_read_key()`, and mice move
+  `prg32_read_mouse()` ([USB game controllers](../hardware/usb_gamepad.md),
+  [USB keyboards and mice](../hardware/usb_keyboard_mouse.md)). The ESP32-C6
+  has no USB host; there the device protocol uses its USB Serial/JTAG port.
+- **ESP32-P4 DEV-KIT pin profile.** [`p4devkit1`](../hardware/profiles/p4devkit1.md)
+  is the only P4 profile and the default of `esp32p4 build`: ILI9341 on SPI,
+  an analog joystick whose click reads as A, buttons A to D, the onboard
+  ES8311 codec (a MAX98357A on the header as an option), and the board's
+  ESP32-C6 companion for Wi-Fi. It builds only for the P4, and the P4 build
+  refuses the C6 profiles.
+- **Audio.** 32 voices instead of 8, and the ES8311 codec at 48 kHz from the
+  audio PLL, fed by the portable engine's 22050 Hz output through the
+  resampler ([portable audio engine](../software/firmware_architecture.md#portable-audio-engine),
+  [MOD player](../software/firmware_architecture.md#mod-player)). A MOD
+  module may have up to 32 channels on the P4, 8 on the C6.
+- **Memory and flash.** 16 MB of flash (the partition table stays the C6
+  one), and more internal SRAM: 143,996 to 153,884 B of heap free while a
+  Store game plays, against about 113 KB on the C6
+  ([free heap while playing](../hardware/memory.md#free-heap-while-playing)).
+- **Networking.** Wi-Fi through the DEV-KIT's ESP32-C6 companion over SDIO
+  ([below](#wi-fi-and-bluetooth-through-the-esp32-c6)); an Ethernet MAC with
+  the board's IP101 PHY (driver only, see the support status).
+
+## Measured on the Board
+
+Checked on the `p4devkit1` board on 2026-12-03 and 2026-12-04, and in the
+later increments linked from each row
 ([evidence](../../evidence/phase-b-inc1-2026-12-03/checks.txt)):
 
 | Area | State |
@@ -27,10 +93,10 @@ Checked on the bring-up board on 2026-12-03 and 2026-12-04
 | Malformed cartridges | Refused (bad CRC, truncated, bad magic, empty), and the device keeps answering |
 | Cartridge saves | Work: saved slots survive a hard reset. A compaction (3.7 s) counts no underrun: the profile's 64 ms audio queue (`CONFIG_PRG32_AUDIO_QUEUE_MIN_MS`) outlasts one 4 KiB sector erase of this flash (about 45 ms), and every sound plays up to 64 ms after it is rendered. With MODDemo playing it counts none either, and with every voice of the stress test busy none since the store waits for a full audio queue between flash operations (Phase F increment 8; compactions then take 5.9 to 7.7 s) ([audio during a compaction](../software/save_abi.md#audio-during-a-compaction)). Its saves copy to and from both QEMU machines and the C6 `pcb1` board, equal except the sequence ([every directed transfer](../software/save_abi.md#every-directed-transfer), increment 9) |
 | ILI9341 display | Works at 27 MHz from the system PLL: picture confirmed by a person on 2026-12-03; the flicker seen next to an ESP32-C6 came from powering the backlight from a GPIO: it should take 3V3 through a switch on GPIO1; the bring-up board drives it from GPIO1 directly for now and flickers ([profile](../hardware/profiles/p4devkit1.md#display-ili9341-spi-tft)) |
-| ES8311 audio | Works at 48 kHz since Phase D increment 11: MCLK 12.288 MHz from the audio PLL, 47997 output frames per host second measured over 20 s, 0 underruns with 32 voices and HTTP load ([evidence](../../evidence/phase-d-inc11-2026-12-04/checks.txt)); a person heard the `bachdemo` clean at 48 kHz on 2026-12-04 ([listening](../../evidence/listening-2026-12-05/checks.txt)). At 16 kHz (MCLK 4.096 MHz) a person confirmed clean `bachdemo` sound on 2026-12-03, after the crystal-derived clock had given noise and distortion ([audio](../hardware/audio.md#esp32-p4-es8311-codec-bring-up)) |
-| Joystick and buttons | Initialize and read at boot; not yet exercised by hand |
+| ES8311 audio | Works at 48 kHz since Phase D increment 11: MCLK 12.288 MHz from the audio PLL, 47997 output frames per host second measured over 20 s, 0 underruns with 32 voices and HTTP load ([evidence](../../evidence/phase-d-inc11-2026-12-04/checks.txt)); a person heard the `bachdemo` clean at 48 kHz on 2026-12-04 ([listening](../../evidence/listening-2026-12-05/checks.txt)). At 16 kHz (MCLK 4.096 MHz) a person confirmed clean `bachdemo` sound on 2026-12-03, after the crystal-derived clock had given noise and distortion ([audio](../hardware/audio.md#esp32-p4-es8311-codec)) |
+| Joystick and buttons | Initialize and read at boot; the joystick's rest position is measured at boot ([profile](../hardware/profiles/p4devkit1.md#controls-analog-joystick--buttons)) |
 | Legacy absolute-import cartridges | Do not run: they are bound to the ESP32-C6 window address `0x408023a0` |
-| Wi-Fi through the ESP32-C6 companion | Works for scanning: the P4 drives the C6 over SDIO (ESP-Hosted), and **SETUP > WIFI SETUP** lists the networks ([below](#wi-fi-through-the-esp32-c6), [evidence](../../evidence/p4-wifi-hosted-2026-12-03/checks.txt)). On 2026-12-04 the board joined its stored network at boot, served the HTTP API, and browsed and installed a cartridge from the Store ([evidence](../../evidence/p4-wifi-join-2026-12-04/checks.txt)). Scores, multiplayer, and the SoftAP upload page have not been tried on the board yet |
+| Wi-Fi through the ESP32-C6 companion | Works: the P4 drives the C6 over SDIO (ESP-Hosted), and **SETUP > WIFI SETUP** lists the networks ([below](#wi-fi-and-bluetooth-through-the-esp32-c6), [evidence](../../evidence/p4-wifi-hosted-2026-12-03/checks.txt)). On 2026-12-04 the board joined its stored network at boot, served the HTTP API, and browsed and installed a cartridge from the Store ([evidence](../../evidence/p4-wifi-join-2026-12-04/checks.txt)). On 2026-12-07 every Store cartridge ran and one Poing Wall room joined the P4 (as `esp32p4`) with the other four targets ([evidence](../../evidence/platform-alignment-2026-12-07/checks.txt)). The SoftAP upload page has not been tried on the board |
 | Ethernet | The IP101 PHY answers and the driver starts at boot ([Ethernet](network.md#ethernet)); no cable was connected, so link, DHCP, and services are not tried |
 | PSRAM | 32 MB, passes ESP-IDF's memory test in a separate probe; not enabled in PRG32 |
 | USB HID game controllers | Works with one controller: with the USB jumper on HOST, The A500 Mini Joypad in USB-A port 1 (next to Ethernet) gives every direction and button by its labels (2026-12-04, [evidence](../../evidence/p4-usb-hid-2026-12-04/checks.txt)); ports 2 to 4 sit behind the CH334 hub and are not used; other pads use the generic table, checked only on a computer ([USB game controllers](../hardware/usb_gamepad.md)) |
@@ -130,12 +196,17 @@ state.
   a menuconfig option ([profile](../hardware/profiles/p4devkit1.md)). The P4 build mixes 32 voices, the C6 and
   QEMU 8 ([voices and reserves](../software/audio_engine.md#voices-and-reserves)).
 - **Wi-Fi through a companion chip**: the radio is the DEV-KIT's ESP32-C6,
-  reached over SDIO ([below](#wi-fi-through-the-esp32-c6)).
+  reached over SDIO ([below](#wi-fi-and-bluetooth-through-the-esp32-c6)).
+- **Cores**: two, with the cartridge on core 0 and the audio on core 1
+  ([firmware architecture](../software/firmware_architecture.md#tasks-and-core-allocation)).
 
-## Wi-Fi Through the ESP32-C6
+## Wi-Fi and Bluetooth Through the ESP32-C6
 
-The ESP32-P4 has no radio. The DEV-KIT carries an ESP32-C6 module that runs
-Espressif's ESP-Hosted coprocessor firmware. The P4 firmware includes
+The ESP32-P4 has no radio. The DEV-KIT carries an ESP32-C6 module, a second
+RISC-V chip with its own 2.4 GHz Wi-Fi and Bluetooth LE radios, that runs
+Espressif's ESP-Hosted coprocessor firmware. It never runs PRG32 code: to
+the P4 it is a network adapter on the SDIO bus
+([firmware architecture](../software/firmware_architecture.md#the-esp32-c6-companion-of-the-esp32-p4)). The P4 firmware includes
 `espressif/esp_hosted` and `espressif/esp_wifi_remote`
 (`components/prg32/idf_component.yml`, ESP32-P4 only): `esp_wifi_remote`
 provides the ESP-IDF `esp_wifi` API and forwards each call to the C6, so
@@ -171,6 +242,28 @@ ESP-Hosted resets the C6 at every P4 boot and adds about 2 s before the
 link is up; the setup menu appears before that. It also costs about 84 KB
 of internal RAM, and Ethernet about 33 KB more: 213 KB of heap are free
 before a cartridge loads.
+
+What runs where:
+
+| Part | Chip | Role |
+|---|---|---|
+| `prg32_wifi.c`, HTTP API, Store, scores, multiplayer, metrics | P4 | the same code as on the ESP32-C6 boards |
+| `esp_wifi_remote` | P4 | provides the ESP-IDF `esp_wifi` API and forwards each call as an RPC |
+| `esp_hosted` (host side) | P4 | the SDIO transport, its tasks and queues (5 transmit and 5 receive buffers) |
+| ESP-Hosted coprocessor firmware | C6 | receives the RPCs, runs the Wi-Fi stack and the radio, passes network frames back over SDIO |
+
+### Bluetooth
+
+The C6 module's Bluetooth LE radio is **not used** by PRG32. ESP-Hosted can
+carry Bluetooth HCI over the same SDIO link, and a first Phase E increment 16
+(2026-12-07) built a Bluetooth LE HID host on it: the link came up with
+Bluetooth enabled and the P4 scanned, but no device paired, the image grew
+by about 122 KB, and only 83,804 B of heap were left at the setup menu
+([evidence](../../evidence/ble-p4-2026-12-07/checks.txt)). The commit was
+reverted the same day, and Bluetooth and Bluetooth LE input were removed
+from the plan on every target to keep RAM for games
+([roadmap](../roadmap/README.md#bluetooth-removed)). The P4 build enables no
+Bluetooth option of ESP-Hosted.
 
 ## Related Documentation
 

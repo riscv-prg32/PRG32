@@ -42,7 +42,7 @@ Under `Component config` -> `PRG32 Framework` -> `PRG32 Board Configuration`:
   - `breadboard2 (Second Breadboard with Analog Joystick)`: Designates the second breadboard pin profile with analog thumbstick on GPIO0/1 and updated display wiring in `profiles/sdkconfig.pins.breadboard2`.
   - `pcb1 (Soldered PCB, DOWN on GPIO13)`: Designates the soldered PCB pin profile in `profiles/sdkconfig.pins.pcb1` (see [PCB 1](../hardware/profiles/pcb1.md)).
   - `prg32-pad (Soldered PRG32-pad handheld, breadboard2 ABI)`: Designates the PRG32-pad handheld PCB profile in `profiles/sdkconfig.pins.prg32-pad` (see [PRG32-pad](../hardware/profiles/prg32-pad.md)).
-  - `p4devkit1 (ESP32-P4 DEV-KIT, ILI9341 and analog joystick)`: Shown only for the ESP32-P4 target; the bring-up profile in `profiles/sdkconfig.pins.p4devkit1` (see [P4 DEV-KIT 1](../hardware/profiles/p4devkit1.md)).
+  - `p4devkit1 (ESP32-P4 DEV-KIT, ILI9341 and analog joystick)`: Shown only for the ESP32-P4 target; the DEV-KIT profile in `profiles/sdkconfig.pins.p4devkit1` (see [P4 DEV-KIT 1](../hardware/profiles/p4devkit1.md)).
   - `Custom Profile (configure pins manually in menuconfig)`: If and only if Custom profile is activated, the build uses the GPIO pin numbers configured manually in `menuconfig` and saved in `sdkconfig`. No external profile file is appended.
 
 ### L and R Bumper Buttons

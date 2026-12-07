@@ -1,13 +1,13 @@
-# USB Game Controllers (ESP32-P4, Bring-Up)
+# USB Game Controllers (ESP32-P4)
 
 > [!IMPORTANT]
-> The ESP32-P4 is in bring-up, **not a supported target**
-> ([ESP32-P4](../usage/esp32p4.md)). USB game controllers are built into the
-> ESP32-P4 firmware and checked on a computer. On the bring-up board one
-> joypad ([known controllers](#known-controllers)) was checked button by
-> button; other controllers are checked only on a computer
-> ([limits](#limits)). Nothing here counts as supported until requirement IN-01 is
-> PASS in the [traceability matrix](../../evidence/traceability.md).
+> USB game controllers are a supported feature of the
+> [ESP32-P4](../usage/esp32p4.md) (requirement IN-01 in the
+> [traceability matrix](../../evidence/traceability.md)) on the DEV-KIT's
+> USB-A port 1. On the `p4devkit1` board one joypad
+> ([known controllers](#known-controllers)) was checked button by button;
+> other controllers use the generic table and are checked only on a computer,
+> and hubs are not supported ([limits](#limits)).
 
 On the ESP32-P4 the firmware runs the USB-OTG port as a USB host and reads a
 USB HID game controller (gamepad or joystick) plugged into it. The controller
@@ -95,7 +95,7 @@ line names the table in use (`buttons The A500 Mini Joypad` or
 
 | Controller | USB ID | Buttons | Checked |
 |---|---|---|---|
-| The A500 Mini Joypad | `1c59:0026` (low speed) | A → A, B → B, X → C, Y → D, L → L, R → R, Menu → START; D-pad as X/Y axes; Home sends nothing | Each button and direction on the bring-up board, 2026-12-04 ([evidence](../../evidence/p4-usb-hid-2026-12-04/checks.txt)) |
+| The A500 Mini Joypad | `1c59:0026` (low speed) | A → A, B → B, X → C, Y → D, L → L, R → R, Menu → START; D-pad as X/Y axes; Home sends nothing | Each button and direction on the `p4devkit1` board, 2026-12-04 ([evidence](../../evidence/p4-usb-hid-2026-12-04/checks.txt)) |
 
 To add a controller, set `PRG32_USB_HID_LOG_REPORTS` to 1 at the top of
 `prg32_usb_hid.c`, build, and press each button once: the console prints the
@@ -183,5 +183,5 @@ component manager (`espressif/usb_host_hid`, ESP32-P4 only in
 - [USB keyboards and mice](usb_keyboard_mouse.md): the other HID devices on this port
 - [Joystick and buttons](joystick.md): the board's own controls
 - [Framework manual: input](../software/framework_manual.md#input): the input API
-- [ESP32-P4](../usage/esp32p4.md): bring-up status
+- [ESP32-P4](../usage/esp32p4.md): support status
 - [Roadmap Phase E](../roadmap/unified_platform_plan.md#phase-e-input): USB HID plan

@@ -65,7 +65,7 @@ public pseudonym that other players and the logs see.
 | Runtime | `platform` | Local identity |
 |---|---|---|
 | ESP32-C6 | `esp32c6` | Factory base MAC as 12 lowercase hexadecimal characters, read once and not stored again |
-| ESP32-P4 (bring-up) | `esp32p4` | The same, from the P4's factory base MAC. Before 2026-12-07 the P4 sent `esp32c6`; a server older than PRG32-Multiplayer-Server's `esp32p4` support records `unknown` |
+| ESP32-P4 | `esp32p4` | The same, from the P4's factory base MAC. Before 2026-12-07 the P4 sent `esp32c6`; a server older than PRG32-Multiplayer-Server's `esp32p4` support records `unknown` |
 | QEMU | `qemu` | Random UUID, created on first use and kept in NVS (namespace `prg32id`, key `install`) |
 
 The firmware's multiplayer code logs only what the server issued: player ID,
@@ -525,7 +525,7 @@ leave the game running, more slowly, for those seconds.
 
 The Poing Wall ran in one room of a local PRG32 Multiplayer Server (`main`
 at `5411482`, at its LAN address, set on each console) on QEMU (ESP32-C3
-machine), an ESP32-C6 `pcb1` board, the ESP32-P4 (bring-up), two PRG32-Qt
+machine), an ESP32-C6 `pcb1` board, the ESP32-P4, two PRG32-Qt
 consoles (`prg32qt_multiplayer_check`) and PRG32-iOS
 (`testCartridgeSharesRoomWithOtherHosts`), for 60 s. Evidence:
 [`evidence/platform-alignment-2026-12-07/multiplayer/`](../../evidence/platform-alignment-2026-12-07/checks.txt).

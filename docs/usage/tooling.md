@@ -11,7 +11,7 @@ python3 -m prg32 <command> [subcommand] [options]
 > The PRG32 CLI supports command and subcommand abbreviations! You can type unique prefixes instead of full names. For example, `python3 -m prg32 e b` is equivalent to `python3 -m prg32 esp32c6 build`.
 ## Main Commands
 - `esp32c6`: ESP32C6 SoC tasks
-- `esp32p4`: ESP32-P4 bring-up tasks (not a supported target yet)
+- `esp32p4`: ESP32-P4 tasks
 - `qemu`: QEMU emulator tasks
 - `cartridge`: Cartridge tasks (build, summary, etc.)
 - `python`: PRG32 Python tasks (new, check, to-c, to-asm, build)
@@ -245,9 +245,10 @@ python3 -m prg32 esp32c6 audio-selftest --url http://<board>
 python3 -m prg32 esp32c6 audio-stress --url http://<board> --load-url http://<board> --seconds 120
 python3 -m prg32 esp32c6 soak --url http://<board> --minutes 30 --log soak.jsonl --out soak.json
 ```
-## ESP32-P4 Bring-Up Tasks (`esp32p4`)
-The ESP32-P4 is in bring-up and not supported yet; what works is listed in
-[ESP32-P4](esp32p4.md).
+## ESP32-P4 Tasks (`esp32p4`)
+The ESP32-P4 is a supported target built from the same source as the
+ESP32-C6 and QEMU; what it supports, and what it does not cover yet, is
+listed in [ESP32-P4](esp32p4.md).
 
 - `build`: build the ESP32-P4 firmware into `build-esp32p4/`, with the same
   `-s`, `-k`, `-d`, and `-p` options as `esp32c6 build`. The default pin

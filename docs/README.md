@@ -15,11 +15,11 @@ Welcome to the documentation for PRG32! To make it easier to find what you need,
 - [The PRG32 Ecosystem](ecosystem.md): companion repositories, the hosted Construction Kit, and the protocols between them
 
 ## Roadmap
-*Planned work, its specification, and its status. Nothing here is a supported feature yet.*
+*Planned work, its specification, and its status. A planned feature is supported only once the roadmap or the target's page says so with evidence.*
 
 - [Roadmap and Status](roadmap/README.md): the five-target platform (ESP32-C6, ESP32-P4, QEMU, PRG32-QT, PRG32-iOS) and the baseline findings
 - [Unified Platform Implementation Plan](roadmap/unified_platform_plan.md): the normative requirements and phases
-- [ESP32-P4 Bring-Up](usage/esp32p4.md): building and flashing the ESP32-P4, and what works on the bring-up board (not supported yet)
+- [ESP32-P4](usage/esp32p4.md): the supported ESP32-P4 target: support status, dual-core, USB host, the DEV-KIT pin profile, Wi-Fi through the ESP32-C6 companion, building and flashing
 
 ## Usage (Execution & Deployment)
 *Workflows for running the emulator, uploading cartridges, and flashing firmware.*
@@ -44,8 +44,8 @@ Welcome to the documentation for PRG32! To make it easier to find what you need,
 - [Bill of Materials and Where to Buy](hardware/where_to_buy.md)
 - [Hardware Availability](hardware/availability.md): third-party boards that may fit, and the no-affiliation notice
 - [External Controllers](hardware/external_controllers.md)
-- [USB Game Controllers (ESP32-P4, bring-up)](hardware/usb_gamepad.md)
-- [USB Keyboards and Mice (ESP32-P4, bring-up)](hardware/usb_keyboard_mouse.md)
+- [USB Game Controllers (ESP32-P4)](hardware/usb_gamepad.md)
+- [USB Keyboards and Mice (ESP32-P4)](hardware/usb_keyboard_mouse.md)
 
 ## Software
 *Software architecture, APIs, ABI, and firmware internals.*
@@ -60,7 +60,9 @@ Welcome to the documentation for PRG32! To make it easier to find what you need,
 - [Cartridge Metadata](cartridge_store/cartridge_store.md)
 - [Colophon ABI](software/colophon_abi.md)
 - [Save ABI](software/save_abi.md): cartridge saves and the `.prg32sav` format
+- [Firmware Architecture](software/firmware_architecture.md): components, tasks, and how they are allocated on the RISC-V cores of each target; the ESP32-P4's ESP32-C6 companion; the portable audio engine and the MOD player
 - [Platform Primitives](software/platform_port.md): the target-specific layer under the runtime
+- [Audio Engine Reference](software/audio_engine.md): the portable audio engine and MOD player in full
 - [Display Presentation](software/display_presentation.md): scaling, letterbox, and rotation of the console image on other panel sizes (QEMU today)
 - [Golden Vectors and the ABI Freeze](software/golden_vectors.md): regression fixtures for audio, graphics, input, and the ABI
 - [Multiplayer Protocol in the Firmware](software/multiplayer_protocol.md)

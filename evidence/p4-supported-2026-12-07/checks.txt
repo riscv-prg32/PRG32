@@ -1,0 +1,50 @@
+# ESP32-P4 declared a supported target; documentation aligned to ABI 1.17; firmware architecture page
+# Date: 2026-12-07. Base commit 398299d on development.
+# Request (user): align all the documentation to ABI 1.17; declare the ESP32-P4 fully supported with the
+# same-source approach; state its specific features (dual core, USB, the DEV-KIT pin profile); describe how
+# firmware components are allocated on the RISC-V cores; detail the ESP32-C6 Wi-Fi/Bluetooth companion; add
+# details about the portable audio engine and the MOD player. Decision (user, asked first): "Supported +
+# limits": P4-01 and IN-01 move to PASS on the existing board evidence, and the items not covered yet are
+# listed in docs/usage/esp32p4.md#support-status. Bluetooth stays out of the firmware (removed 2026-12-07);
+# the companion's Bluetooth radio is described as present and unused.
+# No new board run: every hardware claim cites an earlier evidence folder. No board was flashed; no cartridge
+# slot was written or erased.
+#
+# Facts read for the architecture page:
+#   ISA (-march in build-*/compile_commands.json): QEMU rv32imc_zicsr_zifencei; ESP32-C6
+#   rv32imac_zicsr_zifencei; ESP32-P4 rv32imafc_zicsr_zifencei_xesppie.
+#   Clock (build-*/sdkconfig): C6 160 MHz, P4 360 MHz. P4: CONFIG_ESP_MAIN_TASK_AFFINITY_CPU0,
+#   CONFIG_PRG32_AUDIO_TASK_CORE=1, ESP_TIMER and MDNS tasks on CPU0, lwIP tcpip and FreeRTOS timers free.
+#   Task priorities and stacks from audio.c, prg32_framebuffer.c, prg32_usb_protocol.c, prg32_usb_hid.c,
+#   prg32_http_games.c, prg32_multiplayer.c, prg32_metrics.c. ABI: prg32/abi/prg32_abi.json minor 17,
+#   182 functions, 13 compatible hashes; one provided_features set in prg32_abi_table.c.
+#
+# command                                                         exit  result
+git diff --check                                                  0
+python3 -m compileall -q prg32 tests tools                        0
+python3 -m prg32 doctor                                           0
+python3 -m unittest discover -s tests -p test_docs.py             0     OK
+python3 -m unittest discover -s tests -p test_esp32p4_profile.py  0     OK
+python3 -m unittest discover -s tests -p test_single_source.py    0     OK
+script -q log python3 -m prg32 test </dev/null                    1     687 tests, 1 failure not from this
+                                                                        change: test_prg32_python's Construction
+                                                                        Kit parity (the sibling
+                                                                        ../PRG32-Construction-Kit checkout is on
+                                                                        branch usb/deploy-fixes, "multiplayer room"
+                                                                        vs "Cartridge Store relay"; recorded before in
+                                                                        ble-p4-2026-12-07). The failure stopped the
+                                                                        command before its QEMU stage, so:
+python3 -m prg32 qemu build -s -k                                 0
+PRG32_QEMU=<source-built 9.2.2> python3 -m prg32.qemu.smoke_test  0     HELLO (esp32c3), upload and run in cart0
+                                                                        (QEMU flash image), frames advance
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                      0
+python3 -m prg32 esp32p4 build -s -k                              0     p4devkit1
+python3 -m prg32 abi check                                        0
+cartridges/devicedemo/tests/check_source.sh                       0
+cartridges/bachdemo/scripts/test.sh                               0
+cartridges/poing/tests/run.sh                                     0
+cartridges/poingwall/tests/run.sh                                 0
+blackjack rules test (cc ... && /tmp/prg32-blackjack-rules)       0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS             0
+# dependencies.lock was restored after every build.
+# Rollback: revert this commit; the firmware is unchanged except the esp32p4 CLI help text.

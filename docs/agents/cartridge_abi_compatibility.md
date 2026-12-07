@@ -14,7 +14,7 @@
 - Any incompatible ABI change requires increasing `PRG32_ABI_MAJOR`.
 - Additive functions or optional feature bits may increase `PRG32_ABI_MINOR`.
 - Portable cartridges must not link against firmware-specific symbol addresses.
-- The portable contract spans five targets: ESP32-C6, ESP32-P4 (in bring-up),
+- The portable contract spans five targets: ESP32-C6, ESP32-P4,
   ESP32-C3 QEMU, PRG32-QT, and PRG32-iOS
   ([unified platform rules](unified_platform.md)). An ABI change is complete
   only when the hosts can follow it from the same manifest.

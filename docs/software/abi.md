@@ -50,6 +50,18 @@ the generated ABI hash, feature bits, and an indexed function pointer array.
 Cartridges declare the ABI hash and required features in the v2 cartridge
 header.
 
+**Current version: ABI 1.17** (`prg32-cart-abi`, major 1, minor 17), 182
+append-only entries (indices 0 to 181, the last one
+[`prg32_debug`](framework_manual.md#debug-output)), hash `0xfe1f7da3`. The
+firmware accepts the 13 historical hashes listed in
+`prg32/abi/prg32_abi.json` (`compatible_hashes`, ABI 1.0 to 1.16), so every
+older portable cartridge stays loadable. The same table, hash, and feature
+bits (`prg32_abi_table.c`) are built into every firmware target (ESP32-C6,
+ESP32-P4, and QEMU); a call whose hardware a target lacks answers as if
+nothing happened (for example `prg32_read_mouse()` reports no movement where
+no USB mouse can be connected). The version history is under
+[cartridge package ABI](#cartridge-package-abi).
+
 Compatibility rules:
 
 - same ABI major and current hash, or a listed compatible historical hash:
@@ -544,7 +556,7 @@ menu or for the last cartridge) are dropped when it loads.
 | Target | Source |
 |---|---|
 | QEMU | the computer's keyboard in the terminal ([QEMU input](../usage/qemu.md#input-and-controls)) |
-| ESP32-P4 (bring-up) | a USB keyboard ([USB keyboards and mice](../hardware/usb_keyboard_mouse.md#typed-characters)) |
+| ESP32-P4 | a USB keyboard ([USB keyboards and mice](../hardware/usb_keyboard_mouse.md#typed-characters)) |
 | ESP32-C6 | no keyboard |
 | Every target | text sent by a host with the device protocol's [TYPE message](usb_protocol.md#type-messages) (`prg32 ... type`), since 2026-12-06; it presses no button |
 
@@ -610,7 +622,7 @@ so menus and games without mouse code still work with it.
 
 | Target | Source |
 |---|---|
-| ESP32-P4 (bring-up) | a USB mouse ([USB keyboards and mice](../hardware/usb_keyboard_mouse.md#mouse)) |
+| ESP32-P4 | a USB mouse ([USB keyboards and mice](../hardware/usb_keyboard_mouse.md#mouse)) |
 | ESP32-C6, QEMU | none: always `0` |
 
 Build a cartridge that calls it with `--required-feature read_mouse`.

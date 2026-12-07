@@ -171,7 +171,7 @@ reply, read with Pompeii 2.2.0 (the largest Store cartridge in memory,
 | Board | Before | After, setup menu | After, Pompeii playing |
 |---|---:|---:|---:|
 | ESP32-C6 `pcb1` | 100,356 B | 113,852 B | 113,788 to 113,912 B (lowest ever 106,232 B) |
-| ESP32-P4 `p4devkit1` (bring-up) | 132,864 B | 153,668 B | 152,432 B |
+| ESP32-P4 `p4devkit1` | 132,864 B | 153,668 B | 152,432 B |
 
 The P4 "before" is the same tree with Bluetooth already removed (83,804 B
 with the Bluetooth LE host of commit `6d75ac4`, see the

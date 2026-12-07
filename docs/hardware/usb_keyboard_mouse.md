@@ -1,13 +1,12 @@
-# USB Keyboards and Mice (ESP32-P4, Bring-Up)
+# USB Keyboards and Mice (ESP32-P4)
 
 > [!IMPORTANT]
-> The ESP32-P4 is in bring-up, **not a supported target**
-> ([ESP32-P4](../usage/esp32p4.md)). USB keyboards and mice are built into the
-> ESP32-P4 firmware. On the bring-up board a wired mouse and a wireless
-> keyboard-and-mouse receiver were checked on 2026-12-05, but not every key or
-> button ([limits](#limits)). Nothing here counts
-> as supported until requirement IN-01 is PASS in the
-> [traceability matrix](../../evidence/traceability.md).
+> USB keyboards and mice are a supported feature of the
+> [ESP32-P4](../usage/esp32p4.md) (requirement IN-01 in the
+> [traceability matrix](../../evidence/traceability.md)) on the DEV-KIT's
+> USB-A port 1. On the `p4devkit1` board a wired mouse and a wireless
+> keyboard-and-mouse receiver were checked on 2026-12-05 and 2026-12-06, but
+> not every key or button, and hubs are not supported ([limits](#limits)).
 
 On the ESP32-P4 the USB host port reads USB HID keyboards and mice as well as
 [game controllers](usb_gamepad.md). They press the same PRG32 buttons and move

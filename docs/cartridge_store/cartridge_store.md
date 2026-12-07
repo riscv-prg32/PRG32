@@ -485,7 +485,7 @@ screen dumps, as in the [2026-11-04 check](#whole-store-check-2026-11-04).
 PRG32-Qt and PRG32-iOS played each cartridge headless with an input sweep.
 Evidence: [`evidence/platform-alignment-2026-12-07/`](../../evidence/platform-alignment-2026-12-07/checks.txt).
 
-| Result | ESP32-C6 `pcb1` | ESP32-P4 (bring-up) | QEMU | PRG32-Qt | PRG32-iOS |
+| Result | ESP32-C6 `pcb1` | ESP32-P4 | QEMU | PRG32-Qt | PRG32-iOS |
 |---|---|---|---|---|---|
 | Portable cartridges (36) | all ran, 11/11 keys, no restart | all ran, 11/11 keys, no restart | all ran, 11/11 keys, no restart | 36 passed (900 frames) | 36 ran and drew |
 | `space_invaders`, `terraforge` (legacy) | accepted, then a panic; the board restarted | refused at upload | refused at upload | skipped (not portable) | refused as legacy |
