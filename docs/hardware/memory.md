@@ -203,6 +203,25 @@ move 20,594 bytes of code to flash (IRAM `.text` 88,276 to 67,682 bytes).
 ISR-safe functions stay in IRAM. Removing the Bluetooth LE host freed the
 rest.
 
+### Heap a Game Leaves Behind
+
+The [whole-Store check of 2026-12-07](../cartridge_store/cartridge_store.md#whole-store-check-2026-12-07)
+ran every Store cartridge one after the other and found three things that a
+game allocated and never gave back, so every later game had less heap:
+
+| Left behind | Size | First game that left it | Now |
+|---|---:|---|---|
+| Metrics upload task (`prg32_metrics.c`) | about 9 KB (8 KiB stack) | Performance Test | the task ends when its run is uploaded ([metrics API](../measurement/metrics_api.md#firmware-api)) |
+| Tile grid, playfield and platform tile flags (`prg32_tile.c`, `prg32_platform.c`) | about 9.5 KB | the first game with tiles | freed between cartridges (`prg32_tile_release()`, `prg32_platform_release()` in `main/main.c`) |
+| NVS page table of the 128 KiB `scores` partition (`prg32_http_scores.c`) | about 2.8 KB | the first game that read or wrote a score | the partition is open only while the scores are read or written (`prg32_settings_close_store()`) |
+
+On a `pcb1` C6, a sequence of asteroids, debris, asteroids, Performance Test,
+asteroids, Galleria, Pompeii and asteroids left 113,452 to 113,680 bytes free
+in every game without tiles (113,840 at boot), where before it fell to
+101,328 after the Performance Test. A game that uses tiles, such as
+Galleria, has about 12 KB less while it plays and gets it back when it ends.
+A score written before a reset reads back after it.
+
 ## ESP32-C6 Memory Layout
 
 The memory of the ESP32-C6 can be broadly divided into three main components: **Flash**, **ROM**, and **RAM**.

@@ -1,6 +1,7 @@
 #include "prg32.h"
 #include "prg32_config.h"
 #include "prg32_multiplayer_wire.h"
+#include "prg32_port.h"
 #include "sdkconfig.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -555,10 +556,12 @@ static void start_discovery(void);
 /* The stable local identity source, sent only in `join` and never logged. */
 static char g_local_device_id[PRG32_MP_LOCAL_DEVICE_ID_LEN];
 
+/* The `platform` of `join`. A server that does not know `esp32p4` (before
+ * PRG32-Multiplayer-Server accepted it, 2026-12-07) records it as `unknown`. */
 #if CONFIG_PRG32_DISPLAY_QEMU_RGB
 static const char *const PRG32_MP_PLATFORM = "qemu";
 #else
-static const char *const PRG32_MP_PLATFORM = "esp32c6";
+static const char *const PRG32_MP_PLATFORM = PRG32_PORT_BOARD_PLATFORM;
 #endif
 
 static int lock_mp(void) {

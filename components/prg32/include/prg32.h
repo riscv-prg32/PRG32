@@ -715,6 +715,11 @@ void prg32_band_save_config(void);
  * what the developer menu saved, before a cartridge starts or setup opens. Must
  * not hold the cartridge lock. */
 void prg32_band_reset(void);
+/* Firmware only: free the tile grid, playfield and platform tile flags that a
+ * cartridge's first tile call allocated (about 9.5 KB), so the next game gets
+ * that heap back. Called between cartridges, from the task that runs them. */
+void prg32_tile_release(void);
+void prg32_platform_release(void);
 /* Firmware only: the text of a band the developer menu set to CUSTOM. */
 void prg32_band_set_setup_text(uint8_t band);
 void prg32_gfx_pixel(int x, int y, uint16_t color);

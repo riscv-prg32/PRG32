@@ -1,0 +1,80 @@
+{
+ "qemu": "running",
+ "c6_upload": [
+  0,
+  [
+   "{\"ok\":true,\"slot\":\"cart5\",\"stored\":true,\"loaded\":true,\"name\":\"Poing Wall\",\"code_size\":5504,\"mem_size\":5584,\"audio_size\":0,\"audio\":false,\"generation\":22}"
+  ]
+ ],
+ "c6_run": [
+  0,
+  [
+   "{\"ok\":true,\"slot\":\"cart5\"}"
+  ]
+ ],
+ "p4_upload": [
+  0,
+  [
+   "{\"ok\":true,\"slot\":\"cart5\",\"stored\":true,\"loaded\":false,\"name\":\"Poing Wall\",\"code_size\":5504,\"mem_size\":5584,\"audio_size\":0,\"audio\":false,\"generation\":0}"
+  ]
+ ],
+ "p4_run": [
+  0,
+  [
+   "{\"ok\":true,\"slot\":\"cart5\"}"
+  ]
+ ],
+ "qt": [
+  0,
+  "CONSOLE 0 player_id=1477546647 peers=5 other_hosts=4 non_black=64000 server=ws://<board>:8081\nCONSOLE 1 player_id=834520308 peers=5 other_hosts=4 non_black=64000 server=ws://<board>:8081\nPASS: 2 consoles on ws://<board>:8081, 1875 frames\n"
+ ],
+ "ios": [
+  0,
+  [
+   "Test Case '-[PRG32CoreTests.CoreTests testCartridgeSharesRoomWithOtherHosts]' passed (60.038 seconds).",
+   "Test Suite 'CoreTests' passed at 2026-12-07 11:34:35.739.",
+   "Test Suite 'PRG32CoreTests.xctest' passed at 2026-12-07 11:34:35.739.",
+   "Test Suite 'Selected tests' passed at 2026-12-07 11:34:35.739.",
+   "CROSSHOST ios player_id=1830502512 peers=3 most=5"
+  ]
+ ],
+ "c6_runtime": {
+  "uptime_ms": 1452996,
+  "heap_free": 103900,
+  "heap_min": 82908,
+  "reset_reason": "PANIC",
+  "cart": "Poing Wall",
+  "underruns": 108
+ },
+ "p4_runtime": {
+  "uptime_ms": 95298,
+  "heap_free": 136064,
+  "heap_min": 129456,
+  "reset_reason": "POWERON",
+  "cart": "Poing Wall",
+  "underruns": 6
+ },
+ "qemu_alive": true,
+ "connections_every_5s": [
+  3,
+  6,
+  6,
+  6,
+  6,
+  6,
+  6,
+  6,
+  6,
+  6,
+  6,
+  6,
+  6
+ ],
+ "platforms_seen_in_room": [
+  "esp32c6",
+  "esp32p4",
+  "prg-ios",
+  "prg32-qt",
+  "qemu"
+ ]
+}

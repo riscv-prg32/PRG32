@@ -25,6 +25,10 @@ WEAK esp_err_t nvs_flash_erase_partition(const char *label) {
     (void)label;
     return unused("nvs_flash_erase_partition");
 }
+WEAK esp_err_t nvs_flash_deinit_partition(const char *label) {
+    (void)label;
+    return unused("nvs_flash_deinit_partition");
+}
 WEAK esp_err_t nvs_open(const char *name, nvs_open_mode_t mode, nvs_handle_t *out) {
     (void)name; (void)mode; (void)out;
     return unused("nvs_open");

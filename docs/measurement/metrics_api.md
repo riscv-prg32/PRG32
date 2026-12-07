@@ -220,6 +220,14 @@ buffer and returns. Network upload happens in a background task. If the queue is
 full, PRG32 drops the new sample and reports the dropped-sample count with a
 later batch.
 
+The upload task (`prg32_metrics`, an 8 KiB stack) starts with
+`prg32_metrics_start_run()`. After `prg32_metrics_stop_run()` it uploads what is
+queued, closes the run, frees the queue and ends, so its stack returns to the
+heap for the next game. `prg32_metrics_init()` alone starts no task. Before
+2026-12-07 the task, once started, never ended: after the Performance Test
+cartridge every later game had about 9 KB less free heap (found by the
+[whole-Store check](../cartridge_store/cartridge_store.md#whole-store-check-2026-12-07)).
+
 ## Sample Fields
 
 Each sampled frame records:

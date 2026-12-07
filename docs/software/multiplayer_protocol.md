@@ -65,6 +65,7 @@ public pseudonym that other players and the logs see.
 | Runtime | `platform` | Local identity |
 |---|---|---|
 | ESP32-C6 | `esp32c6` | Factory base MAC as 12 lowercase hexadecimal characters, read once and not stored again |
+| ESP32-P4 (bring-up) | `esp32p4` | The same, from the P4's factory base MAC. Before 2026-12-07 the P4 sent `esp32c6`; a server older than PRG32-Multiplayer-Server's `esp32p4` support records `unknown` |
 | QEMU | `qemu` | Random UUID, created on first use and kept in NVS (namespace `prg32id`, key `install`) |
 
 The firmware's multiplayer code logs only what the server issued: player ID,
@@ -519,3 +520,32 @@ clean; it had to be removed by hand.
 
 Not exercised yet: the handshake on the board with the new priority, which should
 leave the game running, more slowly, for those seconds.
+
+## Five Targets in One Room (2026-12-07)
+
+The Poing Wall ran in one room of a local PRG32 Multiplayer Server (`main`
+at `5411482`, at its LAN address, set on each console) on QEMU (ESP32-C3
+machine), an ESP32-C6 `pcb1` board, the ESP32-P4 (bring-up), two PRG32-Qt
+consoles (`prg32qt_multiplayer_check`) and PRG32-iOS
+(`testCartridgeSharesRoomWithOtherHosts`), for 60 s. Evidence:
+[`evidence/platform-alignment-2026-12-07/multiplayer/`](../../evidence/platform-alignment-2026-12-07/checks.txt).
+
+| Check | Result |
+|---|---|
+| Server connections, every 5 s | 6 from the second sample to the end (QEMU, C6, P4, two Qt, iOS) |
+| PRG32-Qt | `PASS`: each console saw 5 peers, 4 of them on other hosts, and drew the game |
+| PRG32-iOS | passed; up to 5 peers |
+| Boards and QEMU afterwards | still running the Poing Wall, no restart |
+
+The server listed the P4 as `esp32c6`: the firmware sent the C6's platform on
+every board. The P4 now sends `esp32p4` (`PRG32_PORT_BOARD_PLATFORM` in
+`prg32_port.h`), and PRG32-Multiplayer-Server accepts it (branch
+`esp32p4-platform`, commit `e746910`); a server without that change records
+the P4 as `unknown`. The P4's public device ID changes once, because the
+server derives it from the platform and the local identity. With both
+changes the room was played again: 6 connections, and the server's device
+list showed `esp32c6`, `esp32p4`, `qemu`, `prg32-qt` and `prg-ios`.
+
+While a board plays in a room, the WebSocket client holds about 10 KB of heap
+(C6 102,396 B, P4 135,256 B free); after the next cartridge starts the boards
+had 113,316 and 147,060 B again.

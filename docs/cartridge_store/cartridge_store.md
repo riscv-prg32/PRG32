@@ -470,6 +470,49 @@ survives input. It does not judge each game's rules, and no audio was listened t
 For the cartridges with rooms, see
 [real cartridges](../software/multiplayer_protocol.md#real-cartridges-2026-11-01).
 
+## Whole-Store Check (2026-12-07)
+
+Every cartridge of the Store catalog (38, latest versions, SHA-256 checked)
+ran on all five targets, on `development` after Bluetooth was removed and the
+consoles' free-heap targets were set
+([memory](../hardware/memory.md#free-heap-while-playing)). On the boards each
+cartridge was uploaded over HTTP into `cart5` and selected, played for 5 s
+to measure frames per second from `diag.frame_count`, given all 11 keys
+through `POST /api/key`, and checked for a running main loop (the frame count
+went up), no restart (the uptime never went back), a changed screen, and the
+free heap. QEMU (ESP32-C3 machine) used the device protocol and the monitor's
+screen dumps, as in the [2026-11-04 check](#whole-store-check-2026-11-04).
+PRG32-Qt and PRG32-iOS played each cartridge headless with an input sweep.
+Evidence: [`evidence/platform-alignment-2026-12-07/`](../../evidence/platform-alignment-2026-12-07/checks.txt).
+
+| Result | ESP32-C6 `pcb1` | ESP32-P4 (bring-up) | QEMU | PRG32-Qt | PRG32-iOS |
+|---|---|---|---|---|---|
+| Portable cartridges (36) | all ran, 11/11 keys, no restart | all ran, 11/11 keys, no restart | all ran, 11/11 keys, no restart | 36 passed (900 frames) | 36 ran and drew |
+| `space_invaders`, `terraforge` (legacy) | accepted, then a panic; the board restarted | refused at upload | refused at upload | skipped (not portable) | refused as legacy |
+| Free heap, games without tiles | 113,308 to 113,748 B | 143,996 to 153,884 B | about 66.8 KB, 34 KB after Galleria (below) | - | - |
+
+The first run found three firmware allocations that a game made and never
+gave back, so every later game had less heap (the C6 fell to 91,692 B): the
+metrics upload task after Performance Test, the tile buffers after the first
+tile game, and the `scores` partition's NVS page table after the first score
+call. The figures above are after the fix; see
+[heap a game leaves behind](../hardware/memory.md#heap-a-game-leaves-behind).
+Games that use tiles (Platformer, Wing Commander, both Galleria editions,
+Sensational Soccer, Skipass Madness, You Have Got Pizza Deluxe) have up to
+about 12 KB less while they run (C6 lowest 102,368 B, P4 132,580 B) and give
+it back when they end.
+
+Frame rates on the C6 over 5 s, in each game's first screens: 21 of 36 at 20
+or more, Entomo 8.1 and Pompeii 2.2.0 8.6 (the Store's current version), the
+rest 11.7 to 19.6. On the P4 33 of 36 at 20 or more, the lowest Entomo at
+16.7. Walking in Pompeii on the C6 runs at 11 to 13 frames per second with
+2.2.0 and 14 to 16.6 with 2.2.1, which builds its 3D renderer at `-O2`
+(not yet published on the Store).
+
+Not explained yet: on QEMU the first Galleria run left about 32.6 KB of heap
+allocated for good (66.8 to 34.1 KB); a second Galleria run took no more, and
+neither board shows it. Every later cartridge still ran.
+
 ## Whole-Store Check (2026-11-04)
 
 The [2026-11-01 check](#whole-store-check-2026-11-01) was repeated on the

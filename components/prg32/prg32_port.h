@@ -45,6 +45,15 @@
 #define PRG32_PORT_EXEC_SECTION __attribute__((section(".iram1.data")))
 #endif
 
+/* The `platform` a physical board sends in the multiplayer `join` message
+ * (QEMU sends "qemu"; prg32_multiplayer.c). The ESP32-P4 sent "esp32c6"
+ * before 2026-12-07. */
+#if defined(CONFIG_IDF_TARGET_ESP32P4) && CONFIG_IDF_TARGET_ESP32P4
+#define PRG32_PORT_BOARD_PLATFORM "esp32p4"
+#else
+#define PRG32_PORT_BOARD_PLATFORM "esp32c6"
+#endif
+
 /* ---- Display SPI ----
  *
  * Clock source of the ILI9341's SPI device (a spi_clock_source_t, used where

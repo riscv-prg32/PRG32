@@ -33,6 +33,12 @@ int prg32_settings_init(void);
  * and QEMU), opened with prg32_settings_open_in(). */
 int prg32_settings_init_store(const char *store);
 
+/* Give back the RAM a named store uses while it is usable: NVS keeps about
+ * 88 bytes per 4 KiB page, about 2.8 KB for the 128 KiB "scores" partition.
+ * Close every handle first; prg32_settings_init_store() makes it usable
+ * again. */
+int prg32_settings_close_store(const char *store);
+
 /* Open a namespace of the default store, or of a named store. */
 int prg32_settings_open(const char *name_space, bool writable, prg32_settings_t *settings);
 int prg32_settings_open_in(const char *store, const char *name_space, bool writable,

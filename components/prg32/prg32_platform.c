@@ -33,6 +33,11 @@ static int tile_flags_ready(void) {
     return g_tile_flags != NULL;
 }
 
+void prg32_platform_release(void) {
+    heap_caps_free(g_tile_flags);
+    g_tile_flags = NULL;
+}
+
 void prg32_platform_tile_flags(uint8_t tile_id, uint8_t flags) {
     if (!tile_flags_ready()) {
         return;

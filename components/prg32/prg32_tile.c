@@ -50,6 +50,17 @@ static int tile_grid_ready(void) {
     return 1;
 }
 
+void prg32_tile_release(void) {
+    heap_caps_free(g_tiles);
+    heap_caps_free(g_map);
+    heap_caps_free(g_dirty);
+    heap_caps_free(g_playfield);
+    g_tiles = NULL;
+    g_map = NULL;
+    g_dirty = NULL;
+    g_playfield = NULL;
+}
+
 static int playfield_ready(void) {
     if (g_playfield) {
         return 1;

@@ -242,6 +242,10 @@ void app_main(void) {
         prg32_console_clear();
         prg32_stop_metrics_run();
         prg32_band_reset();
+        /* A new game starts with empty tile buffers; the old game's ones
+         * would otherwise stay allocated for good. */
+        prg32_tile_release();
+        prg32_platform_release();
         prg32_display_log_memory("immediately before cartridge init");
         prg32_audio_cartridge_start();
         prg32_cart_call_init();
@@ -292,6 +296,8 @@ void app_main(void) {
       if (!ready_screen_shown) {
         prg32_audio_cartridge_stop();
         prg32_stop_metrics_run();
+        prg32_tile_release();
+        prg32_platform_release();
         prg32_show_ready_screen();
         ready_last_keys = MENU_ACCEPT;
         ready_screen_shown = true;

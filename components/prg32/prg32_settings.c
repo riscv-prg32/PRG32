@@ -28,6 +28,10 @@ int prg32_settings_init_store(const char *store) {
     return err;
 }
 
+int prg32_settings_close_store(const char *store) {
+    return nvs_flash_deinit_partition(store);
+}
+
 int prg32_settings_open(const char *name_space, bool writable, prg32_settings_t *settings) {
     nvs_handle_t handle;
     esp_err_t err = nvs_open(name_space, writable ? NVS_READWRITE : NVS_READONLY, &handle);

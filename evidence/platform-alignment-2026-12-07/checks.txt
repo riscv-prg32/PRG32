@@ -1,0 +1,133 @@
+Platform alignment, 2026-12-07
+==============================
+
+Tree: PRG32 `development` after d57c705 (Bluetooth removed; free-heap
+targets; asynchronous ILI9341 flush; USB HID transfer errors), plus this
+change: three heap leaks fixed (metrics task, tile buffers, scores NVS
+partition) and the ESP32-P4 multiplayer platform `esp32p4`.
+Hosts: Apple M4 Max, macOS 26, ESP-IDF v5.4, Espressif QEMU 9.2.2 (source
+build with the update_line fix). Boards: ESP32-C6 `pcb1` over HTTP (Wi-Fi),
+ESP32-P4 DEV-KIT `p4devkit1` (bring-up) over HTTP. Addresses on the local
+network are written <board>.
+
+Store catalog: 38 cartridges, latest versions, SHA-256 of every download
+checked against the catalog; 36 portable, 2 legacy (space_invaders,
+terraforge). The boards ran the esp32c6 variant, QEMU the qemu variant.
+
+Commands and exit codes
+-----------------------
+
+Whole Store, first run (firmware d57c705 before this change):
+  storecheck.py <board-c6> esp32c6 cart5 ...      exit 0  store/c6-before-fix.jsonl
+  storecheck.py <board-p4> esp32c6 cart5 ...      exit 0  store/p4-before-fix.jsonl
+  qemu_storecheck.py qemu ...                     exit 0  store/qemu-before-fix.jsonl
+Findings: free heap fell as cartridges ran (C6 113,820 -> 101,328 B, and
+91,692 B in tile games). Probed one cartridge at a time (heap/):
+  - after Performance Test: about 9.4 KB kept (the metrics upload task's
+    8 KiB stack; the task never ended);
+  - after the first tile game: tile grid, playfield, tile flags (about
+    9.5 KB, never freed);
+  - after the first score call (debris): 2,848 B kept, the NVS page table of
+    the 128 KiB `scores` partition (32 pages), opened and never closed;
+    a second debris run took no more (heap/heapprobe-c6-debris.log).
+
+Fix, then:
+  python3 -m prg32 esp32c6 build -p pcb1 -s -k     exit 0, 0 warnings
+  idf.py ... -p <usb-uart> flash (C6)              exit 0
+  heapprobe.py (C6)                                 heap/heapprobe-c6-fixed2.log:
+    boot 113,840; asteroids 113,672; debris 113,656; asteroids 113,652;
+    Performance Test 113,412; asteroids 113,672; Galleria 98,192-104,080
+    while playing; Pompeii 111,484-113,476; asteroids 113,468
+  Score persistence (heap/scoreprobe.c, a scratch cartridge: one score per
+  run, one bar per stored score): runs 1 and 2 drew 1 and 2 bars; after a
+  hardware reset run 3 drew 3 bars.
+
+  python3 -m unittest (golden vectors)              first run FAILED: the
+    golden NVS stub lacked nvs_flash_deinit_partition; stub added, passes
+  python3 -m prg32 test (unit, full QEMU build, smoke)  exit 0:
+    677 tests OK (skipped=1), SMOKE TEST PASSED
+    (PRG32_CONSTRUCTION_KIT=/nonexistent: the kit parity test compares
+    comment text with a sibling checkout that differs, unrelated)
+  python3 -m prg32 esp32p4 build -s -k; esp32p4 flash   exit 0
+
+Whole Store, after the fix:
+  storecheck.py (C6)    exit 0  store/c6-after-fix.jsonl
+    36/36 portable: uploaded, 11/11 keys, frame count advancing, no restart
+    legacy 2: accepted, then PANIC and restart (as on 2026-11-04)
+    heap, games without tiles 113,308-113,748 B; tile games 102,368-113,656
+    fps over 5 s: 21 of 36 at >= 20; Entomo 8.1, Pompeii 2.2.0 8.6
+  storecheck.py (P4)    exit 0  store/p4-after-fix.jsonl
+    36/36 portable pass; legacy 2 refused at upload (window 0x4ff40000)
+    heap, games without tiles 143,996-153,884 B; tile games 132,580-151,364
+    fps: 33 of 36 at >= 20; lowest Entomo 16.7
+    audio underruns rose during uploads (flash writes), 0 -> 410 over the run
+  qemu_storecheck.py    exit 0  store/qemu-after-fix.jsonl
+    36/36 portable pass; legacy 2 refused at upload
+    heap 66,792 B until the first Galleria, then 34,1xx B to the end
+    (OPEN: one-time 32.6 KB on the ESP32-C3 machine only; not explained)
+  PRG32-Qt (development beb269c, Release): store certification 900 frames:
+    catalog=38 passed=36 skipped_nonportable=2 failed=0
+  PRG32-iOS (development 8b33217): swift test 91 tests, 0 failures;
+    testWholeStoreRunsAndDraws 36 ok, 2 refused-legacy
+
+Pompeii (pompeii/), C6, same walking script (pomp_play.sh), fps every 2 s:
+  Store 2.2.0 (code 47,752)          11.1-13.1 while walking
+  2.2.1, r3d.c at -O2 (code 49,172)  14.2-16.6 while walking
+  2.2.1 committed locally in its repository (907cc0a), Store bundle
+  validated with CartridgeStore's ingestion code (65,436 B, 100 B free);
+  not pushed or published.
+
+Multiplayer (multiplayer/), Poing Wall, local PRG32-Multiplayer-Server,
+60 s, mp_five.py:
+  room 1 (server main 5411482): 6 connections from the second 5 s sample on;
+    Qt PASS, 2 consoles, peers=5 other_hosts=4; iOS passed, most=5;
+    platforms seen: esp32c6, esp32c6 (the P4), prg-ios, prg32-qt, qemu
+  Fix: firmware sends esp32p4 on the P4 (PRG32_PORT_BOARD_PLATFORM);
+    server branch esp32p4-platform e746910 accepts it:
+    npm run check exit 0 (31 tests pass, prettier), docker build exit 0
+  room 2 (server with e746910, P4 reflashed): 6 connections; Qt PASS,
+    peers=5; iOS passed, most=5; platforms seen: esp32c6, esp32p4,
+    prg-ios, prg32-qt, qemu
+  Heap during the room: C6 102,396 / 103,900 B, P4 135,256 / 136,064 B;
+    after the next cartridge 113,316 B and 147,060 B.
+
+Final builds (sdkconfig.defaults.local restored to the user's server):
+  python3 -m prg32 esp32c6 build -p pcb1     exit 0, 0 warnings,
+    prg32_cart_exec 0x408023a0; flashed
+  python3 -m prg32 esp32p4 build             exit 0, 0 warnings; flashed
+  python3 -m prg32 qemu build                exit 0, 3 warnings in files
+    this change does not touch (prg32_led.c, audio_i2s.c unused functions)
+  After moving the board platform name into prg32_port.h
+  (tests/test_single_source.py): -s -k builds of all three, 0 warnings;
+  both boards flashed again.
+
+Fast checks (AGENTS.md):
+  git diff --check                                   0
+  python3 -m compileall prg32 tests tools            0
+  python3 -m prg32 doctor                            0
+  python3 -m prg32 test --unit-only                  0 (677 tests, skipped=2)
+  python3 -m prg32 abi check                         0
+  cartridges/devicedemo/tests/check_source.sh        0
+  cartridges/bachdemo/scripts/test.sh                0
+  cartridges/poing/tests/run.sh                      0
+  cartridges/poingwall/tests/run.sh                  0
+  blackjack rules test (cc -Werror, run)             0
+  sha256sum --check cartridges/blackjack/SHA256SUMS  0
+  dependencies.lock restored after every build.
+
+Slots and saves
+---------------
+Written by the tests: C6 cart5 (every Store cartridge, the score probe, the
+Poing Wall), C6 cart6 (SaveDataC, earlier), P4 cart5. Both C6 slots and the
+P4's cart5 were erased with esptool erase_region afterwards; the slot lists
+match the start (C6: cart0 OutBun, cart1 MODDemo, cart2 handle-probe,
+cart7 Pompeii; P4: cart0-4, cart6, cart7 as before, cart5 empty). The
+Pompeii save written on the C6 (slot 8) was deleted. The score probe's three
+scores stay in the C6's `scores` partition under the game name `scoreprobe`.
+
+Not done
+--------
+- The USB HID restart after a transfer error has not run on a device that
+  produces transfer errors.
+- QEMU's one-time 32.6 KB after Galleria is not explained.
+- Pompeii 2.2.1 is not published; Entomo stays at about 8 fps on the C6.

@@ -996,3 +996,18 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `prg32_save.c`'s full-store delete, `limits.py`, `test_save_limits.py`, the golden harness | DOC-01 | Review | Required after every change |
 | `evidence/*` | New folder `phase-f-inc15-2026-12-07`, traceability SAVE-01 and SAVE-02, this matrix | QA-01 | `checks.txt` | Evidence bundle |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-07: Platform alignment (Bluetooth removed, free heap, five-target Store and multiplayer checks)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/memory.md` | Free Heap While Playing (C6 110 KiB, P4 140 KiB), and Heap a Game Leaves Behind (metrics task, tile buffers, scores partition) | COMP-04 | Heap probes and whole-Store runs on both boards ([checks](platform-alignment-2026-12-07/checks.txt)) | One home for memory figures |
+| `docs/measurement/metrics_api.md` | The upload task starts with a run and ends after it | COMP-04 | C6 heap probe after Performance Test | The lifetime is part of the API's behaviour |
+| `docs/software/display_presentation.md` | Asynchronous flush | GFX-01 | C6 and P4 builds; Pompeii frame rates | Documents the presentation path |
+| `docs/hardware/usb_keyboard_mouse.md`, `docs/software/api.md` | Transfer errors and their counters | IN-01 | Unit tests; P4 counters at 0 | Not run on a failing device (stated) |
+| `docs/cartridge_store/cartridge_store.md` | Whole-Store Check (2026-12-07) on five targets | QA-01 | Evidence above | Dated record next to the earlier checks |
+| `docs/software/multiplayer_protocol.md` | `esp32p4` platform; Five Targets in One Room (2026-12-07) | NET-01 | Two rooms, server device lists | Protocol identity table and dated record |
+| `docs/roadmap/README.md` | Phase E increment 16 (USB HID transfer errors); Bluetooth Removed; Platform Alignment (2026-12-07) | QA-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `prg32_metrics.c`, `prg32_tile.c`/`prg32_platform.c`, `prg32_http_scores.c`, `prg32_settings`, `prg32_port`'s board platform | DOC-01 | Review | Required after every change |
+| `evidence/*` | New folder `platform-alignment-2026-12-07`, traceability COMP-01, COMP-04, NET-01, QA-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `README.md` | Unchanged: not to be edited unless asked (it still mentions BLE input) | — | — | Agent rule |

@@ -383,7 +383,48 @@ static void metrics_upload_task(void *arg) {
             g_finish_pending = false;
             queue_free();
         }
+
+        /* With no run and nothing left to upload the task ends, so its
+         * 8 KiB stack goes back to the heap for the next game. Started
+         * again by prg32_metrics_start_run(). g_running is set under the
+         * same lock there, so a run that starts now keeps this task. */
+        prg32_port_lock(&g_lock);
+        bool idle = !g_running && !g_finish_pending;
+        if (idle) {
+            g_task = NULL;
+        }
+        prg32_port_unlock(&g_lock);
+        if (idle) {
+            ESP_LOGI(TAG, "metrics upload task stopped");
+            vTaskDelete(NULL);
+        }
     }
+}
+
+/* Starts the upload task if it is not running. Returns false if it could not
+ * be created. */
+static bool ensure_task(void) {
+    prg32_port_lock(&g_lock);
+    bool need_task = g_task == NULL;
+    prg32_port_unlock(&g_lock);
+    if (!need_task) {
+        return true;
+    }
+    TaskHandle_t task = NULL;
+    BaseType_t ok = xTaskCreate(metrics_upload_task,
+                                "prg32_metrics",
+                                PRG32_METRICS_TASK_STACK,
+                                NULL,
+                                PRG32_METRICS_TASK_PRIORITY,
+                                &task);
+    if (ok != pdPASS) {
+        ESP_LOGW(TAG, "could not start metrics upload task");
+        return false;
+    }
+    prg32_port_lock(&g_lock);
+    g_task = task;
+    prg32_port_unlock(&g_lock);
+    return true;
 }
 
 int prg32_metrics_init(const prg32_metrics_config_t *config) {
@@ -415,20 +456,9 @@ int prg32_metrics_init(const prg32_metrics_config_t *config) {
         copy_field(g_config.board_id, sizeof(g_config.board_id), CONFIG_PRG32_METRICS_BOARD_ID);
     }
 
+    /* The upload task starts with a run (prg32_metrics_start_run()), not
+     * here: a cartridge that only configures metrics keeps no task. */
     g_initialized = true;
-    if (g_config.enabled && !g_task) {
-        BaseType_t ok = xTaskCreate(metrics_upload_task,
-                                    "prg32_metrics",
-                                    PRG32_METRICS_TASK_STACK,
-                                    NULL,
-                                    PRG32_METRICS_TASK_PRIORITY,
-                                    &g_task);
-        if (ok != pdPASS) {
-            ESP_LOGW(TAG, "could not start metrics upload task");
-            g_config.enabled = 0;
-            return -1;
-        }
-    }
     return 0;
 }
 
@@ -451,10 +481,18 @@ int prg32_metrics_start_run(void) {
 
     g_run_started_us = esp_timer_get_time();
     g_run_finished_us = 0;
+    prg32_port_lock(&g_lock);
     g_running = true;
-    g_run_registered = false;
     g_finish_pending = false;
+    prg32_port_unlock(&g_lock);
+    g_run_registered = false;
     make_run_id();
+    if (!ensure_task()) {
+        g_running = false;
+        g_config.enabled = 0;
+        queue_free();
+        return -1;
+    }
     ESP_LOGI(TAG, "metrics run started: %s", g_run_id);
     return 0;
 }

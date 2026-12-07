@@ -26,7 +26,9 @@
 
 #if __has_include("freertos/FreeRTOS.h")
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
+#define PRG32_SCORES_HAVE_LOCK 1
 #else
 #define pdMS_TO_TICKS(ms) (ms)
 static void vTaskDelay(int ticks) {
@@ -57,7 +59,33 @@ static int score_count;
 static char current_player[sizeof(scores[0].score.player)] = "PLAYER";
 static int scores_loaded;
 static int scores_persistence_available = 1;
-static int scores_nvs_ready;
+
+#if PRG32_SCORES_HAVE_LOCK
+/* The cartridge (main task) and POST /api/scores (HTTP task) both load and
+ * save: one of them at a time opens the store. */
+static StaticSemaphore_t scores_store_lock_buffer;
+static SemaphoreHandle_t scores_store_lock;
+static portMUX_TYPE scores_store_lock_init = portMUX_INITIALIZER_UNLOCKED;
+
+static void scores_store_lock_take(void) {
+    portENTER_CRITICAL(&scores_store_lock_init);
+    if (!scores_store_lock) {
+        scores_store_lock = xSemaphoreCreateMutexStatic(&scores_store_lock_buffer);
+    }
+    portEXIT_CRITICAL(&scores_store_lock_init);
+    xSemaphoreTake(scores_store_lock, portMAX_DELAY);
+}
+
+static void scores_store_lock_give(void) {
+    xSemaphoreGive(scores_store_lock);
+}
+#else
+static void scores_store_lock_take(void) {
+}
+
+static void scores_store_lock_give(void) {
+}
+#endif
 
 #if PRG32_WIFI_ENABLE
 static int resolve_configured_store_url(char *out_url, size_t max_len);
@@ -96,20 +124,27 @@ static int score_visible_index(const char *game, int visible_index) {
     return -1;
 }
 
-static esp_err_t scores_nvs_init(void) {
-    if (scores_nvs_ready) {
-        return ESP_OK;
-    }
+/* The scores live in RAM (scores[]); the "scores" partition is open only
+ * while they are read or written. Kept open, its NVS page table held about
+ * 2.8 KB of heap for good after a game's first score call (found 2026-12-07
+ * by the whole-Store check). On ESP_OK the caller must call
+ * scores_store_close(). */
+static esp_err_t scores_store_open(void) {
     if (!scores_persistence_available) {
         return ESP_FAIL;
     }
+    scores_store_lock_take();
     esp_err_t err = prg32_settings_init_store(SCORE_NVS_PARTITION);
     if (err != ESP_OK) {
         scores_persistence_available = 0;
-    } else {
-        scores_nvs_ready = 1;
+        scores_store_lock_give();
     }
     return err;
+}
+
+static void scores_store_close(void) {
+    prg32_settings_close_store(SCORE_NVS_PARTITION);
+    scores_store_lock_give();
 }
 
 static void scores_load_once(void) {
@@ -117,7 +152,7 @@ static void scores_load_once(void) {
         return;
     }
     scores_loaded = 1;
-    if (scores_nvs_init() != ESP_OK) {
+    if (scores_store_open() != ESP_OK) {
         return;
     }
 
@@ -126,12 +161,14 @@ static void scores_load_once(void) {
                                SCORE_NVS_NAMESPACE,
                                false,
                                &nvs) != ESP_OK) {
+        scores_store_close();
         return;
     }
     score_store_t store;
     size_t size = sizeof(store);
     esp_err_t err = prg32_settings_get_blob(nvs, "scores", &store, &size);
     prg32_settings_close(nvs);
+    scores_store_close();
     if (err != ESP_OK ||
         size != sizeof(store) ||
         store.magic != SCORE_NVS_MAGIC ||
@@ -146,7 +183,7 @@ static void scores_load_once(void) {
 }
 
 static void scores_save(void) {
-    if (!scores_loaded || scores_nvs_init() != ESP_OK) {
+    if (!scores_loaded || scores_store_open() != ESP_OK) {
         return;
     }
 
@@ -163,12 +200,14 @@ static void scores_save(void) {
                                SCORE_NVS_NAMESPACE,
                                true,
                                &nvs) != ESP_OK) {
+        scores_store_close();
         return;
     }
     if (prg32_settings_set_blob(nvs, "scores", &store, sizeof(store)) == ESP_OK) {
         prg32_settings_commit(nvs);
     }
     prg32_settings_close(nvs);
+    scores_store_close();
 }
 
 int prg32_score_player_get(char *out_player, size_t max_len) {
