@@ -188,6 +188,26 @@ python3 -m prg32 esp32c6 save-wear --url http://<board> --out c6_wear.json
 python3 -m prg32 esp32c6 save-wear --url http://<board> --size 1024 --writes 600
 python3 -m prg32 esp32c6 save-wear --url http://<board> --same --writes 200
 ```
+- `save-limits` (QEMU, the C6 and the P4): checks the save store's limits on
+  the target's own store (Phase F increment 15,
+  [a full store](../software/save_abi.md#a-full-store)): 13 malformed
+  containers sent without the host's own check, each refused with its
+  reason and no flash work (the `appends`, `compactions` and `failures`
+  counters and the bank end unchanged); the 64 KiB quota to the byte; a
+  store filled to the byte with 16 KiB saves and one save of exactly the
+  bytes left, which must refuse a 16 KiB and a 0-byte save and still delete
+  (`full_deletes`); and the 64-save limit. Its test saves belong to
+  `org.prg32.savelimits.*` and are deleted at the end; every other save must
+  be unchanged. It needs no cartridge, writes no cartridge slot and makes no
+  reset; a run costs about seven compactions. On firmware before increment
+  15 it skips the full store, since such firmware could not delete from it.
+  `save-list` prints `full_deletes` when it is not 0.
+
+```bash
+python3 -m prg32 qemu save-limits
+python3 -m prg32 esp32c6 save-limits --url http://<board> --out c6_limits.json
+python3 -m prg32 esp32p4 save-limits --port PORT
+```
 - `audio-selftest`: the firmware renders the audio engine's self-test
   scenarios and the command compares each output's SHA-256 with
   `tests/golden/vectors.json`, over HTTP (`--url`) or the device protocol

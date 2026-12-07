@@ -623,6 +623,30 @@ static int write_container_locked(const char *app_id, uint32_t app_hash, uint32_
                ? 0 : PRG32_SAVE_ERR_IO;
 }
 
+/* Delete the live save (app, slot) `old`: append a deletion record, the
+ * usual commit. A store full to within one record (112 bytes) has no room
+ * for it even after a compaction, which would leave every save undeletable
+ * for good (Phase F increment 15, docs/software/save_abi.md#a-full-store).
+ * The save is then left out of a compaction instead: the new bank holds every
+ * other live save and becomes active only when its header is written, so a
+ * power loss leaves the save there or gone, never half. compact_locked()
+ * fails only before that header, with the index unchanged, so the entry is
+ * marked live again. */
+static int delete_live_locked(const char *app_id, uint32_t app_hash, uint32_t slot,
+                              save_entry_t *old) {
+    int rc = write_container_locked(app_id, app_hash, slot, 0, 0, SAVE_FLAG_DELETED, NULL, 0);
+    if (rc != PRG32_SAVE_ERR_FULL) {
+        return rc;
+    }
+    old->deleted = true;
+    if (compact_locked() != 0) {
+        old->deleted = false;
+        return PRG32_SAVE_ERR_IO;
+    }
+    g_stats.full_deletes++;
+    return 0;
+}
+
 /* True when the live save `old` already holds this schema, timestamp and
  * payload: writing it again would program the same bytes under a new
  * sequence and bring the next compaction, which erases a bank, nearer
@@ -772,9 +796,9 @@ int prg32_save_delete(uint32_t slot) {
     if (rc != 0) {
         return rc;
     }
-    const save_entry_t *old = find_entry(app_id, app_hash, slot);
+    save_entry_t *old = find_entry(app_id, app_hash, slot);
     if (old && !old->deleted) {
-        rc = write_container_locked(app_id, app_hash, slot, 0, 0, SAVE_FLAG_DELETED, NULL, 0);
+        rc = delete_live_locked(app_id, app_hash, slot, old);
     }
     unlock_saves();
     return rc;
@@ -1159,9 +1183,9 @@ int prg32_save_host_delete(const char *app_id, uint32_t slot) {
         return rc;
     }
     uint32_t app_hash = fnv1a(app_id);
-    const save_entry_t *old = find_entry(app_id, app_hash, slot);
+    save_entry_t *old = find_entry(app_id, app_hash, slot);
     if (old && !old->deleted) {
-        rc = write_container_locked(app_id, app_hash, slot, 0, 0, SAVE_FLAG_DELETED, NULL, 0);
+        rc = delete_live_locked(app_id, app_hash, slot, old);
         rc = rc == 0 ? 1 : rc;
     }
     unlock_saves();

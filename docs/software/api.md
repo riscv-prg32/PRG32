@@ -676,7 +676,8 @@ once, with the [store counters](save_abi.md#store-counters) in `store`:
  "bank_end":148,"dirty":false,"mounts":1,"mount_us":34876,"formats":1,
  "appends":1,"append_last_us":1270,"append_max_us":1270,"compactions":0,
  "compact_last_us":0,"compact_max_us":0,"erase_last_us":34366,
- "erase_max_us":34366,"copied_last":0,"failures":0,"skipped":0,"busy":0},
+ "erase_max_us":34366,"copied_last":0,"failures":0,"skipped":0,"busy":0,
+ "full_deletes":0},
  "saves":[{"app":"name:SaveDataC","slot":0,"size":4,"schema":1,"sequence":1,
  "timestamp":0}]}
 ```

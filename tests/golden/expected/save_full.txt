@@ -1,0 +1,48 @@
+# Golden trace of a store full to the byte (tests/golden/harness_save.c, Phase F
+# increment 15): a delete with no room for its record leaves the save out of a
+# compaction, counted as `full_deletes`, and a power cut leaves the save or none.
+
+## a store full to the byte
+  free before the fill: 14672 bytes
+> full_fill("app.six", 0, 60)                              -> 0
+  usage: count 16 used 262112 free 0 | compactions 0 full_deletes 0
+  store: bank 0 generation 1 end 262144 saves 16 next_sequence 17
+  a 0-byte save in a new slot:
+> prg32_save_write(1, 1, NULL, 0)                          -> -5
+  a smaller overwrite (the old save stays until the new one is committed):
+> write_pattern(0, 10, 61)                                 -> -5
+  every save intact: 1
+
+## a cartridge deletes from the full store
+> prg32_save_delete(0)                                     -> 0
+  usage: count 15 used 245616 free 16496 | compactions 1 full_deletes 1
+  store: bank 1 generation 2 end 245648 saves 15 next_sequence 17
+  every other save intact: 1
+  the freed room takes a 16 KiB save:
+> full_write("app.one", 0, PRG32_SAVE_MAX_SIZE, 62)        -> 0
+  usage: count 16 used 262112 free 0 | compactions 1 full_deletes 1
+
+## a host deletes from the full store
+> prg32_save_host_delete("app.two", 1)                     -> 1
+  usage: count 15 used 245616 free 16496 | compactions 2 full_deletes 2
+  every other save intact: 1
+  a store with room deletes as before, with a deletion record:
+> prg32_save_host_delete("app.two", 2)                     -> 1
+  usage: count 14 used 229120 free 32992 | compactions 2 full_deletes 2
+
+## the full store across a reboot
+> full_write("app.two", 1, PRG32_SAVE_MAX_SIZE, 63)        -> 0
+  free before the fill: 16496 bytes
+> full_fill("app.two", 2, 64)                              -> 0
+  usage: count 16 used 262112 free 0 | compactions 3 full_deletes 2
+  after a reboot every save intact: 1
+> prg32_save_delete(2)                                     -> 0
+  deleted after the reboot, and again after the next: every save intact 1
+  usage: count 15 used 245616 free 16496 | compactions 0 full_deletes 0
+
+## power loss: a delete from the full store
+> full_write("app.three", 2, PRG32_SAVE_MAX_SIZE, 65)      -> 0
+  usage: count 16 used 262112 free 0 | compactions 0 full_deletes 0
+> delete app.four slot 1: uncut -> 0, 1034 flash operations
+  cuts 1034: recovered 1034; the save kept after 1034, gone after 0 (the new bank's header is the last operation)
+  NOR misuse (writes over unerased bytes): 0

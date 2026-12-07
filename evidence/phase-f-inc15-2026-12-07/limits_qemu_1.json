@@ -1,0 +1,378 @@
+{
+  "count_before": 0,
+  "used_before": 0,
+  "capacity": 262112,
+  "app_quota": 65536,
+  "store_before": {
+    "bank": 0,
+    "generation": 11,
+    "bank_size": 262144,
+    "bank_end": 198768,
+    "dirty": false,
+    "mounts": 1,
+    "mount_us": 343551,
+    "formats": 0,
+    "appends": 11,
+    "append_last_us": 349,
+    "append_max_us": 10567,
+    "compactions": 0,
+    "compact_last_us": 0,
+    "compact_max_us": 0,
+    "erase_last_us": 0,
+    "erase_max_us": 0,
+    "copied_last": 0,
+    "failures": 0,
+    "skipped": 0,
+    "busy": 0,
+    "full_deletes": 0
+  },
+  "full_deletes_counter": true,
+  "seconds": 40.9,
+  "store_after": {
+    "bank": 1,
+    "generation": 18,
+    "bank_size": 262144,
+    "bank_end": 14368,
+    "dirty": false,
+    "mounts": 1,
+    "mount_us": 343551,
+    "formats": 0,
+    "appends": 175,
+    "append_last_us": 440,
+    "append_max_us": 53480,
+    "compactions": 7,
+    "compact_last_us": 28452,
+    "compact_max_us": 610894,
+    "erase_last_us": 8202,
+    "erase_max_us": 21011,
+    "copied_last": 7056,
+    "failures": 0,
+    "skipped": 0,
+    "busy": 0,
+    "full_deletes": 3
+  },
+  "checks": [
+    {
+      "step": "malformed",
+      "name": "shorter than a header",
+      "ok": true,
+      "detail": "first save chunk must hold the 112-byte header"
+    },
+    {
+      "step": "malformed",
+      "name": "magic",
+      "ok": true,
+      "detail": "not a .prg32sav container"
+    },
+    {
+      "step": "malformed",
+      "name": "version 2",
+      "ok": true,
+      "detail": "unsupported save container version"
+    },
+    {
+      "step": "malformed",
+      "name": "header size 96",
+      "ok": true,
+      "detail": "unsupported save container version"
+    },
+    {
+      "step": "malformed",
+      "name": "16 KiB + 1 byte",
+      "ok": true,
+      "detail": "save is larger than 16 KiB"
+    },
+    {
+      "step": "malformed",
+      "name": "slot 9",
+      "ok": true,
+      "detail": "save slot out of range"
+    },
+    {
+      "step": "malformed",
+      "name": "flags 1",
+      "ok": true,
+      "detail": "save flags are not zero"
+    },
+    {
+      "step": "malformed",
+      "name": "reserved byte",
+      "ok": true,
+      "detail": "reserved bytes are not zero"
+    },
+    {
+      "step": "malformed",
+      "name": "empty identity",
+      "ok": true,
+      "detail": "invalid application identity"
+    },
+    {
+      "step": "malformed",
+      "name": "identity with a control byte",
+      "ok": true,
+      "detail": "invalid application identity"
+    },
+    {
+      "step": "malformed",
+      "name": "bytes after the identity's NUL",
+      "ok": true,
+      "detail": "invalid application identity"
+    },
+    {
+      "step": "malformed",
+      "name": "one byte more than its length",
+      "ok": true,
+      "detail": "out-of-order save chunk"
+    },
+    {
+      "step": "malformed",
+      "name": "CRC",
+      "ok": true,
+      "detail": "save CRC mismatch"
+    },
+    {
+      "step": "quota",
+      "name": "16 KiB in slot 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "quota",
+      "name": "16 KiB in slot 1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "quota",
+      "name": "16 KiB in slot 2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "quota",
+      "name": "a fourth 16 KiB save",
+      "ok": true,
+      "detail": "save quota exceeded"
+    },
+    {
+      "step": "quota",
+      "name": "15937 bytes, one over the quota",
+      "ok": true,
+      "detail": "save quota exceeded"
+    },
+    {
+      "step": "quota",
+      "name": "15936 bytes, the quota to the byte",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "quota",
+      "name": "an overwrite within the quota",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "quota",
+      "name": "the application's saves",
+      "ok": true,
+      "detail": "65088 payload bytes"
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill0 slot 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill0 slot 1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill0 slot 2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill1 slot 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill1 slot 1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill1 slot 2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill2 slot 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill2 slot 1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill2 slot 2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill3 slot 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill3 slot 1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "15008 bytes, the bank to the byte",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "no byte free",
+      "ok": true,
+      "detail": "0 free"
+    },
+    {
+      "step": "full",
+      "name": "a 16 KiB save",
+      "ok": true,
+      "detail": "save storage full"
+    },
+    {
+      "step": "full",
+      "name": "a 0-byte save",
+      "ok": true,
+      "detail": "save storage full"
+    },
+    {
+      "step": "full",
+      "name": "delete org.prg32.savelimits.fill0 slot 0 from the full store (1)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "deleted by a compaction that leaves it out",
+      "ok": true,
+      "detail": "full_deletes +1"
+    },
+    {
+      "step": "full",
+      "name": "its room is free",
+      "ok": true,
+      "detail": "16496 free"
+    },
+    {
+      "step": "full",
+      "name": "the room taken again",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "full again",
+      "ok": true,
+      "detail": "0 free"
+    },
+    {
+      "step": "full",
+      "name": "delete org.prg32.savelimits.fill0 slot 0 from the full store (2)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "deleted by a compaction that leaves it out",
+      "ok": true,
+      "detail": "full_deletes +1"
+    },
+    {
+      "step": "full",
+      "name": "its room is free",
+      "ok": true,
+      "detail": "16496 free"
+    },
+    {
+      "step": "full",
+      "name": "the room taken again",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "full again",
+      "ok": true,
+      "detail": "0 free"
+    },
+    {
+      "step": "count",
+      "name": "64 saves on the console",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "count",
+      "name": "save 65",
+      "ok": true,
+      "detail": "save storage full"
+    },
+    {
+      "step": "count",
+      "name": "delete one of the 64",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "count",
+      "name": "its place taken by another application",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "end",
+      "name": "every test save deleted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "end",
+      "name": "every other save unchanged",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "failed": [],
+  "passed": true,
+  "board_before": {
+    "uptime_ms": 9753,
+    "reset_reason": "POWERON"
+  },
+  "board_after": {
+    "uptime_ms": 50667,
+    "reset_reason": "POWERON"
+  }
+}

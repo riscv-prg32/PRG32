@@ -574,6 +574,21 @@ connectivity.
 
 ## Validation record
 
+### 2026-12-07: `full_deletes` in SAVE_LIST, unchecked imports
+
+SAVE_LIST's `store` gained `full_deletes` (additive; `prg32-io-1.0`
+unchanged), the deletes from a store with no room for a deletion record
+([a full store](save_abi.md#a-full-store)). The SAVE_IMPORT and SAVE_DELETE
+messages are unchanged; a delete from a full store now succeeds where it
+returned `save storage full`. The host's `save_import(..., check=False)`
+sends a container without its own check, so that `save-limits` can see the
+device refuse 13 malformed ones, each with its reason (the 112-byte first
+chunk, magic, version, header size, length, slot, flags, reserved bytes,
+identity, a chunk past the length, CRC). Checked on Espressif QEMU (ESP32-C3
+machine, QEMU 9.2.2 built from source, `PRG32_QEMU`) and on the ESP32-P4 (bring-up) over its
+UART port; the ESP32-C6 `pcb1` over HTTP. Evidence:
+[`evidence/phase-f-inc15-2026-12-07/`](../../evidence/phase-f-inc15-2026-12-07/checks.txt).
+
 ### 2026-12-07: uptime and reset reason in HELLO
 
 `runtime.uptime_ms` and `runtime.reset_reason` were added to HELLO (Phase F

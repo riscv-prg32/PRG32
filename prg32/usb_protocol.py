@@ -556,18 +556,21 @@ def save_import(
     container: bytes,
     chunk_size: int = MAX_CHUNK,
     progress: Callable[[int, int], None] | None = None,
+    check: bool = True,
 ) -> dict:
     """Store a `.prg32sav` container on the device and return the stored save.
 
     The container is validated here first (prg32.save.prg32sav.unpack); the
     device validates it again before writing. A chunk whose reply is lost is
     sent once more with FLAG_RESEND, which the device answers without storing
-    the save twice.
+    the save twice. ``check=False`` sends it unchecked, so that a test can see
+    the device refuse a malformed one (`save-limits`, Phase F increment 15).
     """
     from prg32.save.prg32sav import HEADER_SIZE, SaveFormatError, unpack
 
     try:
-        unpack(container)
+        if check:
+            unpack(container)
     except SaveFormatError as exc:
         raise SystemExit(f"not a valid save: {exc}") from exc
     if not HEADER_SIZE <= chunk_size <= MAX_CHUNK:

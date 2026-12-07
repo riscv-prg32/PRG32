@@ -65,7 +65,7 @@ class SaveIntervalContractTests(unittest.TestCase):
     def test_busy_counter_on_both_links_and_in_save_list(self):
         self.assertIn("uint32_t busy;", (PRG32 / "prg32_save_host.h").read_text())
         http = (PRG32 / "prg32_http_games.c").read_text()
-        self.assertRegex(http, r'\\"skipped\\":%lu,\\"busy\\":%lu\}')
+        self.assertRegex(http, r'\\"skipped\\":%lu,\\"busy\\":%lu[,}]')
         self.assertIn("(unsigned long)st.busy", http)
         self.assertIn('cJSON_AddNumberToObject(store, "busy", stats.busy);',
                       (PRG32 / "prg32_usb_protocol.c").read_text())

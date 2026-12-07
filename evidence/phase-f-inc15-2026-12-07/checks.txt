@@ -1,0 +1,76 @@
+# Phase F increment 15: a full store can delete again; save-limits on QEMU and both boards (2026-12-07, local time).
+# Base commit 6337156 on development, uncommitted changes; ESP-IDF v5.4; macOS arm64. Boards: the ESP32-C6 pcb1 board
+# over its HTTP API on Wi-Fi, and the ESP32-P4 DEV-KIT (bring-up, not supported) over its CH343 bridge. The board's
+# address and the ports left out. Request: "Proceed with the next Phase F increment" -> "Store limits on boards".
+# Another session's uncommitted Phase D increment 19 changes (components/prg32_audio, a feature bit in prg32_abi.h)
+# were in the same checkout, so every firmware below includes them; nothing here checks them.
+#
+# Found: a store full to within 112 bytes refused every delete (cartridge and host) with PRG32_SAVE_ERR_FULL: the
+# deletion record did not fit even after a compaction, which counts the save being deleted as live. Such a store could
+# never be emptied short of erasing the partition (full_delete_probe.py/.log, QEMU, the increment 14 build).
+# Change: prg32_save.c delete_live_locked(): a delete refused as full marks the save deleted and compacts, leaving it
+# out; the compaction fails only before the new bank's header (the index then marked live again), so a power cut
+# leaves the save or none. Store counter full_deletes (prg32_save_host.h; SAVE_LIST and GET /api/saves, additive;
+# save-list prints it). Host: save_import(check=False) on both transports; prg32/save/limits.py, `prg32
+# {qemu,esp32c6,esp32p4} save-limits`. Golden: save_full.txt (new; no other vector changed). No ABI change.
+#
+# Command                                                              exit  result
+python3 tests/golden/golden.py (save_full.txt recorded with --update)   0   112 vectors, 0 mismatches; save_full.txt:
+                                                                            a 0-byte save and a smaller overwrite
+                                                                            refused in the full store; cartridge and
+                                                                            host deletes from it 0 / 1 (full_deletes
+                                                                            1, 2); a delete with room still a record;
+                                                                            deletes across reboots; power cut before
+                                                                            each of 1034 flash operations of a full-
+                                                                            store delete: 1034 recovered (the save kept
+                                                                            every time, every other save intact, the
+                                                                            store deletes and writes afterwards); NOR
+                                                                            misuse 0
+python -m unittest discover -s tests -p "test_save*.py"                 0   93 tests (test_save_limits.py: 15, the model
+                                                                            store healthy and with each fault alone)
+script python3 -m prg32 test (PRG32_QEMU: QEMU 9.2.2 from source)      1   676 tests, 1 failure: the Construction Kit
+                                                                            parity test (pre-existing); QEMU build with
+                                                                            the 3 pre-existing unused-function warnings
+script python3 -m prg32.qemu.smoke_test                                 0   HELLO (v1.8.1-71-g6337156-dirty), upload
+                                                                            and run, frames advance
+stuck_recovery.py (the blocked store's partition copied into the
+  fixed firmware's flash image; QEMU 9.0.0)                             0   16 saves, 0 bytes free -> all 16 deleted,
+                                                                            262112 free, full_deletes 1, 1 compaction
+prg32 qemu save-limits x3 (QEMU 9.2.2 from source)                      0   3 of 3: 52 checks each, 41 s, 7 compactions
+                                                                            (limits_qemu_1..3.*)
+prg32 qemu save-limits with org.example.keep slot 4 (4000 B) and
+  name:KeepMe slot 0 present                                            0   52 checks; both saves unchanged, sequences
+                                                                            754 and 755 kept (limits_qemu_4.*)
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                            0   incremental (no Kconfig, profile or sdkconfig
+                                                                            change); no compiler warning
+python3 -m prg32 esp32p4 build -s -k                                    0   incremental; no compiler warning
+git checkout -- dependencies.lock                                       0   restored after each build
+prg32 esp32p4 save-export --all (backup, before flashing)               0   2 saves (name:SaveDataC slots 0 and 1)
+esptool write_flash @flash_args (C6 over its UART bridge, P4)           0   both: hash verified
+prg32 esp32c6 save-limits --url http://<board> x3                       0   3 of 3: 52 checks, 21 s, 6-7 compactions,
+                                                                            up 30 s with reset POWERON, no restart
+                                                                            (limits_c6_1..3.*)
+prg32 esp32p4 save-limits --port <ch343> x3                             0   3 of 3: 52 checks, 78-80 s, 7 compactions;
+                                                                            name:SaveDataC slots 0 and 1 unchanged
+                                                                            (sequences 10 and 9) (limits_p4_1..3.*)
+source export.sh; python -m unittest discover -s tests                  1   676 tests, 1 failure: the Construction Kit
+                                                                            parity test, pre-existing; 1 skipped (the
+                                                                            ES8311 clock test: managed_components not
+                                                                            fetched, the shared build state)
+bash fast_checks.sh (git diff --check, compileall, doctor, abi check,
+  devicedemo, bachdemo, poing, poingwall, blackjack rules, SHA256SUMS)  0   all 0 (abi check: no ABI change)
+#
+# Also: a save-limits run on QEMU 9.0.0 (started without PRG32_QEMU) stopped during the fill with a protocol request
+# unanswered, as the CLI warns for that release, leaving 11 test saves; they were deleted and every run was repeated on
+# QEMU 9.2.2. The probe and the stuck-store recovery ran on 9.0.0; the golden trace reproduces the bug without QEMU.
+#
+# Firmware SHA-256 (machine-dependent; the image embeds its compile time):
+# 3cc5a10dc50959531cb27c2a0250e2ddc0fd0bc6746c3ec13f4fb226e4ac9191  build-esp32c6/PRG32.bin (pcb1, flashed)
+# ee4f39672bf1ec16054cefb2676f6f45a7a1513e1a47bc5a2441fc26d2448182  build-esp32p4/PRG32.bin (flashed)
+# b71b37c73f60aa1bdc274ae18feebeaef4362c60b90bc414cf298180bb83be86  build-qemu/PRG32.bin
+#
+# Cartridge slots: none written or erased on either board; QEMU's cart0 restaged with pong by the smoke test.
+# Saves: every test save (org.prg32.savelimits.*, org.prg32.probe*) written and deleted; the C6 had none before and has
+# none; the P4's two SaveDataC saves unchanged (backup in the session's scratchpad only); QEMU's org.example.keep and
+# name:KeepMe made for run 4 and deleted. Wear: about 20 compactions on each board, about 10 more erases of each sector.
+# NOT DONE: a real power cut (BLOCKED: no switched supply); PRG32-QT and PRG32-iOS (their repositories).

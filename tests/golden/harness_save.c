@@ -1273,6 +1273,188 @@ static uint32_t skip_container(uint8_t *buf, uint32_t slot, uint32_t schema, uin
     return total;
 }
 
+/* ---- A full store (Phase F increment 15) ---- */
+
+/* The saves of the full-store scenario: application, slot, size, seed. */
+typedef struct {
+    const char *app;
+    uint32_t slot;
+    uint32_t size;
+    uint32_t seed;
+    int live;
+} full_save_t;
+
+static full_save_t g_full[20];
+static int g_full_count;
+
+static int full_write(const char *app, uint32_t slot, uint32_t size, uint32_t seed) {
+    g_app = app;
+    int rc = write_pattern(slot, size, seed);
+    if (rc == 0) {
+        for (int i = 0; i < g_full_count; ++i) {
+            if (strcmp(g_full[i].app, app) == 0 && g_full[i].slot == slot) {
+                g_full[i].size = size;
+                g_full[i].seed = seed;
+                g_full[i].live = 1;
+                return rc;
+            }
+        }
+        g_full[g_full_count++] = (full_save_t){app, slot, size, seed, 1};
+    }
+    return rc;
+}
+
+/* Every save the table says is live reads back; every other one is gone. */
+static int full_all_intact(const full_save_t *skip) {
+    for (int i = 0; i < g_full_count; ++i) {
+        const full_save_t *f = &g_full[i];
+        if (f == skip) {
+            continue;
+        }
+        g_app = f->app;
+        int ok = f->live ? reads_pattern(f->slot, f->size, f->seed)
+                         : prg32_save_exists(f->slot) == 0;
+        if (!ok) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void full_mark_deleted(const char *app, uint32_t slot) {
+    for (int i = 0; i < g_full_count; ++i) {
+        if (strcmp(g_full[i].app, app) == 0 && g_full[i].slot == slot) {
+            g_full[i].live = 0;
+        }
+    }
+}
+
+/* Fill the bank to the byte: a save for `app` slot `slot` of exactly the free
+ * bytes less its header. Returns its write's result. */
+static int full_fill(const char *app, uint32_t slot, uint32_t seed) {
+    prg32_save_usage_t usage;
+    prg32_save_host_usage(&usage);
+    uint32_t free_bytes = usage.capacity - usage.used;
+    out("  free before the fill: %lu bytes", (unsigned long)free_bytes);
+    return full_write(app, slot, free_bytes - PRG32_SAVE_HEADER_SIZE, seed);
+}
+
+static void full_usage(void) {
+    prg32_save_usage_t usage;
+    prg32_save_stats_t st;
+    prg32_save_host_usage(&usage);
+    prg32_save_host_stats(&st);
+    out("  usage: count %lu used %lu free %lu | compactions %lu full_deletes %lu",
+        (unsigned long)usage.count, (unsigned long)usage.used,
+        (unsigned long)(usage.capacity - usage.used), (unsigned long)st.compactions,
+        (unsigned long)st.full_deletes);
+}
+
+static void scenario_full(void) {
+    static const char *apps[] = {"app.one", "app.two", "app.three", "app.four", "app.five"};
+    g_min_interval_ms = 0;   /* every write here is to another slot or a later one */
+
+    heading("a store full to the byte");
+    fresh_flash();
+    g_full_count = 0;
+    for (size_t a = 0; a < sizeof(apps) / sizeof(apps[0]); ++a) {
+        for (uint32_t slot = 0; slot < 3; ++slot) {
+            full_write(apps[a], slot, PRG32_SAVE_MAX_SIZE, (uint32_t)(10 + a * 3 + slot));
+        }
+    }
+    CALL(full_fill("app.six", 0, 60));
+    full_usage();
+    state();
+    g_app = "app.six";
+    out("  a 0-byte save in a new slot:");
+    CALL(prg32_save_write(1, 1, NULL, 0));
+    out("  a smaller overwrite (the old save stays until the new one is committed):");
+    g_app = "app.one";
+    CALL(write_pattern(0, 10, 61));
+    out("  every save intact: %d", full_all_intact(NULL));
+
+    heading("a cartridge deletes from the full store");
+    g_app = "app.one";
+    CALL(prg32_save_delete(0));
+    full_mark_deleted("app.one", 0);
+    full_usage();
+    state();
+    out("  every other save intact: %d", full_all_intact(NULL));
+    out("  the freed room takes a 16 KiB save:");
+    CALL(full_write("app.one", 0, PRG32_SAVE_MAX_SIZE, 62));
+    full_usage();
+
+    heading("a host deletes from the full store");
+    CALL(prg32_save_host_delete("app.two", 1));
+    full_mark_deleted("app.two", 1);
+    full_usage();
+    out("  every other save intact: %d", full_all_intact(NULL));
+    out("  a store with room deletes as before, with a deletion record:");
+    CALL(prg32_save_host_delete("app.two", 2));
+    full_mark_deleted("app.two", 2);
+    full_usage();
+
+    heading("the full store across a reboot");
+    CALL(full_write("app.two", 1, PRG32_SAVE_MAX_SIZE, 63));
+    CALL(full_fill("app.two", 2, 64));
+    full_usage();
+    reboot();
+    out("  after a reboot every save intact: %d", full_all_intact(NULL));
+    g_app = "app.three";
+    CALL(prg32_save_delete(2));
+    full_mark_deleted("app.three", 2);
+    reboot();
+    out("  deleted after the reboot, and again after the next: every save intact %d",
+        full_all_intact(NULL));
+    full_usage();
+
+    heading("power loss: a delete from the full store");
+    CALL(full_write("app.three", 2, PRG32_SAVE_MAX_SIZE, 65));
+    full_usage();
+    memcpy(g_snapshot, g_flash, sizeof(g_flash));
+    full_save_t saved[20];
+    memcpy(saved, g_full, sizeof(saved));
+    g_app = "app.four";
+    g_ops = 0;
+    int rc = prg32_save_delete(1);
+    long total = g_ops;
+    out("> delete app.four slot 1: uncut -> %d, %ld flash operations", rc, total);
+    long ok = 0;
+    long gone = 0;
+    for (long cut = 0; cut < total; ++cut) {
+        memcpy(g_flash, g_snapshot, sizeof(g_flash));
+        memcpy(g_full, saved, sizeof(saved));
+        reboot();
+        g_budget = cut;
+        g_app = "app.four";
+        (void)prg32_save_delete(1);
+        reboot();
+        full_save_t *target = NULL;
+        for (int i = 0; i < g_full_count; ++i) {
+            if (strcmp(g_full[i].app, "app.four") == 0 && g_full[i].slot == 1) {
+                target = &g_full[i];
+            }
+        }
+        g_app = "app.four";
+        int old = reads_pattern(1, target->size, target->seed);
+        int deleted = prg32_save_exists(1) == 0;
+        int others = full_all_intact(target);
+        /* The store works afterwards: the slot deletes (if still there) and
+         * takes a save again. full_all_intact() changed the application. */
+        g_app = "app.four";
+        int later = (deleted || prg32_save_delete(1) == 0) &&
+                    write_pattern(1, 100, 66) == 0 && reads_pattern(1, 100, 66);
+        gone += deleted;
+        ok += (old || deleted) && others && later;
+        if (!((old || deleted) && others && later)) {
+            out("  cut %ld: old %d deleted %d others %d later %d", cut, old, deleted, others, later);
+        }
+    }
+    out("  cuts %ld: recovered %ld; the save kept after %ld, gone after %ld (the new bank's"
+        " header is the last operation)", total, ok, total - gone, gone);
+    out("  NOR misuse (writes over unerased bytes): %ld", g_unerased_writes);
+}
+
 static void scenario_skip(void) {
     static uint8_t container[sizeof(save_header_t) + PRG32_SAVE_MAX_SIZE];
     uint32_t n;
@@ -1432,6 +1614,18 @@ int main(int argc, char **argv) {
     out("# Golden trace of the minimum time between a cartridge's changed writes of a slot");
     out("# (tests/golden/harness_save.c, Phase F increment 12): PRG32_SAVE_ERR_BUSY and `busy`.");
     scenario_interval();
+    fclose(g_out);
+
+    snprintf(path, sizeof(path), "%s/save_full.txt", argv[1]);
+    g_out = fopen(path, "w");
+    if (!g_out) {
+        perror(path);
+        return 1;
+    }
+    out("# Golden trace of a store full to the byte (tests/golden/harness_save.c, Phase F");
+    out("# increment 15): a delete with no room for its record leaves the save out of a");
+    out("# compaction, counted as `full_deletes`, and a power cut leaves the save or none.");
+    scenario_full();
     fclose(g_out);
     return 0;
 }

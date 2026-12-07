@@ -69,6 +69,7 @@ TEXT_OUTPUTS = (
     "save_counters.txt",
     "save_skip.txt",
     "save_interval.txt",
+    "save_full.txt",
     "audio_engine.txt",
     "audio_clock.txt",
 )

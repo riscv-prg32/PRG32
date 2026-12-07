@@ -11,6 +11,9 @@ way over both:
   ``GET /api/saves``, ``GET /api/saves/export``, ``POST /api/saves/import``
   and ``POST /api/saves/delete``, for a board reached only over the network.
 
+``import_save(container, check=False)`` sends a container without the host's
+own check, so that ``save-limits`` can see the device refuse a malformed one.
+
 Both return the device's own JSON: ``list()`` gives ``count``, ``capacity``,
 ``used``, the limits, ``saves`` and, since Phase F increment 3, ``store``
 (the store counters, docs/software/save_abi.md#store-counters).
@@ -50,10 +53,10 @@ class ProtocolSaves:
 
         return save_export(self.client, app, slot)
 
-    def import_save(self, container: bytes) -> dict:
+    def import_save(self, container: bytes, check: bool = True) -> dict:
         from prg32.usb_protocol import save_import
 
-        return save_import(self.client, container)
+        return save_import(self.client, container, check=check)
 
     def delete(self, app: str, slot: int) -> bool:
         from prg32.usb_protocol import save_delete
@@ -135,9 +138,10 @@ class HttpSaves:
             raise SystemExit(f"the device exported a damaged save: {exc}") from exc
         return data
 
-    def import_save(self, container: bytes) -> dict:
+    def import_save(self, container: bytes, check: bool = True) -> dict:
         try:
-            unpack(container)
+            if check:
+                unpack(container)
         except SaveFormatError as exc:
             raise SystemExit(f"not a valid save: {exc}") from exc
         # A compaction erases a 256 KiB bank before the reply: allow for it.

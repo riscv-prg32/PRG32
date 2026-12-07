@@ -56,6 +56,10 @@ typedef struct {
                                  increment 11) */
     uint32_t busy;            /* cartridge writes refused with
                                  PRG32_SAVE_ERR_BUSY (Phase F increment 12) */
+    uint32_t full_deletes;    /* deletes from a store with no room for a
+                                 deletion record, done by a compaction
+                                 that leaves the save out (Phase F
+                                 increment 15) */
 } prg32_save_stats_t;
 
 /* Number of live saves and the bytes they use; an error when the store is

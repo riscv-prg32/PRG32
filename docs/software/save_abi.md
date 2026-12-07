@@ -114,6 +114,47 @@ Live saves of all applications together must fit one bank (256 KiB less its
 header): about three applications at their full quota, many more with small
 saves.
 
+### A Full Store
+
+Phase F increment 15. A write that does not fit returns
+`PRG32_SAVE_ERR_FULL` before any flash work (a compaction that could not
+make room would erase a bank for nothing). Because the previous save is
+kept until the new one is committed, a full store also refuses an overwrite,
+even a smaller one: the cartridge must delete a save first.
+
+A delete normally appends a 112-byte deletion record. Before increment 15
+a store full to within 112 bytes had no room for that record even after a
+compaction, which still counts the save being deleted as live, so every
+delete was refused with `PRG32_SAVE_ERR_FULL`, for cartridges and hosts
+alike, and the store could never be emptied short of erasing the partition.
+`save-limits` found it on QEMU: 15 saves of 16 KiB and one of 14,560 bytes
+filled the bank to the byte, and none of the 16 could be deleted.
+
+Since then a delete that finds no room for its record leaves the save out
+of a compaction instead: the new bank holds every other live save and
+becomes active only when its header, the last operation, is written. A
+power cut therefore leaves the save there or gone, never half, as for every
+other compaction. The store counts these deletes in `full_deletes`
+([store counters](#store-counters)). The fixed firmware also frees a store
+that the old one had blocked: the QEMU store above, restored into the new
+firmware's flash image, deleted all 16 saves.
+
+The golden trace `save_full.txt` fills a store to the byte, refuses a
+0-byte save and a smaller overwrite, deletes from it as a cartridge and as
+a host, deletes with room as before (a record, no compaction), reboots in
+between, and cuts power before each of the 1,034 flash operations of a
+delete from the full store: every cut left the save, every other save
+intact, and a store that deletes and writes afterwards.
+
+`save-limits` ([tooling](../usage/tooling.md#diagnostic-tasks)) checks the
+limits on a target's own store: 13 malformed imports refused with their
+reasons and no flash work, the 64 KiB quota to the byte, a store filled to
+the byte and deleted from twice, and the 64-save limit. It passed on QEMU
+(4 runs), the ESP32-C6 `pcb1` over HTTP and the ESP32-P4 over the device
+protocol (3 runs each), with every other save unchanged.
+Evidence:
+[`evidence/phase-f-inc15-2026-12-07/`](../../evidence/phase-f-inc15-2026-12-07/checks.txt).
+
 ## Save Data Helpers
 
 The calls take bytes. A cartridge that passes a C struct
@@ -265,6 +306,7 @@ printed by `save-list`. They never change what the store does.
 | `failures` | flash calls that reported an error |
 | `skipped` | writes and imports equal to the stored save, taken without a flash write (since Phase F increment 11; absent before) |
 | `busy` | cartridge writes refused with `PRG32_SAVE_ERR_BUSY` (since Phase F increment 12; absent before) |
+| `full_deletes` | deletes from a store with no room for a deletion record, done by a compaction that leaves the save out ([a full store](#a-full-store), since Phase F increment 15; absent before) |
 
 Times are microseconds of the platform clock, taken with the store locked
 around its flash calls; they include any time other tasks ran meanwhile. A
@@ -727,6 +769,10 @@ Evidence:
     it when a board restarted during a run; the ESP32-C6 restarts seen in
     increment 12 did not come back
     ([roadmap](../roadmap/README.md#phase-f-progress)).
-15. PRG32-QT and PRG32-iOS: a sandbox directory behind the same calls; the
+15. Done 2026-12-07: [a full store](#a-full-store) can always delete: a
+    delete with no room for its record leaves the save out of a compaction
+    (`full_deletes`); `save-limits` checks malformed imports, the quota, a
+    full store and the 64-save limit on QEMU and both boards.
+16. PRG32-QT and PRG32-iOS: a sandbox directory behind the same calls; the
    Construction Kit (Phase G). These repositories are changed in their own
    projects.

@@ -415,6 +415,10 @@
       "sha256": "e8700952cc2655d5ae64d38b6eb71af1777fec6847d7dbf65b841447d9939ce5",
       "bytes": 2112
     },
+    "save_full.txt": {
+      "sha256": "35853c6f0482ba4dc145f9847ff7e44a83bf8431be691390bf9ed2644ddf2122",
+      "bytes": 2523
+    },
     "save_interval.txt": {
       "sha256": "9d1081f628a22b2cfc5ba722ff3262e701a1a2a2b4a282ca6bae6074cad581f1",
       "bytes": 3389

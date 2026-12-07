@@ -979,4 +979,12 @@ file reviewed; unchanged files say why.
 | `docs/software/input_trace.md` | The cartridge retries a save refused as busy; the host waits past the interval; the busy host test | IN-02, SAVE-01 | `tests/test_input_trace.py`, QEMU ([checks](input-trace-busy-2026-12-07/checks.txt)) | Documents the fix where the cartridge is described |
 | `docs/software/save_abi.md` | Minimum time between writes: a cartridge that saves only on change must retry | SAVE-01 | Review | Corrects "loses only that write" for such cartridges |
 | `evidence/*` | New folder `input-trace-busy-2026-12-07`, traceability IN-02 and SAVE-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `docs/software/save_abi.md` | A Full Store: the delete that could not happen, the fix, `full_deletes`, `save_full.txt`, `save-limits`; counters table; increment 15 | SAVE-01, SAVE-02 | `tests/test_save_limits.py`, `golden.py`, boards ([checks](phase-f-inc15-2026-12-07/checks.txt)) | One home for the limits |
+| `docs/usage/tooling.md` | `save-limits` | SAVE-01 | `tests/test_save_limits.py` | New command |
+| `docs/usage/esp32p4.md` | `save-limits` on the P4 | SAVE-01 | P4 run | Command list |
+| `docs/software/api.md`, `docs/software/usb_protocol.md` | `full_deletes` in `GET /api/saves` and SAVE_LIST; validation record | SAVE-01 | `tests/test_save_faults.py`, `tests/test_save_limits.py` | Additive field |
+| `docs/software/golden_vectors.md` | `save_full.txt` | SAVE-01 | `tests/golden/golden.py` | New vector |
+| `docs/roadmap/README.md` | Phase F row and increment 15 | QA-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `prg32_save.c`'s full-store delete, `limits.py`, `test_save_limits.py`, the golden harness | DOC-01 | Review | Required after every change |
+| `evidence/*` | New folder `phase-f-inc15-2026-12-07`, traceability SAVE-01 and SAVE-02, this matrix | QA-01 | `checks.txt` | Evidence bundle |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

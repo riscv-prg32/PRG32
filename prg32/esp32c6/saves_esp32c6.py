@@ -88,6 +88,8 @@ def store_summary(store: dict) -> str:
                if "skipped" in store else "")
             + (f", {store.get('busy')} refused as too soon (PRG32_SAVE_ERR_BUSY)"
                if "busy" in store else "")
+            + (f", {store.get('full_deletes')} deleted from a full store by a compaction"
+               if store.get("full_deletes") else "")
             + " since boot")
 
 

@@ -1,0 +1,378 @@
+{
+  "count_before": 0,
+  "used_before": 0,
+  "capacity": 262112,
+  "app_quota": 65536,
+  "store_before": {
+    "bank": 1,
+    "generation": 266,
+    "bank_size": 262144,
+    "bank_end": 14368,
+    "dirty": false,
+    "mounts": 1,
+    "mount_us": 20162,
+    "formats": 0,
+    "appends": 164,
+    "append_last_us": 5206,
+    "append_max_us": 44823,
+    "compactions": 6,
+    "compact_last_us": 1279816,
+    "compact_max_us": 2179892,
+    "erase_last_us": 1248566,
+    "erase_max_us": 1362616,
+    "copied_last": 7056,
+    "failures": 0,
+    "skipped": 0,
+    "busy": 0,
+    "full_deletes": 3
+  },
+  "full_deletes_counter": true,
+  "seconds": 20.5,
+  "store_after": {
+    "bank": 0,
+    "generation": 273,
+    "bank_size": 262144,
+    "bank_end": 14368,
+    "dirty": false,
+    "mounts": 1,
+    "mount_us": 20162,
+    "formats": 0,
+    "appends": 328,
+    "append_last_us": 7492,
+    "append_max_us": 46191,
+    "compactions": 13,
+    "compact_last_us": 1270646,
+    "compact_max_us": 2194580,
+    "erase_last_us": 1239589,
+    "erase_max_us": 1362616,
+    "copied_last": 7056,
+    "failures": 0,
+    "skipped": 0,
+    "busy": 0,
+    "full_deletes": 6
+  },
+  "checks": [
+    {
+      "step": "malformed",
+      "name": "shorter than a header",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: save container size out of range"
+    },
+    {
+      "step": "malformed",
+      "name": "magic",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: not a .prg32sav container"
+    },
+    {
+      "step": "malformed",
+      "name": "version 2",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: unsupported save container version"
+    },
+    {
+      "step": "malformed",
+      "name": "header size 96",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: unsupported save container version"
+    },
+    {
+      "step": "malformed",
+      "name": "16 KiB + 1 byte",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: save container size out of range"
+    },
+    {
+      "step": "malformed",
+      "name": "slot 9",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: save slot out of range"
+    },
+    {
+      "step": "malformed",
+      "name": "flags 1",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: save flags are not zero"
+    },
+    {
+      "step": "malformed",
+      "name": "reserved byte",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: reserved bytes are not zero"
+    },
+    {
+      "step": "malformed",
+      "name": "empty identity",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: invalid application identity"
+    },
+    {
+      "step": "malformed",
+      "name": "identity with a control byte",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: invalid application identity"
+    },
+    {
+      "step": "malformed",
+      "name": "bytes after the identity's NUL",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: invalid application identity"
+    },
+    {
+      "step": "malformed",
+      "name": "one byte more than its length",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: save length does not match the container"
+    },
+    {
+      "step": "malformed",
+      "name": "CRC",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: save CRC mismatch"
+    },
+    {
+      "step": "quota",
+      "name": "16 KiB in slot 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "quota",
+      "name": "16 KiB in slot 1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "quota",
+      "name": "16 KiB in slot 2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "quota",
+      "name": "a fourth 16 KiB save",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: save quota exceeded"
+    },
+    {
+      "step": "quota",
+      "name": "15937 bytes, one over the quota",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: save quota exceeded"
+    },
+    {
+      "step": "quota",
+      "name": "15936 bytes, the quota to the byte",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "quota",
+      "name": "an overwrite within the quota",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "quota",
+      "name": "the application's saves",
+      "ok": true,
+      "detail": "65088 payload bytes"
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill0 slot 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill0 slot 1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill0 slot 2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill1 slot 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill1 slot 1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill1 slot 2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill2 slot 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill2 slot 1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill2 slot 2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill3 slot 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "16 KiB fill org.prg32.savelimits.fill3 slot 1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "15008 bytes, the bank to the byte",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "no byte free",
+      "ok": true,
+      "detail": "0 free"
+    },
+    {
+      "step": "full",
+      "name": "a 16 KiB save",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: save storage full"
+    },
+    {
+      "step": "full",
+      "name": "a 0-byte save",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: save storage full"
+    },
+    {
+      "step": "full",
+      "name": "delete org.prg32.savelimits.fill0 slot 0 from the full store (1)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "deleted by a compaction that leaves it out",
+      "ok": true,
+      "detail": "full_deletes +1"
+    },
+    {
+      "step": "full",
+      "name": "its room is free",
+      "ok": true,
+      "detail": "16496 free"
+    },
+    {
+      "step": "full",
+      "name": "the room taken again",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "full again",
+      "ok": true,
+      "detail": "0 free"
+    },
+    {
+      "step": "full",
+      "name": "delete org.prg32.savelimits.fill0 slot 0 from the full store (2)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "deleted by a compaction that leaves it out",
+      "ok": true,
+      "detail": "full_deletes +1"
+    },
+    {
+      "step": "full",
+      "name": "its room is free",
+      "ok": true,
+      "detail": "16496 free"
+    },
+    {
+      "step": "full",
+      "name": "the room taken again",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "full",
+      "name": "full again",
+      "ok": true,
+      "detail": "0 free"
+    },
+    {
+      "step": "count",
+      "name": "64 saves on the console",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "count",
+      "name": "save 65",
+      "ok": true,
+      "detail": "/api/saves/import: HTTP 400: save storage full"
+    },
+    {
+      "step": "count",
+      "name": "delete one of the 64",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "count",
+      "name": "its place taken by another application",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "end",
+      "name": "every test save deleted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "end",
+      "name": "every other save unchanged",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "failed": [],
+  "passed": true,
+  "board_before": {
+    "uptime_ms": 51485,
+    "reset_reason": "POWERON"
+  },
+  "board_after": {
+    "uptime_ms": 72033,
+    "reset_reason": "POWERON"
+  }
+}
