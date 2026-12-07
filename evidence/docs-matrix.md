@@ -1038,3 +1038,11 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `firmware_architecture.md`; P4 entries without "bring-up" | DOC-01 | Review | Required after every change |
 | `evidence/*` | New folder `p4-supported-2026-12-07`, traceability P4-01 and IN-01 PASS, the profiles row, this matrix | QA-01 | `checks.txt` | Evidence bundle |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-07: Linux CI fixed (save data test argument order)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `tests/save_data/save_data_test.c` | The commit runs before printf reads the fake's counters (three places) | QA-01, SAVE-01 | x86-64 and arm64 GCC, macOS clang ([checks](ci-save-data-2026-12-07/checks.txt)) | CI on development was red since d24e17c; no firmware or header change |
+| Documentation | None: the save data helpers' behaviour and `docs/software/save_abi.md` are unchanged | DOC-01 | Review | Test-only fix |
+| `evidence/*` | New folder `ci-save-data-2026-12-07`, this matrix | QA-01 | `checks.txt` | Evidence bundle |

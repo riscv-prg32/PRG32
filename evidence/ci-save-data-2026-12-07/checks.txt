@@ -1,0 +1,29 @@
+# Linux CI fixed: test_save_data's commit test read the fake's counters before the commit ran
+# Date: 2026-12-07. Base commit ef9cf39 on development.
+# Symptom: every CI run on development since d24e17c (Phase F increment 13, 2026-12-06) failed the
+# "Host smoke test" job: test_save_data.SaveDataHeaderTests.test_commit_and_load_through_the_save_calls
+# expected "result=0 calls=1 saved=8 schema=3" and got "result=0 calls=0 saved=0 schema=0".
+# Cause: tests/save_data/save_data_test.c printed prg32_save_writer_commit(...) and the fake's counters
+# (g_write_calls, g_saved_size, g_saved_schema) as arguments of one printf. C leaves the evaluation order of
+# a call's arguments unspecified: Clang (macOS) and GCC on arm64 go left to right, GCC on x86-64 (the
+# GitHub runner) right to left, so there the counters were read before the commit. Firmware and
+# prg32_save_data.h are unchanged; the header was right. Fix: commit into a variable, then print (three
+# places: commit, commit_failed, commit_busy).
+#
+# command                                                                       exit  result
+docker gcc:13 --platform linux/amd64, harness at ef9cf39 (old)                  0     commit result=0 calls=0 saved=0 schema=0;
+                                                                                      commit_busy calls=0 (the CI failure)
+docker gcc:13 --platform linux/amd64, fixed harness                             0     commit result=0 calls=1 saved=8 schema=3;
+                                                                                      commit_failed calls=0; commit_busy calls=1
+docker gcc:13 arm64, old and fixed                                              0     both correct (left-to-right order)
+python3 -m unittest discover -s tests -p test_save_data.py (macOS clang)        0     OK
+git diff --check                                                                0
+python3 -m compileall -q prg32 tests tools                                      0
+python3 -m prg32 test --unit-only                                               1     687 tests, 1 failure not from this change:
+                                                                                      the Construction Kit parity test (sibling
+                                                                                      ../PRG32-Construction-Kit on branch
+                                                                                      usb/deploy-fixes; skipped where the checkout
+                                                                                      is absent, as on CI)
+# No firmware build: the change is a host test only and cannot affect the QEMU or board firmware.
+# No board flashed; no cartridge slot written.
+# Rollback: revert this commit.

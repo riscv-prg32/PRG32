@@ -166,8 +166,13 @@ int main(void) {
   prg32_save_writer_init(&w, buffer, sizeof(buffer));
   prg32_save_put_u32(&w, 42u);
   prg32_save_put_i32(&w, -1);
-  printf("commit result=%d calls=%d saved=%u schema=%u\n", prg32_save_writer_commit(&w, 0u, 3u),
-         g_write_calls, (unsigned)g_saved_size, (unsigned)g_saved_schema);
+  /* Commit before printf reads the fake's counters: C leaves the order of a
+   * call's arguments unspecified (Clang goes left to right, GCC right to left). */
+  {
+    int result = prg32_save_writer_commit(&w, 0u, 3u);
+    printf("commit result=%d calls=%d saved=%u schema=%u\n", result, g_write_calls,
+           (unsigned)g_saved_size, (unsigned)g_saved_schema);
+  }
 
   memset(buffer, 0, sizeof(buffer));
   {
@@ -184,13 +189,19 @@ int main(void) {
   prg32_save_writer_init(&w, small, sizeof(small));
   prg32_save_put_u32(&w, 1u);
   prg32_save_put_u32(&w, 2u);
-  printf("commit_failed result=%d calls=%d\n", prg32_save_writer_commit(&w, 0u, 3u), g_write_calls);
+  {
+    int result = prg32_save_writer_commit(&w, 0u, 3u);
+    printf("commit_failed result=%d calls=%d\n", result, g_write_calls);
+  }
 
   /* The firmware's error comes back unchanged (here PRG32_SAVE_ERR_BUSY). */
   g_write_result = PRG32_SAVE_ERR_BUSY;
   prg32_save_writer_init(&w, buffer, sizeof(buffer));
   prg32_save_put_u8(&w, 1u);
-  printf("commit_busy result=%d calls=%d\n", prg32_save_writer_commit(&w, 0u, 3u), g_write_calls);
+  {
+    int result = prg32_save_writer_commit(&w, 0u, 3u);
+    printf("commit_busy result=%d calls=%d\n", result, g_write_calls);
+  }
   g_write_result = 0;
 
   /* A load error leaves the reader failed and every get 0. */
