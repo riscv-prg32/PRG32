@@ -23,9 +23,10 @@ git update-index --assume-unchanged dependencies.lock; idf.py ... set-target esp
                                                                                       bootloader 0x2000, 16MB, dio, 80m
 idf.py ... set-target esp32c6 build (prg32-pad)                                 0     project_version v1.8.1-87-g1d5b479;
                                                                                       the build changed dependencies.lock's
-                                                                                      idf line only (5.4.1 -> 5.4.0, the local
-                                                                                      ESP-IDF); the v5.4.1 container matches
-                                                                                      the committed lock, as for v1.8.x
+                                                                                      idf line (5.4.1 -> 5.4.0, the local
+                                                                                      ESP-IDF); the version stays exact because
+                                                                                      CMakeLists.txt reads git describe before
+                                                                                      the component manager writes the lock
 prg32_firmware_release.py package (both) and manifest                           0     prg32-firmware-1.1.json: esp32c6
                                                                                       prg32-pad (0x0, 0x8000, 0x10000, 4MB),
                                                                                       esp32p4 p4devkit1 (0x2000, 0x8000,
@@ -38,4 +39,20 @@ new flasher --manifest prg32-firmware.json --profile prg32-pad --dry-run        
 v1.8.1 flasher --manifest prg32-firmware.json --profile prg32-pad --dry-run     0     accepted (older hosts keep working)
 v1.8.1 flasher --manifest prg32-firmware-1.1.json                               2     "unsupported release format": refused,
                                                                                       never misread
-# Rollback: revert this commit; releases up to v1.8.1 are unaffected.
+#
+# --- GitHub: release workflow run by hand on development (workflow_dispatch: builds, publishes nothing) ---
+gh workflow run release.yml --ref development (run 47923903691, d96fbba)      0     all 6 jobs success: esp32c6 breadboard1,
+                                                                                      breadboard2, pcb1, prg32-pad; esp32p4
+                                                                                      p4devkit1; manifest. Every profile packaged
+                                                                                      with version v1.8.1-88-gd96fbba (exact).
+                                                                                      The C6 jobs' git status shows
+                                                                                      dependencies.lock modified in the v5.4.1
+                                                                                      container as well; the version check still
+                                                                                      passes (read before the rewrite), as for the
+                                                                                      v1.8.x releases
+gh run download ... -n prg32-firmware-release; shasum -a 256 -c SHA256SUMS      0     19 files, all OK; 1.1 manifest: 5 profiles,
+                                                                                      esp_idf v5.4.1, ABI 1.17 0xfe1f7da3,
+                                                                                      p4devkit1 esp32p4 16MB 0x2000/0x8000/0x10000;
+                                                                                      1.0 manifest: esp32c6, the four C6 profiles
+CI on d96fbba (push)                                                            0     all jobs success
+# Rollback: revert the release commit; releases up to v1.8.1 are unaffected.
