@@ -111,7 +111,7 @@ byte-identical, and those of the ILI9341 did not change.
 ## Input Rules
 
 `prg32_input_common.c` and `.h` hold the input rules that need no hardware,
-so new sources (USB and BLE HID on the ESP32-P4, host input on Qt and iOS) can
+so new sources (USB HID on the ESP32-P4, host input on Qt and iOS) can
 reuse them. They were moved unchanged from the controller, the analog stick
 driver, and `prg32_input.c`:
 

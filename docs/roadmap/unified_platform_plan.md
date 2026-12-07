@@ -43,8 +43,8 @@ PRG32-QT, and PRG32-iOS.
 | AUD-01 | Preserve the legacy audio ABI and `AUD0`; one portable fixed-point reference engine. |
 | AUD-02 | PCM, waveform/noise synthesis, looping, pitch, volume, pan, ADSR, sample-clock scheduling, music/SFX buses; tracker MOD support with a licensed implementation. |
 | AUD-03 | Onboard mono codec and external mono/stereo I2S; virtual host output; independent audio task, configurable affinity, bounded queues, and DMA. |
-| IN-01 | P4 USB HID and BLE HID keyboard, mouse, joystick/gamepad mapped to the existing input ABI. |
-| IN-02 | Shared mapping, hotplug, deterministic arbitration, dead zones, pairing/bonding, and Wi-Fi coexistence; native BLE on C6 subject to measured resource feasibility. |
+| IN-01 | P4 USB HID keyboard, mouse, joystick/gamepad mapped to the existing input ABI. Bluetooth and BLE input are out of scope (removed 2026-12-07). |
+| IN-02 | Shared mapping, hotplug, deterministic arbitration, dead zones, and Wi-Fi coexistence. |
 | SAVE-01 | Portable application-defined save/load ABI, slots, quotas, integrity, atomic recovery, and isolation; offline operation. |
 | SAVE-02 | Identical portable save files across all five; SDK import/export; optional cloud synchronization separated from local persistence. |
 | NET-01 | Preserve the device protocol, Store, multiplayer, scores, metrics, and debugging; P4 Ethernet and hosted Wi-Fi where the board supports them. |
@@ -200,18 +200,18 @@ The existing input ABI and the QEMU keyboard mapping are authoritative
 Common normalized state and HID mapping; P4 USB host HID report descriptor
 parsing for keyboards, mice, joysticks, and gamepads, composite devices, and
 hubs where supported. Handle report IDs, signed axes, hats, malformed
-descriptors, bounded parsing, hotplug, and state release. BLE HOGP through
-ESP-Hosted HCI/NimBLE on P4; native BLE on C6 if feasible. The C6 radio does not
-support Bluetooth Classic; do not advertise it. Verify simultaneous Wi-Fi, BLE,
-and USB development connectivity, VBUS, and hub power. Firmware pairing UI with
-explicit authorization, persistent bonding, reconnect, and forget; recovery
-without a paired device. Mouse relative deltas map to the existing axes over a
+descriptors, bounded parsing, hotplug, and state release. Bluetooth and
+Bluetooth LE input (HOGP on either chip) are not part of this plan: they were
+removed on 2026-12-07 to keep the firmware's RAM for games (see the
+[roadmap](README.md#phase-e-progress)); do not advertise Bluetooth on any
+target. Verify simultaneous Wi-Fi and USB development connectivity, VBUS, and
+hub power. Mouse relative deltas map to the existing axes over a
 defined sampling interval and return to neutral; buttons map to existing
 actions. No mandatory new pointer or text ABI. Deterministic arbitration,
 opposing-direction cancellation, an active analog device, dead zone and
 hysteresis, and disconnect cleanup. Respect the existing logical controller
 count. QEMU, iOS, and Qt forward equivalent host input where the OS permits.
-Proposed p95 report-to-logical latency: USB < 5 ms, BLE < 20 ms; at least three
+Proposed p95 report-to-logical latency: USB < 5 ms; at least three
 simultaneous P4 HID devices. Measure and report; do not claim without evidence.
 **Exit:** same input trace and game state across all five targets.
 
@@ -291,7 +291,7 @@ requirement, validation, and the rationale for unchanged files.
   logical state, framebuffer, and PCM before physical conversion.
 - 20 directed cross-platform save transfers plus same-target reloads.
 - Physical tests: C6 and P4 with both displays, codec and external stereo, USB
-  and BLE peripherals, concurrent Wi-Fi, DMA, reset, and storage power-loss
+  peripherals, concurrent Wi-Fi, DMA, reset, and storage power-loss
   recovery; iOS real-device lifecycle and audio.
 - Stress at least 30 minutes per physical profile with simultaneous graphics,
   audio, network, and input; record underruns, crashes, latency, memory

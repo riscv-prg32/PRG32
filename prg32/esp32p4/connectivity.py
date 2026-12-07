@@ -1,8 +1,8 @@
 """Wi-Fi, USB host and the USB-UART bridge at the same time on the ESP32-P4
 (Phase E increment 12).
 
-The plan asks to "verify simultaneous Wi-Fi, BLE, and USB development
-connectivity". BLE is not available yet; this command checks the other
+The plan asks to "verify simultaneous Wi-Fi and USB development
+connectivity" (Bluetooth was removed from it). This command checks the
 three links of the board together, while a cartridge runs:
 
   Wi-Fi     /api/screenshot.bmp fetched back to back (about 190 KB each), the

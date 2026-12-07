@@ -36,11 +36,8 @@ if(IDF_TARGET STREQUAL "esp32p4")
     # driver, for USB game controllers, keyboards, and mice (prg32_usb_hid.c,
     # CONFIG_PRG32_USB_HID).
     # The manifest says `require: no`, so the HID driver is named here.
-    # bt, esp_hid, and espressif__esp_hosted: Bluetooth LE HID devices through
-    # the companion chip (prg32_ble_hid.c, CONFIG_PRG32_BLE_HID): the NimBLE
-    # host, ESP-IDF's HID host (esp_hidh), and ESP-Hosted's controller calls.
     list(APPEND PRG32_PRIV_REQUIRES esp_mm esp_eth esp_websocket_client lwip mdns
-         usb espressif__usb_host_hid bt esp_hid espressif__esp_hosted)
+         usb espressif__usb_host_hid)
 endif()
 
 if(CONFIG_PRG32_DISPLAY_QEMU_RGB)
@@ -57,7 +54,6 @@ idf_component_register(
         "prg32_key_request.c"
         "assets/prg32_splash_logo.c"
         "prg32_bands.c"
-        "prg32_ble_hid.c"
         "prg32_cart.c"
         "prg32_console.c"
         "prg32_controller.c"
@@ -71,7 +67,6 @@ idf_component_register(
         "prg32_gfx_sync.c"
         ${PRG32_DISPLAY_SRC}
         "prg32_hid_descriptor.c"
-        "prg32_hid_device.c"
         "prg32_hid_gamepad.c"
         "prg32_hid_keyboard.c"
         "prg32_hid_mouse.c"

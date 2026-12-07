@@ -115,16 +115,12 @@ class HidKeyboardMouseSourceTest(unittest.TestCase):
 
     def test_firmware_reads_keyboards_and_mice(self) -> None:
         source = (COMPONENT / "prg32_usb_hid.c").read_text(encoding="utf-8")
-        # One parse for all parts (prg32_hid_device.c, tests/test_hid_device.py).
-        self.assertIn("prg32_hid_device_parse(desc, desc_len, &slot->parts);", source)
-        device = (COMPONENT / "prg32_hid_device.c").read_text(encoding="utf-8")
-        self.assertIn("prg32_hid_keyboard_parse(desc, len, &layout->keyboard)", device)
-        self.assertIn("prg32_hid_mouse_parse(desc, len, &layout->mouse)", device)
+        self.assertIn("prg32_hid_keyboard_parse(desc, desc_len", source)
+        self.assertIn("prg32_hid_mouse_parse(desc, desc_len", source)
         self.assertIn("HID_REPORT_PROTOCOL_BOOT", source)
-        self.assertIn("prg32_hid_mouse_axes(&slot->device.mouse", source)
+        self.assertIn("prg32_hid_mouse_axes(&slot->mouse_state", source)
         cmake = (COMPONENT / "CMakeLists.txt").read_text(encoding="utf-8")
-        for name in ("prg32_hid_descriptor.c", "prg32_hid_keyboard.c", "prg32_hid_mouse.c",
-                     "prg32_hid_device.c"):
+        for name in ("prg32_hid_descriptor.c", "prg32_hid_keyboard.c", "prg32_hid_mouse.c"):
             self.assertIn(f'"{name}"', cmake)
 
 
@@ -147,12 +143,8 @@ class ReadKeyTest(unittest.TestCase):
 
     def test_sources_push_keys(self) -> None:
         usb = (COMPONENT / "prg32_usb_hid.c").read_text(encoding="utf-8")
-        device = (COMPONENT / "prg32_hid_device.c").read_text(encoding="utf-8")
-        self.assertIn("prg32_hid_keyboard_typed(&layout->keyboard", device)
-        # USB and Bluetooth LE push what the shared decode typed.
-        ble = (COMPONENT / "prg32_ble_hid.c").read_text(encoding="utf-8")
-        for source in (usb, ble):
-            self.assertIn("prg32_key_push(typed[i]);", source)
+        self.assertIn("prg32_hid_keyboard_typed(&slot->keyboard", usb)
+        self.assertIn("prg32_key_push(typed[i]);", usb)
         qemu = (COMPONENT / "prg32_qemu_input.c").read_text(encoding="utf-8")
         self.assertIn("qemu_type(byte);", qemu)
         self.assertEqual(qemu.count("prg32_key_push(PRG32_KEY_ESCAPE);"), 2)
@@ -183,10 +175,8 @@ class ReadMouseTest(unittest.TestCase):
 
     def test_usb_host_feeds_movement(self) -> None:
         usb = (COMPONENT / "prg32_usb_hid.c").read_text(encoding="utf-8")
-        ble = (COMPONENT / "prg32_ble_hid.c").read_text(encoding="utf-8")
-        for source in (usb, ble):
-            self.assertRegex(source, r"prg32_mouse_move\(state\.mouse\.report_dx, "
-                                     r"state\.mouse\.report_dy,\s+state\.mouse\.report_wheel\);")
+        self.assertIn("prg32_mouse_move(mouse.report_dx, mouse.report_dy, mouse.report_wheel);",
+                      usb)
         # Both builds define the presence reader: the P4 one and the stub.
         self.assertEqual(usb.count("int prg32_usb_hid_mouse(uint8_t *buttons) {"), 2)
 

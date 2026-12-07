@@ -184,4 +184,4 @@ component manager (`espressif/usb_host_hid`, ESP32-P4 only in
 - [Joystick and buttons](joystick.md): the board's own controls
 - [Framework manual: input](../software/framework_manual.md#input): the input API
 - [ESP32-P4](../usage/esp32p4.md): bring-up status
-- [Roadmap Phase E](../roadmap/unified_platform_plan.md#phase-e-input): USB and BLE HID plan
+- [Roadmap Phase E](../roadmap/unified_platform_plan.md#phase-e-input): USB HID plan

@@ -139,10 +139,7 @@ Response:
     {"method":"GET","path":"/api/saves/export","available":true},
     {"method":"POST","path":"/api/saves/import","available":true},
     {"method":"POST","path":"/api/saves/delete","available":true},
-    {"method":"GET","path":"/api/input/latency","available":true},
-    {"method":"GET","path":"/api/ble","available":true},
-    {"method":"POST","path":"/api/ble/pair","available":true},
-    {"method":"POST","path":"/api/ble/forget","available":true}
+    {"method":"GET","path":"/api/input/latency","available":true}
   ]
 }
 ```
@@ -756,34 +753,6 @@ Other targets have no USB HID and answer `{"usb_hid":false}`.
   buckets, `count`, `max_us`, `total_us`, and `p50_us`, `p95_us` at bucket
   resolution. Counts never decrease, so a client subtracts two readings to
   see a window.
-
-### Bluetooth LE HID
-
-```http
-GET /api/ble
-POST /api/ble/pair
-POST /api/ble/forget
-```
-
-Added on 2026-12-07 (Phase E increment 16). The Bluetooth LE HID host of
-the ESP32-P4 bring-up build, for `prg32 esp32p4 ble`. Other targets answer
-`GET /api/ble` with `{"ble_hid":false}` and refuse the two requests with
-409.
-
-- `GET /api/ble`: the host's state, the C6 companion's firmware, bonds, the
-  open devices by name, and counters since boot; every field is explained in
-  [Bluetooth LE HID: status](../hardware/ble_hid.md#status). No device
-  address is ever reported.
-- `POST /api/ble/pair` with `{"seconds":20}` (1 to 60; an empty body: 10)
-  scans for a HID device in pairing mode for that time and connects to the
-  strongest one ([pairing](../hardware/ble_hid.md#pairing)). It answers at
-  once with the status (`state` becomes `pairing`); a client follows
-  `GET /api/ble` until `connects` or `failed` grows, or the state is `ready`
-  again with `last_hid` 0. 400 for a body that is not JSON, longer than 63
-  bytes, or a `seconds` outside 1 to 60; 409 with the status when Bluetooth
-  is not ready or a pairing is already waiting.
-- `POST /api/ble/forget` (empty body) disconnects every device and deletes
-  every bond; 409 with the status when Bluetooth is not ready.
 
 ## Score API
 

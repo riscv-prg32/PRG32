@@ -179,10 +179,7 @@ void prg32_mouse_clear(void) {
 
 int prg32_read_mouse(prg32_mouse_t *mouse) {
     uint8_t buttons = 0;
-    uint8_t ble_buttons = 0;
-    /* USB and Bluetooth LE mice (ESP32-P4) add up. */
-    int present = prg32_usb_hid_mouse(&buttons) + prg32_ble_hid_mouse(&ble_buttons) > 0;
-    buttons |= ble_buttons;
+    int present = prg32_usb_hid_mouse(&buttons) > 0;
     if (mouse == NULL) {
         return present;
     }
@@ -242,7 +239,6 @@ static uint32_t read_gpio_buttons(void) {
 uint32_t prg32_controller_read(void) {
     uint32_t v = read_gpio_buttons();
     v |= prg32_usb_hid_read();
-    v |= prg32_ble_hid_read();
     v |= prg32_qemu_input_read();
     v |= prg32_diag_input_state();
     v |= read_remote_keys();

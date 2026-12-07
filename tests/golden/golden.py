@@ -336,7 +336,6 @@ def run_harnesses(work: Path) -> dict[str, Path]:
             PRG32 / "prg32_input.c",
             PRG32 / "prg32_input_common.c",
             PRG32 / "prg32_usb_hid.c",
-            PRG32 / "prg32_ble_hid.c",
             PRG32 / "prg32_joystick_analog.c",
             PRG32 / "prg32_joystick_digital.c",
             PRG32 / "prg32_diag.c",

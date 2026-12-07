@@ -41,14 +41,13 @@ class InputArbitrationTests(unittest.TestCase):
 
     def test_one_analog_source_drives_both_axes(self) -> None:
         source = read("prg32_input.c")
-        self.assertIn("enum { ANALOG_GPIO, ANALOG_USB, ANALOG_BLE, ANALOG_SOURCES };", source)
+        self.assertIn("enum { ANALOG_GPIO, ANALOG_USB, ANALOG_SOURCES };", source)
         body = function_body(source, "static void analog_axes(int *x, int *y)")
         self.assertIn("prg32_input_analog_select(&s_analog, xs, ys, ANALOG_SOURCES)", body)
         for axis in ("prg32_input_axis_x(void)", "prg32_input_axis_y(void)"):
             axis_body = function_body(source, "int32_t " + axis)
             self.assertIn("analog_axes(&x, &y);", axis_body)
             self.assertNotIn("prg32_usb_hid_get_axes", axis_body)
-            self.assertNotIn("prg32_ble_hid_get_axes", axis_body)
             self.assertNotIn("prg32_joystick_analog_get_axes", axis_body)
 
     def test_usb_devices_choose_one_source(self) -> None:

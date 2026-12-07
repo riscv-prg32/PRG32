@@ -98,10 +98,7 @@ static esp_err_t send_api_index(httpd_req_t *req) {
                        "{\"method\":\"GET\",\"path\":\"/api/saves/export\",\"available\":true},"
                        "{\"method\":\"POST\",\"path\":\"/api/saves/import\",\"available\":true},"
                        "{\"method\":\"POST\",\"path\":\"/api/saves/delete\",\"available\":true},"
-                       "{\"method\":\"GET\",\"path\":\"/api/input/latency\",\"available\":true},"
-                       "{\"method\":\"GET\",\"path\":\"/api/ble\",\"available\":true},"
-                       "{\"method\":\"POST\",\"path\":\"/api/ble/pair\",\"available\":true},"
-                       "{\"method\":\"POST\",\"path\":\"/api/ble/forget\",\"available\":true}"
+                       "{\"method\":\"GET\",\"path\":\"/api/input/latency\",\"available\":true}"
                        "]}");
     return ESP_OK;
 }
@@ -271,66 +268,6 @@ static esp_err_t send_json_reply(httpd_req_t *req, char *json) {
  * on targets without USB HID. */
 static esp_err_t get_input_latency(httpd_req_t *req) {
     return send_json_reply(req, prg32_usb_hid_latency_json());
-}
-
-/* GET /api/ble (Phase E): the Bluetooth LE HID host's state, bonds, open
- * devices (by name, never by address), and counters since boot
- * (docs/hardware/ble_hid.md#status). {"ble_hid":false} on targets without
- * it. */
-static esp_err_t get_ble(httpd_req_t *req) {
-    return send_json_reply(req, prg32_ble_hid_status_json());
-}
-
-/* POST /api/ble/pair: {"seconds":n} (1 to 60; an empty body: 10) looks for
- * a HID device in pairing mode for n seconds and connects to the nearest
- * one; it returns at once with the status. 409 when Bluetooth is not ready
- * or a pairing is already queued (docs/hardware/ble_hid.md#pairing). */
-static esp_err_t post_ble_pair(httpd_req_t *req) {
-    char body[64];
-    int length = 0;
-    if (req->content_len >= sizeof(body)) {
-        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "pair request too long");
-        return ESP_FAIL;
-    }
-    while (length < (int)req->content_len) {
-        int n = httpd_req_recv(req, body + length, req->content_len - (size_t)length);
-        if (n <= 0) {
-            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "pair request not received");
-            return ESP_FAIL;
-        }
-        length += n;
-    }
-    body[length] = '\0';
-    int seconds = 0;
-    if (length > 0) {
-        cJSON *request = cJSON_Parse(body);
-        if (!request) {
-            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid pair request");
-            return ESP_FAIL;
-        }
-        const cJSON *value = cJSON_GetObjectItemCaseSensitive(request, "seconds");
-        if (cJSON_IsNumber(value) && value->valuedouble >= 1.0 && value->valuedouble <= 60.0) {
-            seconds = (int)value->valuedouble;
-        } else if (value) {
-            cJSON_Delete(request);
-            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "seconds must be 1 to 60");
-            return ESP_FAIL;
-        }
-        cJSON_Delete(request);
-    }
-    if (prg32_ble_hid_pair(seconds) < 0) {
-        httpd_resp_set_status(req, "409 Conflict");
-    }
-    return send_json_reply(req, prg32_ble_hid_status_json());
-}
-
-/* POST /api/ble/forget: disconnects every Bluetooth device and deletes
- * every bond; 409 when Bluetooth is not ready. */
-static esp_err_t post_ble_forget(httpd_req_t *req) {
-    if (prg32_ble_hid_forget() < 0) {
-        httpd_resp_set_status(req, "409 Conflict");
-    }
-    return send_json_reply(req, prg32_ble_hid_status_json());
 }
 
 /* POST /api/audio/stress (Phase D increment 17): {"seconds":n} starts the
@@ -1236,9 +1173,9 @@ void prg32_scores_api_start(void) {
         return;
     }
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    /* 24 handlers are registered (with the two of prg32_http_scores.c); 26
-     * leaves room for two more. */
-    cfg.max_uri_handlers = 26;
+    /* 21 handlers are registered (with the two of prg32_http_scores.c); 22
+     * leaves room for one more. */
+    cfg.max_uri_handlers = 22;
     cfg.recv_wait_timeout = 10;
     cfg.send_wait_timeout = 60;
     cfg.stack_size = 8192;
@@ -1362,24 +1299,6 @@ void prg32_scores_api_start(void) {
         .handler = get_input_latency
     };
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &input_latency));
-    httpd_uri_t ble_get = {
-        .uri = "/api/ble",
-        .method = HTTP_GET,
-        .handler = get_ble
-    };
-    httpd_uri_t ble_pair = {
-        .uri = "/api/ble/pair",
-        .method = HTTP_POST,
-        .handler = post_ble_pair
-    };
-    httpd_uri_t ble_forget = {
-        .uri = "/api/ble/forget",
-        .method = HTTP_POST,
-        .handler = post_ble_forget
-    };
-    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &ble_get));
-    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &ble_pair));
-    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &ble_forget));
 
     prg32_http_register_score_handlers(server);
 }

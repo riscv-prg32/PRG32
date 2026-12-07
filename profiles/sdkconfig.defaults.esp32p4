@@ -43,29 +43,3 @@ CONFIG_PRG32_AUDIO_TASK_CORE_1=y
 # old sound; every sound reaches the codec up to 64 ms later
 # (docs/software/save_abi.md#audio-during-a-compaction).
 CONFIG_PRG32_AUDIO_QUEUE_MIN_MS=64
-# Bluetooth LE HID devices (Phase E, docs/hardware/ble_hid.md): the NimBLE
-# host on the P4, the companion chip's Bluetooth LE controller over
-# ESP-Hosted (Hosted HCI, VHCI over the SDIO link), and ESP-IDF's HID host.
-CONFIG_BT_ENABLED=y
-CONFIG_BT_NIMBLE_ENABLED=y
-CONFIG_BT_CONTROLLER_DISABLED=y
-CONFIG_BT_NIMBLE_TRANSPORT_UART=n
-CONFIG_ESP_HOSTED_ENABLE_BT_NIMBLE=y
-CONFIG_ESP_HOSTED_NIMBLE_HCI_VHCI=y
-# A HID host is a central that scans; it never advertises.
-CONFIG_BT_NIMBLE_ROLE_CENTRAL=y
-CONFIG_BT_NIMBLE_ROLE_OBSERVER=y
-CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=n
-CONFIG_BT_NIMBLE_ROLE_BROADCASTER=n
-CONFIG_BT_NIMBLE_MAX_CONNECTIONS=3
-CONFIG_BT_NIMBLE_MAX_BONDS=8
-# Bonds survive a restart (NVS), so a paired device reconnects.
-CONFIG_BT_NIMBLE_NVS_PERSIST=y
-CONFIG_BT_NIMBLE_SECURITY_ENABLE=y
-CONFIG_BT_NIMBLE_SM_LEGACY=y
-CONFIG_BT_NIMBLE_SM_SC=y
-# esp_hid's NimBLE HID host (nimble_hidh.c) needs the HID service option.
-CONFIG_BT_NIMBLE_HID_SERVICE=y
-# HID devices advertise with legacy (Bluetooth 4) advertising.
-CONFIG_BT_NIMBLE_50_FEATURE_SUPPORT=n
-CONFIG_BT_NIMBLE_LOG_LEVEL_WARNING=y

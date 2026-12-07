@@ -2,7 +2,7 @@
 
 Rules for work under the
 [unified platform implementation plan](../roadmap/unified_platform_plan.md):
-ESP32-P4 support, the portable audio engine, USB/BLE input, the save ABI, and
+ESP32-P4 support, the portable audio engine, USB input, the save ABI, and
 the five-target contract (ESP32-C6, ESP32-P4, ESP32-C3 QEMU, PRG32-QT,
 PRG32-iOS). Current status is in the [roadmap](../roadmap/README.md).
 
@@ -41,7 +41,8 @@ PRG32-iOS). Current status is in the [roadmap](../roadmap/README.md).
   routing. Read them from the manufacturer schematic and record the source.
 - Do not claim a P4 feature works until it ran on real hardware. QEMU timing is
   never physical performance; acceleration is shown by counters and A/B runs.
-- The ESP32-C6 radio has no Bluetooth Classic; do not advertise it.
+- Bluetooth and Bluetooth LE input are not part of the plan (removed
+  2026-12-07); do not add or advertise Bluetooth on any target.
 
 ## Evidence
 

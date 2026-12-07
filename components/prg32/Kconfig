@@ -545,19 +545,6 @@ config PRG32_JOYSTICK_AXIS_DEADZONE
         point read as 0, so a released stick does not drift. The remaining
         travel is rescaled, so full tilt still reads +/-127.
 
-config PRG32_BLE_HID
-    bool "Bluetooth LE HID keyboards, mice, and game controllers (ESP32-P4)"
-    depends on IDF_TARGET_ESP32P4 && ESP_HOSTED_ENABLE_BT_NIMBLE
-    default y
-    help
-        Reads Bluetooth LE HID devices (HOGP) through the DEV-KIT's ESP32-C6
-        companion chip: its Bluetooth LE controller, reached over ESP-Hosted
-        (Hosted HCI over SDIO), and the NimBLE host on the P4. Their keys,
-        mouse, and controller buttons join prg32_input_read() and the axes
-        like a USB device's. A device is paired only on request (POST
-        /api/ble/pair) and reconnects from its bond. Bluetooth Classic is not
-        supported: the C6 radio has none. See docs/hardware/ble_hid.md.
-
 config PRG32_USB_HID
     bool "USB HID game controllers, keyboards, and mice on the USB host port (ESP32-P4)"
     depends on IDF_TARGET_ESP32P4

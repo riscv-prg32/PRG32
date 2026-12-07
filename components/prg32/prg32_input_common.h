@@ -4,7 +4,7 @@
 /* Input rules shared by every input source (docs/software/platform_port.md).
  *
  * These functions turn readings into the PRG32 button mask and axes. They do
- * no I/O and take no lock, so drivers for new sources (USB and BLE HID on the
+ * no I/O and take no lock, so drivers for new sources (USB HID on the
  * ESP32-P4, host input on Qt and iOS) can reuse them, and the golden
  * controller traces (tests/golden/) check them on a computer. Reading GPIO,
  * the ADC, or a HID report stays in the drivers; locking stays with the
