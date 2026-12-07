@@ -465,8 +465,9 @@ Most of a validation run is spent compiling the firmware. Two things shorten it:
 ## Stand-alone firmware flasher
 
 [`tools/prg32_flash_release.py`](../../tools/prg32_flash_release.py) downloads a
-firmware release from GitHub and flashes it without ESP-IDF or this SDK; it is
-a single file, also attached to every release. Release builds are packaged by
+firmware release from GitHub and flashes it on an ESP32-C6 or, with `--port`,
+an ESP32-P4, without ESP-IDF or this SDK; it is a single file, also attached
+to every release. Release builds are packaged by
 [`tools/prg32_firmware_release.py`](../../tools/prg32_firmware_release.py) in
 `.github/workflows/release.yml`. See [Firmware Releases](firmware_releases.md).
 

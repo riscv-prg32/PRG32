@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download a PRG32 firmware release from GitHub and flash it on an ESP32-C6.
+"""Download a PRG32 firmware release from GitHub and flash it on an ESP32-C6 or ESP32-P4.
 
 Stand-alone: this one file needs Python 3.9 or newer and nothing from ESP-IDF
 or the PRG32 SDK. To talk to the chip's ROM bootloader it uses esptool, the
@@ -7,17 +7,25 @@ small flasher package published on PyPI. If esptool is missing, the tool offers
 to install it into its own virtual environment (~/.prg32/flasher-venv), so the
 system Python is left unchanged.
 
-Typical use, with the board on its connector labelled USB:
+Typical use, with an ESP32-C6 board on its connector labelled USB:
 
     python3 prg32_flash_release.py                 # pick a release and profile
     python3 prg32_flash_release.py --list          # list the releases
-    python3 prg32_flash_release.py --release v1.8.0 --profile breadboard1
+    python3 prg32_flash_release.py --release v1.9.0 --profile breadboard1
+
+An ESP32-P4 DEV-KIT is flashed through its USB-UART bridge, whose port must be
+given:
+
+    python3 prg32_flash_release.py --release v1.9.0 --profile p4devkit1 --port /dev/cu.usbmodemXXXX
 
 Only the bootloader, the partition table, and the application are written.
 Wi-Fi settings, joystick calibration, the eight cartridge slots, scores, and
 cartridge saves are kept, unless --erase-all is given.
 
-Release format: docs/usage/firmware_releases.md (prg32-firmware-release-1.0).
+Release format: docs/usage/firmware_releases.md. The tool reads
+prg32-firmware-1.1.json (prg32-firmware-release-1.1: every profile with its
+own chip) when a release has it, and prg32-firmware.json
+(prg32-firmware-release-1.0: ESP32-C6 only) otherwise.
 """
 
 from __future__ import annotations
@@ -35,7 +43,12 @@ from pathlib import Path
 DEFAULT_REPO = "riscv-prg32/PRG32"
 RELEASE_FORMAT = "prg32-firmware-release-1.0"
 MANIFEST_NAME = "prg32-firmware.json"
-USER_AGENT = "prg32-flash-release/1.0"
+RELEASE_FORMAT_1_1 = "prg32-firmware-release-1.1"
+MANIFEST_1_1_NAME = "prg32-firmware-1.1.json"
+USER_AGENT = "prg32-flash-release/1.1"
+
+# The chips this tool can flash. A 1.0 manifest is always an ESP32-C6 one.
+SUPPORTED_CHIPS = ("esp32c6", "esp32p4")
 
 # The ESP32-C6 native USB Serial/JTAG port (the connector labelled USB).
 ESPRESSIF_USB_VID = 0x303A
@@ -121,7 +134,7 @@ def firmware_releases(repo: str, include_prereleases: bool) -> list[dict]:
         if release.get("prerelease") and not include_prereleases:
             continue
         assets = {asset["name"]: asset["browser_download_url"] for asset in release.get("assets", [])}
-        if MANIFEST_NAME in assets:
+        if MANIFEST_1_1_NAME in assets or MANIFEST_NAME in assets:
             releases.append({
                 "tag": release["tag_name"],
                 "name": release.get("name") or release["tag_name"],
@@ -130,6 +143,12 @@ def firmware_releases(repo: str, include_prereleases: bool) -> list[dict]:
                 "assets": assets,
             })
     return releases
+
+
+def manifest_url_of(release: dict) -> str:
+    """The newest manifest a release carries: 1.1 when present, else 1.0."""
+    assets = release["assets"]
+    return assets.get(MANIFEST_1_1_NAME) or assets[MANIFEST_NAME]
 
 
 def select_release(releases: list[dict], wanted: str | None) -> dict:
@@ -148,15 +167,33 @@ def select_release(releases: list[dict], wanted: str | None) -> dict:
 # The release manifest
 # --------------------------------------------------------------------------
 
+def profile_chip(manifest: dict, profile: dict) -> str:
+    """The chip a profile is built for: its own (1.1) or the manifest's (1.0)."""
+    return profile.get("chip") or manifest["chip"]
+
+
+def profile_flash(manifest: dict, profile: dict) -> dict:
+    """The flash settings of a profile: its own (1.1) or the manifest's (1.0)."""
+    return profile.get("flash") or manifest.get("flash", {})
+
+
 def validate_manifest(manifest: dict) -> None:
-    if manifest.get("format") != RELEASE_FORMAT:
-        raise FlashError(f"unsupported release format {manifest.get('format')!r}; this tool reads {RELEASE_FORMAT}")
-    if manifest.get("chip") != "esp32c6":
+    fmt = manifest.get("format")
+    if fmt not in (RELEASE_FORMAT, RELEASE_FORMAT_1_1):
+        raise FlashError(f"unsupported release format {fmt!r}; this tool reads "
+                         f"{RELEASE_FORMAT} and {RELEASE_FORMAT_1_1}")
+    if fmt == RELEASE_FORMAT and manifest.get("chip") != "esp32c6":
         raise FlashError(f"this release targets {manifest.get('chip')!r}, not esp32c6")
     profiles = manifest.get("profiles")
     if not isinstance(profiles, list) or not profiles:
         raise FlashError("the release lists no pin profiles")
     for profile in profiles:
+        if fmt == RELEASE_FORMAT_1_1:
+            if profile.get("chip") not in SUPPORTED_CHIPS:
+                raise FlashError(f"profile {profile.get('name')!r} targets {profile.get('chip')!r}; "
+                                 f"this tool flashes {', '.join(SUPPORTED_CHIPS)}")
+            if not isinstance(profile.get("flash"), dict):
+                raise FlashError(f"profile {profile.get('name')!r} has no flash settings")
         parts = profile.get("parts") or []
         roles = {part.get("role") for part in parts}
         if roles != {"bootloader", "partition-table", "app"}:
@@ -177,7 +214,8 @@ def select_profile(manifest: dict, wanted: str | None) -> dict:
         raise FlashError(f"profile {wanted!r} not in this release; available: {names}")
     print("\nPin profiles in this release (see docs/hardware/profiles/):")
     for index, profile in enumerate(profiles, 1):
-        print(f"  {index}. {profile['name']:<12} {profile.get('description', '')}")
+        chip = profile_chip(manifest, profile)
+        print(f"  {index}. {profile['name']:<12} {chip:<8} {profile.get('description', '')}")
     return profiles[ask_choice("Profile", len(profiles)) - 1]
 
 
@@ -229,7 +267,7 @@ def load_manifest(args: argparse.Namespace) -> tuple[dict, str, str]:
         release = releases[ask_choice("Release", len(releases)) - 1]
     else:
         release = select_release(releases, args.release)
-    manifest_url = release["assets"][MANIFEST_NAME]
+    manifest_url = manifest_url_of(release)
     manifest = json.loads(http_get(manifest_url, accept="application/octet-stream"))
     return manifest, manifest_url.rsplit("/", 1)[0] + "/", f"{args.repo} {release['tag']}"
 
@@ -238,14 +276,30 @@ def load_manifest(args: argparse.Namespace) -> tuple[dict, str, str]:
 # Serial port
 # --------------------------------------------------------------------------
 
-def find_board_port(python: str) -> str:
-    """Find the one ESP32-C6 native USB port, using pyserial from esptool's environment."""
+def list_serial_ports(python: str) -> list[list]:
+    """[device, vid, pid] of every serial port, using pyserial from esptool's environment."""
     script = (
         "import json, serial.tools.list_ports as lp\n"
         "print(json.dumps([[p.device, p.vid, p.pid] for p in lp.comports()]))\n"
     )
     output = subprocess.run([python, "-c", script], check=True, capture_output=True, text=True).stdout
-    ports = [device for device, vid, pid in json.loads(output)
+    return json.loads(output)
+
+
+def find_board_port(python: str, chip: str = "esp32c6") -> str:
+    """Find the board's port: the one ESP32-C6 native USB port.
+
+    An ESP32-P4 DEV-KIT is reached through a USB-UART bridge (WCH CH343) that
+    cannot be told from other serial devices, so its port must be given.
+    """
+    if chip != "esp32c6":
+        devices = sorted({device for device, _vid, _pid in list_serial_ports(python)})
+        listed = ", ".join(devices) if devices else "none found"
+        raise FlashError(
+            f"give the {chip} board's port with --port: connect the DEV-KIT's USB-UART "
+            f"connector (serial ports now: {listed})"
+        )
+    ports = [device for device, vid, pid in list_serial_ports(python)
              if vid == ESPRESSIF_USB_VID and pid == ESPRESSIF_USB_JTAG_PID]
     # macOS lists each USB device as /dev/cu.* and /dev/tty.*; prefer cu.
     ports = sorted(set(ports), key=lambda name: (not name.startswith("/dev/cu."), name))
@@ -265,11 +319,13 @@ def find_board_port(python: str) -> str:
 # Flashing
 # --------------------------------------------------------------------------
 
-def esptool_command(python: str, port: str, baud: int, manifest: dict, files: list[tuple[str, Path]]) -> list[str]:
-    flash = manifest.get("flash", {})
+def esptool_command(python: str, port: str, baud: int, manifest: dict, files: list[tuple[str, Path]],
+                    profile: dict | None = None) -> list[str]:
+    flash = profile_flash(manifest, profile or {})
+    chip = profile_chip(manifest, profile or {})
     command = [
         python, "-m", "esptool",
-        "--chip", manifest["chip"],
+        "--chip", chip,
         "--port", port,
         "--baud", str(baud),
         "--before", "default_reset",
@@ -317,16 +373,19 @@ def ask_choice(label: str, count: int) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Download a PRG32 firmware release from GitHub and flash it on an ESP32-C6.",
+        description="Download a PRG32 firmware release from GitHub and flash it on an ESP32-C6 or ESP32-P4.",
         epilog="Wi-Fi settings, calibration, cartridges, scores, and saves are kept unless --erase-all is given.",
     )
     parser.add_argument("--list", action="store_true", help="list the firmware releases and their profiles, then stop")
     parser.add_argument("--release", help="release tag to flash, or 'latest' (default: ask, or the newest)")
-    parser.add_argument("--profile", help="pin profile: breadboard1, breadboard2, pcb1, prg32-pad (default: ask)")
-    parser.add_argument("--port", help="serial port of the board (default: find the ESP32-C6 native USB port)")
+    parser.add_argument("--profile", help="pin profile: breadboard1, breadboard2, pcb1, prg32-pad (ESP32-C6), "
+                                          "p4devkit1 (ESP32-P4) (default: ask)")
+    parser.add_argument("--port", help="serial port of the board (default: find the ESP32-C6 native USB port; "
+                                       "required for the ESP32-P4)")
     parser.add_argument("--baud", type=int, default=460800, help="flashing baud rate (default 460800)")
     parser.add_argument("--repo", default=DEFAULT_REPO, help=f"GitHub repository (default {DEFAULT_REPO})")
-    parser.add_argument("--manifest", help="a prg32-firmware.json file or URL instead of a GitHub release")
+    parser.add_argument("--manifest", help="a prg32-firmware-1.1.json or prg32-firmware.json file or URL "
+                                           "instead of a GitHub release")
     parser.add_argument("--prereleases", action="store_true", help="also offer pre-releases")
     parser.add_argument("--cache-dir", default=str(DEFAULT_CACHE_DIR), help="where downloads are kept")
     parser.add_argument("--erase-all", action="store_true",
@@ -343,9 +402,10 @@ def list_releases(args: argparse.Namespace) -> None:
         print(f"{args.repo} has no firmware releases with {MANIFEST_NAME}.")
         return
     for release in releases:
-        manifest = json.loads(http_get(release["assets"][MANIFEST_NAME], accept="application/octet-stream"))
+        manifest = json.loads(http_get(manifest_url_of(release), accept="application/octet-stream"))
         abi = manifest.get("abi", {})
-        profiles = ", ".join(profile["name"] for profile in manifest.get("profiles", []))
+        profiles = ", ".join(f"{profile['name']} ({profile_chip(manifest, profile)})"
+                             for profile in manifest.get("profiles", []))
         flag = " (pre-release)" if release["prerelease"] else ""
         print(f"{release['tag']}{flag}  {release['published']}  ABI {abi.get('major')}.{abi.get('minor')}  profiles: {profiles}")
 
@@ -358,9 +418,11 @@ def run(args: argparse.Namespace) -> int:
     manifest, source, label = load_manifest(args)
     validate_manifest(manifest)
     profile = select_profile(manifest, args.profile)
+    chip = profile_chip(manifest, profile)
     abi = manifest.get("abi", {})
     print(f"\nFirmware {manifest['version']} from {label}")
-    print(f"  ABI {abi.get('major')}.{abi.get('minor')} ({abi.get('hash')}), profile {profile['name']}: {profile.get('description', '')}")
+    print(f"  ABI {abi.get('major')}.{abi.get('minor')} ({abi.get('hash')}), profile {profile['name']} "
+          f"({chip}): {profile.get('description', '')}")
 
     cache_dir = Path(args.cache_dir).expanduser() / manifest["version"]
     files = [(part["offset"], fetch_part(part, source, cache_dir))
@@ -371,23 +433,25 @@ def run(args: argparse.Namespace) -> int:
             print(f"  {offset:>8}  {path}")
         return 0
 
+    if profile.get("note"):
+        print(f"\nNOTE: {profile['note']}")
     if profile.get("warning"):
         print(f"\nWARNING: {profile['warning']}")
         if not args.yes and not ask_yes_no("Flash this profile anyway?", default=False):
             return 1
 
     python = sys.executable if args.dry_run and not esptool_available(sys.executable) else ensure_esptool(args.yes)
-    port = args.port or ("<port>" if args.dry_run and not esptool_available(python) else find_board_port(python))
+    port = args.port or ("<port>" if args.dry_run and not esptool_available(python) else find_board_port(python, chip))
 
     commands = []
     if args.erase_all:
         print("\n--erase-all deletes Wi-Fi settings, joystick calibration, ALL eight cartridges, scores, and saves.")
         if not args.yes and not ask_yes_no("Erase the whole flash?", default=False):
             return 1
-        commands.append(erase_command(python, port, args.baud, manifest["chip"]))
+        commands.append(erase_command(python, port, args.baud, chip))
     else:
         print("  kept on the board: " + ", ".join(manifest.get("preserves", [])))
-    commands.append(esptool_command(python, port, args.baud, manifest, files))
+    commands.append(esptool_command(python, port, args.baud, manifest, files, profile))
 
     if args.dry_run:
         for command in commands:

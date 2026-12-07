@@ -1,0 +1,41 @@
+# Firmware releases for the ESP32-C6 and the ESP32-P4 (format prg32-firmware-release-1.1)
+# Date: 2026-12-07. Base commit 1d5b479 on development.
+# Request (user): the v1.9.0 release must carry the ESP32-P4 firmware as well as the ESP32-C6 ("P4 and C6").
+# Changes: release.yml builds esp32c6 breadboard1, breadboard2, pcb1, prg32-pad and esp32p4 p4devkit1;
+# tools/prg32_firmware_release.py writes prg32-firmware-1.1.json (every profile, its own chip and flash,
+# a non-blocking note) and keeps prg32-firmware.json (format 1.0, ESP32-C6 profiles only) for older hosts,
+# and publishes the ESP32-P4 build's resolved dependencies.lock; tools/prg32_flash_release.py reads 1.1
+# (1.0 for older releases), flashes each profile with its own chip and flash settings, and asks for the
+# ESP32-P4 port (its USB-UART bridge cannot be told from other serial devices).
+# Not done: no tag, no release published, no workflow run, no board flashed, no cartridge slot written.
+#
+# command                                                                       exit  result
+python3 -m unittest discover -s tests -p test_firmware_release.py               0     18 tests (10 new): both manifests,
+                                                                                      the P4 at 0x2000 with 16 MB, the lock
+                                                                                      asset, 1.0 never lists the P4, chip and
+                                                                                      flash per profile, the P4 port rule,
+                                                                                      the 1.1 manifest preferred
+# Release-style builds in a clean worktree of 1d5b479 (git describe v1.8.1-87-g1d5b479), with the workflow's
+# idf.py command lines, ESP-IDF v5.4 (local; the workflow uses the v5.4.1 container):
+git update-index --assume-unchanged dependencies.lock; idf.py ... set-target esp32p4 build (p4devkit1)
+                                                                                0     project_version v1.8.1-87-g1d5b479
+                                                                                      (exact, no -dirty); flasher_args:
+                                                                                      bootloader 0x2000, 16MB, dio, 80m
+idf.py ... set-target esp32c6 build (prg32-pad)                                 0     project_version v1.8.1-87-g1d5b479;
+                                                                                      the build changed dependencies.lock's
+                                                                                      idf line only (5.4.1 -> 5.4.0, the local
+                                                                                      ESP-IDF); the v5.4.1 container matches
+                                                                                      the committed lock, as for v1.8.x
+prg32_firmware_release.py package (both) and manifest                           0     prg32-firmware-1.1.json: esp32c6
+                                                                                      prg32-pad (0x0, 0x8000, 0x10000, 4MB),
+                                                                                      esp32p4 p4devkit1 (0x2000, 0x8000,
+                                                                                      0x10000, 16MB), ABI 1.17 0xfe1f7da3;
+                                                                                      prg32-firmware.json: format 1.0, esp32c6,
+                                                                                      prg32-pad only; SHA256SUMS all OK
+new flasher --manifest prg32-firmware-1.1.json --profile p4devkit1 --dry-run    0     esptool --chip esp32p4 ... --flash_size
+                                                                                      16MB 0x2000 ...; the note shown
+new flasher --manifest prg32-firmware.json --profile prg32-pad --dry-run        0     esptool --chip esp32c6 ... 4MB 0x0 ...
+v1.8.1 flasher --manifest prg32-firmware.json --profile prg32-pad --dry-run     0     accepted (older hosts keep working)
+v1.8.1 flasher --manifest prg32-firmware-1.1.json                               2     "unsupported release format": refused,
+                                                                                      never misread
+# Rollback: revert this commit; releases up to v1.8.1 are unaffected.

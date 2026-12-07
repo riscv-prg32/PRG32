@@ -129,6 +129,11 @@ below 3.0. Upgrade it in ESP-IDF's environment, as the CI job does:
 
 ## Find the Port and Flash
 
+To flash a published release instead of a build of your own, use the
+stand-alone flasher with `--profile p4devkit1 --port PORT`
+([firmware releases](firmware_releases.md#esp32-p4-dev-kit)); from `v1.9.0`
+every release carries the ESP32-P4 firmware.
+
 The DEV-KIT's USB-UART bridge (WCH CH343) carries UART0: the console, the
 device protocol, and esptool all use it. The bridge cannot be told from other
 serial devices, so every command that talks to the board takes `--port`.

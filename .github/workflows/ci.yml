@@ -69,8 +69,9 @@ jobs:
           . "$IDF_PATH/export.sh"
           python3 -m prg32 qemu build
 
-  # The ESP32-P4 is in bring-up (docs/usage/esp32p4.md), not supported: this
-  # job only checks that the shared firmware source still builds for it.
+  # The ESP32-P4 (docs/usage/esp32p4.md): this job checks that the shared
+  # firmware source builds for it; the release workflow builds its release.
+  # The job name is kept as it is, since a status check may require it.
   esp-idf-p4-build:
     name: ESP-IDF ESP32-P4 firmware build (bring-up)
     runs-on: ubuntu-latest

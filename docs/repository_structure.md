@@ -10,7 +10,7 @@ This document outlines the high-level layout of the PRG32 repository.
 ```text
 .
 |-- .github/workflows/ci.yml        ESP32-C6, QEMU, and ESP32-P4 (build only) firmware builds, host checks, and store-ready cartridge CI/CD artifacts
-|-- .github/workflows/release.yml   On a v* tag: builds the ESP32-C6 firmware for every pin profile and publishes a GitHub release (prg32-firmware.json, flash parts, SHA256SUMS, the flasher)
+|-- .github/workflows/release.yml   On a v* tag: builds the ESP32-C6 (breadboard1, breadboard2, pcb1, prg32-pad) and ESP32-P4 (p4devkit1) firmware and publishes a GitHub release (prg32-firmware-1.1.json for every profile, prg32-firmware.json for the ESP32-C6 profiles, flash parts, SHA256SUMS, the flasher)
 |-- cartridges/                     In-tree portable cartridges and store-ready bundles
 |   |-- audiotest/                  Source-only audio pan diagnostic cartridge
 |   |-- bachdemo/                   Eight-voice procedural Bach audio showcase
@@ -149,8 +149,8 @@ This document outlines the high-level layout of the PRG32 repository.
 |   |-- qemu/esp32c6-prg32.patch    Patch for Espressif QEMU `esp-develop`: the virtual RGB panel and the UART receive timeout on the esp32c6 machine (docs/usage/qemu.md#esp32-c6-machine)
 |   |-- wav2prg32sample.py          SDK WAV import: reads any integer or float WAV and its `smpl` chunk, mixes down, changes the rate band-limited, rounds to unsigned 8 bits (used by prg32audio_pack.py and prg32_audio_convert.py; docs/tools/audio.md#wav-import)
 |   |-- prg32_audio_fir.py          Designs the Kaiser low-pass filters of the audio output stage and writes components/prg32_audio/audio_output_fir.h
-|   |-- prg32_firmware_release.py   Packages one profile's flash parts and joins them into the prg32-firmware-release-1.0 manifest (used by the release workflow)
-|   `-- prg32_flash_release.py      Stand-alone flasher: lists GitHub firmware releases, downloads and verifies one, and flashes it with esptool, without ESP-IDF or the PRG32 SDK
+|   |-- prg32_firmware_release.py   Packages one profile's flash parts (and the ESP32-P4 build's resolved dependencies.lock) and joins them into the prg32-firmware-release-1.1 manifest of every profile and the 1.0 manifest of the ESP32-C6 profiles (used by the release workflow)
+|   `-- prg32_flash_release.py      Stand-alone flasher: lists GitHub firmware releases, downloads and verifies one (format 1.1, or 1.0 for older releases), and flashes it with esptool on an ESP32-C6 or, through its USB-UART port, an ESP32-P4, without ESP-IDF or the PRG32 SDK
 |-- .vscode/                        Student-ready VS Code tasks and debug configurations
 |-- AGENTS.md                       Rules and guidelines for autonomous coding agents
 |-- CMakeLists.txt                  Top-level CMake project definition

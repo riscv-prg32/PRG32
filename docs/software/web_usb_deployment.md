@@ -314,7 +314,10 @@ ROM bootloader with Espressif's `esptool-js`, not to the PRG32 firmware with
 
 Contract, shared with `tools/prg32_flash_release.py`:
 
-- Read `prg32-firmware.json` (`prg32-firmware-release-1.0`) and follow its
+- Read `prg32-firmware.json` (`prg32-firmware-release-1.0`, the ESP32-C6
+  profiles), or, to offer the ESP32-P4 too, `prg32-firmware-1.1.json`
+  ([format 1.1](../usage/firmware_releases.md#manifest-format-prg32-firmware-release-11),
+  since `v1.9.0`), and follow its
   [host rules](../usage/firmware_releases.md#manifest-format-prg32-firmware-release-10):
   verify every part's SHA-256, write each part at its offset only, never erase
   the `preserves` partitions without an explicit full-erase choice, and show the

@@ -1,9 +1,11 @@
 name: Firmware release
 
-# Pushing a tag such as v1.8.0 builds the ESP32-C6 firmware for every pin
-# profile and publishes a GitHub release with prg32-firmware.json, the flash
-# parts, and SHA256SUMS. A manual run (workflow_dispatch) builds the same files
-# as a workflow artifact without publishing a release.
+# Pushing a tag such as v1.9.0 builds the firmware for every pin profile of
+# the ESP32-C6 and the ESP32-P4 and publishes a GitHub release with
+# prg32-firmware-1.1.json (every profile), prg32-firmware.json (the ESP32-C6
+# profiles, format 1.0, for older hosts), the flash parts, and SHA256SUMS. A
+# manual run (workflow_dispatch) builds the same files as a workflow artifact
+# without publishing a release.
 # Format: docs/usage/firmware_releases.md
 
 on:
@@ -20,13 +22,18 @@ env:
 
 jobs:
   build:
-    name: Build ${{ matrix.profile }}
+    name: Build ${{ matrix.target }} ${{ matrix.profile }}
     runs-on: ubuntu-latest
     container: espressif/idf:v5.4.1
     strategy:
       fail-fast: true
       matrix:
-        profile: [breadboard1, breadboard2, pcb1]
+        include:
+          - { target: esp32c6, profile: breadboard1 }
+          - { target: esp32c6, profile: breadboard2 }
+          - { target: esp32c6, profile: pcb1 }
+          - { target: esp32c6, profile: prg32-pad }
+          - { target: esp32p4, profile: p4devkit1 }
 
     steps:
       - name: Check out repository with tags
@@ -37,14 +44,27 @@ jobs:
       - name: Configure Git workspace
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - name: Build ESP32-C6 firmware
+      # The ESP32-P4 build re-solves dependencies.lock, which git tracks for the
+      # ESP32-C6: git is told to ignore that file so the firmware still reports
+      # exactly the tag, and the lock the build resolved is published with the
+      # parts instead. Its component manager must be 2.4 or later
+      # (docs/usage/esp32p4.md#build).
+      - name: Prepare ESP32-P4 build
+        if: matrix.target == 'esp32p4'
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          python3 -m pip install "idf-component-manager>=2.4,<3"
+          git update-index --assume-unchanged dependencies.lock
+
+      - name: Build ${{ matrix.target }} firmware
         shell: bash
         run: |
           . "$IDF_PATH/export.sh"
           idf.py -B build-release \
             -D SDKCONFIG=build-release/sdkconfig \
-            -D "SDKCONFIG_DEFAULTS=profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32c6;profiles/sdkconfig.pins.${{ matrix.profile }}" \
-            set-target esp32c6 build
+            -D "SDKCONFIG_DEFAULTS=profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.${{ matrix.target }};profiles/sdkconfig.pins.${{ matrix.profile }}" \
+            set-target ${{ matrix.target }} build
 
       - name: Show tracked files the build changed
         shell: bash
@@ -55,10 +75,13 @@ jobs:
         run: |
           expected=""
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then expected="${GITHUB_REF_NAME}"; fi
+          lock=""
+          if [ "${{ matrix.target }}" = "esp32p4" ]; then lock="dependencies.lock"; fi
           python3 tools/prg32_firmware_release.py package \
             --build-dir build-release \
             --profile "${{ matrix.profile }}" \
             --version "$expected" \
+            --dependencies-lock "$lock" \
             --out-dir release-assets
 
       - name: Upload profile parts
@@ -93,7 +116,7 @@ jobs:
             --out-dir release-assets \
             --commit "${GITHUB_SHA}" \
             --esp-idf "${ESP_IDF_VERSION}"
-          cat release-assets/prg32-firmware.json
+          cat release-assets/prg32-firmware-1.1.json
           ls -l release-assets
 
       - name: Upload release files
@@ -111,12 +134,13 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" release-assets/* \
             --repo "${GITHUB_REPOSITORY}" \
             --title "PRG32 firmware ${GITHUB_REF_NAME}" \
-            --notes "Resident PRG32 firmware ${GITHUB_REF_NAME} for the ESP32-C6, built by GitHub Actions with ESP-IDF ${ESP_IDF_VERSION} from ${GITHUB_SHA}.
+            --notes "Resident PRG32 firmware ${GITHUB_REF_NAME} for the ESP32-C6 and the ESP32-P4, built by GitHub Actions with ESP-IDF ${ESP_IDF_VERSION} from ${GITHUB_SHA}.
 
-          Pin profiles: breadboard1, breadboard2, pcb1. Each profile has three flash parts (bootloader, partition table, application); Wi-Fi settings, cartridges, and scores on the board are kept.
+          Pin profiles: ESP32-C6 breadboard1, breadboard2, pcb1, prg32-pad; ESP32-P4 p4devkit1 (Waveshare ESP32-P4-Module DEV-KIT). Each profile has three flash parts (bootloader, partition table, application); Wi-Fi settings, cartridges, scores, and saves on the board are kept.
 
           Flash it without ESP-IDF or the PRG32 SDK:
 
               python3 prg32_flash_release.py --release ${GITHUB_REF_NAME}
+              python3 prg32_flash_release.py --release ${GITHUB_REF_NAME} --profile p4devkit1 --port <USB-UART port>
 
-          (tools/prg32_flash_release.py in this repository). Format and checksums: docs/usage/firmware_releases.md, SHA256SUMS."
+          (tools/prg32_flash_release.py in this repository). prg32-firmware-1.1.json lists every profile; prg32-firmware.json lists the ESP32-C6 profiles in format 1.0 for older flashers. Format and checksums: docs/usage/firmware_releases.md, SHA256SUMS."

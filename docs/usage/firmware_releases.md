@@ -1,7 +1,10 @@
 # Firmware Releases
 
-PRG32 publishes the resident ESP32-C6 firmware as
-[GitHub releases](https://github.com/riscv-prg32/PRG32/releases). A release can
+PRG32 publishes the resident firmware of the ESP32-C6 and, since `v1.9.0`,
+the [ESP32-P4](esp32p4.md) as
+[GitHub releases](https://github.com/riscv-prg32/PRG32/releases). Both are
+built from the same source in one workflow run, and a release carries the
+same cartridge ABI for both. A release can
 be flashed without ESP-IDF and without the PRG32 SDK:
 
 - from a terminal, with the stand-alone
@@ -36,16 +39,33 @@ are cached in `~/.prg32/firmware-cache/<version>/`.
 Without questions:
 
 ```bash
-python3 prg32_flash_release.py --release v1.8.0 --profile breadboard1 --yes
+python3 prg32_flash_release.py --release v1.9.0 --profile breadboard1 --yes
 ```
+
+### ESP32-P4 DEV-KIT
+
+The ESP32-P4 (`p4devkit1`) is flashed through the DEV-KIT's USB-UART bridge
+(WCH CH343), not a native USB port. The bridge cannot be told from other
+serial devices, so give its port
+([finding it](esp32p4.md#find-the-port-and-flash)):
+
+```bash
+python3 prg32_flash_release.py --release v1.9.0 --profile p4devkit1 --port /dev/cu.usbmodemXXXX
+```
+
+esptool resets the board into its ROM bootloader through the bridge by itself.
+The partition table is the ESP32-C6 one, so cartridge slots and saves sit at
+the same offsets and are kept. A board that ran other firmware before may hold
+anything there: flash it the first time with `--erase-all`, which erases the
+whole 16 MB.
 
 | Option | Effect |
 |---|---|
 | `--list` | List the firmware releases, their ABI, and their profiles |
 | `--release TAG` | Flash this release; `latest` is the newest non-pre-release |
-| `--profile NAME` | `breadboard1`, `breadboard2`, `pcb1`, or `prg32-pad` |
-| `--port PORT` | Serial port, when several boards are connected |
-| `--manifest FILE_OR_URL` | Use a `prg32-firmware.json` from a folder or a mirror instead of GitHub (offline classrooms) |
+| `--profile NAME` | `breadboard1`, `breadboard2`, `pcb1`, `prg32-pad` (ESP32-C6), or `p4devkit1` (ESP32-P4) |
+| `--port PORT` | Serial port: needed when several ESP32-C6 boards are connected, and always for the ESP32-P4 |
+| `--manifest FILE_OR_URL` | Use a `prg32-firmware-1.1.json` or `prg32-firmware.json` from a folder or a mirror instead of GitHub (offline classrooms) |
 | `--download-only` | Download and verify, do not flash |
 | `--dry-run` | Print the `esptool` commands |
 | `--erase-all` | Erase the whole flash first. **Deletes Wi-Fi settings, all cartridges, scores, and saves** |
@@ -65,22 +85,30 @@ its ROM bootloader after the automatic reset.
 
 ## Release contents
 
-Each release has, for a tag such as `v1.8.0`:
+Each release has, for a tag such as `v1.9.0`:
 
 ```text
-prg32-firmware.json                                        manifest (below)
-prg32-firmware-v1.8.0-esp32c6-<profile>-bootloader.bin     written at 0x0
-prg32-firmware-v1.8.0-esp32c6-<profile>-partition-table.bin written at 0x8000
-prg32-firmware-v1.8.0-esp32c6-<profile>-app.bin            written at 0x10000
-prg32_flash_release.py                                     the stand-alone flasher
-SHA256SUMS                                                 checksums of every file
+prg32-firmware-1.1.json                                     manifest of every profile (format 1.1, below)
+prg32-firmware.json                                         manifest of the ESP32-C6 profiles (format 1.0)
+prg32-firmware-v1.9.0-<chip>-<profile>-bootloader.bin       written at 0x0 (ESP32-C6) or 0x2000 (ESP32-P4)
+prg32-firmware-v1.9.0-<chip>-<profile>-partition-table.bin  written at 0x8000
+prg32-firmware-v1.9.0-<chip>-<profile>-app.bin              written at 0x10000
+prg32-firmware-v1.9.0-esp32p4-p4devkit1-dependencies.lock   the component versions the ESP32-P4 build resolved
+prg32_flash_release.py                                      the stand-alone flasher
+SHA256SUMS                                                  checksums of every file
 ```
 
-with `<profile>` one of `breadboard1`, `breadboard2`, `pcb1`, and `prg32-pad`.
+with `<chip>-<profile>` one of `esp32c6-breadboard1`, `esp32c6-breadboard2`,
+`esp32c6-pcb1`, `esp32c6-prg32-pad`, and `esp32p4-p4devkit1`. Releases up to
+`v1.8.1` have only `prg32-firmware.json` and the ESP32-C6 parts of
+`breadboard1`, `breadboard2`, and `pcb1`.
+
+Both chips use the same partition table. Only the bootloader offset differs:
 
 ```text
 flash offset   partition          written by a release
-0x000000       bootloader         yes
+0x000000       bootloader         yes (ESP32-C6)
+0x002000       bootloader         yes (ESP32-P4)
 0x008000       partition table    yes
 0x009000       nvs                no   (Wi-Fi, calibration, default cartridge)
 0x00f000       phy_init           no
@@ -96,7 +124,13 @@ The parts are separate on purpose. A merged single image fills the gap from
 
 ## Manifest format `prg32-firmware-release-1.0`
 
-`prg32-firmware.json` is the only file a host reads to decide what to flash:
+`prg32-firmware.json` describes the ESP32-C6 profiles of a release. Releases
+up to `v1.8.1` have only this manifest, and since `v1.9.0` it is kept,
+unchanged in format and listing only the ESP32-C6 profiles, for the hosts
+written for it (older copies of the flasher, the
+[web flashers](#web-flashing-construction-kit-and-cartridgestore)). A host
+that knows format 1.1 reads [`prg32-firmware-1.1.json`](#manifest-format-prg32-firmware-release-11)
+instead when a release has it.
 
 ```json
 {
@@ -138,6 +172,56 @@ Rules for hosts:
   ([ABI](../software/abi.md)); a host can use it to tell whether the user's
   cartridges will still run.
 
+## Manifest format `prg32-firmware-release-1.1`
+
+`prg32-firmware-1.1.json` (since `v1.9.0`) lists every profile of every chip.
+It differs from 1.0 in three ways: the top-level `chip` and `flash` move into
+each profile, a top-level `chips` lists the chips of the release, and a
+profile may carry a `note`:
+
+```json
+{
+  "format": "prg32-firmware-release-1.1",
+  "name": "PRG32 resident firmware",
+  "version": "v1.9.0",
+  "commit": "<git commit>",
+  "esp_idf": "v5.4.1",
+  "chips": ["esp32c6", "esp32p4"],
+  "abi": { "major": 1, "minor": 17, "hash": "0xfe1f7da3" },
+  "preserves": ["nvs", "phy_init", "cart0", "...", "cart7", "scores", "saves"],
+  "profiles": [
+    {
+      "name": "breadboard1",
+      "chip": "esp32c6",
+      "flash": { "flash_mode": "dio", "flash_size": "4MB", "flash_freq": "80m" },
+      "description": "First breadboard: 5-way digital joystick, buttons A, B, C, D",
+      "parts": ["..."]
+    },
+    {
+      "name": "p4devkit1",
+      "chip": "esp32p4",
+      "flash": { "flash_mode": "dio", "flash_size": "16MB", "flash_freq": "80m" },
+      "description": "ESP32-P4: Waveshare ESP32-P4-Module DEV-KIT, ...",
+      "note": "Connect the DEV-KIT's USB-UART port and give it with --port. ...",
+      "parts": [
+        { "role": "bootloader", "offset": "0x2000", "file": "...", "size": 0, "sha256": "..." },
+        { "role": "partition-table", "offset": "0x8000", "file": "...", "size": 0, "sha256": "..." },
+        { "role": "app", "offset": "0x10000", "file": "...", "size": 0, "sha256": "..." }
+      ]
+    }
+  ]
+}
+```
+
+Rules for hosts, in addition to the 1.0 rules above:
+
+- Reject a `format` other than the two above, and offer only the profiles
+  whose `chip` the host can flash.
+- Use each profile's own `chip` (esptool `--chip`) and `flash` settings.
+- Check the chip the board reports against the profile's `chip` before
+  writing; esptool does this by itself.
+- Show `note`, when present, before flashing, without asking for
+  confirmation (a `warning` still asks).
 ## Making a release
 
 Releases are built by GitHub Actions, not on a developer's computer, so that
@@ -146,21 +230,27 @@ release. [`.github/workflows/release.yml`](../../.github/workflows/release.yml)
 runs when a `v*` tag is pushed:
 
 1. For each pin profile, in the `espressif/idf:v5.4.1` container, it builds
-   with `profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32c6;profiles/sdkconfig.pins.<profile>`
-   (the same defaults as `python3 -m prg32 esp32c6 build -p <profile>`).
+   with `profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.<chip>;profiles/sdkconfig.pins.<profile>`
+   (the same defaults as `python3 -m prg32 esp32c6 build -p <profile>` and
+   `python3 -m prg32 esp32p4 build`): `breadboard1`, `breadboard2`, `pcb1`,
+   and `prg32-pad` for the `esp32c6`, `p4devkit1` for the `esp32p4`.
 2. [`tools/prg32_firmware_release.py`](../../tools/prg32_firmware_release.py) `package`
    copies the three parts and fails if the firmware does not report exactly
    the tag as its version: a `-dirty` suffix means the build changed a tracked
-   file.
-3. `prg32_firmware_release.py manifest` joins the profiles into
-   `prg32-firmware.json` and writes `SHA256SUMS`, and `gh release create`
-   publishes them with the flasher.
+   file. The ESP32-P4 build re-solves `dependencies.lock`, which git tracks for
+   the ESP32-C6, so its job first tells git to ignore that file
+   (`git update-index --assume-unchanged`) and upgrades the component manager
+   to 2.4 ([build](esp32p4.md#build)); `package --dependencies-lock` then
+   publishes the lock that build resolved.
+3. `prg32_firmware_release.py manifest` writes `prg32-firmware-1.1.json`
+   (every profile) and `prg32-firmware.json` (the ESP32-C6 profiles) and
+   `SHA256SUMS`, and `gh release create` publishes them with the flasher.
 
 To release, tag the commit on `main` and push the tag:
 
 ```bash
-git tag -a v1.8.0 -m "PRG32 firmware v1.8.0"
-git push origin v1.8.0
+git tag -a v1.9.0 -m "PRG32 firmware v1.9.0"
+git push origin v1.9.0
 ```
 
 The version is taken from `git describe --tags`, so tag before building.
@@ -171,7 +261,10 @@ artifact without publishing a release.
 
 The PRG32-Construction-Kit and the CartridgeStore offer the same browsing,
 selection, download, and flashing in the browser, using Web Serial and
-Espressif's `esptool-js`. They follow the manifest rules above. Because GitHub's
+Espressif's `esptool-js`. They follow the manifest rules above. Both read
+`prg32-firmware.json` (format 1.0), so they offer the ESP32-C6 profiles of
+`v1.9.0` and later; offering the ESP32-P4 needs them to read
+`prg32-firmware-1.1.json`, a change in their own repositories. Because GitHub's
 download servers do not allow browser pages on other sites to read release
 files, both servers fetch and cache the manifest and the parts and serve them
 from their own origin. Their status is tracked in
@@ -201,3 +294,11 @@ from their own origin. Their status is tracked in
   manifest still describes `breadboard1` as having "buttons A and B"; the
   description in `tools/prg32_firmware_release.py` now lists A, B, C, D and
   applies from the next release.
+- 2026-12-07: format 1.1 and the ESP32-P4 and `prg32-pad` release builds.
+  `tests/test_firmware_release.py` checks both manifests, the ESP32-P4
+  bootloader offset and flash size, the published lock, that the 1.0 manifest
+  never lists an ESP32-P4 profile, the flasher's chip and flash settings per
+  profile, and that it asks for the ESP32-P4 port. The `p4devkit1` and
+  `prg32-pad` builds were run as the workflow runs them in a clean worktree
+  ([evidence](../../evidence/release-p4-2026-12-07/checks.txt)). No release
+  was published and no board was flashed.

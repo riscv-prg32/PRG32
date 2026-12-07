@@ -1046,3 +1046,15 @@ file reviewed; unchanged files say why.
 | `tests/save_data/save_data_test.c` | The commit runs before printf reads the fake's counters (three places) | QA-01, SAVE-01 | x86-64 and arm64 GCC, macOS clang ([checks](ci-save-data-2026-12-07/checks.txt)) | CI on development was red since d24e17c; no firmware or header change |
 | Documentation | None: the save data helpers' behaviour and `docs/software/save_abi.md` are unchanged | DOC-01 | Review | Test-only fix |
 | `evidence/*` | New folder `ci-save-data-2026-12-07`, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+
+## 2026-12-07: Firmware releases for the ESP32-C6 and the ESP32-P4 (format 1.1)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/usage/firmware_releases.md` | Releases carry the ESP32-P4 (from `v1.9.0`) and `prg32-pad`; ESP32-P4 DEV-KIT flashing; release contents with both bootloader offsets and the lock asset; manifest format 1.1 and its host rules; 1.0 kept for the ESP32-C6; making a release; web flashers stay on 1.0 | DOC-01, QA-01 | `tests/test_firmware_release.py`, release-style builds ([checks](release-p4-2026-12-07/checks.txt)) | One home for the release format |
+| `docs/usage/esp32p4.md` | Flashing a published release | DOC-01 | Review | Link to the release page |
+| `docs/software/web_usb_deployment.md` | The web flashers' contract names format 1.1 for the ESP32-P4 | DOC-01 | Review | Companion repositories (Construction Kit, CartridgeStore) not edited: follow-up there |
+| `docs/usage/tooling.md`, `docs/repository_structure.md` | Release workflow, packager, and flasher entries | DOC-01 | Review | Required after every change |
+| `.github/workflows/release.yml`, `.github/workflows/ci.yml` | Five release builds, the P4 job's component manager and lock handling, the notes; the CI P4 job comment | QA-01 | YAML parsed; the workflow not run yet | The release builds what the docs call supported |
+| `evidence/*` | New folder `release-p4-2026-12-07`, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

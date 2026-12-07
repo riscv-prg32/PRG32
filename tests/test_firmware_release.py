@@ -28,18 +28,27 @@ release = load_tool("prg32_firmware_release")
 flasher = load_tool("prg32_flash_release")
 
 
-def fake_build(directory: Path, version: str, app_bytes: bytes) -> None:
+# What ESP-IDF 5.4 writes in flasher_args.json for each chip: the ESP32-P4
+# bootloader sits at 0x2000 and the DEV-KIT has 16 MB of flash.
+CHIP_FLASH = {
+    "esp32c6": ({"flash_mode": "dio", "flash_size": "4MB", "flash_freq": "80m"}, "0x0"),
+    "esp32p4": ({"flash_mode": "dio", "flash_size": "16MB", "flash_freq": "80m"}, "0x2000"),
+}
+
+
+def fake_build(directory: Path, version: str, app_bytes: bytes, chip: str = "esp32c6") -> None:
+    flash, boot_offset = CHIP_FLASH[chip]
     (directory / "bootloader").mkdir(parents=True)
     (directory / "partition_table").mkdir()
     (directory / "bootloader" / "bootloader.bin").write_bytes(b"boot")
     (directory / "partition_table" / "partition-table.bin").write_bytes(b"table")
     (directory / "PRG32.bin").write_bytes(app_bytes)
     (directory / "flasher_args.json").write_text(json.dumps({
-        "flash_settings": {"flash_mode": "dio", "flash_size": "4MB", "flash_freq": "80m"},
-        "bootloader": {"offset": "0x0", "file": "bootloader/bootloader.bin"},
+        "flash_settings": flash,
+        "bootloader": {"offset": boot_offset, "file": "bootloader/bootloader.bin"},
         "app": {"offset": "0x10000", "file": "PRG32.bin"},
         "partition-table": {"offset": "0x8000", "file": "partition_table/partition-table.bin"},
-        "extra_esptool_args": {"chip": "esp32c6"},
+        "extra_esptool_args": {"chip": chip},
     }))
     (directory / "project_description.json").write_text(json.dumps({"project_version": version}))
 
@@ -49,16 +58,20 @@ class FirmwareReleaseTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         self.out = self.root / "assets"
+        self.lock = self.root / "dependencies.lock"
+        self.lock.write_text("target: esp32p4\n")
         with redirect_stdout(io.StringIO()):
-            for profile in ("breadboard1", "pcb1"):
+            for profile, chip in (("breadboard1", "esp32c6"), ("pcb1", "esp32c6"), ("p4devkit1", "esp32p4")):
                 build = self.root / f"build-{profile}"
-                fake_build(build, "v9.9.9", f"app-{profile}".encode())
+                fake_build(build, "v9.9.9", f"app-{profile}".encode(), chip)
+                extra = ["--dependencies-lock", str(self.lock)] if chip == "esp32p4" else []
                 release.main(["package", "--build-dir", str(build), "--profile", profile,
-                              "--version", "v9.9.9", "--out-dir", str(self.out)])
+                              "--version", "v9.9.9", "--out-dir", str(self.out), *extra])
             release.main(["manifest", "--out-dir", str(self.out), "--commit", "abc123",
                           "--esp-idf", "v5.4.1",
                           "--abi-header", str(ROOT / "components/prg32/include/prg32_abi_hash.h")])
         self.manifest = json.loads((self.out / release.MANIFEST_NAME).read_text())
+        self.manifest_1_1 = json.loads((self.out / release.MANIFEST_1_1_NAME).read_text())
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -72,10 +85,52 @@ class FirmwareReleaseTests(unittest.TestCase):
         self.assertEqual(self.manifest["abi"]["major"], 1)
         self.assertTrue(self.manifest["abi"]["hash"].startswith("0x"))
 
+    def test_format_1_0_manifest_keeps_only_the_esp32c6_profiles(self):
+        # Hosts written for 1.0 (older flashers, the web flashers) must never
+        # be offered a chip they cannot flash.
+        self.assertEqual(self.manifest["chip"], "esp32c6")
+        self.assertEqual(self.manifest["flash"]["flash_size"], "4MB")
+        for profile in self.manifest["profiles"]:
+            self.assertNotIn("chip", profile)
+            self.assertNotIn("note", profile)
+
+    def test_format_1_1_manifest_lists_every_profile_with_its_chip_and_flash(self):
+        m = self.manifest_1_1
+        self.assertEqual(m["format"], "prg32-firmware-release-1.1")
+        self.assertEqual(m["chips"], ["esp32c6", "esp32p4"])
+        self.assertEqual(m["version"], self.manifest["version"])
+        self.assertEqual(m["abi"], self.manifest["abi"])
+        by_name = {p["name"]: p for p in m["profiles"]}
+        self.assertEqual(sorted(by_name), ["breadboard1", "p4devkit1", "pcb1"])
+        p4 = by_name["p4devkit1"]
+        self.assertEqual(p4["chip"], "esp32p4")
+        self.assertEqual(p4["flash"]["flash_size"], "16MB")
+        self.assertEqual([part["offset"] for part in p4["parts"]], ["0x2000", "0x8000", "0x10000"])
+        self.assertIn("--port", p4["note"])
+        self.assertTrue(p4["parts"][0]["file"].startswith("prg32-firmware-v9.9.9-esp32p4-p4devkit1-"))
+        self.assertEqual(by_name["pcb1"]["chip"], "esp32c6")
+        self.assertIn("warning", by_name["pcb1"])
+
+    def test_the_esp32p4_dependencies_lock_is_published(self):
+        name = "prg32-firmware-v9.9.9-esp32p4-p4devkit1-dependencies.lock"
+        self.assertEqual((self.out / name).read_text(), "target: esp32p4\n")
+
+    def test_manifest_refuses_a_release_without_esp32c6(self):
+        out = self.root / "p4-only"
+        build = self.root / "build-p4-only"
+        fake_build(build, "v9.9.9", b"app", "esp32p4")
+        with redirect_stdout(io.StringIO()):
+            release.main(["package", "--build-dir", str(build), "--profile", "p4devkit1",
+                          "--version", "v9.9.9", "--out-dir", str(out)])
+        with self.assertRaises(SystemExit):
+            release.main(["manifest", "--out-dir", str(out),
+                          "--abi-header", str(ROOT / "components/prg32/include/prg32_abi_hash.h")])
+
     def test_nvs_and_cartridge_slots_are_never_written(self):
         self.assertIn("nvs", self.manifest["preserves"])
         self.assertIn("cart7", self.manifest["preserves"])
-        for profile in self.manifest["profiles"]:
+        self.assertEqual(self.manifest_1_1["preserves"], self.manifest["preserves"])
+        for profile in self.manifest["profiles"] + self.manifest_1_1["profiles"]:
             for part in profile["parts"]:
                 # NVS starts at 0x9000: no part may begin inside 0x9000..0xffff.
                 self.assertFalse(0x9000 <= int(part["offset"], 0) < 0x10000)
@@ -83,7 +138,9 @@ class FirmwareReleaseTests(unittest.TestCase):
     def test_checksums_cover_every_asset(self):
         names = {line.split()[1] for line in (self.out / "SHA256SUMS").read_text().splitlines()}
         self.assertIn(release.MANIFEST_NAME, names)
-        self.assertEqual(len(names), 1 + 2 * 3)
+        self.assertIn(release.MANIFEST_1_1_NAME, names)
+        # two manifests, three parts for each of three profiles, the P4 lock
+        self.assertEqual(len(names), 2 + 3 * 3 + 1)
         self.assertFalse(list(self.out.glob("profile-*.json")))
 
     def test_package_refuses_a_dirty_or_wrong_version(self):
@@ -103,6 +160,53 @@ class FirmwareReleaseTests(unittest.TestCase):
         broken = dict(profile["parts"][2], sha256="0" * 64)
         with self.assertRaises(flasher.FlashError):
             flasher.fetch_part(broken, str(self.out), cache)
+
+    def test_flasher_accepts_the_1_1_manifest_and_flashes_the_p4_as_esp32p4(self):
+        flasher.validate_manifest(self.manifest_1_1)
+        profile = flasher.select_profile(self.manifest_1_1, "p4devkit1")
+        files = [(part["offset"], Path(part["file"])) for part in profile["parts"]]
+        command = flasher.esptool_command("python", "/dev/cu.usbmodem1", 460800, self.manifest_1_1, files, profile)
+        self.assertEqual(command[command.index("--chip") + 1], "esp32p4")
+        self.assertEqual(command[command.index("--flash_size") + 1], "16MB")
+        self.assertEqual(command[-6], "0x2000")
+        c6 = flasher.select_profile(self.manifest_1_1, "breadboard1")
+        command = flasher.esptool_command("python", "/dev/ttyACM0", 460800, self.manifest_1_1, [], c6)
+        self.assertEqual(command[command.index("--chip") + 1], "esp32c6")
+        self.assertEqual(command[command.index("--flash_size") + 1], "4MB")
+
+    def test_flasher_rejects_a_1_1_profile_of_an_unknown_chip(self):
+        broken = json.loads(json.dumps(self.manifest_1_1))
+        broken["profiles"][0]["chip"] = "esp32s3"
+        with self.assertRaises(flasher.FlashError):
+            flasher.validate_manifest(broken)
+
+    def test_the_p4_port_must_be_given(self):
+        original = flasher.list_serial_ports
+        flasher.list_serial_ports = lambda python: [["/dev/cu.usbmodem5A1", 0x1A86, 0x55D3]]
+        try:
+            with self.assertRaises(flasher.FlashError) as caught:
+                flasher.find_board_port("python", "esp32p4")
+            self.assertIn("--port", str(caught.exception))
+            self.assertIn("/dev/cu.usbmodem5A1", str(caught.exception))
+        finally:
+            flasher.list_serial_ports = original
+
+    def test_dry_run_of_the_p4_from_the_1_1_manifest(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = flasher.main(["--manifest", str(self.out / release.MANIFEST_1_1_NAME), "--profile",
+                                 "p4devkit1", "--port", "/dev/cu.usbmodem1", "--dry-run",
+                                 "--cache-dir", str(self.root / "cache")])
+        self.assertEqual(code, 0)
+        text = output.getvalue()
+        self.assertIn("--chip esp32p4", text)
+        self.assertIn("NOTE:", text)
+
+    def test_releases_prefer_the_1_1_manifest(self):
+        both = {"assets": {release.MANIFEST_NAME: "u/old.json", release.MANIFEST_1_1_NAME: "u/new.json"}}
+        old = {"assets": {release.MANIFEST_NAME: "u/old.json"}}
+        self.assertEqual(flasher.manifest_url_of(both), "u/new.json")
+        self.assertEqual(flasher.manifest_url_of(old), "u/old.json")
 
     def test_flasher_rejects_unknown_formats_and_profiles(self):
         with self.assertRaises(flasher.FlashError):

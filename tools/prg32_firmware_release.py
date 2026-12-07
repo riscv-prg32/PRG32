@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package PRG32 ESP32-C6 firmware builds as GitHub release assets.
+"""Package PRG32 firmware builds (ESP32-C6 and ESP32-P4) as GitHub release assets.
 
 This script needs only the Python 3 standard library. The release workflow
 (.github/workflows/release.yml) runs it in two steps:
@@ -7,9 +7,15 @@ This script needs only the Python 3 standard library. The release workflow
 1. ``package``: after one ESP-IDF build of one pin profile, copy the three
    flash parts (bootloader, partition table, application) with release names
    and write a per-profile JSON fragment.
-2. ``manifest``: join the fragments of every profile into
-   ``prg32-firmware.json`` (format ``prg32-firmware-release-1.0``) and write
-   ``SHA256SUMS``.
+2. ``manifest``: join the fragments into two manifests and write
+   ``SHA256SUMS``:
+
+   - ``prg32-firmware-1.1.json`` (format ``prg32-firmware-release-1.1``):
+     every profile of every chip, each with its own ``chip`` and ``flash``;
+   - ``prg32-firmware.json`` (format ``prg32-firmware-release-1.0``): the
+     ESP32-C6 profiles only, exactly as before, so hosts written for 1.0
+     (older flashers, the web flashers) keep working and never see a chip
+     they cannot flash.
 
 The format is described in docs/usage/firmware_releases.md. Hosts that flash a
 release (tools/prg32_flash_release.py, the Construction Kit, the Cartridge
@@ -34,6 +40,10 @@ from pathlib import Path
 
 RELEASE_FORMAT = "prg32-firmware-release-1.0"
 MANIFEST_NAME = "prg32-firmware.json"
+RELEASE_FORMAT_1_1 = "prg32-firmware-release-1.1"
+MANIFEST_1_1_NAME = "prg32-firmware-1.1.json"
+# The chip a 1.0 manifest describes; 1.0 hosts reject any other.
+LEGACY_CHIP = "esp32c6"
 CHECKSUMS_NAME = "SHA256SUMS"
 
 # Short, user-facing descriptions shown by the flasher and the web pages.
@@ -43,6 +53,16 @@ PROFILE_DESCRIPTIONS = {
     "breadboard2": "Second breadboard: analog thumbstick, buttons A, B, C, D, L, R",
     "pcb1": "Soldered PRG32 PCB 0.1: 5-way digital joystick, buttons A and B",
     "prg32-pad": "Soldered PRG32-pad handheld: analog thumbstick, A, B, C, D, L, R, stereo, RGB LED",
+    "p4devkit1": "ESP32-P4: Waveshare ESP32-P4-Module DEV-KIT, ILI9341, analog joystick, A, B, C, D, ES8311 codec",
+}
+
+# Shown before flashing without asking for confirmation (format 1.1 only).
+PROFILE_NOTES = {
+    "p4devkit1": (
+        "Connect the DEV-KIT's USB-UART port and give it with --port. A board that "
+        "ran other firmware before may hold anything in the cartridge and save region: "
+        "flash it once with --erase-all (docs/usage/esp32p4.md#find-the-port-and-flash)."
+    ),
 }
 
 # pcb1 wires the joystick DOWN switch to GPIO13, which is USB D+ on the
@@ -129,6 +149,12 @@ def package(args: argparse.Namespace) -> None:
         })
     parts.sort(key=lambda part: int(part["offset"], 0))
 
+    if args.dependencies_lock:
+        # The component versions this build resolved, published with the parts
+        # (the ESP32-P4 build re-solves the ESP32-C6 lock that git tracks).
+        lock_name = f"prg32-firmware-{version}-{chip}-{args.profile}-dependencies.lock"
+        shutil.copyfile(args.dependencies_lock, out_dir / lock_name)
+
     fragment = {
         "version": version,
         "chip": chip,
@@ -142,6 +168,9 @@ def package(args: argparse.Namespace) -> None:
     warning = PROFILE_WARNINGS.get(args.profile)
     if warning:
         fragment["profile"]["warning"] = warning
+    note = PROFILE_NOTES.get(args.profile)
+    if note:
+        fragment["profile"]["note"] = note
     fragment_path = out_dir / f"profile-{args.profile}.json"
     fragment_path.write_text(json.dumps(fragment, indent=2) + "\n", encoding="utf-8")
     print(f"packaged {args.profile} ({version}) into {out_dir}")
@@ -155,24 +184,54 @@ def manifest(args: argparse.Namespace) -> None:
 
     loaded = [json.loads(path.read_text(encoding="utf-8")) for path in fragments]
     versions = {fragment["version"] for fragment in loaded}
-    chips = {fragment["chip"] for fragment in loaded}
-    flashes = {json.dumps(fragment["flash"], sort_keys=True) for fragment in loaded}
-    if len(versions) != 1 or len(chips) != 1 or len(flashes) != 1:
-        raise SystemExit("profiles disagree on version, chip, or flash settings")
-
-    release = {
-        "format": RELEASE_FORMAT,
+    if len(versions) != 1:
+        raise SystemExit("profiles disagree on the firmware version")
+    version = versions.pop()
+    names = [fragment["profile"]["name"] for fragment in loaded]
+    if len(set(names)) != len(names):
+        raise SystemExit("a profile was packaged twice")
+    # Every profile of one chip shares one flash layout.
+    for chip in {fragment["chip"] for fragment in loaded}:
+        flashes = {json.dumps(f["flash"], sort_keys=True) for f in loaded if f["chip"] == chip}
+        if len(flashes) != 1:
+            raise SystemExit(f"{chip} profiles disagree on flash settings")
+    abi = read_abi(Path(args.abi_header))
+    common = {
         "name": "PRG32 resident firmware",
-        "version": versions.pop(),
+        "version": version,
         "commit": args.commit,
         "esp_idf": args.esp_idf,
-        "chip": chips.pop(),
-        "abi": read_abi(Path(args.abi_header)),
-        "flash": loaded[0]["flash"],
+    }
+
+    legacy = [fragment for fragment in loaded if fragment["chip"] == LEGACY_CHIP]
+    if not legacy:
+        raise SystemExit(f"no {LEGACY_CHIP} profile: the 1.0 manifest would be empty")
+    release = {
+        "format": RELEASE_FORMAT,
+        **common,
+        "chip": LEGACY_CHIP,
+        "abi": abi,
+        "flash": legacy[0]["flash"],
         "preserves": PRESERVED_PARTITIONS,
-        "profiles": sorted((fragment["profile"] for fragment in loaded), key=lambda p: p["name"]),
+        "profiles": sorted((fragment["profile"] for fragment in legacy), key=lambda p: p["name"]),
     }
     (out_dir / MANIFEST_NAME).write_text(json.dumps(release, indent=2) + "\n", encoding="utf-8")
+
+    profiles_1_1 = []
+    for fragment in loaded:
+        profile = dict(fragment["profile"])
+        profile["chip"] = fragment["chip"]
+        profile["flash"] = fragment["flash"]
+        profiles_1_1.append(profile)
+    release_1_1 = {
+        "format": RELEASE_FORMAT_1_1,
+        **common,
+        "chips": sorted({fragment["chip"] for fragment in loaded}),
+        "abi": abi,
+        "preserves": PRESERVED_PARTITIONS,
+        "profiles": sorted(profiles_1_1, key=lambda p: (p["chip"], p["name"])),
+    }
+    (out_dir / MANIFEST_1_1_NAME).write_text(json.dumps(release_1_1, indent=2) + "\n", encoding="utf-8")
     for path in fragments:
         path.unlink()
 
@@ -181,7 +240,8 @@ def manifest(args: argparse.Namespace) -> None:
         if path.name != CHECKSUMS_NAME and path.is_file():
             lines.append(f"{sha256_of(path)}  {path.name}")
     (out_dir / CHECKSUMS_NAME).write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"wrote {out_dir / MANIFEST_NAME} with {len(release['profiles'])} profiles")
+    print(f"wrote {out_dir / MANIFEST_1_1_NAME} with {len(release_1_1['profiles'])} profiles "
+          f"and {out_dir / MANIFEST_NAME} with {len(release['profiles'])} {LEGACY_CHIP} profile(s)")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -193,6 +253,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--profile", required=True, help="pin profile the build used, e.g. breadboard1")
     p.add_argument("--version", default="", help="expected firmware version (the release tag)")
     p.add_argument("--out-dir", required=True, help="directory collecting the release assets")
+    p.add_argument("--dependencies-lock", default="",
+                   help="publish this resolved dependencies.lock with the parts (the ESP32-P4 build)")
     p.set_defaults(func=package)
 
     m = sub.add_parser("manifest", help="join the profile fragments into prg32-firmware.json")
