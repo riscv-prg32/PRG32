@@ -1022,4 +1022,4 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `prg32_debug.c`; `prg32-pad` in the profile lists | DOC-01 | Review | Required after every change |
 | `CONTRIBUTORS.md`, `CONTRIBUTING.md` | Giuseppe Coviello: `prg32_debug()` | — | Review | Metadata rules; colophon role unchanged (`CONTRIBUTOR`) |
 | `evidence/*` | New folder `pr60-debug-2026-12-07`, traceability COMP-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
-| `README.md` | Unchanged: not to be edited unless asked (its contributor lines still name only the random-number ABI) | — | — | Agent rule |
+| `README.md` | Updated on request: Giuseppe Coviello's `prg32_debug()` credit, the pin profiles with `prg32-pad`, a Debug Output link, and the Bluetooth LE mentions removed (Bluetooth left the plan on 2026-12-07) | DOC-01 | Review; documentation tests | The user asked for the README update |

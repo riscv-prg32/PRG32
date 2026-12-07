@@ -71,8 +71,8 @@ PRG32 is evolving into one platform where a cartridge is compiled once and the
 same bytes run on five targets: ESP32-C6, ESP32-P4, ESP32-C3 QEMU, PRG32-QT, and
 PRG32-iOS. The plan keeps one firmware source tree for every Espressif target,
 keeps every existing cartridge, ABI entry, and protocol working, and adds a
-portable audio engine, USB and Bluetooth LE controllers, and an
-application-defined save/load ABI.
+portable audio engine, USB controllers, and an application-defined save/load
+ABI.
 
 > [!NOTE]
 > **The ESP32-P4 is in bring-up, not supported.** The supported firmware
@@ -95,6 +95,8 @@ The platform is designed around the **Espressif ESP32-C6** microcontroller and u
 - **Display**: A 2.8" SPI ILI9341 TFT display. PRG32 uses the classic retro-game resolution of 320x200 with a 256-entry RGB565 palette.
 - **Audio**: One or two MAX98357A I2S amplifiers for mono or stereo sound.
 - **Input**: A simple digital joystick and action buttons wired directly to GPIO pins. GPIO12 and GPIO13 stay free for the native USB connector used for offline cartridge uploads.
+
+The firmware is built for one pin profile: the breadboards [`breadboard1`](docs/hardware/profiles/breadboard1.md) and [`breadboard2`](docs/hardware/profiles/breadboard2.md), the soldered [`pcb1`](docs/hardware/profiles/pcb1.md), or the [`prg32-pad`](docs/hardware/profiles/prg32-pad.md) handheld PCB (the `breadboard2` pins with a 3.2" display, stereo audio, and an RGB LED). See [Pin Profiles](docs/hardware/profiles/README.md).
 
 Please refer to the [Hardware & Pinouts](docs/hardware/hardware.md) guide for further information about breadboard wiring diagrams, PCB references and the full bill of materials.
 
@@ -125,7 +127,7 @@ in [Hardware Availability](docs/hardware/availability.md).
 - Contributor (student): Simone Boscaglia - UniParthenope - BSC in Computer Science student
 - Contributor (student): Ivan Cafiero - UniParthenope - BSC in Computer Science student
 - Contributor (student): Dario Caramiello - UniParthenope - MSC in Computer Science student
-- Contributor: Giuseppe Coviello - bounded random-number ABI and examples
+- Contributor: Giuseppe Coviello - bounded random-number ABI and examples, `prg32_debug()` cartridge debug output
 
 ## Install & Setup
 
@@ -315,7 +317,7 @@ The PlatformIO environment is for the physical ESP32-C6 classroom board. Keep us
 - [Hardware & Pinouts](docs/hardware/hardware.md): Board, display, and input architecture.
 - [Hardware Availability](docs/hardware/availability.md): Building a console and third-party boards that may fit, with the no-affiliation notice.
 - [The PRG32 Ecosystem](docs/ecosystem.md): Companion repositories and the protocols between them.
-- [Roadmap](docs/roadmap/README.md): The unified five-target platform plan (ESP32-P4, portable audio, USB/BLE input, saves) and its status.
+- [Roadmap](docs/roadmap/README.md): The unified five-target platform plan (ESP32-P4, portable audio, USB input, saves) and its status.
 - [ESP32-P4 Bring-Up](docs/usage/esp32p4.md): Building, flashing, and what works on the ESP32-P4 DEV-KIT (not a supported target yet).
 
 **Learning Materials:**
@@ -326,6 +328,7 @@ The PlatformIO environment is for the physical ESP32-C6 classroom board. Keep us
 
 **APIs & Advanced Features:**
 - [Framework C/Assembly ABI](docs/software/framework_manual.md)
+- [Debug Output](docs/software/framework_manual.md#debug-output): `prg32_debug()`, printf-style lines from a cartridge to the serial console
 - [HTTP APIs (Score, Metrics, Multiplayer)](docs/software/api.md)
 - [PRG32-QT Debugger and SDK Commands](docs/software/api.md#prg32-qt-optional-debugger-api)
 - [Performance Test Guide](docs/performance_test.md)
@@ -342,7 +345,7 @@ The PlatformIO environment is for the physical ESP32-C6 classroom board. Keep us
 - Simone Boscaglia - UniParthenope - BSc in Computer Science student
 - Ivan Cafiero - UniParthenope - BSc in Computer Science student
 - Dario Caramiello - UniParthenope - MSc in Computer Science student
-- Giuseppe Coviello - contributor (bounded random-number ABI and examples)
+- Giuseppe Coviello - contributor (bounded random-number ABI and examples, `prg32_debug()` cartridge debug output)
 
 The same list appears in the firmware's **ABOUT PRG32** setup screen.
 
