@@ -410,6 +410,22 @@ int prg32_usb_hid_mouse(uint8_t *buttons);
  * (docs/hardware/usb_keyboard_mouse.md#input-latency): {"usb_hid":false}
  * without USB HID. The caller frees it; NULL when out of memory. */
 char *prg32_usb_hid_latency_json(void);
+/* Bluetooth LE HID keyboards, mice, and game controllers on the ESP32-P4,
+ * through its ESP32-C6 companion chip (docs/hardware/ble_hid.md). Firmware
+ * only, not cartridge ABI: they join the same reads as the USB devices.
+ * Without CONFIG_PRG32_BLE_HID (every target but the ESP32-P4) they read 0.
+ * pair looks for a device in pairing mode for seconds (0: 10, at most 60)
+ * and returns the seconds, or -1 when Bluetooth is not ready; forget
+ * disconnects every device and deletes every bond (0, or -1). The status
+ * JSON is GET /api/ble's, {"ble_hid":false} without Bluetooth; the caller
+ * frees it. */
+void prg32_ble_hid_init(void);
+int prg32_ble_hid_pair(int seconds);
+int prg32_ble_hid_forget(void);
+uint32_t prg32_ble_hid_read(void);
+int prg32_ble_hid_get_axes(int *out_x, int *out_y);
+int prg32_ble_hid_mouse(uint8_t *buttons);
+char *prg32_ble_hid_status_json(void);
 void prg32_joystick_digital_init(void);
 uint32_t prg32_joystick_digital_read(void);
 void prg32_joystick_analog_init(void);

@@ -61,16 +61,19 @@ void prg32_input_init(void) {
     pin_in("SETUP", PRG32_PIN_SETUP);
     /* USB game controllers (ESP32-P4 only; does nothing elsewhere). */
     prg32_usb_hid_init();
+    /* Bluetooth LE HID devices (ESP32-P4 only; does nothing elsewhere). */
+    prg32_ble_hid_init();
     ESP_LOGI(TAG, "prg32_input_init END");
 }
 
 /* The analog sources in priority order: the GPIO stick, then the USB
- * devices (ESP32-P4), which choose among themselves the same way. One of
+ * devices, then the Bluetooth LE devices (both ESP32-P4), each group
+ * choosing among its devices the same way. One of
  * them drives both axes (Phase E increment 6,
  * docs/software/framework_manual.md#input): the one that left rest first
  * keeps them until it is back at rest. Called from the main loop only, the
  * one task that reads the axes. */
-enum { ANALOG_GPIO, ANALOG_USB, ANALOG_SOURCES };
+enum { ANALOG_GPIO, ANALOG_USB, ANALOG_BLE, ANALOG_SOURCES };
 static prg32_input_analog_arbiter_t s_analog;
 
 /* The active analog source's axes, or 0 when every source is at rest. */
@@ -79,6 +82,7 @@ static void analog_axes(int *x, int *y) {
     int ys[ANALOG_SOURCES] = {0};
     prg32_joystick_analog_get_axes(&xs[ANALOG_GPIO], &ys[ANALOG_GPIO]);
     prg32_usb_hid_get_axes(&xs[ANALOG_USB], &ys[ANALOG_USB]);
+    prg32_ble_hid_get_axes(&xs[ANALOG_BLE], &ys[ANALOG_BLE]);
     int source = prg32_input_analog_select(&s_analog, xs, ys, ANALOG_SOURCES);
     *x = source >= 0 ? xs[source] : 0;
     *y = source >= 0 ? ys[source] : 0;
@@ -174,7 +178,7 @@ int prg32_input_has_analog(void) {
     if (prg32_joystick_analog_available()) {
         return 1;
     }
-    return prg32_usb_hid_get_axes(NULL, NULL);
+    return prg32_usb_hid_get_axes(NULL, NULL) || prg32_ble_hid_get_axes(NULL, NULL);
 }
 
 uint32_t prg32_input_read_menu(void) {

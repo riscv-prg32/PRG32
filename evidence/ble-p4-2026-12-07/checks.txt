@@ -1,0 +1,94 @@
+# Bluetooth LE HID host on the ESP32-P4 through the DEV-KIT's ESP32-C6 (Phase E, increment 16)
+# Date: 2026-12-07. Base commit 4bb7761 on development, changes uncommitted.
+# Request: "Proceed with phase E"; increment chosen by the user: "3" (BLE HID on the P4), device
+# to try: "BLE keyboard or mouse"; C6 companion firmware update: "Ask me first then" (not asked
+# for, not done: the C6 keeps its factory firmware). After five pair scans found no device, the
+# user chose "Record link+scan, stop": keep the host, record what the board showed, leave
+# pairing and reports NOT RUN.
+# Board: the Waveshare ESP32-P4 DEV-KIT of Phase B (p4devkit1), through its USB-UART bridge and
+# its HTTP server. No device address, network name or board address is recorded here: the
+# firmware never logs or reports a Bluetooth address.
+# Slots: 0x210000-0x3affff (cartridge slots and saves) read to a backup before the board tests.
+# The tests wrote cart5 (the input trace cartridge) and its save; the backup was written back
+# and read again: equal (cmp). The P4 keeps the new firmware.
+#
+# What changed: components/prg32/prg32_hid_device.c/.h (one HID device, shared by USB and
+# Bluetooth), prg32_ble_hid.c (NimBLE central over ESP-Hosted's Hosted HCI, esp_hidh, explicit
+# pairing, bonds, reconnection, /api/ble), prg32_usb_hid.c (now decodes through
+# prg32_hid_device.c), prg32_controller.c and prg32_input.c (Bluetooth buttons, typed keys,
+# mouse and axes join the other sources), Kconfig PRG32_BLE_HID (ESP32-P4 with ESP-Hosted
+# Bluetooth only), CMakeLists.txt, profiles/sdkconfig.defaults.esp32p4 (Bluetooth block),
+# prg32_http_games.c (GET /api/ble, POST /api/ble/pair, POST /api/ble/forget; 26 handlers),
+# prg32/esp32p4/ble_hid.py (`prg32 esp32p4 ble`), tests/hid_device_test.c,
+# tests/test_hid_device.py, tests/golden/golden.py (links the stubs). No ABI change (1.16).
+# Docs: docs/hardware/ble_hid.md.
+#
+# command                                                               exit  result
+# --- Host checks ------------------------------------------------------------------------------------------------------
+python3 -m unittest discover -s tests -p 'test_hid_device.py'           0   7 tests: hid_device_test.c with the firmware's
+                                                                            HID code under AddressSanitizer (keyboard and
+                                                                            touchpad receiver with report IDs, gamepad
+                                                                            without, media map ignored, Bluetooth reports
+                                                                            given their ID back, out_size 0, cut reports);
+                                                                            one decode path in both drivers; stubs on every
+                                                                            target; Bluetooth on the P4 only; no address in
+                                                                            the status; explicit pairing; HTTP routes and
+                                                                            handler limit
+python3 tests/golden/golden.py                                          0   112 vectors, 0 mismatches
+script -q log python3 -m prg32 test </dev/null                          0   683 unit tests OK (1 skipped); full QEMU build;
+                                                                            the smoke test refused the QEMU on the PATH
+                                                                            (9.0.0, older than the required release)
+PRG32_QEMU=<source-built 9.2.2> python3 -m prg32.qemu.smoke_test        0   HELLO, upload and run, frames advance (esp32c3,
+                                                                            build-qemu/ from the run above)
+python3 -m prg32 esp32c6 build -p pcb1                                  0   image 1721760 B; no Bluetooth in the C6 build
+python3 -m prg32 esp32p4 build (full, then -s -k after each change)     0   last image 0x1b7180 = 1798528 B, 0x48e80 (14%) of the
+                                                                            2 MB app partition free; about 122 KB larger
+                                                                            with Bluetooth
+# dependencies.lock was restored after every build.
+python3 -m prg32 test --unit-only (after the docs, ESP-IDF shell)       1   683 tests, 1 failure not from this change:
+                                                                            test_prg32_python's Construction Kit parity
+                                                                            (prg32/python/generator.py says "Cartridge Store
+                                                                            relay", the sibling ../PRG32-Construction-Kit
+                                                                            checkout, branch usb/deploy-fixes, "multiplayer
+                                                                            room"; neither file changed in weeks). It passed
+                                                                            in the `prg32 test` run above; not investigated
+git diff --check; compileall; doctor; abi check; devicedemo, bachdemo,  0   all pass
+  poing, poingwall, blackjack rules and SHA256SUMS
+#
+# --- Board: link and host -----------------------------------------------------------------------------------------------
+boot log (reset into the app over the bridge)                           -   ESP-Hosted link up ("Host BT Support: Enabled",
+                                                                            "BT Transport Type: VHCI"); the C6 answers no
+                                                                            version request and no Bluetooth controller
+                                                                            request (both -1 after 1.5 s), but its
+                                                                            controller runs: "Bluetooth LE HID host ready,
+                                                                            0 bonded device(s)" at 15.5 s
+GET /api/memory at the setup menu (Wi-Fi and Bluetooth up)              -   heap free 83804 B, largest block 38912 B; no
+                                                                            measurement without Bluetooth on this build
+# --- Board: pair scans (keyboard said to be in pairing mode, close to the board) ----------------------------------------
+prg32 esp32p4 ble pair --url <board> --seconds 30                       1   57 advertising reports, 0 HID devices in
+                                                                            pairing mode
+same, --seconds 45 (three runs, the scan table and filter fixed)        1   644, 831, 2700 reports; 0 HID devices; the
+                                                                            third logged "Drop ADV Report Event: NimBLE
+                                                                            OOM (not fatal)" twice
+same, --seconds 60                                                      1   2955 reports; 0 HID devices
+# A diagnostic build logging every advertiser's name, flags, appearance and service UUIDs (no
+# address; PRG32_BLE_HID_LOG_ADVERTISERS, set back to 0) showed no advertiser with the HID
+# service or a HID appearance. The keyboard at hand was connected to the host computer at the
+# time and most likely pairs over Bluetooth Classic, which the C6 cannot receive. Conclusion:
+# link and scanning work through the factory C6 firmware; no Bluetooth LE HID device was heard.
+#
+# --- Board: regressions on the same firmware ----------------------------------------------------------------------------
+prg32 esp32p4 input-latency --url <board> --seconds 20                  0   wireless receiver 24ae:1006 in USB-A port 1, 3
+                                                                            interfaces: 718 reports, 674 changing the input,
+                                                                            decode p95 19 us
+prg32 esp32p4 input-trace --url <board> --slot cart5 (3 runs)           0   45 events, game state hash 0xa4a422dd, equal to
+                                                                            the expected trace 3 of 3 (heap at run time
+                                                                            80272 B free, lowest 74436 B). Earlier runs gave
+                                                                            "no record within 15 s": B (0x20) was held by
+                                                                            the receiver and the cartridge waited for its
+                                                                            release; unplugging the receiver cleared it;
+                                                                            cause not determined
+#
+# NOT RUN: pairing, bonding, encryption, reconnection after a restart, forget, a Bluetooth
+# device's reports, keys, mouse and axes, latency, Wi-Fi and Bluetooth under load together, the
+# C6 with a matching ESP-Hosted firmware. IN-01 and IN-02 stay NOT RUN.

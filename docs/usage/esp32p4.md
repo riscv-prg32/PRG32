@@ -35,6 +35,7 @@ Checked on the bring-up board on 2026-12-03 and 2026-12-04
 | PSRAM | 32 MB, passes ESP-IDF's memory test in a separate probe; not enabled in PRG32 |
 | USB HID game controllers | Works with one controller: with the USB jumper on HOST, The A500 Mini Joypad in USB-A port 1 (next to Ethernet) gives every direction and button by its labels (2026-12-04, [evidence](../../evidence/p4-usb-hid-2026-12-04/checks.txt)); ports 2 to 4 sit behind the CH334 hub and are not used; other pads use the generic table, checked only on a computer ([USB game controllers](../hardware/usb_gamepad.md)) |
 | USB HID keyboards and mice | Work with a wired mouse and a wireless keyboard-and-mouse receiver in USB-A port 1 (2026-12-05, [evidence](../../evidence/p4-usb-kbm-2026-12-05/checks.txt)): keyboards press the QEMU keys, mouse movement drives the axes; not every key and button tried ([USB keyboards and mice](../hardware/usb_keyboard_mouse.md)) |
+| Bluetooth LE keyboards, mice, controllers | The host starts and scans through the DEV-KIT's ESP32-C6 with its factory firmware (2026-12-07, [evidence](../../evidence/ble-p4-2026-12-07/checks.txt)); no device has been paired, so reading one is not tried ([Bluetooth LE HID](../hardware/ble_hid.md)) |
 | MIPI-DSI panel, microSD | Not started |
 | QEMU | No ESP32-P4 machine build ([QEMU](qemu.md)) |
 
@@ -105,12 +106,13 @@ python3 -m prg32 esp32p4 input-hotplug --url http://<board> --slot cart7
 python3 -m prg32 esp32p4 connectivity --url http://<board> --port PORT --slot cart7
 python3 -m prg32 esp32p4 input-keys --url http://<board> --slot cart7
 python3 -m prg32 esp32p4 input-mouse --url http://<board> --slot cart7
+python3 -m prg32 esp32p4 ble pair --url http://<board> --seconds 20
 ```
 
 These are the [`esp32c6`](tooling.md#esp32c6-soc-tasks-esp32c6) device
 protocol commands with `--port` required (`soak` uses the board's HTTP server
 instead, see [Board Soak Test](../software/audio_engine.md#board-soak-test), and so
-does `input-latency`, see [input latency](../hardware/usb_keyboard_mouse.md#input-latency), and `input-hotplug`, see [hotplug](../hardware/usb_keyboard_mouse.md#hotplug), `input-keys` and `input-mouse`, see [checking the mouse](../hardware/usb_keyboard_mouse.md#checking-the-mouse); `connectivity` uses both, see [Wi-Fi and USB together](../hardware/usb_keyboard_mouse.md#wi-fi-and-usb-together)); `upload` reads the window size from
+does `input-latency`, see [input latency](../hardware/usb_keyboard_mouse.md#input-latency), and `input-hotplug`, see [hotplug](../hardware/usb_keyboard_mouse.md#hotplug), `input-keys` and `input-mouse`, see [checking the mouse](../hardware/usb_keyboard_mouse.md#checking-the-mouse), and `ble`, see [Bluetooth LE HID](../hardware/ble_hid.md#pairing); `connectivity` uses both, see [Wi-Fi and USB together](../hardware/usb_keyboard_mouse.md#wi-fi-and-usb-together)); `upload` reads the window size from
 `build-esp32p4/sdkconfig`. The board has no START button: menus accept with A,
 and START can be pressed remotely as above.
 
@@ -130,7 +132,8 @@ state.
   a menuconfig option ([profile](../hardware/profiles/p4devkit1.md)). The P4 build mixes 32 voices, the C6 and
   QEMU 8 ([voices and reserves](../software/audio_engine.md#voices-and-reserves)).
 - **Wi-Fi through a companion chip**: the radio is the DEV-KIT's ESP32-C6,
-  reached over SDIO ([below](#wi-fi-through-the-esp32-c6)).
+  reached over SDIO ([below](#wi-fi-through-the-esp32-c6)); Bluetooth LE
+  goes over the same link ([Bluetooth LE HID](../hardware/ble_hid.md)).
 
 ## Wi-Fi Through the ESP32-C6
 

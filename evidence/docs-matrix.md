@@ -996,3 +996,19 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `prg32_save.c`'s full-store delete, `limits.py`, `test_save_limits.py`, the golden harness | DOC-01 | Review | Required after every change |
 | `evidence/*` | New folder `phase-f-inc15-2026-12-07`, traceability SAVE-01 and SAVE-02, this matrix | QA-01 | `checks.txt` | Evidence bundle |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-07: Phase E increment 16 (Bluetooth LE HID host on the ESP32-P4)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/ble_hid.md` | New: how the host reaches the C6's controller, pairing, reconnecting and forgetting, a device not found, `/api/ble` fields, several devices, how it is built, limits (no device paired) | IN-01, IN-02, DOC-01 | Board boot log and pair scans in `ble-p4-2026-12-07/checks.txt`; `test_hid_device.py` | New subsystem |
+| `docs/hardware/usb_keyboard_mouse.md` | `prg32_hid_device.c` in How It Is Built; the Bluetooth limit points to the new page; related link | IN-01 | Review | USB now decodes through the shared module |
+| `docs/hardware/README.md` | Bluetooth LE HID row | DOC-01 | Relative-link check | Index |
+| `docs/usage/esp32p4.md` | Status row (host and scan work, nothing paired), `ble pair` command, Bluetooth over the C6 link | IN-01, DOC-01 | Evidence above | P4 status page stays current, P4 not called supported |
+| `docs/usage/tooling.md` | `prg32 esp32p4 ble` (`status`, `pair`, `forget`) | DOC-01 | `prg32 esp32p4 ble --help`; `test_hid_device.py` | Every CLI command documented |
+| `docs/software/api.md` | `/api/ble` routes in the index and their own section | IN-01, DOC-01 | `test_hid_device.py` (routes, index, handler limit) | New HTTP endpoints |
+| `docs/roadmap/README.md` | Phase E row and progress item 16 | QA-01 | Evidence above | Status stays current |
+| `docs/repository_structure.md` | `prg32_hid_device.c/.h`, `prg32_ble_hid.c`, `ble_hid.md`, `ble_hid.py`, `test_hid_device.py` | DOC-01 | Review | Required after every change |
+| `evidence/*` | New folder `ble-p4-2026-12-07`, traceability IN-01 and IN-02 (still NOT RUN), this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `docs/software/abi.md`, `docs/software/framework_manual.md` | Unchanged: no ABI change; Bluetooth input reaches cartridges through the existing calls | COMP-01 | `prg32 abi check` | Nothing new for cartridges |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

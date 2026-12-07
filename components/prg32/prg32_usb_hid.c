@@ -42,9 +42,7 @@
 #include "usb/hid_host.h"
 #include "usb/usb_host.h"
 
-#include "prg32_hid_gamepad.h"
-#include "prg32_hid_keyboard.h"
-#include "prg32_hid_mouse.h"
+#include "prg32_hid_device.h"
 #include "prg32_input_common.h"
 #include "prg32_port.h"
 
@@ -76,13 +74,9 @@ typedef struct {
     int in_use;                     /* slot taken by an open interface */
     int started;                    /* reports arrive */
     hid_host_device_handle_t handle;
-    prg32_hid_gamepad_layout_t layout;
-    prg32_hid_keyboard_layout_t keyboard;
-    prg32_hid_mouse_layout_t mouse;
+    prg32_hid_device_layout_t parts;
     /* Written by the HID task under g_lock. */
-    prg32_hid_gamepad_state_t state;
-    uint32_t keyboard_buttons;
-    prg32_hid_mouse_state_t mouse_state;
+    prg32_hid_device_state_t device;
     /* Only the HID task reads and writes them: no lock. */
     prg32_hid_keyboard_text_t keyboard_text;
     uint64_t last_report_us;        /* when its last report arrived */
@@ -270,9 +264,7 @@ static void clear_slot(usb_hid_slot_t *slot) {
     slot->in_use = 0;
     slot->started = 0;
     slot->handle = NULL;
-    memset(&slot->state, 0, sizeof(slot->state));
-    slot->keyboard_buttons = 0;
-    memset(&slot->mouse_state, 0, sizeof(slot->mouse_state));
+    memset(&slot->device, 0, sizeof(slot->device));
     memset(&slot->keyboard_text, 0, sizeof(slot->keyboard_text));
     slot->has_last_report = 0;
     slot->address = 0;
@@ -325,66 +317,46 @@ static void interface_event(hid_host_device_handle_t handle,
                 break;
             }
             uint32_t now_ms = prg32_ticks_ms();
-            int changed = 0;
-            /* This task is the only writer of the slot's states, so it may
-             * read them without the lock; it publishes new ones under it. A
-             * report belongs to one part of the interface: the report ID
-             * tells which, and the other decoders return 0. */
-            prg32_hid_gamepad_state_t state = slot->state;
-            if (prg32_hid_gamepad_decode(&slot->layout, report, length, &state)) {
+            /* This task is the only writer of the slot's state, so it may
+             * read it without the lock; it decodes into a copy and publishes
+             * the copy under the lock (prg32_hid_device.c). */
+            prg32_hid_device_state_t state = slot->device;
+            uint16_t typed[PRG32_HID_KEYBOARD_ARRAY_MAX];
+            int typed_count = 0;
+            uint32_t decoded = prg32_hid_device_decode(&slot->parts, report, length, now_ms,
+                                                       &state, &slot->keyboard_text, typed,
+                                                       PRG32_HID_KEYBOARD_ARRAY_MAX,
+                                                       &typed_count);
+            int changed = (decoded & PRG32_HID_DEVICE_CHANGED) != 0;
 #if PRG32_USB_HID_LOG_REPORTS
-                if (state.buttons != slot->state.buttons || state.x != slot->state.x ||
-                    state.y != slot->state.y) {
-                    log_report(report, length, state.buttons, state.x, state.y);
+            if (changed) {
+                int mouse_x = 0;
+                int mouse_y = 0;
+                if (decoded & PRG32_HID_DEVICE_MOUSE) {
+                    prg32_hid_mouse_axes(&state.mouse, now_ms, &mouse_x, &mouse_y);
+                    ESP_LOGI(TAG, "mouse dx %ld dy %ld wheel %ld buttons 0x%02x",
+                             (long)state.mouse.report_dx, (long)state.mouse.report_dy,
+                             (long)state.mouse.report_wheel, state.mouse.mouse_buttons);
                 }
-#endif
-                changed |= state.buttons != slot->state.buttons ||
-                           state.x != slot->state.x || state.y != slot->state.y;
-                prg32_port_lock(&g_lock);
-                slot->state = state;
-                prg32_port_unlock(&g_lock);
+                log_report(report, length, prg32_hid_device_buttons(&slot->parts, &state, now_ms),
+                           state.pad.x + mouse_x, state.pad.y + mouse_y);
             }
-            uint32_t keys = slot->keyboard_buttons;
-            if (prg32_hid_keyboard_decode(&slot->keyboard, report, length, &keys)) {
-#if PRG32_USB_HID_LOG_REPORTS
-                if (keys != slot->keyboard_buttons) {
-                    log_report(report, length, keys, 0, 0);
-                }
 #endif
-                changed |= keys != slot->keyboard_buttons;
+            if (decoded != 0) {
                 prg32_port_lock(&g_lock);
-                slot->keyboard_buttons = keys;
+                slot->device = state;
                 prg32_port_unlock(&g_lock);
             }
             /* Newly pressed keys also become typed characters for
              * prg32_read_key() (ABI 1.16). */
-            uint16_t typed[PRG32_HID_KEYBOARD_ARRAY_MAX];
-            int typed_count = prg32_hid_keyboard_typed(&slot->keyboard, report, length,
-                                                       &slot->keyboard_text, typed,
-                                                       PRG32_HID_KEYBOARD_ARRAY_MAX);
             for (int i = 0; i < typed_count; ++i) {
                 prg32_key_push(typed[i]);
             }
-            prg32_hid_mouse_state_t mouse = slot->mouse_state;
-            if (prg32_hid_mouse_decode(&slot->mouse, report, length, now_ms, &mouse)) {
-#if PRG32_USB_HID_LOG_REPORTS
-                int mouse_x;
-                int mouse_y;
-                prg32_hid_mouse_axes(&mouse, now_ms, &mouse_x, &mouse_y);
-                log_report(report, length, prg32_hid_mouse_buttons(&mouse, now_ms),
-                           mouse_x, mouse_y);
-                ESP_LOGI(TAG, "mouse dx %ld dy %ld wheel %ld buttons 0x%02x",
-                         (long)mouse.report_dx, (long)mouse.report_dy,
-                         (long)mouse.report_wheel, mouse.mouse_buttons);
-#endif
-                changed |= mouse.buttons != slot->mouse_state.buttons ||
-                           mouse.report_dx != 0 || mouse.report_dy != 0;
-                prg32_port_lock(&g_lock);
-                slot->mouse_state = mouse;
-                prg32_port_unlock(&g_lock);
+            if (decoded & PRG32_HID_DEVICE_MOUSE) {
                 /* The report's own movement, for prg32_read_mouse()
                  * (ABI 1.16). */
-                prg32_mouse_move(mouse.report_dx, mouse.report_dy, mouse.report_wheel);
+                prg32_mouse_move(state.mouse.report_dx, state.mouse.report_dy,
+                                 state.mouse.report_wheel);
             }
             uint64_t published_us = prg32_port_time_us();
             prg32_port_lock(&g_lock);
@@ -495,9 +467,10 @@ static void open_device(hid_host_device_handle_t handle) {
                  (unsigned)at, hex);
     }
 #endif
-    int has_pad = prg32_hid_gamepad_parse(desc, desc_len, &slot->layout);
-    int has_keyboard = prg32_hid_keyboard_parse(desc, desc_len, &slot->keyboard);
-    int has_mouse = prg32_hid_mouse_parse(desc, desc_len, &slot->mouse);
+    prg32_hid_device_parse(desc, desc_len, &slot->parts);
+    int has_pad = slot->parts.pad.valid;
+    int has_keyboard = slot->parts.keyboard.valid;
+    int has_mouse = slot->parts.mouse.valid;
     int boot = 0;
 
     /* A boot keyboard or mouse whose report descriptor could not be read is
@@ -511,11 +484,11 @@ static void open_device(hid_host_device_handle_t handle) {
         if (params.proto == HID_PROTOCOL_KEYBOARD) {
             has_keyboard = prg32_hid_keyboard_parse(PRG32_HID_BOOT_KEYBOARD_DESCRIPTOR,
                                                     PRG32_HID_BOOT_KEYBOARD_DESCRIPTOR_SIZE,
-                                                    &slot->keyboard);
+                                                    &slot->parts.keyboard);
         } else {
             has_mouse = prg32_hid_mouse_parse(PRG32_HID_BOOT_MOUSE_DESCRIPTOR,
                                               PRG32_HID_BOOT_MOUSE_DESCRIPTOR_SIZE,
-                                              &slot->mouse);
+                                              &slot->parts.mouse);
         }
     }
 
@@ -532,7 +505,7 @@ static void open_device(hid_host_device_handle_t handle) {
     const char *known = NULL;
     hid_host_dev_info_t info;
     if (has_pad && hid_host_get_device_info(handle, &info) == ESP_OK) {
-        known = prg32_hid_gamepad_use_device(&slot->layout, info.VID, info.PID);
+        known = prg32_hid_gamepad_use_device(&slot->parts.pad, info.VID, info.PID);
     }
 
     err = hid_host_device_start(handle);
@@ -565,23 +538,23 @@ static void open_device(hid_host_device_handle_t handle) {
         ESP_LOGI(TAG, "USB game controller connected: address %d, %s, report ID %d, "
                  "%d buttons, axes %s, hat %s, buttons %s",
                  params.addr,
-                 slot->layout.usage == 0x05 ? "gamepad" : "joystick",
-                 slot->layout.report_id,
-                 slot->layout.button_count,
-                 (slot->layout.x.bit_size && slot->layout.y.bit_size) ? "yes" : "no",
-                 slot->layout.hat.bit_size ? "yes" : "no",
+                 slot->parts.pad.usage == 0x05 ? "gamepad" : "joystick",
+                 slot->parts.pad.report_id,
+                 slot->parts.pad.button_count,
+                 (slot->parts.pad.x.bit_size && slot->parts.pad.y.bit_size) ? "yes" : "no",
+                 slot->parts.pad.hat.bit_size ? "yes" : "no",
                  known ? known : "generic table");
     }
     if (has_keyboard) {
         ESP_LOGI(TAG, "USB keyboard connected: address %d, interface %d, report ID %d, "
-                 "%s%s", params.addr, params.iface_num, slot->keyboard.report_id,
-                 slot->keyboard.array.bit_size ? "key array" : "key bitmap",
+                 "%s%s", params.addr, params.iface_num, slot->parts.keyboard.report_id,
+                 slot->parts.keyboard.array.bit_size ? "key array" : "key bitmap",
                  boot ? ", boot protocol" : "");
     }
     if (has_mouse) {
         ESP_LOGI(TAG, "USB mouse connected: address %d, interface %d, report ID %d, "
-                 "%d-bit movement, %s%s", params.addr, params.iface_num, slot->mouse.report_id,
-                 slot->mouse.x.bit_size, slot->mouse.wheel.bit_size ? "wheel" : "no wheel",
+                 "%d-bit movement, %s%s", params.addr, params.iface_num, slot->parts.mouse.report_id,
+                 slot->parts.mouse.x.bit_size, slot->parts.mouse.wheel.bit_size ? "wheel" : "no wheel",
                  boot ? ", boot protocol" : "");
     }
 }
@@ -668,11 +641,7 @@ uint32_t prg32_usb_hid_read(void) {
     for (int i = 0; i < PRG32_USB_HID_MAX_DEVICES; ++i) {
         const usb_hid_slot_t *slot = &g_slots[i];
         if (slot->started) {
-            buttons |= slot->state.buttons;
-            buttons |= slot->keyboard_buttons;
-            if (slot->mouse.valid) {
-                buttons |= prg32_hid_mouse_buttons(&slot->mouse_state, now_ms);
-            }
+            buttons |= prg32_hid_device_buttons(&slot->parts, &slot->device, now_ms);
         }
     }
     prg32_port_unlock(&g_lock);
@@ -687,9 +656,9 @@ int prg32_usb_hid_mouse(uint8_t *buttons) {
         note_read_locked();
         for (int i = 0; i < PRG32_USB_HID_MAX_DEVICES; ++i) {
             const usb_hid_slot_t *slot = &g_slots[i];
-            if (slot->started && slot->mouse.valid) {
+            if (slot->started && slot->parts.mouse.valid) {
                 mice++;
-                down |= slot->mouse_state.mouse_buttons;
+                down |= slot->device.mouse.mouse_buttons;
             }
         }
         prg32_port_unlock(&g_lock);
@@ -720,13 +689,13 @@ int prg32_usb_hid_get_axes(int *out_x, int *out_y) {
             if (!slot->started) {
                 continue;
             }
-            if (slot->state.has_axes) {
+            if (slot->device.pad.has_axes) {
                 has_axes = 1;
-                xs[2 * i] = slot->state.x;
-                ys[2 * i] = slot->state.y;
+                xs[2 * i] = slot->device.pad.x;
+                ys[2 * i] = slot->device.pad.y;
             }
-            if (slot->mouse.valid) {
-                prg32_hid_mouse_axes(&slot->mouse_state, now_ms, &xs[2 * i + 1], &ys[2 * i + 1]);
+            if (slot->parts.mouse.valid) {
+                prg32_hid_mouse_axes(&slot->device.mouse, now_ms, &xs[2 * i + 1], &ys[2 * i + 1]);
                 has_axes = 1;
             }
         }
@@ -795,9 +764,9 @@ char *prg32_usb_hid_latency_json(void) {
         if (slot->started) {
             open[devices].address = slot->address;
             open[devices].interface_number = slot->interface_number;
-            open[devices].controller = slot->layout.valid ? 1u : 0u;
-            open[devices].keyboard = slot->keyboard.valid ? 1u : 0u;
-            open[devices].mouse = slot->mouse.valid ? 1u : 0u;
+            open[devices].controller = slot->parts.pad.valid ? 1u : 0u;
+            open[devices].keyboard = slot->parts.keyboard.valid ? 1u : 0u;
+            open[devices].mouse = slot->parts.mouse.valid ? 1u : 0u;
             devices++;
         }
     }

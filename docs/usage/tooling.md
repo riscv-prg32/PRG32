@@ -302,6 +302,14 @@ The ESP32-P4 is in bring-up and not supported yet; what works is listed in
   a step fails
   ([checking the mouse](../hardware/usb_keyboard_mouse.md#checking-the-mouse)).
   ESP32-P4 only.
+- `ble {status,pair,forget} --url URL [--seconds 10] [--json] [--timeout 10]`:
+  Bluetooth LE HID devices through `/api/ble`. `status` prints the host's
+  state, bonds, open devices (by name) and counters (`--json` the raw
+  reply); `pair` looks for a HID device in pairing mode for `--seconds` (1 to
+  60), connects the strongest, and follows the status until it is connected
+  (`PASS`), fails to open, or none was found (exit 1); `forget` disconnects
+  every device and deletes every bond. No device address is printed
+  ([Bluetooth LE HID](../hardware/ble_hid.md#pairing)). ESP32-P4 only.
 
 ```bash
 python3 -m prg32 esp32p4 build

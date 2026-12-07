@@ -334,7 +334,8 @@ its throughput in this run, within the spread of one run.
 | `components/prg32/prg32_hid_keyboard.c` / `.h` | Keyboard layout (key array, key bitmap, modifiers), the key table, typed characters, the boot keyboard descriptor |
 | `components/prg32/prg32_hid_mouse.c` / `.h` | Mouse layout (relative X, Y, and wheel, five buttons), the movement windows, each report's movement, the boot mouse descriptor |
 | `components/prg32/prg32_input_common.c` / `.h`, `prg32_controller.c` | The typed-key queue and the mouse movement total behind `prg32_read_key()` and `prg32_read_mouse()` |
-| `components/prg32/prg32_usb_hid.c` | Opens each HID interface, keeps its game controller, keyboard, and mouse parts, and joins them into `prg32_controller_read()` and the axes |
+| `components/prg32/prg32_hid_device.c` / `.h` | One HID device's parts (game controller, keyboard, mouse) read from its descriptor, and a report decoded into buttons, typed keys, and movement; shared with the [Bluetooth LE](ble_hid.md) driver since Phase E increment 16 |
+| `components/prg32/prg32_usb_hid.c` | Opens each HID interface with `prg32_hid_device.c`, decodes its reports there, and joins them into `prg32_controller_read()` and the axes |
 | `components/prg32/prg32_input_common.c` / `.h` (`prg32_input_latency_*`), `prg32/esp32p4/input_latency.py`, `tests/test_input_latency.py` | The latency histogram, the `input-latency` command, and their tests |
 | `tests/hid_keyboard_mouse_test.c`, `tests/test_hid_keyboard_mouse.py` | Host tests under AddressSanitizer: boot and n-key-rollover keyboards, rollover, typed characters, Shift and Caps Lock, the key queue, boot and wheel mice, a keyboard-and-mouse receiver with 12-bit axes, the windows and clock wrap, the mouse movement total, truncated and random descriptors |
 
@@ -380,12 +381,14 @@ changing it.
   forward button read through `prg32_read_mouse()` has not been seen on the
   board: the wired mouse has none, and the receiver's wheel click is sent
   as button 2.
-- Bluetooth keyboards and mice are not read (BLE HID is open in
-  [Phase E](../roadmap/unified_platform_plan.md#phase-e-input)).
+- Bluetooth LE keyboards and mice go through the same decoders on the
+  ESP32-P4 ([Bluetooth LE HID](ble_hid.md)); no Bluetooth device has been
+  paired on the board yet.
 
 ## Related Documentation
 
 - [USB game controllers](usb_gamepad.md): the USB host port, controllers, plugging in
+- [Bluetooth LE HID](ble_hid.md): the same devices over Bluetooth LE on the ESP32-P4
 - [QEMU input](../usage/qemu.md#input-and-controls): the same keys in QEMU
 - [Framework manual: input](../software/framework_manual.md#input): the input API
 - [Input rules](../software/platform_port.md#input-rules): axis and direction rules
