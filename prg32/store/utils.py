@@ -4,6 +4,7 @@ import urllib.error
 import urllib.parse
 import os
 import binascii
+import ssl
 import argparse
 from pathlib import Path
 import sys
@@ -108,7 +109,24 @@ def post_multipart(url: str,
             message = body.get("error", text)
         except json.JSONDecodeError:
             message = text
-        raise SystemExit(f"publish failed: HTTP {exc.code}: {message}") from exc
+        hint = ""
+        if not token and exc.code in (400, 401, 403):
+            # Without a Bearer token the Store treats the upload as a browser
+            # form, which needs a session and a CSRF token ("invalid or
+            # missing CSRF token"). Only an open store accepts it.
+            hint = ("\nno Store token was sent: pass --token, or set store_token in "
+                    f"{STORE_CONFIG} (create a token at <store>/auth/tokens)")
+        raise SystemExit(f"publish failed: HTTP {exc.code}: {message}{hint}") from exc
+    except urllib.error.URLError as exc:
+        if isinstance(exc.reason, ssl.SSLCertVerificationError):
+            # python.org builds of Python on macOS do not use the system
+            # certificates until "Install Certificates.command" has run.
+            raise SystemExit(
+                f"publish failed: the Store's HTTPS certificate could not be verified ({exc.reason.verify_message}).\n"
+                "Python has no CA certificates: run 'Install Certificates.command' from the Python "
+                "folder in Applications, or set SSL_CERT_FILE=\"$(python3 -m certifi)\""
+            ) from exc
+        raise SystemExit(f"publish failed: {exc.reason}") from exc
 
 def infer_architecture(firmware_elf: str | None) -> str:
     if firmware_elf:

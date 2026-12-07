@@ -638,6 +638,8 @@ themselves after a second.
 | `TOO LARGE` during download | Cartridge exceeds slot partition | Re-flash with a larger partition, or use a smaller cartridge |
 | `FAILED: 400` during download | The store refused the request. Firmware before the [long ids fix](#long-store-ids-2026-11-15) cut ids over 47 characters, and the store answered `game not found` | Update the firmware. To see the store's answer, request `/api/games/<id>/download?architecture=esp32c6&version=<version>` with `curl`: its JSON body names the error |
 | `401` from `prg32_game.py publish` | Missing or invalid API token | Add `--token` or set `store_token` in `~/.prg32/config.json` |
+| `publish failed: HTTP 400: invalid or missing CSRF token` and `no Store token was sent` | No token reached the Store (an empty `--token "$PRG32_STORE_TOKEN"` counts as none), so it treated the upload as a browser form | Create a token at `<store>/auth/tokens` and pass it with `--token`, or set `store_token` in `~/.prg32/config.json` |
+| `the Store's HTTPS certificate could not be verified` | A python.org build of Python on macOS has no CA certificates until its installer step has run | Run `Install Certificates.command` from the Python folder in Applications, or prefix the command with `SSL_CERT_FILE="$(python3 -m certifi)"` |
 | Published game is not visible | Upload is pending editor review | Ask an editor to verify the submission in Cartridge Store |
 | QEMU build shows `NOT FOUND` for mDNS | Expected: mDNS is unavailable in QEMU | Set `CONFIG_PRG32_STORE_URL` in `profiles/sdkconfig.defaults.qemu` |
 
