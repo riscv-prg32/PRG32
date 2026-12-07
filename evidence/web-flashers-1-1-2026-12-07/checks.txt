@@ -1,0 +1,69 @@
+# Web flashers read release format 1.1 and offer the ESP32-P4 (Construction Kit, CartridgeStore)
+# Date: 2026-12-07. PRG32 base commit e9696f0 (v1.9.0) on development.
+# Request (user): "update the web flashers to read format 1.1".
+# Where the changes are (companion repositories, not this one):
+#   CartridgeStore, branch development (base 156368b): cartridge_store/firmware.py,
+#     static/js/firmware_flash.js, templates/firmware.html, tests/test_firmware.py, docs.
+#   PRG32-Construction-Kit, branch firmware/web-flashing (base 3951e6f, worktree
+#     PRG32-Construction-Kit-firmware): prg32_construction_kit/firmware.py,
+#     static/js/prg32_firmware.js, static/js/firmware_flash.js, templates/firmware.html,
+#     the six i18n catalogs, the service worker cache name (v66), tests, docs.
+# Rules followed (docs/usage/firmware_releases.md, format 1.1 host rules): read
+# prg32-firmware-1.1.json before prg32-firmware.json; offer only esp32c6 and esp32p4 profiles;
+# each profile's own chip and flash; the board's chip checked against the profile's; the note
+# shown without a confirmation (a warning still asks). Per chip: esp32c6 USB Serial/JTAG
+# 303a:1001, bootloader 0x0; esp32p4 DEV-KIT WCH CH343 1a86:55d3, bootloader 0x2000.
+# Flash settings written as 'keep' (the CartridgeStore passed the manifest's 80m before, which
+# esptool-js 0.6.1 maps to 0xF for every chip: wrong for the ESP32-C6).
+# esptool-js: both vendored bundles (0.6.1 Store, 0.7.0 Kit) know the ESP32-P4 and choose the
+# stub for chip revisions below v3 (32p4rc1 / esp32p4-rev1), as on the DEV-KIT's v1.3 chip.
+# Not done: no board written from either page (Chrome's port chooser needs a person); nothing
+# committed or pushed in the companion repositories; the deployed Store and Kit are unchanged.
+# No cartridge slot was written or erased.
+#
+# command                                                                       exit  result
+# --- CartridgeStore
+python3 -m pytest -q tests/test_firmware.py                                     0     14 passed (5 new: 1.1 preferred, P4
+                                                                                      profile and note, unknown chip left
+                                                                                      out, 1.0 route still served, P4
+                                                                                      bootloader at 0x0 refused, local
+                                                                                      folder with 1.1 only)
+python3 -m pytest -q                                                            0     145 passed
+python3 -m py_compile app.py cartridge_store/*.py; git diff --check             0
+Store test client against GitHub (real releases)                                0     v1.9.0 from prg32-firmware-1.1.json:
+                                                                                      breadboard1, breadboard2, pcb1,
+                                                                                      prg32-pad (esp32c6), p4devkit1
+                                                                                      (esp32p4, 16MB); all 15 parts SHA-256
+                                                                                      OK; v1.8.1, v1.8.0 from
+                                                                                      prg32-firmware.json
+Store test client, PRG32_FIRMWARE_DIR with the downloaded v1.9.0 assets         0     same five profiles; p4devkit1 parts
+                                                                                      0x2000/0x8000/0x10000 served, SHA OK
+/firmware in the Claude browser pane, port chooser replaced by a fake port      -     p4devkit1: filters [1a86:55d3], note
+                                                                                      shown, "3 parts verified", stopped at
+                                                                                      the fake port; breadboard1 v1.9.0 and
+                                                                                      v1.8.1: filters [303a:1001], 3 parts
+                                                                                      verified
+# --- PRG32-Construction-Kit (firmware/web-flashing)
+python3 -m pytest -q tests/test_firmware.py                                     0     31 passed (5 new)
+node --test tests/js/firmware.test.mjs                                          0     13 passed (4 new)
+PRG32_REQUIRE_BROWSER=1 python3 -m pytest -q tests/test_firmware_browser.py     0     16 passed (3 new: P4 DEV-KIT flashed
+                                                                                      from a 1.1 release with the CH343
+                                                                                      offered and parts at 0x2000/0x8000/
+                                                                                      0x10000; a C6 board refused for
+                                                                                      p4devkit1; a C6 profile of a 1.1
+                                                                                      release offers 303a:1001)
+python3 -m pytest -q tests/test_doc_consistency.py tests/test_firmware.py       0     428 passed
+  tests/test_i18n.py tests/test_frontend_offline.py tests/test_usb_protocol_js.py
+python3 tools/service_worker_lock.py --check                                    0     prg32-kit-v66
+Kit server functions against GitHub (real releases)                             0     v1.9.0 from prg32-firmware-1.1.json,
+                                                                                      five profiles, all 15 parts SHA-256
+                                                                                      OK; v1.8.1, v1.8.0 from 1.0
+# --- PRG32 (docs only)
+git diff --check; python3 -m compileall -q prg32 tests tools                    0
+python3 -m prg32 doctor                                                         0
+python3 -m prg32 test --unit-only                                               1     696 tests, 1 failure: the known
+                                                                                      Construction Kit parity test
+                                                                                      (test_prg32_python, sibling checkout
+                                                                                      on another branch); not touched here
+python3 -m prg32 abi check; cartridge checks (devicedemo, bachdemo, poing,      0
+  poingwall, blackjack rules, blackjack SHA256SUMS)

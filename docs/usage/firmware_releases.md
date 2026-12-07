@@ -127,7 +127,7 @@ The parts are separate on purpose. A merged single image fills the gap from
 `prg32-firmware.json` describes the ESP32-C6 profiles of a release. Releases
 up to `v1.8.1` have only this manifest, and since `v1.9.0` it is kept,
 unchanged in format and listing only the ESP32-C6 profiles, for the hosts
-written for it (older copies of the flasher, the
+written for it (older copies of the flasher and of the
 [web flashers](#web-flashing-construction-kit-and-cartridgestore)). A host
 that knows format 1.1 reads [`prg32-firmware-1.1.json`](#manifest-format-prg32-firmware-release-11)
 instead when a release has it.
@@ -261,13 +261,14 @@ artifact without publishing a release.
 
 The PRG32-Construction-Kit and the CartridgeStore offer the same browsing,
 selection, download, and flashing in the browser, using Web Serial and
-Espressif's `esptool-js`. They follow the manifest rules above. Both read
-`prg32-firmware.json` (format 1.0), so they offer the ESP32-C6 profiles of
-`v1.9.0` and later; offering the ESP32-P4 needs them to read
-`prg32-firmware-1.1.json`, a change in their own repositories. Because GitHub's
-download servers do not allow browser pages on other sites to read release
-files, both servers fetch and cache the manifest and the parts and serve them
-from their own origin. Their status is tracked in
+Espressif's `esptool-js`. They follow the manifest rules above. Since
+2026-12-07 both read `prg32-firmware-1.1.json` when a release has it, and
+`prg32-firmware.json` otherwise, so they offer every profile of `v1.9.0` and
+later, `p4devkit1` included, and the ESP32-C6 profiles of earlier releases.
+Because GitHub's download servers do not allow browser pages on other sites to
+read release files, both servers fetch and cache the manifest and the parts
+and serve them from their own origin. Their status, and which branch carries
+the format 1.1 change, is tracked in
 [Web-to-USB deployment](../software/web_usb_deployment.md#firmware-flashing).
 
 ## Validation record

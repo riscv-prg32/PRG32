@@ -1058,3 +1058,18 @@ file reviewed; unchanged files say why.
 | `.github/workflows/release.yml`, `.github/workflows/ci.yml` | Five release builds, the P4 job's component manager and lock handling, the notes; the CI P4 job comment | QA-01 | YAML parsed; the workflow not run yet | The release builds what the docs call supported |
 | `evidence/*` | New folder `release-p4-2026-12-07`, this matrix | QA-01 | `checks.txt` | Evidence bundle |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-07: Web flashers read release format 1.1 (ESP32-P4)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/usage/firmware_releases.md` | The web flashers read `prg32-firmware-1.1.json` first and offer every `v1.9.0` profile, `p4devkit1` included; the 1.0 manifest stays for older copies of them | DOC-01 | Review; companion tests ([checks](web-flashers-1-1-2026-12-07/checks.txt)) | Was "web flashers stay on 1.0" |
+| `docs/software/web_usb_deployment.md` | Contract: both manifests, each chip's USB device in the port chooser (CH343 `1a86:55d3` for the ESP32-P4 DEV-KIT), the reported chip checked, flash settings `keep`; status table per application and branch | DOC-01 | Review | Companion changes are on their branches, uncommitted; no board written from a page |
+| `evidence/*` | New folder `web-flashers-1-1-2026-12-07`, this matrix, the firmware releases row | QA-01 | `checks.txt` | Evidence bundle |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-07: README brought to the supported ESP32-P4 state
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `README.md` | Updated on request: the roadmap note states the ESP32-P4 supported since 2026-12-07 (what runs on the DEV-KIT, releases from `v1.9.0`, what is not covered yet, link to the support status); the DEV-KIT in the hardware section; the platform focus line; the index entries for ESP32-P4 and the firmware architecture page | DOC-01, P4-01 | `tests/test_docs.py`, review against `docs/usage/esp32p4.md#support-status` | The user asked for the README update; it still said "bring-up, not supported" |

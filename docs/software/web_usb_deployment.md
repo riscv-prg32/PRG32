@@ -325,9 +325,20 @@ Contract, shared with `tools/prg32_flash_release.py`:
 - GitHub release downloads do not carry CORS headers, so the browser cannot
   read them from another origin. The server fetches the GitHub releases API
   (`/repos/riscv-prg32/PRG32/releases`), keeps the releases with a
-  `prg32-firmware.json` asset, and caches and serves the manifest and parts
+  `prg32-firmware-1.1.json` or `prg32-firmware.json` asset (reading the 1.1
+  one first), and caches and serves the manifest and parts
   from its own origin. A server can also be pointed at a local folder for
   offline classrooms.
+- Offer each chip its own USB device in the browser's port chooser: the
+  ESP32-C6's USB Serial/JTAG (VID `0x303A`, PID `0x1001`), and for the
+  ESP32-P4 DEV-KIT its WCH CH343 USB-UART bridge (VID `0x1A86`, PID
+  `0x55D3`, the IDs `python3 -m prg32 esp32p4 ports` marks). Check the chip
+  `esptool-js` reports against the profile's `chip` before writing.
+- Write with the flash settings `keep`: each release bootloader already
+  carries its profile's `flash` settings, and the bytes written must be the
+  bytes whose SHA-256 was checked. `esptool-js` maps `80m` to `0xF` for every
+  chip, which rewrites an ESP32-C6 bootloader header (found on a breadboard1
+  board, 2026-11-07).
 - Open the port through `esptool-js`'s own reset sequence. Do not toggle DTR
   and RTS one at a time from page code
   ([modem-control lines](usb_protocol.md#modem-control-lines)).
@@ -336,10 +347,11 @@ Contract, shared with `tools/prg32_flash_release.py`:
 - After flashing, a HELLO over `prg32-io-1.0` confirms the new `firmware`
   version. Tell the user to press RESET once if HELLO does not answer.
 
-| Application | Firmware flashing state (2026-11-07) |
+| Application | Firmware flashing state (2026-12-07) |
 |---|---|
-| PRG32-Construction-Kit | In progress (2026-11-07) on a branch of the Kit repository |
-| CartridgeStore | Implemented on branch `feat/firmware-flashing` (2026-11-07): **Firmware** page, `cartridge_store/firmware.py`, `static/js/firmware_flash.js`, vendored `esptool-js` 0.6.1; see its `docs/firmware_flashing.md`. Release listing and in-browser part verification checked against `v1.8.0`; writing a board from the page still needs a person at Chrome's port chooser |
+| PRG32-Construction-Kit | Implemented on branch `firmware/web-flashing` (DEP-05; a breadboard1 ESP32-C6 flashed with `v1.8.0` from Chrome on 2026-11-07). Format 1.1 and the ESP32-P4 added on that branch on 2026-12-07: the real `v1.9.0` release listed with its five profiles and every part verified by the server; the ESP32-P4 page flow tested in Chromium with a pretend board and esptool-js (CH343 offered, bootloader at 0x2000, a C6 board refused). See its `docs/firmware.md` |
+| CartridgeStore | Implemented on `development` (**Firmware** page, `cartridge_store/firmware.py`, `static/js/firmware_flash.js`, vendored `esptool-js` 0.6.1; see its `docs/firmware_flashing.md`). Format 1.1 and the ESP32-P4 added on 2026-12-07, with the flash settings written as `keep` instead of the manifest's: the real `v1.9.0` release listed with its five profiles and every part verified; in Chrome with a fake port, the page offered the CH343 for `p4devkit1` and verified its parts in the browser |
+| Both | No board has been written from either page with format 1.1 or on an ESP32-P4: Chrome's port chooser needs a person |
 
 ## Constants that must match
 

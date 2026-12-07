@@ -75,16 +75,23 @@ portable audio engine, USB controllers, and an application-defined save/load
 ABI.
 
 > [!NOTE]
-> **The ESP32-P4 is in bring-up, not supported.** The supported firmware
-> targets are the ESP32-C6 and the ESP32-C3 QEMU emulator. The same firmware
-> source also builds for the ESP32-P4, and on one Waveshare ESP32-P4-Module
-> DEV-KIT portable cartridges built for the ESP32-C6 run natively, with sound
-> through the onboard ES8311 codec and Wi-Fi through the kit's ESP32-C6
-> companion ([ESP32-P4 bring-up](docs/usage/esp32p4.md)). Phase B's exit
-> criterion is met, but parts of its task list are still open, and nothing on
-> the P4 counts as supported until the
-> [traceability matrix](evidence/traceability.md) says PASS. See the
-> [roadmap](docs/roadmap/README.md) for the current status and the
+> **The ESP32-P4 is a supported target (since 2026-12-07).** The supported
+> firmware targets are the ESP32-C6, the ESP32-P4, and the ESP32-C3 QEMU
+> emulator, all built from one source tree and one ESP-IDF project. On the
+> Waveshare ESP32-P4-Module DEV-KIT ([`p4devkit1`](docs/hardware/profiles/p4devkit1.md)
+> pin profile) the same `.prg32` files built for the ESP32-C6 run natively
+> with ABI 1.17: the cartridge on core 0 and audio on core 1, sound at 48 kHz
+> through the onboard ES8311 codec, USB game controllers, keyboards, and mice
+> on its USB host port, saves, and Wi-Fi, the Store, scores, and multiplayer
+> through the kit's ESP32-C6 companion. Firmware release `v1.9.0` and later
+> carry the ESP32-P4 firmware with the ESP32-C6 profiles
+> ([firmware releases](docs/usage/firmware_releases.md#esp32-p4-dev-kit)).
+> Not covered yet: USB hubs, Ethernet, the MIPI-DSI panel, PPA, microSD,
+> PSRAM, and updating the companion's firmware; Bluetooth is not used, and
+> there is no QEMU ESP32-P4. The
+> [ESP32-P4 support status](docs/usage/esp32p4.md#support-status) lists each
+> area with its evidence. See the [roadmap](docs/roadmap/README.md) for the
+> current status and the
 > [unified platform implementation plan](docs/roadmap/unified_platform_plan.md)
 > for the specification. Progress is recorded with evidence in
 > [`evidence/`](evidence/README.md).
@@ -97,6 +104,8 @@ The platform is designed around the **Espressif ESP32-C6** microcontroller and u
 - **Input**: A simple digital joystick and action buttons wired directly to GPIO pins. GPIO12 and GPIO13 stay free for the native USB connector used for offline cartridge uploads.
 
 The firmware is built for one pin profile: the breadboards [`breadboard1`](docs/hardware/profiles/breadboard1.md) and [`breadboard2`](docs/hardware/profiles/breadboard2.md), the soldered [`pcb1`](docs/hardware/profiles/pcb1.md), or the [`prg32-pad`](docs/hardware/profiles/prg32-pad.md) handheld PCB (the `breadboard2` pins with a 3.2" display, stereo audio, and an RGB LED). See [Pin Profiles](docs/hardware/profiles/README.md).
+
+The ESP32-P4 runs on the Waveshare ESP32-P4-Module DEV-KIT with an ILI9341 display, an analog joystick, and buttons ([`p4devkit1`](docs/hardware/profiles/p4devkit1.md)); see [ESP32-P4](docs/usage/esp32p4.md).
 
 Please refer to the [Hardware & Pinouts](docs/hardware/hardware.md) guide for further information about breadboard wiring diagrams, PCB references and the full bill of materials.
 
@@ -121,7 +130,7 @@ in [Hardware Availability](docs/hardware/availability.md).
 ## Academic Profile
 
 - Project domain: Embedded Systems and Computer Architecture Education
-- Platform focus: ESP32-C6 (hardware) and ESP32-C3 QEMU path (desktop emulation); ESP32-P4 in bring-up, not supported ([roadmap](docs/roadmap/README.md))
+- Platform focus: ESP32-C6 and ESP32-P4 (hardware, one firmware source, supported since 2026-12-07) and ESP32-C3 QEMU path (desktop emulation) ([roadmap](docs/roadmap/README.md))
 - Course style: first-year/early undergraduate assembly and systems labs
 - Academic supervisor / project lead: Raffaele Montella - UniParthenope - Associate Professor of Computer Science, head of the High-Performance Scientific Computing Laboratory (HPSC Lab)
 - Contributor (student): Simone Boscaglia - UniParthenope - BSC in Computer Science student
@@ -318,7 +327,8 @@ The PlatformIO environment is for the physical ESP32-C6 classroom board. Keep us
 - [Hardware Availability](docs/hardware/availability.md): Building a console and third-party boards that may fit, with the no-affiliation notice.
 - [The PRG32 Ecosystem](docs/ecosystem.md): Companion repositories and the protocols between them.
 - [Roadmap](docs/roadmap/README.md): The unified five-target platform plan (ESP32-P4, portable audio, USB input, saves) and its status.
-- [ESP32-P4 Bring-Up](docs/usage/esp32p4.md): Building, flashing, and what works on the ESP32-P4 DEV-KIT (not a supported target yet).
+- [ESP32-P4](docs/usage/esp32p4.md): Building, flashing, the support status, and the features of the supported ESP32-P4 DEV-KIT target.
+- [Firmware Architecture](docs/software/firmware_architecture.md): The RISC-V cores of each target and which core runs which firmware task.
 
 **Learning Materials:**
 - [Teaching with PRG32](docs/learn/teaching_with_prg32.md): Instructor notes and classroom setup.
