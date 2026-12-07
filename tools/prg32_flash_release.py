@@ -322,7 +322,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--list", action="store_true", help="list the firmware releases and their profiles, then stop")
     parser.add_argument("--release", help="release tag to flash, or 'latest' (default: ask, or the newest)")
-    parser.add_argument("--profile", help="pin profile: breadboard1, breadboard2, pcb1 (default: ask)")
+    parser.add_argument("--profile", help="pin profile: breadboard1, breadboard2, pcb1, prg32-pad (default: ask)")
     parser.add_argument("--port", help="serial port of the board (default: find the ESP32-C6 native USB port)")
     parser.add_argument("--baud", type=int, default=460800, help="flashing baud rate (default 460800)")
     parser.add_argument("--repo", default=DEFAULT_REPO, help=f"GitHub repository (default {DEFAULT_REPO})")

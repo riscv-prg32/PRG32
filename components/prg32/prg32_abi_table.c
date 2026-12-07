@@ -204,5 +204,6 @@ const prg32_abi_table_t prg32_abi_table = {
         [PRG32_ABI_FN_PRG32_AUDIO_RELEASE_SAMPLE] = (const void *)prg32_audio_release_sample,
         [PRG32_ABI_FN_PRG32_READ_KEY] = (const void *)prg32_read_key,
         [PRG32_ABI_FN_PRG32_READ_MOUSE] = (const void *)prg32_read_mouse,
+        [PRG32_ABI_FN_PRG32_DEBUG] = (const void *)prg32_debug,
     },
 };

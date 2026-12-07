@@ -9,7 +9,7 @@ submissions and coursework documentation.
 - Simone Boscaglia - UniParthenope - BSc in Computer Science student
 - Ivan Cafiero - UniParthenope - BSc in Computer Science student
 - Dario Caramiello - UniParthenope - MSc in Computer Science student
-- Giuseppe Coviello - contributor (bounded random-number ABI and examples)
+- Giuseppe Coviello - contributor (bounded random-number ABI and examples, `prg32_debug()` cartridge debug output)
 
 ## Notes
 

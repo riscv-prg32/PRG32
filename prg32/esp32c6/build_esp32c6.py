@@ -60,6 +60,9 @@ def get_sdkconfig_pin_profile() -> tuple[str, bool]:
             elif line == "CONFIG_PRG32_PIN_PROFILE_PCB1=y" and not profile_name:
                 profile_name = "pcb1"
                 is_custom = False
+            elif line == "CONFIG_PRG32_PIN_PROFILE_PRG32_PAD=y" and not profile_name:
+                profile_name = "prg32-pad"
+                is_custom = False
 
     if is_custom:
         return ("custom", True)

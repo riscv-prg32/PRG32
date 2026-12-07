@@ -226,7 +226,8 @@ class AbiGeneratorTests(unittest.TestCase):
         abi = load_abi(ABI_JSON)
         names = [fn["name"] for fn in abi["functions"]]
         self.assertEqual(names[179:181], ["prg32_read_key", "prg32_read_mouse"])
-        self.assertEqual((abi["major"], abi["minor"]), (1, 16))
+        self.assertEqual(abi["major"], 1)
+        self.assertGreaterEqual(abi["minor"], 16)
         entry = abi["functions"][179]
         self.assertEqual((entry["return"], entry["args"], entry["feature"]),
                          ("uint16_t", [], "read_key"))
@@ -236,6 +237,20 @@ class AbiGeneratorTests(unittest.TestCase):
         prefix = dict(abi, minor=15, functions=abi["functions"][:179])
         self.assertEqual(abi_hash(prefix), 0x202D7587)
         self.assertIn("0x202d7587", abi["compatible_hashes"])
+
+    def test_debug_is_appended_as_abi_1_17(self) -> None:
+        """PR #60. The first 181 entries with minor 16 are ABI 1.16 exactly,
+        so its cartridges (0x61cd4735) stay loadable."""
+        abi = load_abi(ABI_JSON)
+        names = [fn["name"] for fn in abi["functions"]]
+        self.assertEqual(names[181:182], ["prg32_debug"])
+        self.assertEqual((abi["major"], abi["minor"]), (1, 17))
+        entry = abi["functions"][181]
+        self.assertEqual((entry["return"], entry["args"], entry["feature"]),
+                         ("void", ["const char *", "..."], "core"))
+        prefix = dict(abi, minor=16, functions=abi["functions"][:181])
+        self.assertEqual(abi_hash(prefix), 0x61CD4735)
+        self.assertIn("0x61cd4735", abi["compatible_hashes"])
 
 
 if __name__ == "__main__":

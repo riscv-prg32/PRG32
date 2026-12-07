@@ -99,6 +99,7 @@ idf_component_register(
         "prg32_usb_hid.c"
         "prg32_usb_protocol.c"
         "prg32_wifi.c"
+        "prg32_debug.c"
     INCLUDE_DIRS "include"
     REQUIRES prg32_audio
     PRIV_INCLUDE_DIRS "../../main"

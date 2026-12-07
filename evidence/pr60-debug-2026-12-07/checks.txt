@@ -1,0 +1,80 @@
+PR #60 merge: prg32_debug() (ABI 1.17) and main's prg32-pad profile, 2026-12-07
+==============================================================================
+
+Tree: PRG32 `development` at 53fcd4b, merged with riscv-prg32/PRG32#60
+(head 62dd92b, Giuseppe Coviello). The PR branch is based on `main`, so the
+merge also brings main's prg32-pad pin profile (PR #58) and the breadboard1
+release note (PR #59).
+Host: Apple M4 Max, macOS 26, ESP-IDF v5.4, Espressif QEMU 9.2.2 (source
+build, PRG32_QEMU). No board was connected or flashed: no cartridge slot of a
+board was written or erased. QEMU slot cart1 of build-qemu/qemu_flash.bin was
+written by the debug probe (an emulator image only).
+
+Merge resolution
+----------------
+- The PR appended prg32_debug at index 144, which `development` already uses
+  for prg32_save_write (ABI 1.9). Kept development's ABI 1.16 table and
+  appended prg32_debug at index 181 as ABI 1.17 (`core`, no feature bit),
+  JSON args ["const char *", "..."] as declared in prg32.h. Hash 0xfe1f7da3;
+  0x61cd4735 (ABI 1.16) added to compatible_hashes. Regenerated with
+  `python3 -m prg32 abi gen`.
+- prg32_debug.c rewritten from the PR: `static` TAG (the PR's global
+  `const char *TAG` could clash at link time), vsnprintf into a 256-byte line
+  with a cut marked "...", one esp_log_write per line (the PR wrote long lines
+  in three calls and compared int with size_t using `<=`), NULL ignored.
+  prg32_abi_exports.c keeps the symbol alive.
+- Kconfig, CMakeLists.txt, and profile docs keep both p4devkit1
+  (development) and prg32-pad (main).
+
+Commands and exit codes
+-----------------------
+  git diff --check / git diff --cached --check          exit 0
+  python3 -m compileall prg32 tests tools               exit 0
+  python3 -m prg32 doctor                               exit 0 (no C6 on native USB)
+  python3 -m prg32 abi check                            exit 0
+  python3 tests/golden/golden.py --update               exit 0; only cart_storage.txt
+      changed: the ABI hash in the "hash mismatch" line and the slot digests of
+      images whose header carries PRG32_ABI_HASH
+  PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test --unit-only
+                                                        exit 0, 687 tests OK
+  cartridges/devicedemo/tests/check_source.sh           exit 0
+  cartridges/bachdemo/scripts/test.sh                   exit 0
+  cartridges/poing/tests/run.sh                         exit 0
+  cartridges/poingwall/tests/run.sh                     exit 0
+  blackjack rules test (cc -Wall -Wextra -Werror)       exit 0
+  shasum -a 256 --check cartridges/blackjack/SHA256SUMS exit 0
+  python3 -m prg32 esp32c6 build -p pcb1                exit 0
+      prg32_cart_exec 0x408023a0 (unchanged), prg32_debug 0x4202ae9e (flash)
+  PRG32_QEMU=<9.2.2> python3 -m prg32 test              exit 0, smoke test passed
+      (HELLO, upload-run of pong in cart0, frames advance)
+
+Pre-existing, not from this change:
+  - ConstructionKitParityTests fails against the sibling
+    PRG32-Construction-Kit checkout (multiplayer comment text differs);
+    skipped with PRG32_CONSTRUCTION_KIT=/nonexistent.
+  - `prg32 test` with ESP-IDF's QEMU 9.0.0 (20240606) stops before the build:
+    that release drops interrupts (docs/usage/qemu.md#2-qemu-release).
+
+prg32_debug on QEMU
+-------------------
+  python3 -m prg32 cartridge build debug_probe.c --name DbgCheck
+      --entry-prefix dbgcheck --portable                exit 0
+  PRG32_QEMU=<9.2.2> python3 -m prg32 qemu run (background)
+  python3 -m prg32 esp32c6 upload dbg.prg32 --port socket://127.0.0.1:5555
+      --slot cart1 --command run                        exit 0
+  python3 read_console.py read 6                        console lines:
+    '\x1b[0;36mprg32_cartridge_debug: DBGCHECK init 42 text 0xbeef\x1b[0m'
+    '\x1b[0;36mprg32_cartridge_debug: DBGCHECK frame 30\x1b[0m'
+    '\x1b[0;36mprg32_cartridge_debug: DBGCHECK long aaaa...(76 a, 76 b,
+      76 c, 10 d)...\x1b[0m'   (318 bytes of text cut to 255, ending "...")
+    ... repeated every 30 frames to frame 180; prg32_debug(NULL) after each
+    long line printed nothing and the cartridge kept running.
+  Result: PASS on QEMU ESP32-C3.
+
+NOT RUN
+-------
+  - ESP32-C6 board (not connected): built only.
+  - ESP32-P4 (bring-up): not built for this change.
+  - PRG32-QT and PRG32-iOS: the hosts must add prg32_debug (index 181) to
+    their ABI tables in their own repositories to load ABI 1.17 cartridges.
+  - prg32-pad hardware: no board; the profile came from main unchanged.

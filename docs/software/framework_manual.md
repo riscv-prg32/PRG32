@@ -190,6 +190,22 @@ the full `0` through `UINT32_MAX` range. The
 [C and assembly demo](../../examples/features/random_number/README.md) shows
 how to call it and update the display on each A-button press.
 
+## Debug Output
+
+`prg32_debug(format, ...)` prints one line from a cartridge to the serial
+console, like `printf()`: `prg32_debug("x=%d y=%d", x, y);`. The line is an
+ESP-IDF log line at level INFO with the tag `prg32_cartridge_debug`, shown in
+cyan, and the firmware adds the newline. Text past 255 bytes is cut and ends
+with `...`; `NULL` prints nothing. The firmware writes each line in one call,
+so it never lands inside a [device protocol](usb_protocol.md) frame: hosts
+skip console text between frames.
+
+Read the lines in a serial monitor on the board's port (`idf.py monitor`, or
+the monitor `python3 -m prg32 esp32c6 flash` ends in); close it before a tool
+that opens the same port. In assembly the call is the usual RISC-V variadic
+call: `a0` holds the format string's address and `a1` to `a7` the values.
+`prg32_debug` was added in ABI 1.17 ([ABI history](abi.md#cartridge-package-abi)).
+
 ## Joystick Text Input
 
 The on-screen keyboard lets games and framework setup screens collect short

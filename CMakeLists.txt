@@ -71,6 +71,9 @@ if(NOT SDKCONFIG_DEFAULTS MATCHES "sdkconfig\\.pins\\." AND
             elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1=y" AND NOT PRG32_AUTOPROFILE)
                 set(PRG32_AUTOPROFILE "p4devkit1")
                 set(PRG32_IS_CUSTOM FALSE)
+            elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_PRG32_PAD=y" AND NOT PRG32_AUTOPROFILE)
+                set(PRG32_AUTOPROFILE "prg32-pad")
+                set(PRG32_IS_CUSTOM FALSE)
             endif()
         endforeach()
     endforeach()
@@ -121,7 +124,7 @@ if(IDF_TARGET STREQUAL "esp32p4" AND
         "\n=================================================================\n"
         "ERROR: ESP32-P4 builds need an ESP32-P4 pin profile.\n"
         "  python3 -m prg32 esp32p4 build --pin-profile p4devkit1\n"
-        "The ESP32-C6 profiles (breadboard1, breadboard2, pcb1) do not apply.\n"
+        "The ESP32-C6 profiles (breadboard1, breadboard2, pcb1, prg32-pad) do not apply.\n"
         "=================================================================\n"
     )
 endif()

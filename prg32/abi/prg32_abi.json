@@ -1,8 +1,8 @@
 {
   "name": "prg32-cart-abi",
   "major": 1,
-  "minor": 16,
-  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7", "0x544d8242", "0x22f1daae", "0xe9738f6c", "0x202d7587"],
+  "minor": 17,
+  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7", "0x544d8242", "0x22f1daae", "0xe9738f6c", "0x202d7587", "0x61cd4735"],
   "functions": [
     {
       "name": "prg32_ticks_ms",
@@ -1270,6 +1270,13 @@
       "args": ["prg32_mouse_t *"],
       "feature": "read_mouse",
       "notes": "Fill *mouse with the movement since the last call (dx, dy counts, +y down; wheel counts, + away from the user; any excess kept for the next call) and the PRG32_MOUSE_* buttons down; return 1 while a mouse is connected, 0 (and *mouse zeroed) otherwise; NULL only tests for a mouse."
+    },
+    {
+      "name": "prg32_debug",
+      "return": "void",
+      "args": ["const char *", "..."],
+      "feature": "core",
+      "notes": "Print one printf-style line from a cartridge to the serial console (ESP-IDF log level INFO, tag prg32_cartridge_debug); text past 255 bytes is cut and ends with ...; NULL prints nothing."
     }
   ]
 }

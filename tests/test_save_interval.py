@@ -40,8 +40,10 @@ class SaveIntervalContractTests(unittest.TestCase):
         self.assertIn("#define PRG32_FEATURE_SAVE_MIN_INTERVAL (1u << 21)", abi_h)
         self.assertIn("PRG32_FEATURE_SAVE_MIN_INTERVAL", (PRG32 / "prg32_abi_table.c").read_text())
         self.assertEqual(1 << 21, abi_generated.FEATURE_BITS["save_min_interval"])
-        # A bit without table entries: ABI 1.16 stays.
-        self.assertEqual((1, 16), (abi_generated.ABI_MAJOR, abi_generated.ABI_MINOR))
+        # A bit without table entries: it came with ABI 1.16 and added no
+        # version of its own (ABI 1.17 appended prg32_debug, an entry).
+        self.assertEqual(1, abi_generated.ABI_MAJOR)
+        self.assertGreaterEqual(abi_generated.ABI_MINOR, 16)
 
     def test_the_limit_applies_to_changed_cartridge_writes_only(self):
         source = (PRG32 / "prg32_save.c").read_text()

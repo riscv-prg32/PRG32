@@ -224,6 +224,13 @@ ABI minor `16` appends index 179, `prg32_read_key`, with the feature bit
 1.15 cartridges (hash `0x202d7587`, the unchanged 179-entry prefix) remain
 loadable.
 
+ABI minor `17` appends index 181, `prg32_debug(const char *format, ...)`
+([debug output](framework_manual.md#debug-output)), a `core` entry without a
+feature bit. Its JSON arguments are `["const char *", "..."]`, the variadic
+prototype of `prg32.h`. The hash is `0xfe1f7da3`; ABI 1.16 cartridges (hash
+`0x61cd4735`, the unchanged 181-entry prefix, checked in
+`tests/test_prg32_abi_gen.py`) remain loadable.
+
 `python3 -m prg32 abi gen` and `abi check` reject a function without a note,
 and `tests/test_prg32_abi_gen.py` fails when a JSON signature differs from the
 declaration in the public headers.

@@ -879,6 +879,14 @@ void prg32_memory_log_stats(void);
  */
 uint32_t prg32_random_number(uint32_t min, uint32_t max);
 
+/** Print one debug line from a cartridge to the serial console (ABI 1.17).
+ * format and the arguments follow the standard C printf(); the line is
+ * written at ESP-IDF log level INFO with the tag prg32_cartridge_debug and a
+ * newline. Text past 255 bytes is cut and ends with "...". NULL prints
+ * nothing.
+ */
+void prg32_debug(const char *format, ...);
+
 #ifdef __cplusplus
 }
 #endif

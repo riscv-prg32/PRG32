@@ -364,6 +364,7 @@ choice PRG32_PIN_PROFILE_CHOICE
         "pcb1": soldered PCB pin profile loaded from profiles/sdkconfig.pins.pcb1.
         "p4devkit1": ESP32-P4 bring-up profile (Waveshare ESP32-P4-Module
         DEV-KIT), loaded from profiles/sdkconfig.pins.p4devkit1.
+        "prg32-pad": soldered PRG32-pad handheld, profiles/sdkconfig.pins.prg32-pad.
         "Custom": configure GPIO pins manually below in menuconfig.
 
 config PRG32_PIN_PROFILE_NONE
@@ -404,6 +405,14 @@ config PRG32_PIN_PROFILE_P4DEVKIT1
         of the Waveshare ESP32-P4-Module DEV-KIT. Only for ESP32-P4 builds
         (python3 -m prg32 esp32p4 build); docs/hardware/profiles/p4devkit1.md.
 
+config PRG32_PIN_PROFILE_PRG32_PAD
+    bool "prg32-pad (Soldered PRG32-pad handheld, breadboard2 ABI)"
+    help
+        Pin configuration profile loaded from profiles/sdkconfig.pins.prg32-pad.
+        The PRG32-pad PCB (ESP32-C6-WROOM-1, 3.2-inch ILI9341, analog
+        joystick, A/B/C/D/L/R, stereo MAX98357A, RGB LED on GPIO8). Same
+        GPIOs as breadboard2, with the RGB LED enabled and stereo audio.
+
 config PRG32_PIN_PROFILE_CUSTOM
     bool "Custom Profile (configure pins manually in menuconfig)"
     help
@@ -425,6 +434,7 @@ config PRG32_DEFAULT_PIN_PROFILE
     default "breadboard2" if PRG32_PIN_PROFILE_BREADBOARD2
     default "pcb1" if PRG32_PIN_PROFILE_PCB1
     default "p4devkit1" if PRG32_PIN_PROFILE_P4DEVKIT1
+    default "prg32-pad" if PRG32_PIN_PROFILE_PRG32_PAD
     default PRG32_PIN_PROFILE_CUSTOM_NAME if PRG32_PIN_PROFILE_CUSTOM
     default ""
     help

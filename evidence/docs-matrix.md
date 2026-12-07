@@ -1011,3 +1011,15 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `prg32_metrics.c`, `prg32_tile.c`/`prg32_platform.c`, `prg32_http_scores.c`, `prg32_settings`, `prg32_port`'s board platform | DOC-01 | Review | Required after every change |
 | `evidence/*` | New folder `platform-alignment-2026-12-07`, traceability COMP-01, COMP-04, NET-01, QA-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
 | `README.md` | Unchanged: not to be edited unless asked (it still mentions BLE input) | — | — | Agent rule |
+
+## 2026-12-07: PR #60 merge (ABI 1.17 `prg32_debug`; main's `prg32-pad` profile)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/abi.md` | ABI minor 17 (index 181, `core`, hash `0xfe1f7da3`, 1.16 compatible) | COMP-01 | `python3 -m prg32 abi check`, `tests/test_prg32_abi_gen.py` | ABI history in one place |
+| `docs/software/framework_manual.md` | New "Debug Output" section | COMP-01 | QEMU console lines ([checks](pr60-debug-2026-12-07/checks.txt)) | Cartridge-facing behaviour of the call |
+| `docs/hardware/README.md`, `docs/hardware/profiles/README.md`, `docs/usage/configuration.md`, `docs/usage/profiles.md` | `prg32-pad` (from main) alongside `p4devkit1` | DOC-01 | Review; C6 `pcb1` build | Both branches' profile lists kept |
+| `docs/repository_structure.md` | `prg32_debug.c`; `prg32-pad` in the profile lists | DOC-01 | Review | Required after every change |
+| `CONTRIBUTORS.md`, `CONTRIBUTING.md` | Giuseppe Coviello: `prg32_debug()` | — | Review | Metadata rules; colophon role unchanged (`CONTRIBUTOR`) |
+| `evidence/*` | New folder `pr60-debug-2026-12-07`, traceability COMP-01, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `README.md` | Unchanged: not to be edited unless asked (its contributor lines still name only the random-number ABI) | — | — | Agent rule |
