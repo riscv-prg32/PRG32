@@ -243,6 +243,13 @@ prototype of `prg32.h`. The hash is `0xfe1f7da3`; ABI 1.16 cartridges (hash
 `0x61cd4735`, the unchanged 181-entry prefix, checked in
 `tests/test_prg32_abi_gen.py`) remain loadable.
 
+ABI minor `18` retires the buzzer entries, indices 5, 7 and 8
+(`prg32_buzzer_tone`, `prg32_buzzer_play_notes`, `prg32_buzzer_sample_u8`). They
+keep their slots, so no other entry moves, and point at one silent stub. They have
+no import name, so new source calling them does not link. ABI 1.17 cartridges (hash
+`0xfe1f7da3`) remain loadable alongside the earlier compatible hashes, and their
+buzzer calls do nothing (see [retired buzzer calls](audio_polyphony.md)).
+
 `python3 -m prg32 abi gen` and `abi check` reject a function without a note,
 and `tests/test_prg32_abi_gen.py` fails when a JSON signature differs from the
 declaration in the public headers.

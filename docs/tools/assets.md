@@ -60,7 +60,8 @@ python3 tools/prg32_audio_convert.py jump.wav \
   --out build/jump_sample.c
 ```
 
-Convert a MIDI file to a `prg32_note_t` melody:
+Convert a MIDI file to a `prg32_midi_note_t` melody, to play with
+`prg32_audio_notes(channel, instrument, volume, theme_notes, THEME_NOTES_COUNT)`:
 
 ```bash
 python3 tools/prg32_audio_convert.py theme.mid \

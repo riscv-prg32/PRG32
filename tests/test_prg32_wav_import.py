@@ -293,5 +293,21 @@ class OutputFilterTests(unittest.TestCase):
             fir.lowpass(5, 0.6, 5.0)
 
 
+
+class MidiMelodyTests(unittest.TestCase):
+    """A MIDI melody is written for prg32_audio_notes, not for the retired buzzer calls."""
+
+    def test_c_melody_uses_midi_notes(self) -> None:
+        text = convert_tool.emit_c_notes("theme", [(69, 200), (72, 120)])
+        self.assertIn("const prg32_midi_note_t theme[] = {", text)
+        self.assertIn("    {69, 200},", text)
+        self.assertNotIn("prg32_note_t ", text)
+
+    def test_assembly_melody_has_the_c_struct_layout(self) -> None:
+        # prg32_midi_note_t: uint8_t note, one padding byte, uint16_t duration_ms (4 bytes).
+        text = convert_tool.emit_asm_notes("theme", [(69, 200), (72, 120)])
+        self.assertIn(".balign 2", text)
+        self.assertIn("    .byte 69, 0\n    .half 200\n    .byte 72, 0\n    .half 120", text)
+
 if __name__ == "__main__":
     unittest.main()
