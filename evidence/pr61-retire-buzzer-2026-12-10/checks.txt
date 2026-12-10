@@ -63,9 +63,19 @@ Not run
 -------
 - ESP32-P4 build: covered by the PR's CI job (pass); not rebuilt here.
 - ESP32-C6 and ESP32-P4 boards: not flashed (no board change in this PR).
-- PRG32-QT and PRG32-iOS: companion repositories, not edited here. Follow-up:
-  CurrentAbiHash 0x09996dc8, 0xfe1f7da3 in CompatibleAbiHashes, slots 5, 7, 8
-  silent.
+- PRG32-QT and PRG32-iOS: companion repositories, not edited here. They
+  follow in their own pull requests, branch abi-1.18-retire-buzzer, to merge
+  after this one (2026-12-10):
+  - riscv-prg32/PRG32-QT#11 (8eda667): hash 0x09996dc8, 0xfe1f7da3 compatible,
+    slots 5, 7, 8 silent in every build (the build without the firmware audio
+    engine played them). Core CTest 5/5 with that engine on and off, macOS app
+    CTest 8/9 (multiplayer skipped), whole Store Accurate and Unlimited 36
+    passed, 2 non-portable skipped. Four Store packages still call the buzzer
+    (frogger, poing, wing_commander, devicedemo) and report fewer audit audio
+    events; they need rebuilding and republishing to sound again on QEMU.
+  - riscv-prg32/PRG32-iOS#6 (01ddde6): the same table; the buzzer calls were
+    already silent. swift test 93 tests, 0 failures, 7 opt-in skipped;
+    PRG32iOS and PRG32TV build for their Simulators.
 
 Rollback: git revert <this commit> (review fixes only); the PR as a whole by
 not merging it, or git revert of its merge.
