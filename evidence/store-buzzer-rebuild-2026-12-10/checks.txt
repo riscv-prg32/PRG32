@@ -83,7 +83,12 @@ colophon identical to the built packages (controls: poing 4, wing_commander
 1.0.2 published 2026-12-10 by the project lead (token entered by the
 user): all four "Submitted for review" (esp32c6 and qemu each). Right after,
 the catalog still lists 1.0.1 as latest and the colophon is still missing.
-Status: 1.0.1 PUBLISHED (sound restored, colophon missing); 1.0.2 PENDING
-Store review.
+Then approved: the catalog lists 1.0.2 as latest (1.0.0 and 1.0.1 kept),
+uploaded 2026-12-10 09:15:19-09:15:28 UTC. Served 1.0.2, downloaded with
+`prg32 store download --version 1.0.2` for both architectures: code byte for
+byte this build, metadata 1.0.2, blocks META, ICON and COLO, colophon
+identical to the built packages in all 8; /api/games/<id>/colophon answers
+with colophon 1.0.2 for all four titles.
+Status: 1.0.2 PUBLISHED (sound restored, colophon restored).
 
 Not run: a board, the firmware's QEMU, PRG32-iOS.
