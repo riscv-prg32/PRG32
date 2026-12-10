@@ -1,0 +1,20 @@
+--- poing@9510494
++++ poing@1.0.1
+@@ -174,7 +174,7 @@
+   s.show_hud = 1;
+   s.last_input = 0;
+   s.frame = 0;
+-  prg32_buzzer_tone(131, 90, 512);
++  prg32_audio_note(0, 0, 48, 255, 90); /* C3, nearest note to 131 Hz */
+ }
+ 
+ void poing_update(void) {
+@@ -199,7 +199,7 @@
+     s.spin += 3;
+     ++s.frame;
+     if ((uint8_t)(s.frame * 3u) < phase)
+-      prg32_buzzer_tone(131, 90, 512);
++      prg32_audio_note(0, 0, 48, 255, 90); /* C3, nearest note to 131 Hz */
+   }
+   s.last_input = input;
+ }

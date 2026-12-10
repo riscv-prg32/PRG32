@@ -1,0 +1,37 @@
+{
+  "abi": "prg32-metadata-1.0",
+  "id": "it.uniparthenope.frogger",
+  "title": "Frogger",
+  "version": "1.0.1",
+  "summary": "A classic Frogger clone",
+  "description": "Help the frog cross the road and the river without getting hit by cars or drowning.",
+  "tags": [
+    "arcade",
+    "classic",
+    "retro",
+    "frogger",
+    "game"
+  ],
+  "authors": [
+    {
+      "email": "raffaele.montella@uniparthenope.it",
+      "name": "Raffaele Montella"
+    }
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/riscv-prg32/PRG32",
+  "repository": "https://github.com/riscv-prg32/PRG32.git",
+  "assets": {
+    "icon": "icon.png"
+  },
+  "architectures": [
+    {
+      "id": "esp32c6",
+      "file": "frogger-1.0.1-esp32c6.prg32"
+    },
+    {
+      "id": "qemu",
+      "file": "frogger-1.0.1-qemu.prg32"
+    }
+  ]
+}

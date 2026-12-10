@@ -1,0 +1,16 @@
+{
+  "abi": "prg32-colophon-1.0",
+  "authors": [],
+  "controls": [
+    {
+      "action": "Move",
+      "input": "D-Pad"
+    }
+  ],
+  "developer": {
+    "name": "Raffaele Montella"
+  },
+  "subtitle": "",
+  "title": "Frogger",
+  "version": "1.0.1"
+}

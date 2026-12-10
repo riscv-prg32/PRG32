@@ -1,0 +1,61 @@
+Store cartridges that called the retired buzzer, rebuilt as 1.0.1, 2026-12-10
+=============================================================================
+
+Why: ABI 1.18 (riscv-prg32/PRG32#61, merged as e763b3d) retired the buzzer
+calls #5, #7 and #8. Four Store titles, published 1.0.0 on 2026-09-12 with
+ABI hash 0x006427c2, still called them and lost that sound on ABI 1.18 hosts
+(QEMU, PRG32-QT, PRG32-iOS): it.uniparthenope.poing, .devicedemo, .frogger,
+.wing_commander.
+
+Source
+------
+The 1.0.0 packages were built from the PRG32 tree at 9510494 (2026-09-12,
+just after 6aa33a9 introduced hash 0x006427c2; their upload is at 01:10-01:11
+UTC). Each title is that source with only its buzzer calls moved to the
+8-voice audio API, as the repository moved them (<title>/buzzer.patch):
+  poing           cartridges/poing/poing.c            2 calls -> prg32_audio_note (C3)
+  devicedemo      cartridges/devicedemo/src/devicedemo.c
+                  3 tones + 1 note sequence -> prg32_audio_note / prg32_audio_notes,
+                  and the audio page labels, as PR #61 changed them
+  frogger         examples/games/frogger/c/game.c     2 calls (identical to e763b3d)
+  wing_commander  examples/games/wing_commander/c/game.c  2 calls (identical to e763b3d)
+The in-tree poing and devicedemo have since become other programs (indexed
+renderer and performance suite; Device Demo+), so they were not used.
+
+Build (build.sh): python3 -m prg32 cartridge build --portable, entry prefixes
+poing, devicedemo, frogger_c, wing_commander_c, header names as published, no
+required features; then store attach-metadata with the metadata, icon and
+colophon extracted from the published 1.0.0 packages, version 1.0.1
+(<title>/metadata-1.0.1.json, colophon-1.0.1.json). Architectures qemu and
+esp32c6. Tree e763b3d, ESP-IDF v5.4 GCC (riscv32-esp-elf), macOS 26.
+Bundles: <title>/manifest.json packed with store pack-bundle. SHA-256 of
+every package and bundle: SHA256SUMS.
+
+Checks
+------
+- Headers: ABI hash 0x09996dc8 (ABI 1.18), required features 0, Store id and
+  version 1.0.1, published icon and colophon, for all 8 packages.
+- PRG32-QT headless runner (development 62e3a1f, firmware audio engine ON),
+  900 frames, --verify-media input sweep, published 1.0.0 (qemu) against
+  1.0.1 (qemu and esp32c6):
+    title            buzzer calls 1.0.0 -> 1.0.1   audit audio events 1.0.0 -> 1.0.1   non-black pixels
+    poing            8 -> 0                        0 -> 8                              17435 both
+    devicedemo       1 -> 0                        19 -> 20                            26164 both
+    frogger          1 -> 0                        0 -> 1                              63998 both
+    wing_commander   68 -> 0                       0 -> 68                             17043 both
+- Rendered PCM (--audio-wav, 900 frames, ~29.7 s), samples above |64|:
+    poing 0 -> 30672, devicedemo 59256 -> 65666, frogger 0 -> 3414,
+    wing_commander 0 -> 66808. Peak levels 3750 to 6097. No listening check.
+- Each 1.0.1 package is about 830 bytes larger than its 1.0.0 package
+  (current toolchain and ABI stubs); not broken down further.
+
+Publication
+-----------
+2026-12-10, by the project lead from this checkout (the token was entered by
+the user, not by the agent):
+  SSL_CERT_FILE="$(python3 -m certifi)" python3 -m prg32 store publish-bundle \
+    <title>-1.0.1-bundle.zip --store-url https://store.prg32.uniparthenope.it --token ...
+All four: "Submitted for review" (esp32c6 and qemu each). The public
+catalog still listed 1.0.0 only right after. Status: PENDING Store review.
+
+Not run: a board, the firmware's QEMU, PRG32-iOS.

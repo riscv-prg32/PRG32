@@ -1085,3 +1085,10 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `components/prg32/prg32_buzzer.h` | DOC-01 | Review | Required after every change |
 | `evidence/*` | New folder `pr61-retire-buzzer-2026-12-10`, traceability COMP-01 and the Audio row, this matrix | QA-01 | `checks.txt` | Evidence bundle |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-10: Store cartridges rebuilt for ABI 1.18 (buzzer calls)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `evidence/*` | New folder `store-buzzer-rebuild-2026-12-10`, traceability COMP-01, this matrix | QA-01 | `checks.txt` | Evidence bundle; no source or documentation file changed |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

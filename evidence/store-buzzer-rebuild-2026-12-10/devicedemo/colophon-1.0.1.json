@@ -1,0 +1,16 @@
+{
+  "abi": "prg32-colophon-1.0",
+  "authors": [],
+  "controls": [
+    {
+      "action": "Next Page",
+      "input": "Select / B"
+    }
+  ],
+  "developer": {
+    "name": "Raffaele Montella"
+  },
+  "subtitle": "",
+  "title": "Device Demo",
+  "version": "1.0.1"
+}

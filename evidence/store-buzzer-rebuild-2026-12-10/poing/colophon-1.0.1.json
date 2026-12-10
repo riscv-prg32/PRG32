@@ -1,0 +1,28 @@
+{
+  "abi": "prg32-colophon-1.0",
+  "authors": [],
+  "controls": [
+    {
+      "action": "Change View",
+      "input": "D-Pad"
+    },
+    {
+      "action": "Zoom",
+      "input": "A"
+    },
+    {
+      "action": "Freeze",
+      "input": "B"
+    },
+    {
+      "action": "Toggle HUD",
+      "input": "Select"
+    }
+  ],
+  "developer": {
+    "name": "Raffaele Montella"
+  },
+  "subtitle": "",
+  "title": "Poing",
+  "version": "1.0.1"
+}
