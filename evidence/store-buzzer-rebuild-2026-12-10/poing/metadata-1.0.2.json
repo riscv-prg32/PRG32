@@ -1,0 +1,50 @@
+{
+  "abi": "prg32-metadata-1.0",
+  "assets": {
+    "icon": {
+      "block": "ICON",
+      "mime": "image/png"
+    }
+  },
+  "authors": [
+    {
+      "email": "raffaele.montella@uniparthenope.it",
+      "name": "Raffaele Montella"
+    }
+  ],
+  "colophon": {
+    "abi": "prg32-colophon-1.0",
+    "block": "COLO"
+  },
+  "description": "A real-time 3D rendering demo for PRG32, featuring a spinning textured ball with shadows and a horizon.",
+  "homepage": "https://github.com/riscv-prg32/PRG32",
+  "id": "it.uniparthenope.poing",
+  "license": "MIT",
+  "repository": "https://github.com/riscv-prg32/PRG32.git",
+  "runtime": {
+    "architecture": "qemu",
+    "architectures": [
+      {
+        "display": "qemu-rgb",
+        "id": "qemu",
+        "isa": "RV32I",
+        "label": "QEMU virtual screen",
+        "platform": "PRG32",
+        "target": "esp32c3"
+      }
+    ],
+    "display": "qemu-rgb",
+    "isa": "RV32I",
+    "platform": "PRG32",
+    "target": "esp32c3"
+  },
+  "summary": "Real-time PRG32 3D rendering demo",
+  "tags": [
+    "demo",
+    "3d",
+    "rendering",
+    "graphics"
+  ],
+  "title": "Poing",
+  "version": "1.0.2"
+}

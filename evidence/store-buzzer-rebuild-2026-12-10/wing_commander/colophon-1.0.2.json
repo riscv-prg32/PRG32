@@ -1,0 +1,20 @@
+{
+  "abi": "prg32-colophon-1.0",
+  "authors": [],
+  "controls": [
+    {
+      "action": "Move crosshair",
+      "input": "D-Pad"
+    },
+    {
+      "action": "Fire laser",
+      "input": "A / B"
+    }
+  ],
+  "developer": {
+    "name": "Raffaele Montella"
+  },
+  "subtitle": "",
+  "title": "Wing Commander",
+  "version": "1.0.2"
+}

@@ -1,0 +1,55 @@
+{
+  "abi": "prg32-metadata-1.0",
+  "id": "it.uniparthenope.devicedemo",
+  "title": "Device Demo",
+  "version": "1.0.2",
+  "summary": "A comprehensive feature testing suite for the PRG32 cartridge.",
+  "description": "An interactive showcase implementing 13 distinct pages of games and technical implementations. It cycles through architectural checklists, dual-playfield scrolling, fixed-point raycasting, a curved pseudo-3D road renderer, and various classic arcade inspirations (Pong, Breakout, Space Invaders, Pac-Man, Tetris, Asteroids, and Wing Commander) to stress test and validate every feature of the PRG32 platform API.",
+  "tags": [
+    "demo",
+    "benchmark",
+    "raycaster",
+    "retro",
+    "riscv",
+    "arcade",
+    "hardware-test"
+  ],
+  "authors": [
+    {
+      "email": "raffaele.montella@uniparthenope.it",
+      "name": "Raffaele Montella"
+    }
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/riscv-prg32/PRG32",
+  "repository": "https://github.com/riscv-prg32/PRG32.git",
+  "assets": {
+    "icon": "icon.png"
+  },
+  "architectures": [
+    {
+      "id": "esp32c6",
+      "file": "devicedemo-1.0.2-esp32c6.prg32"
+    },
+    {
+      "id": "qemu",
+      "file": "devicedemo-1.0.2-qemu.prg32"
+    }
+  ],
+  "colophon": {
+    "abi": "prg32-colophon-1.0",
+    "authors": [],
+    "controls": [
+      {
+        "action": "Next Page",
+        "input": "Select / B"
+      }
+    ],
+    "developer": {
+      "name": "Raffaele Montella"
+    },
+    "subtitle": "",
+    "title": "Device Demo",
+    "version": "1.0.2"
+  }
+}

@@ -55,7 +55,35 @@ Publication
 the user, not by the agent):
   SSL_CERT_FILE="$(python3 -m certifi)" python3 -m prg32 store publish-bundle \
     <title>-1.0.1-bundle.zip --store-url https://store.prg32.uniparthenope.it --token ...
-All four: "Submitted for review" (esp32c6 and qemu each). The public
-catalog still listed 1.0.0 only right after. Status: PENDING Store review.
+All four: "Submitted for review" (esp32c6 and qemu each), then approved:
+the catalog lists 1.0.1 as latest (1.0.0 kept), uploaded 2026-12-10
+09:02:12-09:02:24 UTC.
+
+Served 1.0.1, downloaded with `prg32 store download --version 1.0.1` for both
+architectures: the code (header and program) is byte for byte this build for
+all 8 packages, metadata version 1.0.1. The colophon block is missing (blocks
+META and ICON; 1.0.0 had META, ICON and COLO), and
+/api/games/<id>/colophon answers "colophon not found". Cause: the Store
+rebuilds each package from the bundle and takes the colophon only from a
+`colophon` object in manifest.json (CartridgeStore app.py _bundle_colophon,
+75cc443); the 1.0.1 manifests had none. Running the 1.0.1 bundles through
+CartridgeStore's _prepare_bundle locally gives the same META+ICON packages.
+The Store refuses a second 1.0.1 with other files (duplicate_version).
+
+1.0.2 (colophon restored)
+-------------------------
+The same core builds (*-core.prg32, unchanged code), metadata and colophon
+version 1.0.2 (<title>/metadata-1.0.2.json, colophon-1.0.2.json), and the
+colophon object added to each manifest (<title>/manifest-1.0.2.json), packed
+as <title>-1.0.2-bundle.zip. CartridgeStore 75cc443 _prepare_bundle, run
+locally on each bundle: META, ICON and COLO in all 8 packages, code and
+colophon identical to the built packages (controls: poing 4, wing_commander
+2, frogger 1, devicedemo 1).
+
+1.0.2 published 2026-12-10 by the project lead (token entered by the
+user): all four "Submitted for review" (esp32c6 and qemu each). Right after,
+the catalog still lists 1.0.1 as latest and the colophon is still missing.
+Status: 1.0.1 PUBLISHED (sound restored, colophon missing); 1.0.2 PENDING
+Store review.
 
 Not run: a board, the firmware's QEMU, PRG32-iOS.

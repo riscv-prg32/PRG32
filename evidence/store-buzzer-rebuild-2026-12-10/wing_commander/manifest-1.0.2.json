@@ -1,0 +1,58 @@
+{
+  "abi": "prg32-metadata-1.0",
+  "id": "it.uniparthenope.wing_commander",
+  "title": "Wing Commander",
+  "version": "1.0.2",
+  "summary": "A dual-playfield space cockpit game demo.",
+  "description": "This example demonstrates PRG32 dual playfields with a space-cockpit game. The background playfield is a scrolling starfield outside the window; the foreground playfield is a fixed cockpit/dashboard overlay. Sprites and HUD text are drawn on top.",
+  "tags": [
+    "arcade",
+    "space",
+    "cockpit",
+    "retro",
+    "riscv",
+    "gaming"
+  ],
+  "authors": [
+    {
+      "email": "raffaele.montella@uniparthenope.it",
+      "name": "Raffaele Montella"
+    }
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/riscv-prg32/PRG32",
+  "repository": "https://github.com/riscv-prg32/PRG32.git",
+  "assets": {
+    "icon": "icon.png"
+  },
+  "architectures": [
+    {
+      "id": "esp32c6",
+      "file": "wing_commander-1.0.2-esp32c6.prg32"
+    },
+    {
+      "id": "qemu",
+      "file": "wing_commander-1.0.2-qemu.prg32"
+    }
+  ],
+  "colophon": {
+    "abi": "prg32-colophon-1.0",
+    "authors": [],
+    "controls": [
+      {
+        "action": "Move crosshair",
+        "input": "D-Pad"
+      },
+      {
+        "action": "Fire laser",
+        "input": "A / B"
+      }
+    ],
+    "developer": {
+      "name": "Raffaele Montella"
+    },
+    "subtitle": "",
+    "title": "Wing Commander",
+    "version": "1.0.2"
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "abi": "prg32-metadata-1.0",
+  "id": "it.uniparthenope.poing",
+  "title": "Poing",
+  "version": "1.0.2",
+  "summary": "Real-time PRG32 3D rendering demo",
+  "description": "A real-time 3D rendering demo for PRG32, featuring a spinning textured ball with shadows and a horizon.",
+  "tags": [
+    "demo",
+    "3d",
+    "rendering",
+    "graphics"
+  ],
+  "authors": [
+    {
+      "email": "raffaele.montella@uniparthenope.it",
+      "name": "Raffaele Montella"
+    }
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/riscv-prg32/PRG32",
+  "repository": "https://github.com/riscv-prg32/PRG32.git",
+  "assets": {
+    "icon": "icon.png"
+  },
+  "architectures": [
+    {
+      "id": "esp32c6",
+      "file": "poing-1.0.2-esp32c6.prg32"
+    },
+    {
+      "id": "qemu",
+      "file": "poing-1.0.2-qemu.prg32"
+    }
+  ],
+  "colophon": {
+    "abi": "prg32-colophon-1.0",
+    "authors": [],
+    "controls": [
+      {
+        "action": "Change View",
+        "input": "D-Pad"
+      },
+      {
+        "action": "Zoom",
+        "input": "A"
+      },
+      {
+        "action": "Freeze",
+        "input": "B"
+      },
+      {
+        "action": "Toggle HUD",
+        "input": "Select"
+      }
+    ],
+    "developer": {
+      "name": "Raffaele Montella"
+    },
+    "subtitle": "",
+    "title": "Poing",
+    "version": "1.0.2"
+  }
+}
