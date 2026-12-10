@@ -1,0 +1,71 @@
+PR #61: retire the buzzer from the portable ABI (ABI 1.18), 2026-12-10
+=====================================================================
+
+Tree: riscv-prg32/PRG32#61, branch `retire-buzzer` at 46b8605 (based on main
+79428bb), with the review fixes of this commit. Checked in a separate git
+worktree.
+Host: Apple M4 Max, macOS 26, ESP-IDF v5.4, Espressif QEMU 9.2.2 (source
+build, PRG32_QEMU). No board was connected or flashed: no cartridge slot of a
+board was written or erased. QEMU slot cart0 of build-qemu/qemu_flash.bin was
+written by the smoke test (an emulator image only).
+
+PR CI before this commit (run 48416361187): cartridge checks and packages,
+ESP-IDF ESP32-C6, QEMU and ESP32-P4 builds, host smoke test: all pass.
+
+Review fixes in this commit
+---------------------------
+- prg32/abi/prg32_abi.json: the PR had reflowed the `args` arrays of eleven
+  unrelated entries (prg32_perf_*, prg32_palette_*, prg32_gfx_*_indexed,
+  prg32_random_number) onto several lines. Put back on one line each; the
+  parsed JSON, and so the hash 0x09996dc8, are unchanged.
+- components/prg32/prg32_system.c: `#include "prg32_buzzer.h"` moved from
+  between the forward declarations to the include block.
+- docs/agents/cartridge_abi_compatibility.md, docs/agents/unified_platform.md:
+  the retired-entry rule (the append-only rule had no retirement case).
+- docs/software/abi.md, docs/software/audio_polyphony.md: what older
+  cartridges get from the retired calls. Boards: nothing changes, since every
+  pin profile has CONFIG_PRG32_PIN_BUZZER=-1 and the calls already returned at
+  once. QEMU: before 1.18 prg32_buzzer_tone played the nearest MIDI note on
+  voice 0 and it and prg32_buzzer_play_notes blocked for the notes' duration;
+  from 1.18 they return at once, silent (accepted by the project lead).
+- docs/repository_structure.md: components/prg32/prg32_buzzer.h.
+- evidence: this folder, README, traceability (COMP-01, Audio row),
+  docs-matrix.
+
+Commands and exit codes
+-----------------------
+  git diff --check                                      exit 0
+  python3 -m compileall -q prg32 tests tools            exit 0
+  python3 -m prg32 doctor                               exit 0 (no C6 on native USB)
+  python3 -m prg32 abi check                            exit 0
+  python3 tests/golden/golden.py                        exit 0, 112 vectors, 0 mismatches
+  python3 -m pytest -q tests/test_abi_freeze.py tests/test_prg32_abi_gen.py
+                                                        exit 0, 18 passed, 179 subtests
+  cartridges/devicedemo/tests/check_source.sh           exit 0
+  cartridges/bachdemo/scripts/test.sh                   exit 0
+  cartridges/poing/tests/run.sh                         exit 0
+  cartridges/poingwall/tests/run.sh                     exit 0
+  blackjack rules test (cc -Wall -Wextra -Werror)       exit 0
+  shasum -a 256 --check cartridges/blackjack/SHA256SUMS exit 0
+  python3 -m prg32 esp32c6 build -p pcb1                exit 0; PRG32.bin 0x1a4a70
+      bytes, 0x5b590 (18%) of the 0x200000 app partition free
+  PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test
+                                                        exit 1: 700 unit tests OK
+      (2 skipped); the smoke test refused the PATH QEMU (Espressif 9.0.0,
+      older than esp-develop-9.2.2-20260417). Host set-up, not this change.
+  PRG32_QEMU=<espressif-qemu 9.2.2>/qemu-system-riscv32 python3 -m prg32.qemu.smoke_test
+                                                        exit 0: QEMU build,
+      qemu-hello (esp32c3, v1.9.0-4-g46b8605-dirty), qemu-upload-run (pong in
+      cart0), qemu-frames-advance; SMOKE TEST PASSED
+  git checkout -- dependencies.lock                     after the QEMU build
+
+Not run
+-------
+- ESP32-P4 build: covered by the PR's CI job (pass); not rebuilt here.
+- ESP32-C6 and ESP32-P4 boards: not flashed (no board change in this PR).
+- PRG32-QT and PRG32-iOS: companion repositories, not edited here. Follow-up:
+  CurrentAbiHash 0x09996dc8, 0xfe1f7da3 in CompatibleAbiHashes, slots 5, 7, 8
+  silent.
+
+Rollback: git revert <this commit> (review fixes only); the PR as a whole by
+not merging it, or git revert of its merge.

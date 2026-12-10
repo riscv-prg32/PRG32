@@ -1073,3 +1073,15 @@ file reviewed; unchanged files say why.
 | File | Change | Requirement | Validation | Rationale |
 |---|---|---|---|---|
 | `README.md` | Updated on request: the roadmap note states the ESP32-P4 supported since 2026-12-07 (what runs on the DEV-KIT, releases from `v1.9.0`, what is not covered yet, link to the support status); the DEV-KIT in the hardware section; the platform focus line; the index entries for ESP32-P4 and the firmware architecture page | DOC-01, P4-01 | `tests/test_docs.py`, review against `docs/usage/esp32p4.md#support-status` | The user asked for the README update; it still said "bring-up, not supported" |
+
+## 2026-12-10: PR #61 (ABI 1.18 retires the buzzer calls)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/abi.md` | ABI minor 18: slots 5, 7, 8 retired (silent stub, no import name, hash `0x09996dc8`, 1.17 `0xfe1f7da3` compatible); what older cartridges get on the boards and on QEMU | COMP-01 | `python3 -m prg32 abi check`, `tests/test_prg32_abi_gen.py`, `tests/test_abi_freeze.py` | ABI history in one place |
+| `docs/agents/cartridge_abi_compatibility.md`, `docs/agents/unified_platform.md` | The retired-entry rule: the only way an entry leaves the API within a major | COMP-01 | Review | The append-only rule had no retirement case |
+| `docs/software/audio_polyphony.md` | Retired buzzer calls and their audio-engine replacements; no delay on QEMU any more | AUD-01 | Review | What to use instead |
+| `docs/learn/labs/lab_04_sound.md`, `docs/learn/tutorial.md`, `docs/software/framework_manual.md`, `docs/tools/assets.md`, `docs/tools/audio.md`, `docs/usage/qemu.md`, `examples/features/audio_mono_tracker/README.md` | Buzzer examples moved to `prg32_audio_note` and `prg32_audio_notes` | DOC-01 | Examples built with `cartridge build --portable` (PR description) | Teaching material matches the ABI |
+| `docs/repository_structure.md` | `components/prg32/prg32_buzzer.h` | DOC-01 | Review | Required after every change |
+| `evidence/*` | New folder `pr61-retire-buzzer-2026-12-10`, traceability COMP-01 and the Audio row, this matrix | QA-01 | `checks.txt` | Evidence bundle |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

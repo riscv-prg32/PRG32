@@ -897,28 +897,21 @@
     {
       "name": "prg32_perf_begin",
       "return": "int",
-      "args": [
-        "const prg32_perf_suite_desc_t *"
-      ],
+      "args": ["const prg32_perf_suite_desc_t *"],
       "feature": "metrics",
       "notes": "Begin a versioned pluggable measurement suite."
     },
     {
       "name": "prg32_perf_case_begin",
       "return": "int",
-      "args": [
-        "const prg32_perf_case_desc_t *",
-        "uint32_t"
-      ],
+      "args": ["const prg32_perf_case_desc_t *", "uint32_t"],
       "feature": "metrics",
       "notes": "Begin a named case and allocate its temporary percentile workspace."
     },
     {
       "name": "prg32_perf_record",
       "return": "int",
-      "args": [
-        "const prg32_perf_sample_t *"
-      ],
+      "args": ["const prg32_perf_sample_t *"],
       "feature": "metrics",
       "notes": "Record one caller-measured frame in the active case."
     },
@@ -946,80 +939,56 @@
     {
       "name": "prg32_perf_get_state",
       "return": "int",
-      "args": [
-        "prg32_perf_state_t *"
-      ],
+      "args": ["prg32_perf_state_t *"],
       "feature": "metrics",
       "notes": "Copy versioned lifecycle and heap state."
     },
     {
       "name": "prg32_perf_get_summary",
       "return": "int",
-      "args": [
-        "prg32_performance_summary_t *"
-      ],
+      "args": ["prg32_performance_summary_t *"],
       "feature": "metrics",
       "notes": "Copy the compact completed-run summary."
     },
     {
       "name": "prg32_palette_set",
       "return": "void",
-      "args": [
-        "uint8_t",
-        "uint16_t"
-      ],
+      "args": ["uint8_t", "uint16_t"],
       "feature": "graphics",
       "notes": "Set one system-palette entry from a native RGB565 value."
     },
     {
       "name": "prg32_palette_get",
       "return": "uint16_t",
-      "args": [
-        "uint8_t"
-      ],
+      "args": ["uint8_t"],
       "feature": "graphics",
       "notes": "Read one system-palette entry as native RGB565."
     },
     {
       "name": "prg32_gfx_pixel_indexed",
       "return": "void",
-      "args": [
-        "int",
-        "int",
-        "uint8_t"
-      ],
+      "args": ["int", "int", "uint8_t"],
       "feature": "graphics",
       "notes": "Draw one system-palette index."
     },
     {
       "name": "prg32_gfx_rect_indexed",
       "return": "void",
-      "args": [
-        "int",
-        "int",
-        "int",
-        "int",
-        "uint8_t"
-      ],
+      "args": ["int", "int", "int", "int", "uint8_t"],
       "feature": "graphics",
       "notes": "Fill a clipped rectangle with one system-palette index."
     },
     {
       "name": "prg32_gfx_clear_indexed",
       "return": "void",
-      "args": [
-        "uint8_t"
-      ],
+      "args": ["uint8_t"],
       "feature": "graphics",
       "notes": "Clear the game viewport to one system-palette index."
     },
     {
       "name": "prg32_random_number",
       "return": "uint32_t",
-      "args": [
-        "uint32_t",
-        "uint32_t"
-      ],
+      "args": ["uint32_t", "uint32_t"],
       "feature": "core",
       "notes": "Return a uniformly distributed integer between min and max inclusive; return min when max is less than or equal to min."
     },

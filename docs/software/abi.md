@@ -249,6 +249,13 @@ keep their slots, so no other entry moves, and point at one silent stub. They ha
 no import name, so new source calling them does not link. ABI 1.17 cartridges (hash
 `0xfe1f7da3`) remain loadable alongside the earlier compatible hashes, and their
 buzzer calls do nothing (see [retired buzzer calls](audio_polyphony.md)).
+On the boards this changes nothing, since no pin profile wires a buzzer
+(`CONFIG_PRG32_PIN_BUZZER=-1`) and the calls already returned at once. On QEMU,
+before 1.18, `prg32_buzzer_tone` played the nearest MIDI note on voice 0 and
+`prg32_buzzer_tone` and `prg32_buzzer_play_notes` blocked for the notes'
+duration; from 1.18 they are silent and return at once, so an older cartridge
+that used them to pace a game runs faster there. PRG32-QT and PRG32-iOS follow
+the same table.
 
 `python3 -m prg32 abi gen` and `abi check` reject a function without a note,
 and `tests/test_prg32_abi_gen.py` fails when a JSON signature differs from the

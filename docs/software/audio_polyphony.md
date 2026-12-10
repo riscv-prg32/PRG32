@@ -109,7 +109,8 @@ change how the next cartridge's notes sound.
 
 The `prg32_buzzer_tone`, `prg32_buzzer_play_notes` and `prg32_buzzer_sample_u8` calls were
 retired in cartridge ABI 1.18. New source cannot call them (they no longer link). Cartridges
-built before 1.18 that call them still load, and the calls do nothing. Use instead:
+built before 1.18 that call them still load, and the calls do nothing: they return at once,
+without the delay they had on QEMU ([ABI minor 18](abi.md)). Use instead:
 
 | Retired | Use |
 |---|---|
