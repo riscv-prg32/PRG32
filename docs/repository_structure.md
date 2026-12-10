@@ -62,6 +62,7 @@ This document outlines the high-level layout of the PRG32 repository.
 |   |   |-- prg32_usb_protocol.c    Automatic framed USB/UART upload, run, performance, Wi-Fi, key-command, save-transfer, audio self-test, and audio stress protocol with upload timeout, failed-slot erase, HELLO heap reporting, and whole-frame writes that console logs cannot split; USB Serial/JTAG on the board, UART0 on both QEMU machines
 |   |   |-- prg32_wifi.c            Wi-Fi modes, setup screens, the last four connected networks, forgetting a stored network, and telling multiplayer when the console gets an address; on the ESP32-P4 the same calls reach the DEV-KIT's ESP32-C6 through `esp_wifi_remote`
 |   |   |-- prg32_random.c          Uniform bounded random-number API
+|   |   |-- prg32_buzzer.h          Private header of the firmware's own PWM buzzer driver (in prg32_audio.c), used by the setup menu and the splash on boards that wire a buzzer; not in the cartridge ABI, whose buzzer calls were retired in ABI 1.18 (docs/software/abi.md)
 |   |   |-- prg32_debug.c           `prg32_debug()`: printf-style cartridge debug lines to the serial console (ABI 1.17, one log write per line, cut at 255 bytes)
 |   |   |-- idf_component.yml       Managed components: WebSocket client and mDNS, and for the ESP32-P4 only `espressif/esp_hosted` and `espressif/esp_wifi_remote` (Wi-Fi through the ESP32-C6 companion) and `espressif/usb_host_hid` (USB game controllers)
 |   |   `-- Kconfig                 Firmware configuration options (menuconfig)

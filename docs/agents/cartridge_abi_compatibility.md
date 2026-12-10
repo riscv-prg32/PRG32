@@ -6,6 +6,15 @@
   `python3 -m prg32 abi gen` and `python3 -m prg32 abi check`.
 - ABI function indices are append-only. Never reorder, remove, or change
   existing function prototypes within the same ABI major version.
+- The one exception is a retired entry, a minor-version change: the entry
+  keeps its index, name, and types in the JSON and gains
+  `"retired": {"since", "behaviour", "use"}`. Its slot points at
+  `prg32_abi_retired_silent`, it has no import name, and the previous hash
+  joins `compatible_hashes`, so older cartridges still load and new source
+  cannot call it. A retirement changes what older cartridges get from the call
+  (nothing, and no delay), so record that behaviour on every target in
+  `docs/software/abi.md` and in the evidence. Buzzer calls 5, 7, and 8 were
+  retired in ABI 1.18.
 - Every JSON entry records the function's real return and argument types, as
   declared in the public headers, and a one-sentence `notes` description.
   `tests/test_prg32_abi_gen.py` checks the types; the generator rejects missing

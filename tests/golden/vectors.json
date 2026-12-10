@@ -236,7 +236,7 @@
       "bytes": 35280
     },
     "cart_storage.txt": {
-      "sha256": "c5ad0a06b16767b4442e267382ddc16eb842ca421803437b274e89f4e05a11f6",
+      "sha256": "ac351d0cb4ae1196177cfea5dfee09dccd1e97e8787e94dbcc03bc4781afd77c",
       "bytes": 25420
     },
     "display_ili9341_bands.rgb565": {

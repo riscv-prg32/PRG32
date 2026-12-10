@@ -14,7 +14,8 @@ PRG32-iOS). Current status is in the [roadmap](../roadmap/README.md).
   `profiles/`. Keep target conditionals out of common runtime logic.
 - No existing feature, command, profile, ABI entry, asset format, or protocol
   may be removed or silently changed. Do not change legacy behavior to make a
-  new test pass.
+  new test pass. An ABI entry may only be retired, openly, as the
+  [ABI compatibility rules](cartridge_abi_compatibility.md) describe.
 - ABI changes follow the
   [ABI compatibility rules](cartridge_abi_compatibility.md): append only,
   feature discovery safe on old firmware.

@@ -308,10 +308,8 @@ Because QEMU lacks native I2S emulation for the ESP32-C3 backend, PRG32 uses a c
 ## Input and Controls
 
 QEMU disables physical GPIO buttons and enables a small UART keyboard
-mapper for player 1 input. Legacy `prg32_buzzer_tone()` calls remain audible:
-the runtime maps the frequency to the nearest MIDI note, derives mixer volume
-from PWM duty, and sends PCM through the UART audio path.
-`prg32_buzzer_play_notes()` applies the same fallback to each tone.
+mapper for player 1 input. Cartridge sound goes through the audio mixer and
+reaches the host as PCM on the UART audio path.
 
 > [!IMPORTANT]
 > UART 0 is a TCP endpoint on port 5555 so the framed protocol and keyboard

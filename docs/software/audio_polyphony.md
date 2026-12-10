@@ -1,6 +1,6 @@
 # PRG32 Audio API Reference & Polyphony Guide
 
-The PRG32 platform provides two distinct sets of audio APIs: the **Advanced I2S Mixer API** (for high-quality, asynchronous polyphony and trackers) and the **Legacy Buzzer API** (for simple, blocking sound generation on older hardware).
+The PRG32 platform's cartridge audio API is the **I2S Mixer API**: 8 voices, high-quality asynchronous polyphony and trackers. The older buzzer calls were retired in cartridge ABI 1.18 (section 2).
 
 This document explains every available audio function, how they overlap, and how to manage polyphony effectively.
 
@@ -105,18 +105,18 @@ change how the next cartridge's notes sound.
 
 ---
 
-## 2. Legacy / Buzzer API (Synchronous)
+## 2. Retired buzzer calls
 
-> [!WARNING]
-> **Blocking Behavior:** These legacy APIs are **strictly blocking**. When you call them, your game's CPU thread will sleep (`vTaskDelay`) until the sound finishes playing! They are prefixed with `prg32_buzzer_` and are designed to drive the passive PWM hardware directly.
+The `prg32_buzzer_tone`, `prg32_buzzer_play_notes` and `prg32_buzzer_sample_u8` calls were
+retired in cartridge ABI 1.18. New source cannot call them (they no longer link). Cartridges
+built before 1.18 that call them still load, and the calls do nothing: they return at once,
+without the delay they had on QEMU ([ABI minor 18](abi.md)). Use instead:
 
-*   `void prg32_buzzer_tone(uint32_t hz, uint32_t ms, uint16_t duty);`
-    *   **Description:** Plays a tone directly on the hardware buzzer with a specific frequency (Hz) and PWM duty cycle. Blocks execution.
-    *   **Note:** In QEMU, where the physical buzzer is disabled, this uses audio mixer channel 0 and the default instrument. Frequency is rounded to the nearest MIDI note and duty is scaled to mixer volume.
-*   `void prg32_buzzer_play_notes(const prg32_note_t *notes, size_t count);`
-    *   **Description:** Plays a sequential array of raw frequency/duration pairs on the buzzer. Blocks execution.
-*   `void prg32_buzzer_sample_u8(const uint8_t *samples, size_t count, uint32_t sample_rate);`
-    *   **Description:** A highly legacy function that uses CPU microsecond delays (`esp_rom_delay_us`) to manually bit-bang 8-bit PCM audio directly to the PWM buzzer for low-quality digital audio.
+| Retired | Use |
+|---|---|
+| `prg32_buzzer_tone(hz, ms, duty)` | `prg32_audio_note(voice, instrument, note, volume, ms)` (MIDI note; 69 = A4 = 440 Hz) |
+| `prg32_buzzer_play_notes(notes, count)` | `prg32_audio_notes(voice, instrument, volume, notes, count)` with `prg32_midi_note_t` |
+| `prg32_buzzer_sample_u8(samples, count, rate)` | a sample in the cartridge's audio block and `prg32_audio_play_sample` |
 
 ---
 
@@ -154,4 +154,4 @@ Partition your voices explicitly.
 4. While testing, read `prg32_audio_loss_count()` (or `/api/runtime`): a
    count that grows shows where your music and effects cut each other. Check
    `prg32_audio_free_voices()` before an effect that may skip.
-5. Avoid the Legacy Buzzer APIs entirely in modern cartridges unless you are building a simple, single-threaded application that doesn't need to run game logic while sound is playing.
+5. Use the blocking `prg32_audio_notes` only where the game may wait for the notes to finish.

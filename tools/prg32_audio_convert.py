@@ -49,20 +49,8 @@ def read_wav(path: Path, target_rate: int | None) -> tuple[list[int], int]:
     return list(sample.data), sample.rate
 
 
-def midi_note_to_hz(note: int) -> int:
-    table = [262, 277, 294, 311, 330, 349, 370, 392, 415, 440, 466, 494]
-    freq = table[note % 12]
-    octave = note // 12 - 1
-    while octave > 4:
-        freq *= 2
-        octave -= 1
-    while octave < 4 and freq > 1:
-        freq //= 2
-        octave += 1
-    return freq
-
-
 def read_midi(path: Path) -> list[tuple[int, int]]:
+    """(MIDI note, duration in ms) pairs for prg32_audio_notes: 69 is A4 (440 Hz)."""
     try:
         import mido
     except ImportError as exc:
@@ -80,31 +68,35 @@ def read_midi(path: Path) -> list[tuple[int, int]]:
             if msg.type == "note_off" or msg.velocity == 0:
                 start = active.pop(msg.note)
                 duration = max(20, elapsed - start)
-                notes.append((midi_note_to_hz(msg.note), duration))
+                notes.append((msg.note, min(duration, 0xFFFF)))
     return notes
 
 
 def emit_c_notes(symbol: str, notes: list[tuple[int, int]]) -> str:
+    """A prg32_midi_note_t melody for prg32_audio_notes(channel, instrument, volume, notes, count)."""
     lines = [
         '#include "prg32.h"',
         f"#define {symbol.upper()}_COUNT {len(notes)}",
-        f"const prg32_note_t {symbol}[] = {{",
+        f"const prg32_midi_note_t {symbol}[] = {{",
     ]
-    for hz, ms in notes:
-        lines.append(f"    {{{hz}, {ms}}},")
+    for note, ms in notes:
+        lines.append(f"    {{{note}, {ms}}},")
     lines.append("};")
     return "\n".join(lines) + "\n"
 
 
 def emit_asm_notes(symbol: str, notes: list[tuple[int, int]]) -> str:
+    """The same melody laid out as prg32_midi_note_t: note byte, padding byte, 16-bit duration."""
     lines = [
         f".equ {symbol.upper()}_COUNT, {len(notes)}",
         ".section .rodata",
+        ".balign 2",
         f".global {symbol}",
         f"{symbol}:",
     ]
-    for hz, ms in notes:
-        lines.append(f"    .half {hz}, {ms}")
+    for note, ms in notes:
+        lines.append(f"    .byte {note}, 0")
+        lines.append(f"    .half {ms}")
     return "\n".join(lines) + "\n"
 
 

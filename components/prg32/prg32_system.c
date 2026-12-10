@@ -2,6 +2,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "prg32.h"
+#include "prg32_buzzer.h"
 #include "prg32_input_frame.h"
 #include "prg32_led_internal.h"
 #include "prg32_config.h"
@@ -17,7 +18,6 @@ static bool g_setup_open;
 void prg32_display_init(void);
 void prg32_display_log_memory(const char *checkpoint);
 void prg32_input_init(void);
-void prg32_buzzer_init(void);
 void prg32_abi_exports_keep(void);
 
 #ifdef CONFIG_HEAP_TASK_TRACKING

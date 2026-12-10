@@ -10,6 +10,12 @@ import unittest
 from prg32.abi.abi_gen import PLACEHOLDER_NOTE, abi_hash, load_abi
 
 
+def as_before_retirement(abi: dict) -> dict:
+    """The table with the retired buzzer slots as the functions they were (ABI 1.18), so the
+    prefix hashes of earlier minors can be recomputed."""
+    return {**abi, "functions": [{k: v for k, v in fn.items() if k != "retired"} for fn in abi["functions"]]}
+
+
 ROOT = Path(__file__).resolve().parents[1]
 ABI_JSON = ROOT / "prg32/abi/prg32_abi.json"
 HEADERS = [ROOT / "components/prg32/include", ROOT / "components/prg32_audio/include"]
@@ -67,6 +73,8 @@ class AbiGeneratorTests(unittest.TestCase):
         # functions; before ABI 1.8 the first 124 entries were void(void).
         source = header_prototypes()
         for fn in json.loads(ABI_JSON.read_text(encoding="utf-8"))["functions"]:
+            if fn.get("retired"):
+                continue  # retired entries are no longer declared anywhere public
             with self.subTest(function=fn["name"]):
                 self.assertEqual(
                     declared_signature(source, fn["name"]),
@@ -92,16 +100,18 @@ class AbiGeneratorTests(unittest.TestCase):
              "prg32_input_axes_raw", "prg32_input_has_analog"],
         )
         self.assertEqual(abi["major"], 1)
-        self.assertGreaterEqual(abi["minor"], 8)
+        self.assertGreaterEqual(abi["minor"], 18)
         # ABI 1.6 and 1.7 cartridges declare 0x260f6136 and 0xb3845925; their
-        # 139 and 140 entries are unchanged prefixes of this table.
+        # 139 and 140 entries are unchanged prefixes of this table, apart from
+        # the retired buzzer slots.
         self.assertEqual(names[139], "prg32_multiplayer_local_player_id")
         self.assertIn("0x260f6136", abi["compatible_hashes"])
         self.assertIn("0xb3845925", abi["compatible_hashes"])
+        self.assertIn("0x71b93e23", abi["compatible_hashes"])
         self.assertNotEqual(abi_hash(abi), 0x260F6136)
 
     def test_save_functions_are_appended_as_abi_1_9(self) -> None:
-        abi = load_abi(ABI_JSON)
+        abi = as_before_retirement(load_abi(ABI_JSON))
         names = [fn["name"] for fn in abi["functions"]]
         self.assertEqual(
             names[144:151],
@@ -118,7 +128,7 @@ class AbiGeneratorTests(unittest.TestCase):
     def test_audio_bus_functions_are_appended_as_abi_1_10(self) -> None:
         """Phase D increment 6. The first 151 entries with minor 9 are ABI 1.9
         exactly, so its cartridges (0x37657de4) stay loadable."""
-        abi = load_abi(ABI_JSON)
+        abi = as_before_retirement(load_abi(ABI_JSON))
         names = [fn["name"] for fn in abi["functions"]]
         self.assertEqual(
             names[151:155],
@@ -135,7 +145,7 @@ class AbiGeneratorTests(unittest.TestCase):
     def test_audio_schedule_functions_are_appended_as_abi_1_11(self) -> None:
         """Phase D increment 7. The first 155 entries with minor 10 are ABI
         1.10 exactly, so its cartridges (0x0c8e97ea) stay loadable."""
-        abi = load_abi(ABI_JSON)
+        abi = as_before_retirement(load_abi(ABI_JSON))
         names = [fn["name"] for fn in abi["functions"]]
         self.assertEqual(
             names[155:159],
@@ -152,7 +162,7 @@ class AbiGeneratorTests(unittest.TestCase):
     def test_audio_voice_functions_are_appended_as_abi_1_12(self) -> None:
         """Phase D increment 8. The first 159 entries with minor 11 are ABI
         1.11 exactly, so its cartridges (0xa54883e7) stay loadable."""
-        abi = load_abi(ABI_JSON)
+        abi = as_before_retirement(load_abi(ABI_JSON))
         names = [fn["name"] for fn in abi["functions"]]
         self.assertEqual(
             names[159:162],
@@ -168,7 +178,7 @@ class AbiGeneratorTests(unittest.TestCase):
     def test_audio_mod_functions_are_appended_as_abi_1_13(self) -> None:
         """Phase D increment 9. The first 162 entries with minor 12 are ABI
         1.12 exactly, so its cartridges (0x544d8242) stay loadable."""
-        abi = load_abi(ABI_JSON)
+        abi = as_before_retirement(load_abi(ABI_JSON))
         names = [fn["name"] for fn in abi["functions"]]
         self.assertEqual(
             names[162:165],
@@ -184,7 +194,7 @@ class AbiGeneratorTests(unittest.TestCase):
     def test_audio_mix_functions_are_appended_as_abi_1_14(self) -> None:
         """Phase D increment 13. The first 165 entries with minor 13 are ABI
         1.13 exactly, so its cartridges (0x22f1daae) stay loadable."""
-        abi = load_abi(ABI_JSON)
+        abi = as_before_retirement(load_abi(ABI_JSON))
         names = [fn["name"] for fn in abi["functions"]]
         self.assertEqual(
             names[165:170],
@@ -202,7 +212,7 @@ class AbiGeneratorTests(unittest.TestCase):
     def test_audio_handle_functions_are_appended_as_abi_1_15(self) -> None:
         """Phase D increment 14. The first 170 entries with minor 14 are ABI
         1.14 exactly, so its cartridges (0xe9738f6c) stay loadable."""
-        abi = load_abi(ABI_JSON)
+        abi = as_before_retirement(load_abi(ABI_JSON))
         names = [fn["name"] for fn in abi["functions"]]
         self.assertEqual(
             names[170:179],
@@ -223,7 +233,7 @@ class AbiGeneratorTests(unittest.TestCase):
     def test_read_key_and_mouse_are_appended_as_abi_1_16(self) -> None:
         """Phase E. The first 179 entries with minor 15 are ABI 1.15 exactly,
         so its cartridges (0x202d7587) stay loadable."""
-        abi = load_abi(ABI_JSON)
+        abi = as_before_retirement(load_abi(ABI_JSON))
         names = [fn["name"] for fn in abi["functions"]]
         self.assertEqual(names[179:181], ["prg32_read_key", "prg32_read_mouse"])
         self.assertEqual(abi["major"], 1)
@@ -241,10 +251,11 @@ class AbiGeneratorTests(unittest.TestCase):
     def test_debug_is_appended_as_abi_1_17(self) -> None:
         """PR #60. The first 181 entries with minor 16 are ABI 1.16 exactly,
         so its cartridges (0x61cd4735) stay loadable."""
-        abi = load_abi(ABI_JSON)
+        abi = as_before_retirement(load_abi(ABI_JSON))
         names = [fn["name"] for fn in abi["functions"]]
         self.assertEqual(names[181:182], ["prg32_debug"])
-        self.assertEqual((abi["major"], abi["minor"]), (1, 17))
+        self.assertEqual(abi["major"], 1)
+        self.assertGreaterEqual(abi["minor"], 17)
         entry = abi["functions"][181]
         self.assertEqual((entry["return"], entry["args"], entry["feature"]),
                          ("void", ["const char *", "..."], "core"))
