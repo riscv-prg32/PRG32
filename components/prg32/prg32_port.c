@@ -5,6 +5,7 @@
 #include "prg32_audio_stats.h"
 #include "sdkconfig.h"
 #include "esp_heap_caps.h"
+#include "esp_idf_version.h"
 #include "esp_log.h"
 #include "esp_memory_utils.h"
 #include "esp_system.h"
@@ -171,7 +172,10 @@ void prg32_port_dma_sync_for_cpu(void *buffer, size_t size) {
 #endif
 }
 
-#if defined(CONFIG_IDF_TARGET_ESP32P4) && CONFIG_IDF_TARGET_ESP32P4
+#if defined(CONFIG_IDF_TARGET_ESP32P4) && CONFIG_IDF_TARGET_ESP32P4 && \
+    ESP_IDF_VERSION < ESP_IDF_VERSION_VAL(5, 5, 0)
+/* ESP-IDF 5.4 splits the P4 SRAM linker sections into _low and _high;
+ * ESP-IDF 5.5+ unifies them under _bss_start/_end and _data_start/_end. */
 extern uint8_t _bss_start_low, _bss_end_low, _bss_start_high, _bss_end_high;
 extern uint8_t _data_start_low, _data_end_low, _data_start_high, _data_end_high;
 
