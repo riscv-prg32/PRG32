@@ -63,5 +63,16 @@ C6 pcb1 (left on the board)                                                     
                                                                                                  card stubs only; HELLO not tried (bridge port)
 git checkout -- dependencies.lock after each build                                         0
 #
+# --- After the push (the user asked: "Run the full QEMU test") ------------------------------------- result ------
+PRG32_QEMU=<source-built 9.2.2> python3 -m prg32 test (commit 5859d3e)                     0   734 unit tests OK (1 skipped); full QEMU build,
+                                                                                                 PRG32.bin 0x125a00, 43% free (3 unused-function
+                                                                                                 warnings in audio_i2s.c and prg32_led.c, files this
+                                                                                                 change did not touch); qemu-hello (esp32c3,
+                                                                                                 v1.9.1-19-g5859d3e), qemu-upload-run (pong in cart0
+                                                                                                 of the QEMU flash image only), qemu-frames-advance
+git checkout -- dependencies.lock                                                          0
+GitHub Actions run 49171581101 on 5859d3e                                                  PASS  ESP32-C6, ESP32-P4 and QEMU firmware builds,
+                                                                                                 cartridge checks, host smoke test
+#
 # --- Not run ----------------------------------------------------------------------------------------------------
 A card in either profile; the LT8912B picture and USB input                                NOT RUN  no card, no bridge on the board; no slots written
