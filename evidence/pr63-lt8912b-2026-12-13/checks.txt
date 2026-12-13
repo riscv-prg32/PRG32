@@ -44,8 +44,17 @@ cc ... blackjack test_rules.c; run                                              
 shasum -a 256 --check cartridges/blackjack/SHA256SUMS                                      0
 python3 tests/golden/golden.py                                                             0   112 vectors, 0 mismatches
 #
+# --- Local firmware build (the user asked: "build p4devkit2 for ESP32-P4") ------------- exit ----------
+python3 -m prg32 esp32p4 build -p p4devkit2 (full, 1st)                                    0   PRG32.bin 0x19d4e0, 19% free; esp_lcd_lt8912b 0.2.1
+                                                                                                 fetched; no warning; but
+                                                                                                 CONFIG_PRG32_PIN_PROFILE_NAME="" (the Kconfig name
+                                                                                                 table had no p4devkit2 entry; the profile's line
+                                                                                                 is ignored for a prompt-less option)
+python3 -m prg32 esp32p4 build -p p4devkit2 (full, 2nd, name entry added)                  0   PRG32.bin 0x19d4e0, 19% free; 0 warnings;
+                                                                                                 CONFIG_PRG32_PIN_PROFILE_NAME="p4devkit2",
+                                                                                                 DISPLAY_LT8912B=y, JOYSTICK_NONE=y, SPIRAM=y
+git checkout -- dependencies.lock                                                          0   the P4 build rewrote the tracked (ESP32-C6) lock
+#
 # --- Not run --------------------------------------------------------------------------------------------------
-python3 -m prg32 esp32p4 build -p p4devkit2                                                NOT RUN  locally (no build agreement); the CI P4 job
-                                                                                                    builds p4devkit1 only
 ESP32-C6 and QEMU firmware builds                                                          NOT RUN  locally; CI on the fixed PR head
 HDMI picture, USB keyboard input, ES8311 sound on a DEV-KIT with the bridge                NOT RUN  no board; no cartridge slots written or erased
