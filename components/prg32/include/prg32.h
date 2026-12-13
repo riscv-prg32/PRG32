@@ -556,6 +556,16 @@ int prg32_cart_install(const void *image, size_t image_size, int persist);
 int prg32_cart_install_slot(uint8_t slot, const void *image, size_t image_size,
                             int persist);
 int prg32_cart_store_slot(uint8_t slot, const void *image, size_t image_size);
+/* Check a whole image as a load would (magic, ABI, features, sizes, CRC)
+ * without loading it. */
+int prg32_cart_check_image(const void *image, size_t image_size);
+/* Run an image the caller allocated with malloc() or
+ * prg32_port_malloc_large(), for a cartridge that is not in a slot (one on
+ * the microSD card). The runtime takes the image in every case: its sound
+ * plays from it, and it is freed once another cartridge has loaded or this
+ * one unloads, or at once when the load fails. prg32_cart_get_info() names
+ * its slot "sd". */
+int prg32_cart_run_owned_image(void *image, size_t image_size);
 int prg32_cart_erase_slot(uint8_t slot);
 size_t prg32_cart_slot_size(uint8_t slot);
 int prg32_cart_stream_begin(uint8_t slot, size_t image_size);
@@ -630,6 +640,63 @@ int prg32_save_size(uint32_t slot);
 int prg32_save_delete(uint32_t slot);
 int prg32_save_info(uint32_t slot, prg32_save_info_t *info);
 int prg32_save_caps(prg32_save_caps_t *caps);
+/** @} */
+
+/** @name Files on the microSD card (ABI 1.19, feature PRG32_FEATURE_SD_FILES)
+ * A cartridge's own files on the card: a FAT file system that any computer
+ * reads and writes, folder PRG32/DATA/<application>/ of the card, one folder
+ * per application identity (docs/software/save_abi.md#application-identity),
+ * so a cartridge sees only its own files. A name is 1 to 31 bytes of A-Z,
+ * a-z, 0-9, '.', '_' and '-', not starting with '.' and not a Windows device
+ * name (CON, NUL, COM1, ...); FAT ignores case, so "Map.dat" and "map.dat"
+ * are one file. Every call returns a negative PRG32_SD_ERR_* value on
+ * failure. Targets without a card slot (the ESP32-C6 boards, QEMU) and a
+ * board with no card return PRG32_SD_ERR_UNAVAILABLE. Data written reaches
+ * the card at prg32_sd_close(); the firmware also closes a cartridge's files
+ * when another cartridge loads. A call may take tens of milliseconds: read
+ * and write in init or between levels, not every frame.
+ * docs/software/abi.md#files-on-the-microsd-card.
+ * @{ */
+#define PRG32_SD_NAME_MAX 32u        /* bytes of a name buffer, with the NUL */
+#define PRG32_SD_MAX_OPEN 4u         /* files a cartridge may have open */
+#define PRG32_SD_READ 0u             /* open an existing file to read */
+#define PRG32_SD_WRITE 1u            /* create, or empty an existing file, to write */
+#define PRG32_SD_APPEND 2u           /* create, or write after the end */
+#define PRG32_SD_ERR_UNAVAILABLE (-1) /* no card, or no card slot on this target */
+#define PRG32_SD_ERR_NAME (-2)        /* a name outside the rules above */
+#define PRG32_SD_ERR_NOT_FOUND (-3)   /* no such file (or past the last, for list) */
+#define PRG32_SD_ERR_HANDLE (-4)      /* not an open file of this cartridge */
+#define PRG32_SD_ERR_TOO_MANY (-5)    /* PRG32_SD_MAX_OPEN files already open */
+#define PRG32_SD_ERR_IO (-6)          /* the card failed, or was taken out */
+#define PRG32_SD_ERR_FULL (-7)        /* the card is full */
+#define PRG32_SD_ERR_INVALID (-8)     /* a NULL buffer, an unknown mode, a read on a write file */
+
+/* 1 when a card is mounted and the calls below can work, 0 otherwise. */
+int prg32_sd_available(void);
+/* Open the cartridge's file name in a PRG32_SD_* mode; return a handle
+ * (0 or more) for the calls below, or an error. */
+int prg32_sd_open(const char *name, uint32_t mode);
+/* Read up to size bytes at the file's position; return the bytes read, 0 at
+ * the end of the file. */
+int prg32_sd_read(int handle, void *buffer, uint32_t size);
+/* Write size bytes at the file's position; return size, or an error
+ * (PRG32_SD_ERR_FULL when the card has no room for all of them). */
+int prg32_sd_write(int handle, const void *data, uint32_t size);
+/* Move the position to offset bytes from the start of the file; a write
+ * file grows to it at the next write. */
+int prg32_sd_seek(int handle, uint32_t offset);
+/* Write the file's data to the card and free its handle. */
+int prg32_sd_close(int handle);
+/* The size in bytes of the cartridge's file name, or an error. */
+int prg32_sd_size(const char *name);
+/* Delete the cartridge's file name (it must not be open). */
+int prg32_sd_delete(const char *name);
+/* Copy the name of the cartridge's file number index (0, 1, ... in the
+ * card's directory order, which only changes when files do) into name
+ * (capacity bytes, PRG32_SD_NAME_MAX is enough) and return its size, or
+ * PRG32_SD_ERR_NOT_FOUND past the last file. Files a computer put there with
+ * names outside the rules are not listed. */
+int prg32_sd_list(uint32_t index, char *name, uint32_t capacity);
 /** @} */
 
 /** @name Resident setup and host transport

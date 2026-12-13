@@ -160,8 +160,8 @@ class PortableHeaderTests(unittest.TestCase):
         prior = {**abi, "minor": 10, "functions": abi["functions"][:155]}
         self.assertEqual(abi_hash(prior), 0x0C8E97EA)
 
-        # ABI 1.17: all 182 entries, with the buzzer slots as they were before 1.18.
-        prior = {**abi, "minor": 17}
+        # ABI 1.17: its 182 entries, with the buzzer slots as they were before 1.18.
+        prior = {**abi, "minor": 17, "functions": abi["functions"][:182]}
         self.assertEqual(abi_hash(prior), 0xFE1F7DA3)
 
     def test_retired_buzzer_slots_keep_their_index_and_lose_their_name(self) -> None:
@@ -173,7 +173,8 @@ class PortableHeaderTests(unittest.TestCase):
         for index in retired:
             self.assertIsNone(IMPORT_NAMES[index])
         self.assertEqual(IMPORT_NAMES[6], "prg32_audio_note")
-        self.assertEqual(len(IMPORT_NAMES), 182)
+        # 182 entries up to ABI 1.18; ABI 1.19 appended the nine microSD calls.
+        self.assertEqual(len(IMPORT_NAMES), 191)
         self.assertFalse(any(name and "buzzer" in name for name in IMPORT_NAMES))
         table = (ROOT / "components/prg32/prg32_abi_table.c").read_text()
         for index in retired:
@@ -197,7 +198,8 @@ class PortableHeaderTests(unittest.TestCase):
         self.assertEqual(COMPATIBLE_ABI_HASHES,
                          [0x006427C2, 0x6BE6E8D0, 0x260F6136, 0xB3845925, 0x71B93E23,
                           0x37657DE4, 0x0C8E97EA, 0xA54883E7, 0x544D8242, 0x22F1DAAE,
-                          0xE9738F6C, 0x202D7587, 0x61CD4735, 0xFE1F7DA3])
+                          0xE9738F6C, 0x202D7587, 0x61CD4735, 0xFE1F7DA3,
+                          0x09996DC8])
         payload = b"\0\0\0\0"
         for old_hash in (0xEC21EFE2, 0x5626CB8A):
             header = env_variables.CART_HEADER_V2.pack(

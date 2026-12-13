@@ -123,6 +123,7 @@ frame.
  "runtime":{"cart_ram_size":131072,"cart_max_size":131072,
             "cart_abi_major":1,"cart_abi_minor":1,
             "heap_free":120220,"heap_largest":94208,
+            "psram_size":0,"psram_free":0,
             "uptime_ms":12418,"reset_reason":"POWERON"}}
 ```
 
@@ -147,6 +148,10 @@ the time of the reply) were added on 2026-10-29 for memory measurements; see
 `runtime.reset_reason` (why the chip last started, the names of
 [`GET /api/runtime`](api.md)) were added on 2026-12-07 (Phase F increment
 14) so that a host can tell whether, and why, the board restarted.
+`runtime.psram_size` and `runtime.psram_free` (bytes of PSRAM in the heap
+and free; 0 and 0 without PSRAM) were added on 2026-12-13; with PSRAM,
+`heap_free` and `heap_largest` still count internal SRAM only
+([external RAM](platform_port.md#external-ram-psram)).
 
 ### Upload sequence
 
@@ -600,6 +605,18 @@ identity, a chunk past the length, CRC). Checked on Espressif QEMU (ESP32-C3
 machine, QEMU 9.2.2 built from source, `PRG32_QEMU`) and on the ESP32-P4 over its
 UART port; the ESP32-C6 `pcb1` over HTTP. Evidence:
 [`evidence/phase-f-inc15-2026-12-07/`](../../evidence/phase-f-inc15-2026-12-07/checks.txt).
+
+### 2026-12-13: PSRAM in HELLO
+
+`runtime.psram_size` and `runtime.psram_free` were added to HELLO with
+[PSRAM on the ESP32-P4](../hardware/memory.md#psram-on-the-esp32-p4); the
+change is additive and keeps `prg32-io-1.0`. The reply buffer grew from 704
+to 768 bytes, and `tests/test_reset_reason.py` checks that the widest reply
+fits it. The ESP32-P4 answered over its UART port with `"psram_size":33554432`
+and `heap_free` counting internal SRAM only; the QEMU smoke test's HELLO,
+upload and `run` passed; the ESP32-C6 `pcb1` board reported `psram_size` 0
+over HTTP. Evidence:
+[`evidence/psram-c6-p4-test-2026-12-13/`](../../evidence/psram-c6-p4-test-2026-12-13/checks.txt).
 
 ### 2026-12-07: uptime and reset reason in HELLO
 

@@ -222,6 +222,49 @@ in every game without tiles (113,840 at boot), where before it fell to
 Galleria, has about 12 KB less while it plays and gets it back when it ends.
 A score written before a reset reads back after it.
 
+## PSRAM on the ESP32-P4
+
+The ESP32-P4 module of the DEV-KIT has 32 MB of PSRAM in its package (AP
+Memory, generation 4, 16-bit "hex" interface). Since 2026-12-13 the ESP32-P4
+profile (`profiles/sdkconfig.defaults.esp32p4`) turns it on. The ESP32-C6
+has no PSRAM, and the C6 and QEMU builds do not change.
+
+| Setting | Value | Why |
+|---|---|---|
+| `CONFIG_SPIRAM`, `CONFIG_SPIRAM_MODE_HEX` | on | The module's PSRAM |
+| `CONFIG_SPIRAM_SPEED_20M` | 20 MHz | The only speed ESP-IDF v5.4 offers for it outside its experimental features |
+| `CONFIG_SPIRAM_USE_CAPS_ALLOC` | on | A heap of its own: only requests that ask for `MALLOC_CAP_SPIRAM` get PSRAM. Plain `malloc()`, task stacks, DMA buffers and the cartridge window stay in internal SRAM, which is faster and which interrupts and the flash driver can always reach |
+| `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` | on | ESP-Hosted's Wi-Fi and lwIP buffers try PSRAM first |
+| `CONFIG_SPIRAM_IGNORE_NOTFOUND` | on | A module without PSRAM still boots, with the same heap as before |
+| `CONFIG_SPIRAM_MEMTEST` | off | The boot memory test takes 3.8 s at 20 MHz; the PSRAM passed it in a probe on 2026-12-03 |
+
+What goes into PSRAM, through `prg32_port_malloc_large()`
+([external RAM](../software/platform_port.md#external-ram-psram)): the save
+containers and frame payloads of the device protocol and the HTTP API, the
+Store catalog window, and the [microSD card](sd_card.md)'s cartridge images
+and lists. The FAT driver's buffers go there too.
+
+Every free-heap figure PRG32 reports (HELLO, `GET /api/runtime`, the test
+commands) counts internal SRAM only, so it stays comparable with the C6 and
+with earlier P4 builds. HELLO and `/api/runtime` report the PSRAM apart, as
+`psram_size` and `psram_free` (0 on the C6 and QEMU).
+
+Measured on a `p4devkit1` board on 2026-12-13, the same source with and
+without PSRAM, HELLO about 20 s and 50 s after a reset
+([evidence](../../evidence/psram-c6-p4-test-2026-12-13/checks.txt)):
+
+| Build | Internal heap free (20 s) | Internal heap free (50 s) | Largest free block | PSRAM free |
+|---|---:|---:|---:|---:|
+| Without PSRAM | 160,768 | 160,776 | 114,688 | — |
+| With PSRAM | 167,844 | 169,984 | 118,784 | 33,539,712 of 33,554,432 |
+
+The PSRAM driver adds 4,786 bytes of static internal RAM; net of that, the
+internal heap is 7 to 9 KB larger, most likely because the Wi-Fi and lwIP
+buffers moved to PSRAM (the parts were not measured one by one). The PSRAM
+build measured here also holds the microSD code. With
+MODDemo playing and screenshot load, the 10-minute soak kept 163.5 KB of
+internal heap free (lowest 142,352) at 21.8 frames/s with no underrun.
+
 ## ESP32-C6 Memory Layout
 
 The memory of the ESP32-C6 can be broadly divided into three main components: **Flash**, **ROM**, and **RAM**.

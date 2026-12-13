@@ -1,8 +1,8 @@
 {
   "name": "prg32-cart-abi",
   "major": 1,
-  "minor": 18,
-  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7", "0x544d8242", "0x22f1daae", "0xe9738f6c", "0x202d7587", "0x61cd4735", "0xfe1f7da3"],
+  "minor": 19,
+  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7", "0x544d8242", "0x22f1daae", "0xe9738f6c", "0x202d7587", "0x61cd4735", "0xfe1f7da3", "0x09996dc8"],
   "functions": [
     {
       "name": "prg32_ticks_ms",
@@ -1292,6 +1292,69 @@
       "args": ["const char *", "..."],
       "feature": "core",
       "notes": "Print one printf-style line from a cartridge to the serial console (ESP-IDF log level INFO, tag prg32_cartridge_debug); text past 255 bytes is cut and ends with ...; NULL prints nothing."
+    },
+    {
+      "name": "prg32_sd_available",
+      "return": "int",
+      "args": [],
+      "feature": "sd_files",
+      "notes": "Return 1 when a microSD card is mounted and the prg32_sd_* file calls can work, 0 otherwise (always 0 on a target without a card slot)."
+    },
+    {
+      "name": "prg32_sd_open",
+      "return": "int",
+      "args": ["const char *", "uint32_t"],
+      "feature": "sd_files",
+      "notes": "Open the cartridge's own file name (1 to 31 bytes of A-Z a-z 0-9 . _ -) in its folder PRG32/DATA/<application>/ of the card in mode PRG32_SD_READ, PRG32_SD_WRITE or PRG32_SD_APPEND; return a handle (0 or more) or a negative PRG32_SD_ERR_* value."
+    },
+    {
+      "name": "prg32_sd_read",
+      "return": "int",
+      "args": ["int", "void *", "uint32_t"],
+      "feature": "sd_files",
+      "notes": "Read up to size bytes of an open file at its position into buffer; return the bytes read (0 at the end) or a negative PRG32_SD_ERR_* value."
+    },
+    {
+      "name": "prg32_sd_write",
+      "return": "int",
+      "args": ["int", "const void *", "uint32_t"],
+      "feature": "sd_files",
+      "notes": "Write size bytes to an open write or append file at its position; return size, or a negative PRG32_SD_ERR_* value (PRG32_SD_ERR_FULL when the card has no room)."
+    },
+    {
+      "name": "prg32_sd_seek",
+      "return": "int",
+      "args": ["int", "uint32_t"],
+      "feature": "sd_files",
+      "notes": "Move an open file's position to offset bytes from its start; return 0 or a negative PRG32_SD_ERR_* value."
+    },
+    {
+      "name": "prg32_sd_close",
+      "return": "int",
+      "args": ["int"],
+      "feature": "sd_files",
+      "notes": "Write an open file's data to the card and free its handle; return 0 or a negative PRG32_SD_ERR_* value."
+    },
+    {
+      "name": "prg32_sd_size",
+      "return": "int",
+      "args": ["const char *"],
+      "feature": "sd_files",
+      "notes": "Return the size in bytes of the cartridge's own file name, or a negative PRG32_SD_ERR_* value."
+    },
+    {
+      "name": "prg32_sd_delete",
+      "return": "int",
+      "args": ["const char *"],
+      "feature": "sd_files",
+      "notes": "Delete the cartridge's own file name, which must not be open; return 0 or a negative PRG32_SD_ERR_* value."
+    },
+    {
+      "name": "prg32_sd_list",
+      "return": "int",
+      "args": ["uint32_t", "char *", "uint32_t"],
+      "feature": "sd_files",
+      "notes": "Copy the name of the cartridge's file number index (directory order) into name (capacity bytes) and return its size, or PRG32_SD_ERR_NOT_FOUND past the last file."
     }
   ]
 }

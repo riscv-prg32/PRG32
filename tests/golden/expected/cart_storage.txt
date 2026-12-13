@@ -24,6 +24,7 @@ info slot=0 cart0 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 
   flash find cart7 -> none
   perf abort
   multiplayer leave
+  sd files close
   audio clear_assets
 prg32_cart_select_stored() -> -1 "no stored cartridge"
 > prg32_cart_select_default()
@@ -33,6 +34,7 @@ prg32_cart_select_default() -> -1 "no default cartridge"
 > prg32_cart_load_stored()
   perf abort
   multiplayer leave
+  sd files close
   audio clear_assets
 prg32_cart_load_stored() -> -1 "no stored cartridge in cart0"
 > prg32_cart_call_init()
@@ -90,7 +92,7 @@ store_slot -> -1 "unsupported cartridge ABI major=9 expected=1"
 > store_slot(5, header size)
 store_slot -> -1 "invalid cartridge header size"
 > store_slot(5, ABI hash)
-store_slot -> -1 "cartridge ABI hash mismatch expected=0x09996dc8 got=0x12345678"
+store_slot -> -1 "cartridge ABI hash mismatch expected=0x23d9dda4 got=0x12345678"
 > store_slot(5, missing feature)
 store_slot -> -1 "cartridge requires missing feature bits 0x40000000"
 > store_slot(5, import model)
@@ -147,6 +149,7 @@ prg32_cart_erase_slot(5) -> -1 "failed to erase cartridge slot: host"
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+2048
   audio load_block 600
@@ -158,6 +161,7 @@ info slot=1 cart1 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+1000
   audio clear_assets
@@ -170,6 +174,7 @@ info slot=0 cart0 name="with-meta" code=1000 mem=2048 audio_size=0 flags=0x4 loa
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+128
   audio clear_assets
@@ -178,6 +183,7 @@ prg32_cart_select_slot(4) -> 0 "ok"
 > prg32_cart_select_slot(2)
   perf abort
   multiplayer leave
+  sd files close
   audio clear_assets
 prg32_cart_select_slot(2) -> -1 "no stored cartridge in cart2"
 info slot=2 cart2 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=6 exec=yes
@@ -192,6 +198,7 @@ prg32_cart_select_slot(1) -> -1 "failed to map stored cartridge: host"
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+1000
   audio clear_assets
@@ -220,6 +227,7 @@ slot_info slot=7 cart7 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stor
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+2048
   audio load_block 600
@@ -234,6 +242,7 @@ prg32_cart_select_slot(1) -> 0 "ok"
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+2048
   audio load_block 600
@@ -250,6 +259,7 @@ info slot=1 cart1 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+2048
   audio load_block 600
@@ -409,6 +419,7 @@ default_slot -> 2
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+1000
   audio clear_assets
@@ -489,6 +500,7 @@ loaded=1 generation=11 live_maps=1
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+64
   audio clear_assets
@@ -500,6 +512,7 @@ info slot=2 cart2 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 s
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+2048
   audio load_block 600
@@ -523,6 +536,7 @@ info slot=3 cart3 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+64
   audio clear_assets
@@ -534,6 +548,7 @@ info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 s
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+64
   audio clear_assets
@@ -564,6 +579,7 @@ loaded=1 generation=15 live_maps=0
 > prg32_cart_select_slot(5)
   perf abort
   multiplayer leave
+  sd files close
   audio clear_assets
 prg32_cart_select_slot(5) -> -1 "no stored cartridge in cart5"
 > prg32_cart_set_default_slot(5)
@@ -574,6 +590,7 @@ prg32_cart_set_default_slot(5) -> -1 "default cartridge slot is empty"
 > prg32_cart_unload()
   perf abort
   multiplayer leave
+  sd files close
   audio clear_assets
 prg32_cart_unload() -> 0 "default cartridge slot is empty"
 info slot=5 cart5 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=17 exec=yes
@@ -596,12 +613,12 @@ slot_info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loade
   flash find cart7 -> none
 slot_info slot=7 cart7 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=17 exec=yes
 flash cart0 fnv1a=472cf8acb0eecbb9 last_written=0
-flash cart1 fnv1a=dbdf1191cf0380c1 last_written=164
-flash cart2 fnv1a=b82a6f7db029b194 last_written=60100
-flash cart3 fnv1a=22269e8803441a99 last_written=2796
+flash cart1 fnv1a=4dc0e7d61f6cd02f last_written=164
+flash cart2 fnv1a=1f68ac52304070a2 last_written=60100
+flash cart3 fnv1a=fe4db4704fedf3af last_written=2796
 flash cart4 fnv1a=5861598b3e2f20f3 last_written=200
-flash cart5 fnv1a=febb9dbad440cb7c last_written=1164
-flash cart6 fnv1a=dbdf1191cf0380c1 last_written=164
+flash cart5 fnv1a=70c1d553b7a5bf52 last_written=1164
+flash cart6 fnv1a=4dc0e7d61f6cd02f last_written=164
 flash cart7 fnv1a=472cf8acb0eecbb9 last_written=0
 
 == application identity for saves
@@ -611,6 +628,7 @@ flash cart7 fnv1a=472cf8acb0eecbb9 last_written=0
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+64
   audio clear_assets
@@ -621,6 +639,7 @@ prg32_cart_install(g_image, size, 0) -> 0 "ok"
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+64
   audio clear_assets
@@ -631,6 +650,7 @@ prg32_cart_install -> 0 "ok"
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+64
   audio clear_assets
@@ -641,6 +661,7 @@ prg32_cart_install -> 0 "ok"
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+64
   audio clear_assets
@@ -651,6 +672,7 @@ prg32_cart_install -> 0 "ok"
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+64
   audio clear_assets
@@ -661,6 +683,7 @@ prg32_cart_install -> 0 "ok"
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+64
   audio clear_assets
@@ -671,6 +694,7 @@ prg32_cart_install -> 0 "ok"
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+64
   audio clear_assets
@@ -681,6 +705,7 @@ prg32_cart_install -> 0 "ok"
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+64
   audio clear_assets
@@ -691,6 +716,7 @@ prg32_cart_install -> 0 "ok"
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+64
   audio clear_assets
@@ -701,6 +727,7 @@ prg32_cart_install -> 0 "ok"
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+64
   audio clear_assets
@@ -716,6 +743,7 @@ prg32_cart_store_slot -> 0 "ok"
   multiplayer leave
   keys clear
   mouse clear
+  sd files close
   audio clear_assets
   port exec_sync exec+64
   audio clear_assets
@@ -724,5 +752,84 @@ prg32_cart_select_slot(2) -> 0 "ok"
 > prg32_cart_unload()
   perf abort
   multiplayer leave
+  sd files close
   audio clear_assets
   app_id -> -1 ''
+
+== check an image without loading it
+> prg32_cart_check_image(g_image, size)
+prg32_cart_check_image(g_image, size) -> 0 "ok"
+info slot=2 cart2 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=29 exec=yes
+> prg32_cart_check_image(g_image, size)
+prg32_cart_check_image(g_image, size) -> -1 "cartridge payload CRC mismatch expected=0xdf15b3fe got=0x44ebfe3b"
+> prg32_cart_check_image(NULL, 64)
+prg32_cart_check_image(NULL, 64) -> -1 "missing cartridge image"
+
+== run an owned image (a cartridge from the microSD card)
+> prg32_cart_run_owned_image(copy_image(size), size)
+  perf abort
+  multiplayer leave
+  keys clear
+  mouse clear
+  sd files close
+  audio clear_assets
+  port exec_sync exec+2048
+  audio load_block 600
+  flash munmap map12
+prg32_cart_run_owned_image(copy_image(size), size) -> 0 "ok"
+info slot=2 sd name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 loaded=1 stored=0 audio=1 gen=30 exec=yes
+slot_info slot=0 cart0 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=30 exec=yes
+slot_info slot=1 cart1 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=0 stored=1 audio=0 gen=30 exec=yes
+slot_info slot=2 cart2 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=0 stored=1 audio=0 gen=30 exec=yes
+slot_info slot=3 cart3 name="with-audio" code=2048 mem=4096 audio_size=600 flags=0x5 loaded=0 stored=1 audio=1 gen=30 exec=yes
+slot_info slot=4 cart4 name="legacy" code=128 mem=128 audio_size=0 flags=0x0 loaded=0 stored=1 audio=0 gen=30 exec=yes
+slot_info slot=5 cart5 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=30 exec=yes
+slot_info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=0 stored=1 audio=0 gen=30 exec=yes
+  flash find cart7 -> none
+slot_info slot=7 cart7 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=30 exec=yes
+  app_id -> 0 'name:with-audio'
+> prg32_cart_run_owned_image(copy_image(size), size)
+  perf abort
+  multiplayer leave
+  keys clear
+  mouse clear
+  sd files close
+  audio clear_assets
+  port exec_sync exec+64
+  audio clear_assets
+prg32_cart_run_owned_image(copy_image(size), size) -> 0 "ok"
+info slot=2 sd name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 stored=0 audio=0 gen=31 exec=yes
+> prg32_cart_select_slot(2)
+  flash mmap cart2 0x00000+164 -> map13
+  perf abort
+  multiplayer leave
+  keys clear
+  mouse clear
+  sd files close
+  audio clear_assets
+  port exec_sync exec+64
+  audio clear_assets
+prg32_cart_select_slot(2) -> 0 "ok"
+info slot=2 cart2 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 stored=1 audio=0 gen=32 exec=yes
+> prg32_cart_run_owned_image(copy_image(size), size)
+prg32_cart_run_owned_image(copy_image(size), size) -> -1 "cartridge payload CRC mismatch expected=0x6beb2561 got=0x1626685e"
+info slot=2 cart2 name="small" code=64 mem=256 audio_size=0 flags=0x4 loaded=1 stored=1 audio=0 gen=32 exec=yes
+> prg32_cart_run_owned_image(NULL, 0)
+prg32_cart_run_owned_image(NULL, 0) -> -1 "missing cartridge image"
+> prg32_cart_run_owned_image(copy_image(size), size)
+  perf abort
+  multiplayer leave
+  keys clear
+  mouse clear
+  sd files close
+  audio clear_assets
+  port exec_sync exec+2048
+  audio load_block 600
+  flash munmap map13
+prg32_cart_run_owned_image(copy_image(size), size) -> 0 "ok"
+> prg32_cart_unload()
+  perf abort
+  multiplayer leave
+  sd files close
+  audio clear_assets
+info slot=2 cart2 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=34 exec=yes

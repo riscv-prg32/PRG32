@@ -74,3 +74,24 @@ CONFIG_PRG32_ETHERNET_MDC_GPIO=31
 CONFIG_PRG32_ETHERNET_MDIO_GPIO=52
 CONFIG_PRG32_ETHERNET_PHY_RST_GPIO=51
 CONFIG_PRG32_ETHERNET_PHY_ADDR=1
+
+# Onboard microSD slot (TF card) on SDMMC slot 0, 4-bit: the chip's fixed slot 0
+# pins, from Waveshare's GPIO allocation table for the DEV-KIT (D0-D3 39-42,
+# CLK 43, CMD 44) and its ESP32-P4 SD example (09_sdmmc), which also powers the
+# pins' I/O from on-chip LDO channel 4. The table also names GPIO45 for the
+# card's power; Waveshare's example leaves it alone, and so does this profile
+# (CONFIG_PRG32_SD_POWER_GPIO stays -1) until a board shows it is needed.
+# Slot 1 is ESP-Hosted's SDIO link to the C6 (GPIO14-19): one SDMMC host, two
+# slots. Not yet tried with a card (docs/hardware/sd_card.md).
+CONFIG_PRG32_SD_CARD=y
+CONFIG_PRG32_SD_SLOT=0
+CONFIG_PRG32_SD_BUS_WIDTH=4
+CONFIG_PRG32_SD_FREQ_KHZ=20000
+CONFIG_PRG32_SD_CLK_GPIO=43
+CONFIG_PRG32_SD_CMD_GPIO=44
+CONFIG_PRG32_SD_D0_GPIO=39
+CONFIG_PRG32_SD_D1_GPIO=40
+CONFIG_PRG32_SD_D2_GPIO=41
+CONFIG_PRG32_SD_D3_GPIO=42
+CONFIG_PRG32_SD_LDO_CHANNEL=4
+CONFIG_PRG32_SD_POWER_GPIO=-1

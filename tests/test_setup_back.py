@@ -38,6 +38,8 @@ MENUS = {
         "developer_menu",  # "SAVE AND BACK"
         "about_menu",
         "settings_menu",
+        "sd_cart_menu",
+        "sd_card_menu",
     ),
     "prg32_setup_store.c": ("prg32_setup_store_run", "draw_store_list"),
     "prg32_setup_multiplayer.c": ("prg32_setup_multiplayer_run",),

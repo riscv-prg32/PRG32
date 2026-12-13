@@ -1,0 +1,219 @@
+{
+  "cartridge": "MODDemo",
+  "slot": "cart4",
+  "minutes": 10.0,
+  "first": {
+    "name": "PRG32",
+    "firmware_version": "v1.9.1-3-gc7afa24-dirty",
+    "cart_magic": "PRG2",
+    "cart_abi_major": 1,
+    "cart_abi_minor": 1,
+    "cart_abi_hash": 161050056,
+    "cart_abi_features": 8388607,
+    "cart_load_addr": 1341390848,
+    "cart_max_size": 131072,
+    "cart_ram_size": 131072,
+    "cart_loaded": true,
+    "qemu": false,
+    "uptime_ms": 72156,
+    "reset_reason": "POWERON",
+    "heap_free": 156048,
+    "heap_min": 126824,
+    "cart": {
+      "name": "MODDemo",
+      "loaded": true,
+      "stored": true,
+      "code_size": 18128,
+      "mem_size": 18140,
+      "audio_size": 0,
+      "audio": false,
+      "generation": 2
+    },
+    "diag": {
+      "frame_count": 1013,
+      "input_state": 0
+    },
+    "audio": {
+      "running": true,
+      "engine_rate": 22050,
+      "output_rate": 48000,
+      "engine_frames": 1575808,
+      "output_buffers": 26797,
+      "underruns": 0,
+      "voices_stolen": 0,
+      "voices_overridden": 0,
+      "notes_dropped": 0,
+      "scheduled_late": 0,
+      "scheduled_refused": 0,
+      "voices": 32,
+      "reserve_refused": 0,
+      "mod_position": 41,
+      "render_us": 11597110,
+      "render_max_us": 46954,
+      "task_core": 1,
+      "mix_mode": 0,
+      "stale_handles": 0,
+      "output_gap_max_us": 50896,
+      "output_starved": 9,
+      "output_starved_us": 29117
+    }
+  },
+  "last": {
+    "name": "PRG32",
+    "firmware_version": "v1.9.1-3-gc7afa24-dirty",
+    "cart_magic": "PRG2",
+    "cart_abi_major": 1,
+    "cart_abi_minor": 1,
+    "cart_abi_hash": 161050056,
+    "cart_abi_features": 8388607,
+    "cart_load_addr": 1341390848,
+    "cart_max_size": 131072,
+    "cart_ram_size": 131072,
+    "cart_loaded": true,
+    "qemu": false,
+    "uptime_ms": 673656,
+    "reset_reason": "POWERON",
+    "heap_free": 148608,
+    "heap_min": 126824,
+    "cart": {
+      "name": "MODDemo",
+      "loaded": true,
+      "stored": true,
+      "code_size": 18128,
+      "mem_size": 18140,
+      "audio_size": 0,
+      "audio": false,
+      "generation": 2
+    },
+    "diag": {
+      "frame_count": 14193,
+      "input_state": 0
+    },
+    "audio": {
+      "running": true,
+      "engine_rate": 22050,
+      "output_rate": 48000,
+      "engine_frames": 14839552,
+      "output_buffers": 252372,
+      "underruns": 0,
+      "voices_stolen": 0,
+      "voices_overridden": 0,
+      "notes_dropped": 0,
+      "scheduled_late": 0,
+      "scheduled_refused": 0,
+      "voices": 32,
+      "reserve_refused": 0,
+      "mod_position": 537,
+      "render_us": 104828635,
+      "render_max_us": 46954,
+      "task_core": 1,
+      "mix_mode": 0,
+      "stale_handles": 0,
+      "output_gap_max_us": 50896,
+      "output_starved": 2836,
+      "output_starved_us": 134750
+    }
+  },
+  "heap_end": 156072.0,
+  "fps": {
+    "median": 21.89,
+    "min": 21.74,
+    "max": 22.39
+  },
+  "polls_failed": 0,
+  "keys": {
+    "keys": [
+      "START",
+      "LEFT",
+      "RIGHT",
+      "UP",
+      "DOWN",
+      "B"
+    ],
+    "interval_s": 3.0,
+    "hold_ms": 200,
+    "accepted": 131,
+    "errors": 0,
+    "last_error": ""
+  },
+  "http_load": {
+    "url": "<board>/api/screenshot.bmp",
+    "requests": 263,
+    "errors": 0,
+    "bytes": 60609402
+  },
+  "rows": [
+    {
+      "name": "run time s",
+      "value": 601.5,
+      "limit": ">= 600",
+      "ok": true
+    },
+    {
+      "name": "no restart",
+      "value": "none",
+      "limit": "uptime and frames always grow",
+      "ok": true
+    },
+    {
+      "name": "cartridge ran throughout",
+      "value": "MODDemo",
+      "limit": "MODDemo, loaded, one generation",
+      "ok": true
+    },
+    {
+      "name": "underruns",
+      "value": 0,
+      "limit": "<= 0",
+      "ok": true
+    },
+    {
+      "name": "engine frames/s",
+      "value": 22051.1,
+      "limit": "22050 +/- 0.5%",
+      "ok": true
+    },
+    {
+      "name": "audio running",
+      "value": true,
+      "limit": "every poll",
+      "ok": true
+    },
+    {
+      "name": "lowest frames/s",
+      "value": 21.74,
+      "limit": ">= 50% of median 21.89",
+      "ok": true
+    },
+    {
+      "name": "heap after",
+      "value": 156072,
+      "limit": ">= start 156048 - 4096",
+      "ok": true
+    },
+    {
+      "name": "heap minimum",
+      "value": 126824,
+      "limit": ">= 8192",
+      "ok": true
+    },
+    {
+      "name": "polls",
+      "value": "54 ok, 0 failed",
+      "limit": "failed <= 5%, gap <= 60 s",
+      "ok": true
+    },
+    {
+      "name": "keys",
+      "value": "131 accepted, 0 failed",
+      "limit": "every press accepted",
+      "ok": true
+    },
+    {
+      "name": "HTTP load",
+      "value": "263 screenshots, 0 errors",
+      "limit": "errors <= 5%, >= 1 per minute",
+      "ok": true
+    }
+  ]
+}

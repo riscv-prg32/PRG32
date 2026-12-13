@@ -263,6 +263,35 @@ class AbiGeneratorTests(unittest.TestCase):
         self.assertEqual(abi_hash(prefix), 0x61CD4735)
         self.assertIn("0x61cd4735", abi["compatible_hashes"])
 
+    def test_sd_files_are_appended_as_abi_1_19(self) -> None:
+        """2026-12-13. The first 182 entries with minor 18 (the buzzer calls
+        retired) are ABI 1.18 exactly, so its cartridges (0x09996dc8) stay
+        loadable; the nine microSD file calls follow them."""
+        abi = load_abi(ABI_JSON)
+        names = [fn["name"] for fn in abi["functions"]]
+        self.assertEqual(names[182:191], [
+            "prg32_sd_available", "prg32_sd_open", "prg32_sd_read",
+            "prg32_sd_write", "prg32_sd_seek", "prg32_sd_close",
+            "prg32_sd_size", "prg32_sd_delete", "prg32_sd_list"])
+        self.assertEqual(abi["major"], 1)
+        self.assertGreaterEqual(abi["minor"], 19)
+        self.assertTrue(all(fn["feature"] == "sd_files"
+                            for fn in abi["functions"][182:191]))
+        self.assertEqual([(fn["return"], fn["args"]) for fn in abi["functions"][182:191]], [
+            ("int", []),
+            ("int", ["const char *", "uint32_t"]),
+            ("int", ["int", "void *", "uint32_t"]),
+            ("int", ["int", "const void *", "uint32_t"]),
+            ("int", ["int", "uint32_t"]),
+            ("int", ["int"]),
+            ("int", ["const char *"]),
+            ("int", ["const char *"]),
+            ("int", ["uint32_t", "char *", "uint32_t"]),
+        ])
+        prefix = dict(abi, minor=18, functions=abi["functions"][:182])
+        self.assertEqual(abi_hash(prefix), 0x09996DC8)
+        self.assertIn("0x09996dc8", abi["compatible_hashes"])
+
 
 if __name__ == "__main__":
     unittest.main()

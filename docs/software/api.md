@@ -139,7 +139,9 @@ Response:
     {"method":"GET","path":"/api/saves/export","available":true},
     {"method":"POST","path":"/api/saves/import","available":true},
     {"method":"POST","path":"/api/saves/delete","available":true},
-    {"method":"GET","path":"/api/input/latency","available":true}
+    {"method":"GET","path":"/api/input/latency","available":true},
+    {"method":"GET","path":"/api/sd","available":true},
+    {"method":"POST","path":"/api/sd","available":true}
   ]
 }
 ```
@@ -150,7 +152,8 @@ Expected behavior:
 - endpoints compiled into the firmware are always listed consistently;
 - `available:false` means the route exists in the API model but the current
   build/configuration does not serve it, for example score routes when
-  `PRG32_WIFI_SCORES_ENABLE` is disabled.
+  `PRG32_WIFI_SCORES_ENABLE` is disabled, or `/api/sd` on a build without a
+  [microSD card](#microsd-card) slot.
 
 ### Get Runtime Information
 
@@ -188,6 +191,8 @@ Typical response fields:
   "reset_reason": "POWERON",
   "heap_free": 105344,
   "heap_min": 86372,
+  "psram_size": 0,
+  "psram_free": 0,
   "cart": {
     "name": "pong",
     "loaded": true,
@@ -257,7 +262,10 @@ how long old sound played in all; 0 on QEMU.
 
 `uptime_ms` is the time since the firmware started (32-bit, it wraps after
 49.7 days), `heap_free` the free heap in bytes now, and `heap_min` the least
-free heap since boot (Phase D increment 18). The
+free heap since boot (Phase D increment 18). Both count internal SRAM only:
+`psram_size` and `psram_free` (2026-12-13) give the PSRAM heap of a build
+that has one (the ESP32-P4), 0 and 0 otherwise
+([external RAM](platform_port.md#external-ram-psram)). The
 [soak test](audio_engine.md#board-soak-test) reads them to see a restart
 (uptime going back), a leak, or the heap running low; firmware before
 increment 18 does not send them. `reset_reason` (Phase F increment 14) says
@@ -459,6 +467,10 @@ Expected behavior:
   the ILI9341 hardware backend and the QEMU RGB backend; hardware game pixels
   are expanded from the indexed framebuffer when the row is captured;
 - the response is marked `Cache-Control: no-store`;
+- the firmware builds and sends the bitmap one row at a time (960 bytes per
+  send call), so the image needs no full-frame buffer; on the single-core
+  ESP32-C6 every screenshot still takes about half a second of the main loop's
+  time ([screenshot load](audio_engine.md#screenshot-load-on-the-esp32-c6));
 - screenshot transfer is larger than JSON endpoints, so clients should use a
   timeout of at least 30 seconds on weak Wi-Fi links.
 
@@ -757,6 +769,57 @@ Other targets have no USB HID and answer `{"usb_hid":false}`.
   buckets, `count`, `max_us`, `total_us`, and `p50_us`, `p95_us` at bucket
   resolution. Counts never decrease, so a client subtracts two readings to
   see a window.
+
+### microSD Card
+
+```http
+GET /api/sd
+POST /api/sd?action=mount
+POST /api/sd?action=unmount
+POST /api/sd?action=run&file=snake.prg32
+POST /api/sd?action=copy&file=snake.prg32&slot=3
+POST /api/sd?action=delete&file=snake.prg32
+POST /api/sd?action=upload&file=snake.prg32     (body: the .prg32 image)
+```
+
+Added on 2026-12-13 for the [microSD card](../hardware/sd_card.md) of the
+ESP32-P4. `file` is a file of `PRG32/CARTS` on the card, at most 63
+characters, percent-encoded like `app` in [Saves](#saves). `GET` answers:
+
+```json
+{"built":true,"mounted":true,"status":"READY","error":"ok",
+ "total_bytes":15923150848,"free_bytes":15903703040,
+ "carts":[{"file":"snake.prg32","size":48212}]}
+```
+
+- `built`: the firmware has a card slot (`false` on the ESP32-C6 and QEMU,
+  where every `POST` answers 404).
+- `status`: `READY`, `NO CARD`, `NOT FAT` (a card without a FAT file system:
+  format it on a computer), `POWER` (the card's power could not be switched
+  on), or `NOT BUILT`; `error` the last card error.
+- `carts`: up to 64 cartridges, in the card's order.
+
+A `POST` that works answers `{"ok":true,"action":"copy","status":"READY"}`.
+
+- `run` reads the file into memory and runs it, like A in setup's MICROSD
+  CARD; `copy` writes it into flash slot `slot` (0 to 7), replacing what the
+  slot held; `delete` deletes it.
+- `upload` writes the body to the card as `file`, after the same checks as a
+  [cartridge upload](#upload-a-cartridge) (at most
+  `PRG32_CART_MAX_SIZE` bytes). The card keeps the old file if the upload
+  fails.
+- 400 with the reason: `action missing`, `unknown action`, `file missing or
+  too long`, `invalid cartridge slot`, or the card's error (`no card`, `no
+  such cartridge file`, `card is full`, `card write failed`, a cartridge
+  check, ...).
+
+These requests have no client command yet; `curl -X POST` works:
+
+```bash
+curl -X POST "http://192.168.4.1/api/sd?action=copy&file=snake.prg32&slot=3"
+curl -X POST --data-binary @build/snake.prg32 \
+  "http://192.168.4.1/api/sd?action=upload&file=snake.prg32"
+```
 
 ## Score API
 

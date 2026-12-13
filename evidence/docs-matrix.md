@@ -1092,3 +1092,43 @@ file reviewed; unchanged files say why.
 |---|---|---|---|---|
 | `evidence/*` | New folder `store-buzzer-rebuild-2026-12-10`, traceability COMP-01, this matrix | QA-01 | `checks.txt` | Evidence bundle; no source or documentation file changed |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-13: PSRAM on the ESP32-P4
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/memory.md` | New section "PSRAM on the ESP32-P4": settings and why, what goes into PSRAM, internal-only heap figures, measured heap with and without PSRAM | P4-01 | `tests/test_psram.py`, [record](psram-c6-p4-test-2026-12-13/checks.txt) | One home for the memory facts; the profile comment links here |
+| `docs/software/platform_port.md` | "External RAM (PSRAM)": `prg32_port_malloc_large()`, `prg32_port_psram_size()`/`_free()`, `prg32_heap.h` | ARCH-01, P4-01 | `tests/test_psram.py`, `tests/test_single_source.py` | Port primitives belong to the port page |
+| `docs/software/usb_protocol.md` | HELLO `psram_size`, `psram_free`; buffer 704 to 768 bytes; dated validation record | P4-01 | `tests/test_reset_reason.py`, `tests/test_psram.py` | Protocol fields documented with the protocol |
+| `docs/software/api.md` | `/api/runtime` `psram_size`, `psram_free` | P4-01 | `tests/test_prg32_soak.py` | HTTP fields documented with the API |
+| `docs/hardware/profiles/p4devkit1.md` | PSRAM paragraph; history line | P4-01 | Review | The board's PSRAM state |
+| `docs/usage/esp32p4.md` | Support table: PSRAM row (supported, with evidence); state table PSRAM line | P4-01 | Review against the record | The support table must list a feature with its evidence |
+| `docs/roadmap/README.md` | PSRAM removed from the open items; Phase B task table and bring-up note dated | P4-01 | Review | Status kept current |
+| `docs/hardware/README.md` | Memory row mentions the ESP32-P4 PSRAM | DOC-01 | Review | Index |
+| `docs/repository_structure.md` | `prg32_port` external RAM, `prg32_heap.h`, `test_psram.py`, `memory.md` | DOC-01 | Review | New files listed |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-13: microSD card on the ESP32-P4 (ABI 1.19)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/sd_card.md` | New: the card (FAT32, never formatted, LDO power, hot swap), folders, setup's MICROSD CARD, the Store to the card, writing safely, configuration, limits; marked not yet run with a card | P4-01 | `tests/test_sd_card.py`, [record](p4-microsd-2026-12-13/checks.txt) | One page for the feature; pins stay in the profile |
+| `docs/software/abi.md` | ABI minor 19 note; new section "Files on the microSD Card": calls, names, modes, handles, errors, example, targets | COMP-01 | `python3 -m prg32 abi check`, `tests/test_prg32_abi_gen.py`, `tests/test_prg32.py` | ABI history and calls in one place |
+| `docs/software/api.md` | New "microSD Card": `GET /api/sd`, `POST /api/sd?action=`; `/api` index example | P4-01 | `tests/test_sd_card.py`, `tests/test_input_latency.py`, `tests/test_save_faults.py` | HTTP routes documented with the API |
+| `docs/software/platform_port.md` | The card is not part of the storage layer; the shared SDMMC controller; PSRAM users | ARCH-01 | `tests/test_single_source.py` | Port boundary stated |
+| `docs/software/golden_vectors.md` | `harness_cart.c` runs cartridges from an owned RAM image | QA-01 | `tests/golden/golden.py` | Golden scenario listed |
+| `docs/hardware/profiles/p4devkit1.md` | microSD row of the resource matrix, GPIO 39 to 44 in the usage summary, `CONFIG_PRG32_SD_*` lines, history | P4-01 | `tests/test_sd_card.py`, `tests/test_esp32p4_profile.py` | Pins live in the profile only |
+| `docs/usage/esp32p4.md` | Support table: microSD row, not covered yet (no card); state table line | P4-01 | Review against the record | Never claim untested results |
+| `docs/roadmap/README.md` | Phase B task table: microSD built, NOT RUN with a card | P4-01 | Review | Status kept current |
+| `docs/hardware/README.md` | Index row for the microSD card | DOC-01 | Review | Index |
+| `docs/repository_structure.md` | `prg32_sd.c`, `prg32_sd_names.c`, `sd_card.md`, `tests/sd_names/`, `test_sd_card.py` | DOC-01 | Review | New files listed |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-13: ESP32-C6 frame rate under screenshot load
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | New "Screenshot Load on the ESP32-C6": cause, fix, before/after soaks, the `TCP_NODELAY` trial, the 50 % floor kept | AUD-03, QA-01 | `soak --url` on the C6 `pcb1` ([record](c6-screenshot-load-2026-12-13/checks.txt)) | The soak's results live with the soak |
+| `docs/software/api.md` | Screenshot: one row per send call, its cost on the C6 | COMP-01 | [record](c6-screenshot-load-2026-12-13/checks.txt) | Behaviour documented with the route; response unchanged |
+| `docs/repository_structure.md` | Unchanged: no new source file | DOC-01 | Review | — |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

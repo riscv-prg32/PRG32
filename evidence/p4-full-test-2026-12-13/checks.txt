@@ -1,0 +1,69 @@
+# Full ESP32-P4 board test after merging main (PR #62, ESP-IDF 5.5 P4 linker symbols) into development
+# Date: 2026-12-13. Commit c7afa24 on development (pushed). ESP-IDF v5.4 (local), so prg32_port.c built the
+# pre-5.5 branch; the 5.5 branch was not compiled here.
+# Requests (user): "be sure that the firmware compile and works on QEMU, C6, and P4"; then "perform a full test
+# with the connected p4".
+# Board: ESP32-P4 DEV-KIT, profile p4devkit1, CH343 bridge /dev/cu.usbmodemXXXX. Wi-Fi joined its stored network
+# (name and address left out). No person used the board during the run: the human checks (input-keys,
+# input-mouse, input-hotplug, input-latency, connectivity, listening, looking at the screen) were NOT run.
+#
+# --- Builds of c7afa24 (2026-12-12) ------------------------------------------------------------------------------
+python3 -m prg32 test (PRG32_QEMU=source-built esp-develop 9.2.2 093b0c3,                 0   700 unit tests OK (1 skipped: Kit parity, see
+    PRG32_CONSTRUCTION_KIT=/nonexistent)                                                          below); QEMU smoke: HELLO v1.9.1-3-gc7afa24,
+                                                                                                   pong upload and run, frames advance
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                                              0   PRG32.bin 0x1a4ec0, 18% of 2 MB free
+python3 -m prg32 esp32p4 build -s -k                                                      0   PRG32.bin 0x19a0a0, 20% free; prg32_port.c rebuilt
+# The QEMU 9.0.0 that ESP-IDF v5.4 installs is refused by the smoke test (docs/usage/qemu.md#2-qemu-release).
+# tests/test_prg32_python.py ConstructionKitParityTests fails against the sibling PRG32-Construction-Kit checkout
+# (comment text "multiplayer room" against "Cartridge Store relay"): the Kit has drifted; unrelated to the merge.
+# HELLO reports v1.9.1-3-gc7afa24-dirty: the build rewrote dependencies.lock (restored afterwards).
+#
+# --- Board preparation ------------------------------------------------------------------------------------------
+esptool.py --chip esp32p4 read_flash 0x0 0x3B0000 (bootloader to the end of saves)        0   kept in the session scratchpad only
+python3 -m prg32 esp32p4 flash --port PORT                                                0   HELLO prg32-io-1.0, target esp32p4, 8 slots,
+                                                                                                   heap_free 181772, 11 keys
+# Slots before: cart0-cart4, cart6, cart7 stored; cart5 empty. Saves before: 4 (872 bytes).
+#
+# --- Portable cartridges built for the ESP32-C6, run on the P4 (upload --slot cart5 --command run, HELLO 8 s later)
+poing-esp32c6, poingwall-esp32c6, bach-stereo-showcase-esp32c6,                           0   all six ran; device answered after each
+    devicedemo-esp32c6, blackjack-esp32c6 (store), performancetest-esp32c6 (dist/)
+25 uploads and runs in a row into cart5 (poing and devicedemo alternating)                0   179 s, no reset, device answered afterwards
+#
+# --- Malformed cartridges (upload into cart5, must be refused, HELLO afterwards) ---------------------------------
+truncated (first half of poing)                                                           1   refused; device answered
+bad magic (byte 0 flipped)                                                                1   refused; device answered
+empty file                                                                                1   refused; device answered
+payload byte flipped (offset 300, inside the 5120-byte code)                              1   "cartridge payload CRC mismatch"; device answered
+# A byte flipped at offset 30576 (inside the ICON metadata block) was accepted and Poing ran: the loader's CRC
+# covers the code only (prg32_cart.c, validate_header). This is the format as designed, not a failure of this run.
+#
+# --- Input, audio, saves -----------------------------------------------------------------------------------------
+python3 -m prg32 esp32p4 input-trace --port PORT --slot cart5                             0   45 events, equal to
+                                                                                                   tests/input_trace/default.expected.txt
+python3 -m prg32 esp32p4 audio-selftest --port PORT                                       0   all 39 outputs equal the golden vectors
+python3 -m prg32 esp32p4 audio-stress --port PORT --seconds 60                            0   3001 driver ticks, queue full 3001, dropped 0,
+                                                                                                   heap 157608 after (141420 before)
+# Both audio commands first returned 1 ("a cartridge is running: stop it before ..."): the run had left a
+# cartridge running. Rerun after an esptool hard reset; the results above are from the rerun.
+python3 -m prg32 esp32p4 save-export --port PORT --all                                    0   4 saves exported
+python3 -m prg32 esp32p4 save-limits --port PORT                                          0   52 checks in 76 s; test saves deleted, others
+                                                                                                   unchanged
+python3 -m prg32 esp32p4 save-wear --port PORT                                            0   150 x 16 KiB writes; 0.0367 erase cycles per
+                                                                                                   sector and write (model 0.0357)
+python3 -m prg32 esp32p4 save-faults --port PORT                                          0   8 resets around compacting writes, every save
+                                                                                                   old or new, 4 other saves unchanged; commit
+                                                                                                   median 68 ms, compaction max 3.94 s
+python3 -m prg32 esp32p4 save-audio --url http://<board> --cartridge MODDemo              0   3 compactions, 0 underruns in 27 windows
+python3 -m prg32 esp32p4 soak --url http://<board> --minutes 10                           0   MODDemo, about 22 frames/s, 0 underruns, heap
+                                                                                                   min 126824, 131 keys accepted, 263
+                                                                                                   screenshots, 0 errors
+# JSON outputs of these commands are in this directory.
+#
+# --- Restore ----------------------------------------------------------------------------------------------------
+esptool.py write_flash 0x210000 (0x1A0000 bytes from the backup: slots, scores, saves)    0   read back byte-identical (SHA-256 9b4e3ff0...)
+# Slots written during the run: cart5 only (empty before, empty again after the restore). Saves and scores
+# written by the tests were restored as well. The firmware of c7afa24 stays on the board.
+#
+# --- Found ------------------------------------------------------------------------------------------------------
+# tools/prg32_build_portable_examples.py fails: it calls `python3 -m prg32 build-cartridge`, which the CLI no
+# longer has (`prg32 cartridge build`). Not fixed here; the checked-in dist/ cartridges were used instead.

@@ -194,6 +194,9 @@ header itself is not listed here because its full pin map was not verified.
 | GPIO51 | Ethernet PHY reset |
 | GPIO52 | Ethernet MDIO |
 | GPIO53 | ES8311 speaker amplifier enable |
+| GPIO39, 40, 41, 42 | microSD D0 to D3 (SDMMC slot 0) |
+| GPIO43 | microSD CLK |
+| GPIO44 | microSD CMD |
 
 ### Board Resource Matrix
 
@@ -213,7 +216,7 @@ what PRG32 does with each. The schematic PDF was not read.
 | Ethernet management and reset | MDC 31, MDIO 52, PHY_RST 51 | Profile options; PHY at address 1 |
 | BOOT key | 35 (shared with Ethernet TXD1) | Not read by PRG32 |
 | UART0 (CH343 bridge) | TX 37, RX 38 | Console, device protocol, esptool |
-| microSD (SDIO 3.0) | D0-D3 39-42, CLK 43, CMD 44, power 45 | Not used yet |
+| microSD (SDIO 3.0) | D0-D3 39-42, CLK 43, CMD 44, power 45 | [microSD card](../sd_card.md) since 2026-12-13 (`CONFIG_PRG32_SD_CARD`): SDMMC slot 0, 4 bits at 20 MHz, I/O powered by on-chip LDO channel 4 as in Waveshare's SD example; GPIO45 is not driven. Not yet run with a card |
 | Full-speed USB (USB1P1) | N 24, P 25 | Not used yet |
 | USB-A OTG high-speed port | Dedicated pins; a jumper picks HOST (port 1, the lower socket next to Ethernet, wired directly) or DEVICE (ports 2 to 4 through the CH334 hub), per [Waveshare's FAQ](https://docs.waveshare.com/ESP32-P4-Module-DEV-KIT/FAQ) | USB host for HID game controllers, keyboards, and mice (`CONFIG_PRG32_USB_HID`): jumper on HOST, device in port 1; a joypad worked there on 2026-12-04 ([USB game controllers](../usb_gamepad.md)); a mouse and a wireless keyboard-and-mouse receiver worked there on 2026-12-05 ([USB keyboards and mice](../usb_keyboard_mouse.md)) |
 | MIPI-DSI (2 lanes) and MIPI-CSI | Dedicated pins | No DSI panel attached; not used |
@@ -225,7 +228,9 @@ as the ILI9341 chip select. The display works (picture confirmed on
 showed up, but a C6 firmware that drives its GPIO2 would disturb the display.
 
 **PSRAM.** The module's 32 MB in-package PSRAM (AP Memory, generation 4)
-passed ESP-IDF's memory test in a separate probe; PRG32 does not enable it.
+passed ESP-IDF's memory test in a separate probe. Since 2026-12-13 PRG32
+enables it at 20 MHz as a separate heap
+([PSRAM on the ESP32-P4](../memory.md#psram-on-the-esp32-p4)).
 
 ## Power Distribution
 
@@ -253,7 +258,22 @@ CONFIG_PRG32_JOYSTICK_ANALOG=y
 CONFIG_PRG32_JOYSTICK_DIRECTION_THRESHOLD=40
 CONFIG_PRG32_START_BUTTON_REQUIRED=n
 CONFIG_PRG32_ENABLE_LR_BUTTONS=n
+CONFIG_PRG32_SD_CARD=y
+CONFIG_PRG32_SD_SLOT=0
+CONFIG_PRG32_SD_BUS_WIDTH=4
+CONFIG_PRG32_SD_FREQ_KHZ=20000
+CONFIG_PRG32_SD_CLK_GPIO=43
+CONFIG_PRG32_SD_CMD_GPIO=44
+CONFIG_PRG32_SD_D0_GPIO=39
+CONFIG_PRG32_SD_D1_GPIO=40
+CONFIG_PRG32_SD_D2_GPIO=41
+CONFIG_PRG32_SD_D3_GPIO=42
+CONFIG_PRG32_SD_LDO_CHANNEL=4
+CONFIG_PRG32_SD_POWER_GPIO=-1
 ```
+
+The `CONFIG_PRG32_SD_*` lines build the [microSD card](../sd_card.md) on
+the board's socket (2026-12-13).
 
 `CONFIG_PRG32_START_BUTTON_REQUIRED` (default `y`) makes the firmware halt
 at boot when no START GPIO is set, which catches an incomplete ESP32-C6
@@ -295,6 +315,8 @@ In menuconfig (ESP32-P4 target only): `Component config` -> `PRG32 Framework`
 - 2026-12-04: display SPI at 27 MHz from the system PLL; the backlight flickered
   when powered from GPIO26 or GPIO1 and was steady on 3V3: it moves to GPIO1
   through a switch from 3V3.
+- 2026-12-13: PSRAM enabled; the microSD socket built in
+  (`CONFIG_PRG32_SD_CARD`), not yet run with a card.
 
 ## Related Documentation
 

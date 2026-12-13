@@ -1,4 +1,6 @@
+#include "prg32_heap.h"
 #include "esp_heap_caps.h"
+#include "prg32_port.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_netif.h"
@@ -8,6 +10,8 @@
 #include "prg32.h"
 #include "prg32_input_frame.h"
 #include "prg32_config.h"
+#include "prg32_sd.h"
+#include "prg32_sd_names.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,6 +24,9 @@
 #define STORE_MAX_GAMES 64
 #endif
 #define STORE_PAGE_SIZE 8
+/* The download destination after the eight slots: the microSD card
+ * (CONFIG_PRG32_SD_CARD builds only, docs/hardware/sd_card.md). */
+#define STORE_DEST_SD PRG32_CART_SLOT_COUNT
 /* GET /api/games/<id>/download, as the CartridgeStore API defines it. */
 #define STORE_DOWNLOAD_URL_FORMAT "%s/api/games/%s/download?architecture=%s&version=%s"
 
@@ -272,14 +279,14 @@ static int fetch_catalog(const char *base_url, const char *query, char *status,
   char url[PRG32_STORE_URL_MAX_LEN + 32];
   snprintf(url, sizeof(url), "%s/api/games?limit=%d", base_url, STORE_MAX_GAMES);
   ESP_LOGI(TAG, "fetch catalog: %s heap=%lu", url,
-           (unsigned long)esp_get_free_heap_size());
+           (unsigned long)prg32_heap_free());
 
   if (!games) {
     snprintf(status, status_len, "NO MEM");
     return -1;
   }
 
-  char *window = heap_caps_malloc(PRG32_STORE_WINDOW_BYTES, MALLOC_CAP_8BIT);
+  char *window = prg32_port_malloc_large(PRG32_STORE_WINDOW_BYTES);
   if (!window) {
     snprintf(status, status_len, "NO MEM");
     return -1;
@@ -295,7 +302,7 @@ static int fetch_catalog(const char *base_url, const char *query, char *status,
   esp_http_client_handle_t client = esp_http_client_init(&config);
   if (!client) {
     ESP_LOGI(TAG, "catalog client init failed heap=%lu",
-             (unsigned long)esp_get_free_heap_size());
+             (unsigned long)prg32_heap_free());
     snprintf(status, status_len, "NO MEM");
     heap_caps_free(window);
     return -1;
@@ -554,8 +561,15 @@ static int validate_download_header(const uint8_t *data, size_t len,
   return 0;
 }
 
+/* Download a game into a cartridge slot, or, when slot is
+ * STORE_DEST_SD, onto the microSD card as PRG32/CARTS/<id>.prg32 (sd_file
+ * gets that name). A slot is written as the bytes arrive
+ * (prg32_cart_stream_*); the card gets the whole image at once, after it has
+ * been checked, so a download that fails leaves the card as it was. */
 static int stream_download(const char *base_url, const store_game_t *game,
-                           uint8_t slot, char *status, size_t status_len) {
+                           uint8_t slot, char *sd_file, size_t sd_file_len,
+                           char *status, size_t status_len) {
+  const bool to_sd = slot == STORE_DEST_SD;
   /* Sized to fit, so that a long id reaches the store whole. */
   const char *version =
       game->version && game->version[0] ? game->version : "latest";
@@ -582,68 +596,61 @@ static int stream_download(const char *base_url, const store_game_t *game,
     snprintf(status, status_len, "CLIENT");
     return -1;
   }
+  if (to_sd && prg32_sd_cart_file_name(game->id, sd_file, sd_file_len) != 0) {
+    snprintf(status, status_len, "BAD NAME");
+    esp_http_client_cleanup(client);
+    return -1;
+  }
   if (esp_http_client_open(client, 0) != ESP_OK) {
     esp_http_client_cleanup(client);
     snprintf(status, status_len, "TIMEOUT");
     return -1;
   }
-  int content_len = esp_http_client_fetch_headers(client);
-  int http_status = esp_http_client_get_status_code(client);
-  size_t slot_size = prg32_cart_slot_size(slot);
-  if (http_status < 200 || http_status >= 300) {
-    snprintf(status, status_len, "%d", http_status);
-    esp_http_client_close(client);
-    esp_http_client_cleanup(client);
-    return -1;
-  }
-  if (content_len <= 0 || (size_t)content_len > PRG32_CART_MAX_SIZE ||
-      (size_t)content_len > slot_size) {
-    snprintf(status, status_len, "TOO LARGE");
-    esp_http_client_close(client);
-    esp_http_client_cleanup(client);
-    return -1;
-  }
-  uint8_t *chunk = heap_caps_malloc(PRG32_STORE_CHUNK_BYTES, MALLOC_CAP_8BIT);
-  if (!chunk) {
-    snprintf(status, status_len, "NO MEM");
-    esp_http_client_close(client);
-    esp_http_client_cleanup(client);
-    return -1;
-  }
+  int rc = -1;
+  uint8_t *chunk = NULL;
+  /* The whole image, for the microSD card: in PSRAM on the ESP32-P4. */
+  uint8_t *image = NULL;
   size_t offset = 0;
   size_t header_len = 0;
+  int content_len = esp_http_client_fetch_headers(client);
+  int http_status = esp_http_client_get_status_code(client);
+  size_t dest_size = to_sd ? PRG32_CART_MAX_SIZE : prg32_cart_slot_size(slot);
+  if (http_status < 200 || http_status >= 300) {
+    snprintf(status, status_len, "%d", http_status);
+    goto done;
+  }
+  if (content_len <= 0 || (size_t)content_len > PRG32_CART_MAX_SIZE ||
+      (size_t)content_len > dest_size) {
+    snprintf(status, status_len, "TOO LARGE");
+    goto done;
+  }
+  chunk = heap_caps_malloc(PRG32_STORE_CHUNK_BYTES, MALLOC_CAP_8BIT);
+  if (to_sd) {
+    image = prg32_port_malloc_large((size_t)content_len);
+  }
+  if (!chunk || (to_sd && !image)) {
+    snprintf(status, status_len, "NO MEM");
+    goto done;
+  }
   while (header_len < sizeof(prg32_cart_header_v2_t) &&
          header_len < (size_t)content_len) {
     int read = esp_http_client_read(client, (char *)chunk + header_len,
                                     PRG32_STORE_CHUNK_BYTES - header_len);
     if (read <= 0) {
       snprintf(status, status_len, "TIMEOUT");
-      heap_caps_free(chunk);
-      esp_http_client_close(client);
-      esp_http_client_cleanup(client);
-      return -1;
+      goto done;
     }
     header_len += (size_t)read;
   }
   if (validate_download_header(chunk, header_len, status, status_len) != 0) {
-    heap_caps_free(chunk);
-    esp_http_client_close(client);
-    esp_http_client_cleanup(client);
-    return -1;
+    goto done;
   }
-  if (prg32_cart_stream_begin(slot, (size_t)content_len) != 0) {
+  if (to_sd) {
+    memcpy(image, chunk, header_len);
+  } else if (prg32_cart_stream_begin(slot, (size_t)content_len) != 0 ||
+             prg32_cart_stream_write(slot, 0, chunk, header_len) != 0) {
     snprintf(status, status_len, "%s", prg32_cart_last_error());
-    heap_caps_free(chunk);
-    esp_http_client_close(client);
-    esp_http_client_cleanup(client);
-    return -1;
-  }
-  if (prg32_cart_stream_write(slot, 0, chunk, header_len) != 0) {
-    snprintf(status, status_len, "%s", prg32_cart_last_error());
-    heap_caps_free(chunk);
-    esp_http_client_close(client);
-    esp_http_client_cleanup(client);
-    return -1;
+    goto done;
   }
   offset = header_len;
   while (offset < (size_t)content_len) {
@@ -651,31 +658,43 @@ static int stream_download(const char *base_url, const store_game_t *game,
         esp_http_client_read(client, (char *)chunk, PRG32_STORE_CHUNK_BYTES);
     if (read <= 0) {
       snprintf(status, status_len, "TIMEOUT");
-      heap_caps_free(chunk);
-      esp_http_client_close(client);
-      esp_http_client_cleanup(client);
-      return -1;
+      goto done;
     }
-    if (prg32_cart_stream_write(slot, offset, chunk, (size_t)read) != 0) {
+    if (to_sd) {
+      if ((size_t)read > (size_t)content_len - offset) {
+        snprintf(status, status_len, "TOO LARGE");
+        goto done;
+      }
+      memcpy(image + offset, chunk, (size_t)read);
+    } else if (prg32_cart_stream_write(slot, offset, chunk, (size_t)read) != 0) {
       snprintf(status, status_len, "%s", prg32_cart_last_error());
-      heap_caps_free(chunk);
-      esp_http_client_close(client);
-      esp_http_client_cleanup(client);
-      return -1;
+      goto done;
     }
     offset += (size_t)read;
     vTaskDelay(pdMS_TO_TICKS(1));
   }
-  heap_caps_free(chunk);
-  esp_http_client_close(client);
-  esp_http_client_cleanup(client);
-  if (prg32_cart_stream_end(slot, offset) != 0) {
-    snprintf(status, status_len, "%s", prg32_cart_last_error());
-    return -1;
+  if (to_sd) {
+    /* Checked as a load would check it before it is written. */
+    if (prg32_sd_cart_save(sd_file, image, offset) != 0) {
+      snprintf(status, status_len, "%s", prg32_sd_last_error());
+      goto done;
+    }
+    ESP_LOGI(TAG, "downloaded %s to the microSD card as %s", game->id, sd_file);
+  } else {
+    if (prg32_cart_stream_end(slot, offset) != 0) {
+      snprintf(status, status_len, "%s", prg32_cart_last_error());
+      goto done;
+    }
+    ESP_LOGI(TAG, "downloaded %s to cart%u", game->id, (unsigned)slot);
   }
   snprintf(status, status_len, "OK");
-  ESP_LOGI(TAG, "downloaded %s to cart%u", game->id, (unsigned)slot);
-  return 0;
+  rc = 0;
+done:
+  heap_caps_free(chunk);
+  free(image);
+  esp_http_client_close(client);
+  esp_http_client_cleanup(client);
+  return rc;
 }
 
 static void draw_store_list(int selected, int page, const char *note) {
@@ -710,11 +729,16 @@ static void draw_store_list(int selected, int page, const char *note) {
   prg32_gfx_present();
 }
 
-/* One game's page: choose a slot and download. Returns 1 to leave the store
- * for the PRG32 SETUP main menu (with the game loaded when the player chose
- * RUN NOW), 0 to go back to the catalog list. */
+/* One game's page: choose a slot, or the microSD card after cart7, and
+ * download. Returns 1 to leave the store for the PRG32 SETUP main menu (with
+ * the game loaded when the player chose RUN NOW), 0 to go back to the
+ * catalog list. */
 static int run_detail(const char *base_url, int index) {
   uint8_t slot = 0;
+  /* Eight slots, and the microSD card when the firmware has one. */
+  const uint8_t dest_count =
+      (uint8_t)(PRG32_CART_SLOT_COUNT + (prg32_sd_built() ? 1 : 0));
+  char sd_file[PRG32_SD_CART_NAME_MAX + 1] = "";
   const store_game_t *g = &games[index];
   prg32_input_wait_released(MENU_ACCEPT | MENU_CANCEL);
   while (1) {
@@ -732,7 +756,11 @@ static int run_detail(const char *base_url, int index) {
     snprintf(line, sizeof(line), "Architectures: %s",
              game_is_compatible(g) ? current_arch() : "(none)");
     prg32_gfx_text8(8, 96, line, action_color, 0);
-    snprintf(line, sizeof(line), "Slot: cart%u", (unsigned)slot);
+    if (slot == STORE_DEST_SD) {
+      snprintf(line, sizeof(line), "To: MICROSD CARD");
+    } else {
+      snprintf(line, sizeof(line), "Slot: cart%u", (unsigned)slot);
+    }
     prg32_gfx_text8(8, 126, line, PRG32_COLOR_WHITE, 0);
     if (!game_is_compatible(g)) {
       prg32_gfx_text8(8, 154, "NOT COMPATIBLE WITH THIS FIRMWARE",
@@ -743,18 +771,27 @@ static int run_detail(const char *base_url, int index) {
     prg32_gfx_present();
     uint32_t input = prg32_input_menu_live();
     if (input & PRG32_BTN_UP) {
-      slot = (slot + PRG32_CART_SLOT_COUNT - 1) % PRG32_CART_SLOT_COUNT;
+      slot = (uint8_t)((slot + dest_count - 1) % dest_count);
       prg32_input_wait_released(PRG32_BTN_UP);
     } else if (input & PRG32_BTN_DOWN) {
-      slot = (slot + 1) % PRG32_CART_SLOT_COUNT;
+      slot = (uint8_t)((slot + 1) % dest_count);
       prg32_input_wait_released(PRG32_BTN_DOWN);
     } else if (input & MENU_CANCEL) {
       prg32_input_wait_released(MENU_CANCEL);
       return 0;
     } else if ((input & MENU_ACCEPT) && game_is_compatible(g)) {
       char status[48];
+      if (slot == STORE_DEST_SD && !prg32_sd_mounted()) {
+        wait_and_show("READING CARD...", 10);
+        if (prg32_sd_mount() != 0) {
+          snprintf(status, sizeof(status), "MICROSD: %s", prg32_sd_status());
+          store_notice(status, 0);
+          continue;
+        }
+      }
       wait_and_show("DOWNLOADING...", 10);
-      if (stream_download(base_url, g, slot, status, sizeof(status)) == 0) {
+      if (stream_download(base_url, g, slot, sd_file, sizeof(sd_file), status,
+                          sizeof(status)) == 0) {
         store_notice("INSTALLED", 2000);
         /* Wait for the DOWNLOAD press to end, so it cannot count as a choice
          * on this screen. */
@@ -765,8 +802,12 @@ static int run_detail(const char *base_url, int index) {
           }
           /* The key hints sit right under the message: rows below y=200 are
            * outside the drawn game area on some targets. */
-          char where[32];
-          snprintf(where, sizeof(where), "in slot cart%u", (unsigned)slot);
+          char where[48];
+          if (slot == STORE_DEST_SD) {
+            snprintf(where, sizeof(where), "on the microSD card");
+          } else {
+            snprintf(where, sizeof(where), "in slot cart%u", (unsigned)slot);
+          }
           prg32_gfx_clear(PRG32_COLOR_BLACK);
           prg32_gfx_text8(8, 8, "INSTALLED", PRG32_COLOR_GREEN, 0);
           prg32_gfx_text8(8, 24, where, PRG32_COLOR_WHITE, 0);
@@ -779,6 +820,14 @@ static int run_detail(const char *base_url, int index) {
             /* START and SELECT are the same key: leave the store for the
              * PRG32 SETUP main menu, where RUN CARTRIDGE lists the new game. */
             prg32_input_wait_released(PRG32_BTN_SELECT);
+            return 1;
+          }
+          if (slot == STORE_DEST_SD && (run_input & PRG32_BTN_A)) {
+            /* Run it from the card, as MICROSD CARD in setup does. */
+            prg32_input_wait_released(PRG32_BTN_A);
+            if (prg32_sd_cart_run(sd_file) != 0) {
+              store_notice(prg32_sd_last_error(), 0);
+            }
             return 1;
           }
           if (run_input & PRG32_BTN_A) {

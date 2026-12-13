@@ -1,3 +1,4 @@
+#include "prg32_heap.h"
 #include "prg32.h"
 #include "prg32_config.h"
 #include "prg32_port.h"
@@ -356,7 +357,7 @@ static bool json_u32(cJSON *root, const char *name, uint32_t *value) {
 }
 
 static void handle_hello(uint32_t request_id) {
-  char json[704];
+  char json[768];
   char keys[96] = "";
   for (int i = 0; i < PRG32_REMOTE_KEY_COUNT; ++i) {
     size_t used = strlen(keys);
@@ -372,6 +373,7 @@ static void handle_hello(uint32_t request_id) {
            "\"runtime\":{\"cart_ram_size\":%lu,\"cart_max_size\":%lu,"
            "\"cart_abi_major\":%u,\"cart_abi_minor\":%u,"
            "\"heap_free\":%lu,\"heap_largest\":%lu,"
+           "\"psram_size\":%lu,\"psram_free\":%lu,"
            "\"uptime_ms\":%lu,\"reset_reason\":\"%s\"}}",
            keys, PRG32_FIRMWARE_VERSION, CONFIG_IDF_TARGET,
            PRG32_CART_SLOT_COUNT,
@@ -379,8 +381,10 @@ static void handle_hello(uint32_t request_id) {
            (unsigned long)prg32_cart_ram_size(),
            (unsigned long)PRG32_CART_MAX_SIZE, PRG32_CART_ABI_MAJOR,
            PRG32_CART_ABI_MINOR,
-           (unsigned long)heap_caps_get_free_size(MALLOC_CAP_8BIT),
-           (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
+           (unsigned long)heap_caps_get_free_size(prg32_heap_caps(MALLOC_CAP_8BIT)),
+           (unsigned long)heap_caps_get_largest_free_block(prg32_heap_caps(MALLOC_CAP_8BIT)),
+           (unsigned long)prg32_port_psram_size(),
+           (unsigned long)prg32_port_psram_free(),
            (unsigned long)(prg32_port_time_us() / 1000u),
            prg32_port_reset_reason());
   send_frame(MESSAGE_STATUS, PROTOCOL_FLAG_FINAL, request_id, json,
@@ -1168,7 +1172,7 @@ static void handle_save_import(uint32_t request_id, uint16_t flags,
     uint32_t length = 0;
     memcpy(&length, data + 12, sizeof(length));
     g_save_import.total = PRG32_SAVE_HEADER_SIZE + length;
-    g_save_import.buffer = malloc(g_save_import.total);
+    g_save_import.buffer = prg32_port_malloc_large(g_save_import.total);
     if (!g_save_import.buffer) {
       save_import_reset();
       send_status(request_id, false, "device out of memory");
@@ -1383,7 +1387,7 @@ static void protocol_task(void *unused) {
     }
     uint8_t *payload = NULL;
     if (header.payload_size > 0) {
-      payload = malloc(header.payload_size);
+      payload = prg32_port_malloc_large(header.payload_size);
       if (!payload) {
         send_status(header.request_id, false, "device out of memory");
         continue;

@@ -1,0 +1,77 @@
+# microSD card on the ESP32-P4 (ABI 1.19), built and checked without a card
+# Date: 2026-12-13. Working tree on 0b3ad99 plus the PSRAM change of the same day, committed with this file;
+# HELLO reported v1.9.1-5-g0b3ad99-dirty. ESP-IDF v5.4 (local).
+# Request (user): "If available onboard, enable the micro-SD card reading for cartridges (browsing, downloading
+# from store, running cartridges directly from the micro-SD card, copy cartridges from micro-SD to flash slots.
+# A catridge can save data on a micro-SD. Use a file system that can be read and wrote by all PCs. I don't have
+# a micro-SD card memory to test now. Add ABIs to interact with the micro-SD." (Bluetooth: the user chose to
+# skip it.)
+# No microSD card was available: mounting, listing, running, copying, downloading to and writing a card are
+# NOT RUN. Everything below ran with the socket empty.
+#
+# --- Host checks ------------------------------------------------------------------ exit -------------------------
+python3 -m prg32 abi gen; python3 -m prg32 abi check                                       0   ABI 1.19, hash 0x23d9dda4, 191 entries;
+                                                                                                   0x09996dc8 (1.18) compatible
+python3 -m unittest discover -s tests -p "test_sd_card.py"                                 0   13 tests; sd_names_test.c built with -std=c11
+                                                                                                   -Wall -Wextra -Werror -pedantic -Wconversion
+                                                                                                   -Wsign-conversion -fsanitize=address,undefined
+python3 tests/golden/golden.py --update, then check                                        0   112 vectors; cart_storage.txt changed only by the
+                                                                                                   "sd files close" hook lines, the ABI hash text,
+                                                                                                   slot digests (images embed the hash) and the new
+                                                                                                   owned-image scenario
+python3 -m prg32 test (1st)                                                                1   3 failures in tests/test_prg32.py pinned ABI 1.18
+                                                                                                   as the newest (182 import names, hash list, 1.17
+                                                                                                   prefix); updated for the appended entries
+python3 -m prg32 test (2nd)                                                                1   725 unit tests OK; QEMU (ESP32-C3) build failed:
+                                                                                                   prg32_setup_store.c missed prg32_sd_names.h
+python3 -m prg32 test (3rd; PRG32_QEMU source-built, PRG32_CONSTRUCTION_KIT=/nonexistent)  0   725 tests OK (1 skipped); QEMU smoke: HELLO,
+                                                                                                   pong upload and run, frames advance
+#
+# --- Firmware builds ------------------------------------------------------------------------------------------
+python3 -m prg32 esp32p4 build (full)                                                      1   -Werror=format-truncation on three snprintf of
+                                                                                                   directory entries in prg32_sd.c; lengths were
+                                                                                                   checked, now copied with memcpy
+python3 -m prg32 esp32p4 build -s -k                                                       0   PRG32.bin 0x1a9160, 17% free; no PRG32 warning
+python3 -m prg32 esp32c6 build -p pcb1 (full)                                              0   PRG32.bin 0x1a6440, 18% free (card code is the
+                                                                                                   stubs: no SDMMC controller)
+#
+# --- ESP32-P4 board, empty socket (profile p4devkit1) -----------------------------------------------------------
+# First flash: boot loop. Log: "sdmmc_host_init: SDMMC host already initialized" (ESP-Hosted had started the
+# shared controller), "no card (ESP_ERR_TIMEOUT, 128 ms)", then ESP-Hosted's SDIO start on slot 1 asserted
+# "xQueueSemaphoreTake queue.c:1709 (( pxQueue ))". Cause: after the failed probe ESP-IDF's default slot
+# release found no other slot counted and shut the controller down under ESP-Hosted. Fix: prg32_sd.c's
+# release_slot_keep_host() releases the card's slot only while ESP-IDF counts another slot
+# (sdmmc_host_get_state()); tests/test_sd_card.py keeps it.
+esptool write_flash 0x10000 PRG32.bin; reset and console for 30 s                          0   no panic; "prg32_sd: no card (ESP_ERR_TIMEOUT,
+                                                                                                   44 ms)"; ESP-Hosted SDIO slot 1 up, C6 identified,
+                                                                                                   Wi-Fi joined its stored network
+GET /api/sd                                                                                0   200 {"built":true,"mounted":false,"status":
+                                                                                                   "NO CARD",...,"carts":[]}
+POST /api/sd?action=mount (Wi-Fi running on the shared controller)                         0   400 "no card (ESP_ERR_TIMEOUT, 29 ms)"; the HTTP
+                                                                                                   requests after it answered
+POST /api/sd?action=run&file=snake.prg32                                                   0   400 "no card"
+POST /api/sd?action=copy&file=snake.prg32&slot=9; action=format; no action                 0   400 "invalid cartridge slot", "unknown action",
+                                                                                                   "action missing"
+GET /api                                                                                   0   23 endpoints, GET and POST /api/sd available
+Setup, read from GET /api/screenshot.bmp after POST /api/key presses                       0   main menu lists MICROSD CARD between DEFAULT
+                                                                                                   CARTRIDGE and SETUP; opening it shows "NO CARD:
+                                                                                                   INSERT A FAT CARD"
+Store: Asteroids page, UP from cart0                                                       0   "To: MICROSD CARD"; SELECT (download) shows
+                                                                                                   "MICROSD: NO CARD" and writes nothing
+Probe cartridge (session scratch, not committed) calling the nine ABI 1.19 calls,          0   available=0 open_read=-1 open_write=-1
+    stored in cart5 and started by POST /api/games/select?slot=cart5; console lines            open_badname=-2 open_device=-2 read_bad=-4
+                                                                                                   write_null=-8 seek_bad=-4 close_bad=-4 size=-1
+                                                                                                   delete=-1 list=-1 (as abi.md says)
+#
+# --- ESP32-C6 pcb1 board -------------------------------------------------------------------------------------
+GET /api/sd; POST /api/sd?action=mount                                                     0   {"built":false,...,"status":"NOT BUILT"}; 404
+#
+# --- Not run --------------------------------------------------------------------------------------------------
+# With a card: mount (FAT12/16/32), "NOT FAT", hot removal, PRG32/CARTS listing, RUN FROM CARD, COPY TO SLOT,
+# DELETE FROM CARD, the Store download to the card, the ABI file calls on a card, upload over POST /api/sd,
+# throughput, Wi-Fi traffic and card transfers at the same time. PRG32-QT and PRG32-iOS: the nine ABI 1.19
+# entries are not added yet (their repositories).
+#
+# --- Slots and saves written ----------------------------------------------------------------------------------
+# P4: cart5 (the probe); the data region (0x210000, 0x1A0000 bytes) was restored from the backup taken before
+# the PSRAM test and read back identical. C6: none in this record.

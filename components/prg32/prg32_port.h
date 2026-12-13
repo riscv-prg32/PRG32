@@ -139,6 +139,25 @@ void prg32_port_dma_sync_for_device(const void *buffer, size_t size);
 /* After a DMA engine wrote buf and before the CPU reads it. */
 void prg32_port_dma_sync_for_cpu(void *buffer, size_t size);
 
+/* ---- External RAM (PSRAM) ----
+ *
+ * Only a build with CONFIG_SPIRAM has it (the ESP32-P4 profile). It is a heap
+ * of its own that only MALLOC_CAP_SPIRAM requests reach: plain malloc() and
+ * every free-heap figure stay on internal SRAM: read them with prg32_heap.h
+ * (docs/software/platform_port.md#external-ram-psram). */
+
+/* Bytes of PSRAM in the heap, and free; 0 and 0 without PSRAM (a build
+ * without CONFIG_SPIRAM, or a board where none was found at boot). */
+uint32_t prg32_port_psram_size(void);
+uint32_t prg32_port_psram_free(void);
+
+/* A transfer buffer the CPU alone reads and writes (a save container, a
+ * protocol payload, a download window): from PSRAM when there is some, else,
+ * or when PSRAM is full, from the internal heap. Not for DMA, cartridge
+ * code, or anything an interrupt or a flash operation reads. Free it with
+ * free(). NULL when neither heap has room. */
+void *prg32_port_malloc_large(size_t size);
+
 /* ---- Static memory ---- */
 
 /* Bytes of zeroed (.bss) and initialised (.data) firmware variables in

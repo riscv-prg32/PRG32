@@ -151,6 +151,42 @@ A new port shows that it reads input as the firmware does when the
 [input trace](input_trace.md) gives the expected trace on it. That is the
 Phase E exit criterion.
 
+## External RAM (PSRAM)
+
+Since 2026-12-13 a build with `CONFIG_SPIRAM` (only the ESP32-P4 profile,
+[PSRAM on the ESP32-P4](../hardware/memory.md#psram-on-the-esp32-p4)) has
+external RAM as a heap of its own. Only requests that ask for
+`MALLOC_CAP_SPIRAM` reach it (`CONFIG_SPIRAM_USE_CAPS_ALLOC`): plain
+`malloc()`, task stacks, DMA buffers and the cartridge window stay in
+internal SRAM. Three primitives in `prg32_port.c` use it, and do the same as
+before on a build without PSRAM:
+
+| Primitive | With PSRAM | Without |
+|---|---|---|
+| `prg32_port_malloc_large(size)` | a CPU-only transfer buffer from PSRAM, from internal SRAM when PSRAM is full; free it with `free()` | `malloc(size)` |
+| `prg32_port_psram_size()`, `prg32_port_psram_free()` | bytes of the PSRAM heap and free | 0 and 0 |
+
+`prg32_port_malloc_large()` holds the save containers of the device
+protocol and of `GET /api/saves/export` and `POST /api/saves/import`, every
+device-protocol frame payload, the Store catalog download window, and since
+the [microSD card](../hardware/sd_card.md) a cartridge read from the card, a
+Store download for the card, and the card's cartridge list. A
+flash write from such a buffer is safe: ESP-IDF copies a buffer outside
+internal RAM through a bounce buffer. Nothing an interrupt reads, or that is
+read while the flash is busy, may live there.
+
+The PSRAM heap carries `MALLOC_CAP_DEFAULT` and `MALLOC_CAP_8BIT`, so
+`esp_get_free_heap_size()` and a `MALLOC_CAP_8BIT` query would count its
+32 MB. Every free-heap figure the firmware reports (HELLO, `GET
+/api/runtime`, the soak and stress tests, the performance suite, the boot
+checkpoints) therefore reads internal SRAM through
+`components/prg32_audio/include/prg32_heap.h`: `prg32_heap_free()`,
+`prg32_heap_min_free()`, and `prg32_heap_caps(caps)` for a
+`heap_caps_*` query. Without PSRAM they equal the ESP-IDF calls, so the C6
+and QEMU figures do not change. The header sits in `prg32_audio`, the lowest
+PRG32 component, because `audio_stress.c` reads the heap too.
+`tests/test_psram.py` keeps both rules.
+
 ## Storage (`prg32_storage`)
 
 `components/prg32/prg32_storage.h` and `prg32_storage.c` hold the cartridge
@@ -199,6 +235,20 @@ settings are only as durable as NVS commits. Since Phase A increment 6
 system, and Wi-Fi code use the settings store too; on an ESP32-C6 `pcb1` board
 the Wi-Fi network stored by release v1.8.1 was read back and joined by the new
 firmware ([evidence](../../evidence/phase-a-inc6-2026-12-03/checks.txt)).
+
+The [microSD card](../hardware/sd_card.md) (2026-12-13) is not part of this
+layer: it is a FAT file system that ESP-IDF's VFS mounts at `/sd`, and
+`prg32_sd.c` reads and writes it with the C library's file calls. The SDMMC
+driver is built only into a target with an SDMMC controller
+(`SOC_SDMMC_HOST_SUPPORTED`, the ESP32-P4), chosen in Kconfig, so the file
+names no target. On the ESP32-P4 the card's slot 0 and ESP-Hosted's slot 1
+share one SDMMC controller: whichever starts first initializes it. ESP-IDF
+stops the controller when the last slot it counts is released, and at boot
+ESP-Hosted starts the controller before it sets up its slot, so the card
+releases its slot only while another one is counted
+(`release_slot_keep_host()` in `prg32_sd.c`; without it an empty socket made
+the P4 boot loop,
+[evidence](../../evidence/p4-microsd-2026-12-13/checks.txt)).
 
 Rules:
 

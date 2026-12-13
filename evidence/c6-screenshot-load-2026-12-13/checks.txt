@@ -1,0 +1,74 @@
+# ESP32-C6 pcb1: frame rate under the soak's screenshot load (2026-12-13)
+#
+# Question: why does the C6 run at about 2 frames/s under the soak's screenshot load, and is the soak's frame-rate
+# floor or the firmware at fault? (Two of three 10-minute soaks failed the floor in
+# evidence/psram-c6-p4-test-2026-12-13/checks.txt, also with the firmware before PSRAM.)
+#
+# Board: ESP32-C6 pcb1, flashed through its UART bridge, tested over HTTP with --url (address left out).
+# Base commit: fd24a41 (development). Change: components/prg32/prg32_http_games.c screenshot_send_all() passes the
+# whole buffer (one 960-byte BMP row) to httpd_socket_send() instead of 64-byte pieces.
+# Docs: docs/software/audio_engine.md#screenshot-load-on-the-esp32-c6, docs/software/api.md#capture-a-screenshot.
+#
+# --- Diagnosis (source reading) ---------------------------------------------------------------------------------
+# GET /api/screenshot.bmp sends 230,454 bytes. screenshot_send_all() sent at most 64 bytes per httpd_socket_send():
+# about 3,600 calls per screenshot, each a lwIP socket call handed to the tcpip task. The HTTP server task runs at
+# priority 5 (HTTPD_DEFAULT_CONFIG), lwIP and the Wi-Fi driver higher still. The main loop is the app_main task,
+# priority 1. On the single-core C6 the main loop gets only the time those tasks leave. The soak fetches screenshots
+# back to back. The rows are built under the graphics lock one row at a time, which is not held across sends, so
+# the lock was not the cause.
+#
+# --- Measurements (python3 -m prg32 esp32c6 soak --url http://<board>, MODDemo from its stored slot, a key every 3 s)
+# "per shot" = (1 - fps_loaded / 20.5) / (screenshots per second): main-loop time taken per screenshot.
+# command                                                         exit  result
+soak --minutes 3 (before: 64-byte sends; firmware v1.9.1-5-g0b3ad99-dirty, 1  median 4.31, lowest 2.05 frames/s (FAIL floor),
+  same screenshot code as fd24a41)                                         190 screenshots, 0 underruns; per shot 0.75 s
+soak --minutes 2 --no-load (before)                                 0     median 20.55, lowest 20.25 frames/s
+idf.py --ccache ... -p <uart bridge> flash (row-per-send build)     0     application only
+soak --minutes 3 (row per send)                                     0     median 11.30, lowest 9.10, 152 screenshots,
+                                                                          0 underruns; per shot 0.53 s
+soak --minutes 3 (row per send + TCP_NODELAY trial, not kept)       0     median 7.95, lowest 5.75, 185 screenshots;
+                                                                          per shot 0.60 s (faster screenshots, more
+                                                                          main-loop time each)
+soak --minutes 10 (row per send, final build)                       0     median 9.68, lowest 8.08, 604 screenshots,
+                                                                          0 underruns, 167 keys, heap after 113608,
+                                                                          heap min 88624; every limit met
+soak --minutes 10 (row per send, final build, second run)           0     median 9.38, lowest 7.83, 635 screenshots,
+                                                                          0 underruns, 167 keys, heap after 113640;
+                                                                          every limit met
+# Final build: build-esp32c6/PRG32.bin 1,729,584 bytes, SHA-256
+# f258e11c660858bd0e8e181c989a25a3a7302678e90045c6f294fd71d679733f (fd24a41 + this change, pcb1, -s -k build).
+# Single screenshots with no cartridge loaded took 0.58 to 1.2 s with both firmwares (Wi-Fi dependent).
+# JSON summaries of every run: soak_*.json in this folder (board address replaced by <board>).
+#
+# Conclusion: the firmware was at fault, not the floor. The 50 % floor stays. Lowest/median went from 0.48 to
+# 0.81-0.83 and the median from about 2-4 to 9.4-11.3 frames/s. A screenshot still costs about half a second of the
+# main loop on the C6: building the rows plus TCP and Wi-Fi for 230 KB on one core.
+#
+# --- Validation (AGENTS.md phase 4) ------------------------------------------------------------------------------
+git diff --check                                                    0
+python3 -m compileall prg32 tests tools                             0
+python3 -m prg32 doctor                                             0
+python3 -m prg32 abi check                                          0
+cartridges/devicedemo/tests/check_source.sh                         0
+cartridges/bachdemo/scripts/test.sh                                 0
+cartridges/poing/tests/run.sh                                       0
+cartridges/poingwall/tests/run.sh                                   0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules         0
+shasum -a 256 -c cartridges/blackjack/SHA256SUMS (sha256sum)        0
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                        0
+python3 -m prg32 test (first run, plain)                            1   726 unit tests, 1 failure: ConstructionKitParityTests
+                                                                          (PRE-EXISTING: fd24a41 changed the Python SDK's C
+                                                                          text for ABI 1.19 and the sibling Construction Kit
+                                                                          (b480c35) has no matching change; no Python touched
+                                                                          here); QEMU not reached
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test           1   726 OK (2 skipped); smoke refused the ESP-IDF QEMU
+                                                                          9.0.0 (older than esp-develop-9.2.2-20260417)
+PRG32_QEMU=source-built esp-develop 9.2.2 (093b0c3)                 0   726 unit tests OK (2 skipped: Kit parity and one
+  PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test               more), full QEMU build, qemu-hello (esp32c3,
+                                                                          v1.9.1-7-gfd24a41-dirty), run upload,
+                                                                          SMOKE TEST PASSED
+# dependencies.lock: the builds rewrote the idf version line (5.4.1 -> 5.4.0); restored with git checkout.
+#
+# --- Slots and saves --------------------------------------------------------------------------------------------
+# No slot was written or erased: the soaks only select MODDemo's slot. Data region (0x210000, 0x1A0000 bytes: cart0-7,
+# scores, saves) read before flashing (SHA-256 0875f00f...0a69) and after all runs: byte-identical (cmp).
