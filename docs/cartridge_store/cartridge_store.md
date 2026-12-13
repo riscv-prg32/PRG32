@@ -292,7 +292,9 @@ Build every checked-in game and feature example as a portable cartridge and prep
 ```bash
 python3 tools/prg32_build_portable_examples.py --clean
 ```
-The output directory defaults to `build-portable-examples`. For each example, the script writes a `.prg32` file plus `esp32c6` and `qemu` publishing bundles.
+The output directory defaults to `build-portable-examples`; `--out-dir` takes another one, inside the repository or not. For each example, the script runs `python3 -m prg32 cartridge build --portable` and writes a `.prg32` file plus `esp32c6` and `qemu` publishing bundles (`--architecture` keeps one of them). Run it after sourcing ESP-IDF's `export.sh`, which puts the RISC-V compiler on the `PATH`.
+
+The entry-point prefix comes from the example's folder: `<game>_<variant>` for a game (`pong_ascii`, `pong_c`) and `<feature>` or `<feature>_c` for a feature demo. The assembly Space Invaders games are the exception, with the prefix `invaders_ascii` and `invaders_graphics`; their C version uses `space_invaders_c`. `tests/test_build_portable_examples.py` checks that every example defines the prefix the script passes.
 
 ## Publishing to the Cartridge Store
 

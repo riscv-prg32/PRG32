@@ -13,6 +13,8 @@ import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
+# Assembly games whose entry points do not start with the directory name.
+# The C variants always use `<directory>_c` (e.g. space_invaders_c_init).
 GAME_PREFIX_OVERRIDES = {
     "space_invaders": "invaders",
     "wing_commander": "wing_commander",
@@ -27,10 +29,10 @@ def run(cmd: list[str]) -> None:
 def entry_prefix(source: Path) -> str:
     name = source.parents[1].name if "games" in source.parts else source.parent.name
     if "games" in source.parts:
-        base = GAME_PREFIX_OVERRIDES.get(name, name)
         variant = source.parent.name
         if variant == "c":
-            return f"{base}_c"
+            return f"{name}_c"
+        base = GAME_PREFIX_OVERRIDES.get(name, name)
         return f"{base}_{variant}"
     base = source.parent.name
     if source.parent.name == "c":
@@ -82,6 +84,29 @@ def bundle_for(cartridge: Path, out_dir: Path, architecture: str, version: str) 
     return bundle
 
 
+def build_command(source: Path, name: str, cart: Path) -> list[str]:
+    """Return the `prg32 cartridge build` command line for one example.
+
+    Paths are absolute, so the output directory may also lie outside the
+    repository (the command runs with the repository as working directory).
+    """
+    return [
+        sys.executable,
+        "-m",
+        "prg32",
+        "cartridge",
+        "build",
+        str(source),
+        "--portable",
+        "--entry-prefix",
+        entry_prefix(source),
+        "--name",
+        name,
+        "--out",
+        str(cart),
+    ]
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out-dir", default="build-portable-examples")
@@ -95,7 +120,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--clean", action="store_true")
     args = parser.parse_args(argv)
 
-    out_dir = ROOT / args.out_dir
+    out_dir = Path(args.out_dir)
+    if not out_dir.is_absolute():
+        out_dir = ROOT / out_dir
     if args.clean and out_dir.exists():
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -108,20 +135,7 @@ def main(argv: list[str]) -> int:
     for source in examples:
         name = title_for(source)
         cart = out_dir / f"{name}.prg32"
-        run([
-            sys.executable,
-            "-m",
-            "prg32",
-            "build-cartridge",
-            str(source.relative_to(ROOT)),
-            "--portable",
-            "--entry-prefix",
-            entry_prefix(source),
-            "--name",
-            name,
-            "--out",
-            str(cart.relative_to(ROOT)),
-        ])
+        run(build_command(source, name, cart))
         for architecture in architectures:
             bundle = bundle_for(cart, out_dir, architecture, args.version)
             rows.append((name, architecture, cart, bundle))
