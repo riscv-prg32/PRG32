@@ -241,7 +241,8 @@ has no PSRAM, and the C6 and QEMU builds do not change.
 What goes into PSRAM, through `prg32_port_malloc_large()`
 ([external RAM](../software/platform_port.md#external-ram-psram)): the save
 containers and frame payloads of the device protocol and the HTTP API, the
-Store catalog window.
+Store catalog window, and the [microSD card](sd_card.md)'s cartridge images
+and lists. The FAT driver's buffers go there too.
 
 Every free-heap figure PRG32 reports (HELLO, `GET /api/runtime`, the test
 commands) counts internal SRAM only, so it stays comparable with the C6 and
@@ -259,7 +260,8 @@ without PSRAM, HELLO about 20 s and 50 s after a reset
 
 The PSRAM driver adds 4,786 bytes of static internal RAM; net of that, the
 internal heap is 7 to 9 KB larger, most likely because the Wi-Fi and lwIP
-buffers moved to PSRAM (the parts were not measured one by one). With
+buffers moved to PSRAM (the parts were not measured one by one). The PSRAM
+build measured here also holds the microSD code. With
 MODDemo playing and screenshot load, the 10-minute soak kept 163.5 KB of
 internal heap free (lowest 142,352) at 21.8 frames/s with no underrun.
 

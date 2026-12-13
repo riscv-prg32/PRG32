@@ -7,6 +7,7 @@
 #include "prg32_key_request.h"
 #include "prg32_port.h"
 #include "prg32_save_host.h"
+#include "prg32_sd.h"
 
 #if PRG32_WIFI_ENABLE
 
@@ -99,7 +100,21 @@ static esp_err_t send_api_index(httpd_req_t *req) {
                        "{\"method\":\"GET\",\"path\":\"/api/saves/export\",\"available\":true},"
                        "{\"method\":\"POST\",\"path\":\"/api/saves/import\",\"available\":true},"
                        "{\"method\":\"POST\",\"path\":\"/api/saves/delete\",\"available\":true},"
-                       "{\"method\":\"GET\",\"path\":\"/api/input/latency\",\"available\":true}"
+                       "{\"method\":\"GET\",\"path\":\"/api/input/latency\",\"available\":true},"
+                       "{\"method\":\"GET\",\"path\":\"/api/sd\",\"available\":"
+#if CONFIG_PRG32_SD_CARD
+                       "true"
+#else
+                       "false"
+#endif
+                       "},"
+                       "{\"method\":\"POST\",\"path\":\"/api/sd\",\"available\":"
+#if CONFIG_PRG32_SD_CARD
+                       "true"
+#else
+                       "false"
+#endif
+                       "}"
                        "]}");
     return ESP_OK;
 }
@@ -1173,14 +1188,149 @@ static esp_err_t select_game(httpd_req_t *req) {
     return ESP_OK;
 }
 
+/* ---- The microSD card (docs/software/api.md#microsd-card) ---- */
+
+/* GET /api/sd: the card's state and the cartridges of PRG32/CARTS. */
+static esp_err_t get_sd(httpd_req_t *req) {
+    cJSON *root = cJSON_CreateObject();
+    if (!root) {
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "out of memory");
+        return ESP_FAIL;
+    }
+    cJSON_AddBoolToObject(root, "built", prg32_sd_built());
+    cJSON_AddBoolToObject(root, "mounted", prg32_sd_mounted());
+    cJSON_AddStringToObject(root, "status", prg32_sd_status());
+    cJSON_AddStringToObject(root, "error", prg32_sd_last_error());
+    uint64_t total = 0, free_bytes = 0;
+    prg32_sd_space(&total, &free_bytes);
+    cJSON_AddNumberToObject(root, "total_bytes", (double)total);
+    cJSON_AddNumberToObject(root, "free_bytes", (double)free_bytes);
+    cJSON *carts = cJSON_AddArrayToObject(root, "carts");
+    prg32_sd_cart_entry_t *entries =
+        prg32_port_malloc_large(sizeof(*entries) * PRG32_SD_CART_LIST_MAX);
+    int count = entries && prg32_sd_mounted()
+                    ? prg32_sd_cart_list(entries, PRG32_SD_CART_LIST_MAX) : 0;
+    for (int i = 0; carts && i < count; ++i) {
+        cJSON *cart = cJSON_CreateObject();
+        if (!cart) {
+            break;
+        }
+        cJSON_AddStringToObject(cart, "file", entries[i].file);
+        add_json_u32(cart, "size", entries[i].size);
+        cJSON_AddItemToArray(carts, cart);
+    }
+    free(entries);
+    char *json = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, json ? json : "{}");
+    cJSON_free(json);
+    return ESP_OK;
+}
+
+/* Receive a cartridge image for action=upload into RAM (PSRAM on the
+ * ESP32-P4): the card gets it only whole and checked. */
+static uint8_t *receive_sd_image(httpd_req_t *req, size_t *size) {
+    if (req->content_len == 0 || req->content_len > PRG32_CART_MAX_SIZE) {
+        return NULL;
+    }
+    uint8_t *image = prg32_port_malloc_large(req->content_len);
+    size_t received = 0;
+    while (image && received < req->content_len) {
+        int n = httpd_req_recv(req, (char *)image + received, req->content_len - received);
+        if (n == HTTPD_SOCK_ERR_TIMEOUT) {
+            continue;
+        }
+        if (n <= 0) {
+            free(image);
+            return NULL;
+        }
+        received += (size_t)n;
+    }
+    *size = received;
+    return image;
+}
+
+/* POST /api/sd?action=ACTION[&file=NAME][&slot=N]: run, copy, delete and
+ * upload a cartridge file of PRG32/CARTS, or mount and unmount the card. */
+static esp_err_t post_sd(httpd_req_t *req) {
+    char query[256];
+    char action[12] = "";
+    char file[3u * PRG32_SD_CART_NAME_MAX + 4u] = "";
+    char value[8] = "";
+    if (!prg32_sd_built()) {
+        httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "no microSD card slot on this target");
+        return ESP_FAIL;
+    }
+    if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
+        httpd_query_key_value(query, "action", action, sizeof(action)) != ESP_OK) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "action missing");
+        return ESP_FAIL;
+    }
+    bool needs_file = strcmp(action, "run") == 0 || strcmp(action, "copy") == 0 ||
+                      strcmp(action, "delete") == 0 || strcmp(action, "upload") == 0;
+    if (needs_file &&
+        (httpd_query_key_value(query, "file", file, sizeof(file)) != ESP_OK ||
+         !percent_decode(file) || file[0] == '\0' ||
+         strlen(file) > PRG32_SD_CART_NAME_MAX)) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "file missing or too long");
+        return ESP_FAIL;
+    }
+    int rc;
+    if (strcmp(action, "mount") == 0) {
+        rc = prg32_sd_mount();
+    } else if (strcmp(action, "unmount") == 0) {
+        prg32_sd_unmount();
+        rc = prg32_sd_mounted() ? -1 : 0;
+    } else if (strcmp(action, "run") == 0) {
+        rc = prg32_sd_cart_run(file);
+    } else if (strcmp(action, "delete") == 0) {
+        rc = prg32_sd_cart_delete(file);
+    } else if (strcmp(action, "copy") == 0) {
+        char *end = NULL;
+        unsigned long slot = 0;
+        if (httpd_query_key_value(query, "slot", value, sizeof(value)) == ESP_OK) {
+            slot = strtoul(value, &end, 10);
+        }
+        if (!end || value[0] == '\0' || *end != '\0' || slot >= PRG32_CART_SLOT_COUNT) {
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid cartridge slot");
+            return ESP_FAIL;
+        }
+        rc = prg32_sd_cart_copy(file, (uint8_t)slot);
+    } else if (strcmp(action, "upload") == 0) {
+        size_t size = 0;
+        uint8_t *image = receive_sd_image(req, &size);
+        if (!image) {
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
+                                "cartridge missing, too large, or not received");
+            return ESP_FAIL;
+        }
+        rc = prg32_sd_cart_save(file, image, size);
+        free(image);
+    } else {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "unknown action");
+        return ESP_FAIL;
+    }
+    if (rc != 0) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, prg32_sd_last_error());
+        return ESP_FAIL;
+    }
+    char response[160];
+    snprintf(response, sizeof(response), "{\"ok\":true,\"action\":\"%s\",\"status\":\"%s\"}",
+             action, prg32_sd_status());
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, response);
+    return ESP_OK;
+}
+
 void prg32_scores_api_start(void) {
     if (server) {
         return;
     }
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    /* 21 handlers are registered (with the two of prg32_http_scores.c); 22
+    /* 23 handlers are registered (with the two of prg32_http_scores.c); 24
      * leaves room for one more. */
-    cfg.max_uri_handlers = 22;
+    cfg.max_uri_handlers = 24;
     cfg.recv_wait_timeout = 10;
     cfg.send_wait_timeout = 60;
     /* 6,144 bytes (8,192 before 2026-12-07): the deepest handler measured on
@@ -1306,6 +1456,18 @@ void prg32_scores_api_start(void) {
         .handler = get_input_latency
     };
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &input_latency));
+    httpd_uri_t sd_get = {
+        .uri = "/api/sd",
+        .method = HTTP_GET,
+        .handler = get_sd
+    };
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &sd_get));
+    httpd_uri_t sd_post = {
+        .uri = "/api/sd",
+        .method = HTTP_POST,
+        .handler = post_sd
+    };
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &sd_post));
 
     prg32_http_register_score_handlers(server);
 }

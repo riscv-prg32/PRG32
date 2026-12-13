@@ -24,6 +24,11 @@ SETUP_SCREENS = {
         "developer_menu",
         "about_menu",
         "settings_menu",
+        # MICROSD CARD (CONFIG_PRG32_SD_CARD builds).
+        "setup_confirm",
+        "sd_copy_to_slot",
+        "sd_cart_menu",
+        "sd_card_menu",
     ),
     "prg32_setup_store.c": (
         "run_detail",

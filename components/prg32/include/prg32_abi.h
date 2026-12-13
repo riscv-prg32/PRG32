@@ -79,6 +79,12 @@
  * the ABI hash and minor do not change. Older firmware reads EFx and
  * ignores it. */
 #define PRG32_FEATURE_AUDIO_MOD_INVERT_LOOP (1u << 22)
+/* Files on the microSD card (ABI 1.19, 2026-12-13): prg32_sd_available,
+ * prg32_sd_open and the other prg32_sd_* calls of prg32.h. Every target
+ * provides the calls; on one without a card slot or a card they return
+ * PRG32_SD_ERR_UNAVAILABLE, so a cartridge can require the bit and still
+ * run there, checking prg32_sd_available() first. */
+#define PRG32_FEATURE_SD_FILES (1u << 23)
 
 typedef struct prg32_abi_table {
     uint32_t magic;

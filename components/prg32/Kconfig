@@ -869,6 +869,96 @@ config PRG32_WIFI_STA_LEGACY_PROTOCOLS
 
 endmenu
 
+menu "microSD card"
+
+config PRG32_SD_CARD
+    bool "microSD card: cartridges and cartridge files on a FAT card"
+    depends on SOC_SDMMC_HOST_SUPPORTED && !PRG32_DISPLAY_QEMU_RGB
+    default n
+    help
+        Mount a FAT (FAT12/16/32) microSD card at /sd through the SDMMC host:
+        setup lists the cartridges of PRG32/CARTS, runs them from the card,
+        copies them to a slot, the Store downloads to the card, and
+        cartridges read and write their own files with the prg32_sd_* calls
+        (ABI 1.19). Without it those calls return PRG32_SD_ERR_UNAVAILABLE.
+        On in the p4devkit1 profile (docs/hardware/sd_card.md). The card is
+        never formatted by the firmware.
+
+config PRG32_SD_SLOT
+    int "SDMMC slot of the card"
+    depends on PRG32_SD_CARD
+    range 0 1
+    default 0
+    help
+        Slot 0 uses the chip's fixed SD pins. On the ESP32-P4 DEV-KIT, slot 1
+        carries ESP-Hosted's SDIO link to the ESP32-C6: the two slots share
+        one SDMMC host.
+
+config PRG32_SD_BUS_WIDTH
+    int "Data lines (1 or 4)"
+    depends on PRG32_SD_CARD
+    range 1 4
+    default 4
+
+config PRG32_SD_FREQ_KHZ
+    int "Bus clock in kHz (20000 default speed, 40000 high speed)"
+    depends on PRG32_SD_CARD
+    range 400 40000
+    default 20000
+
+config PRG32_SD_CLK_GPIO
+    int "CLK GPIO"
+    depends on PRG32_SD_CARD
+    default -1
+
+config PRG32_SD_CMD_GPIO
+    int "CMD GPIO"
+    depends on PRG32_SD_CARD
+    default -1
+
+config PRG32_SD_D0_GPIO
+    int "D0 GPIO"
+    depends on PRG32_SD_CARD
+    default -1
+
+config PRG32_SD_D1_GPIO
+    int "D1 GPIO"
+    depends on PRG32_SD_CARD
+    default -1
+
+config PRG32_SD_D2_GPIO
+    int "D2 GPIO"
+    depends on PRG32_SD_CARD
+    default -1
+
+config PRG32_SD_D3_GPIO
+    int "D3 GPIO"
+    depends on PRG32_SD_CARD
+    default -1
+
+config PRG32_SD_LDO_CHANNEL
+    int "On-chip LDO channel that supplies the card's I/O (-1: none)"
+    depends on PRG32_SD_CARD
+    range -1 4
+    default -1
+    help
+        ESP32-P4 boards supply the SD pins' I/O voltage from one of the chip's
+        LDO channels; Waveshare's and Espressif's P4 SD examples use
+        channel 4.
+
+config PRG32_SD_POWER_GPIO
+    int "GPIO that switches the card's supply (-1: none)"
+    depends on PRG32_SD_CARD
+    default -1
+
+config PRG32_SD_POWER_ON_LEVEL
+    int "Level of the supply GPIO that powers the card"
+    depends on PRG32_SD_CARD && PRG32_SD_POWER_GPIO >= 0
+    range 0 1
+    default 0
+
+endmenu
+
 menu "Ethernet"
 
 config PRG32_ETHERNET_EMAC

@@ -168,7 +168,9 @@ before on a build without PSRAM:
 
 `prg32_port_malloc_large()` holds the save containers of the device
 protocol and of `GET /api/saves/export` and `POST /api/saves/import`, every
-device-protocol frame payload, and the Store catalog download window. A
+device-protocol frame payload, the Store catalog download window, and since
+the [microSD card](../hardware/sd_card.md) a cartridge read from the card, a
+Store download for the card, and the card's cartridge list. A
 flash write from such a buffer is safe: ESP-IDF copies a buffer outside
 internal RAM through a bounce buffer. Nothing an interrupt reads, or that is
 read while the flash is busy, may live there.
@@ -233,6 +235,20 @@ settings are only as durable as NVS commits. Since Phase A increment 6
 system, and Wi-Fi code use the settings store too; on an ESP32-C6 `pcb1` board
 the Wi-Fi network stored by release v1.8.1 was read back and joined by the new
 firmware ([evidence](../../evidence/phase-a-inc6-2026-12-03/checks.txt)).
+
+The [microSD card](../hardware/sd_card.md) (2026-12-13) is not part of this
+layer: it is a FAT file system that ESP-IDF's VFS mounts at `/sd`, and
+`prg32_sd.c` reads and writes it with the C library's file calls. The SDMMC
+driver is built only into a target with an SDMMC controller
+(`SOC_SDMMC_HOST_SUPPORTED`, the ESP32-P4), chosen in Kconfig, so the file
+names no target. On the ESP32-P4 the card's slot 0 and ESP-Hosted's slot 1
+share one SDMMC controller: whichever starts first initializes it. ESP-IDF
+stops the controller when the last slot it counts is released, and at boot
+ESP-Hosted starts the controller before it sets up its slot, so the card
+releases its slot only while another one is counted
+(`release_slot_keep_host()` in `prg32_sd.c`; without it an empty socket made
+the P4 boot loop,
+[evidence](../../evidence/p4-microsd-2026-12-13/checks.txt)).
 
 Rules:
 

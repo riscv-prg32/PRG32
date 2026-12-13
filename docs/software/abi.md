@@ -257,6 +257,17 @@ duration; from 1.18 they are silent and return at once, so an older cartridge
 that used them to pace a game runs faster there. PRG32-QT and PRG32-iOS follow
 the same table.
 
+ABI minor `19` appends indices 182 through 190 for
+[files on the microSD card](#files-on-the-microsd-card): `prg32_sd_available`,
+`prg32_sd_open`, `prg32_sd_read`, `prg32_sd_write`, `prg32_sd_seek`,
+`prg32_sd_close`, `prg32_sd_size`, `prg32_sd_delete`, and `prg32_sd_list`,
+with the feature bit `PRG32_FEATURE_SD_FILES` (`1 << 23`). Every target
+provides the calls; only a build with a card slot (the ESP32-P4) has a card
+behind them. The hash is `0x23d9dda4`; ABI 1.18 cartridges (hash `0x09996dc8`,
+the unchanged 182-entry prefix, checked in `tests/test_prg32_abi_gen.py`)
+remain loadable. PRG32-QT and PRG32-iOS live in their own repositories and
+still have to add the nine entries (they may answer `PRG32_SD_ERR_UNAVAILABLE`).
+
 `python3 -m prg32 abi gen` and `abi check` reject a function without a note,
 and `tests/test_prg32_abi_gen.py` fails when a JSON signature differs from the
 declaration in the public headers.
@@ -640,3 +651,84 @@ so menus and games without mouse code still work with it.
 | ESP32-C6, QEMU | none: always `0` |
 
 Build a cartridge that calls it with `--required-feature read_mouse`.
+
+## Files on the microSD Card
+
+ABI 1.19, feature `PRG32_FEATURE_SD_FILES`. A cartridge can keep files of its
+own on the microSD card: levels it loads, logs, screenshots, anything larger
+than a [save](save_abi.md). The card, its folders and its limits are in
+[microSD card](../hardware/sd_card.md).
+
+```c
+int prg32_sd_available(void);                         /* 1: a card is mounted */
+int prg32_sd_open(const char *name, uint32_t mode);   /* handle 0..3, or error */
+int prg32_sd_read(int handle, void *buffer, uint32_t size);      /* bytes read */
+int prg32_sd_write(int handle, const void *data, uint32_t size); /* bytes written */
+int prg32_sd_seek(int handle, uint32_t offset);       /* from the file's start */
+int prg32_sd_close(int handle);                       /* flushes to the card */
+int prg32_sd_size(const char *name);                  /* bytes, or error */
+int prg32_sd_delete(const char *name);
+int prg32_sd_list(uint32_t index, char *name, uint32_t capacity); /* file size */
+```
+
+- **Names** are file names, not paths: 1 to 32 characters from `A-Z a-z 0-9 .
+  _ -`, not starting with `.`, and not a Windows device name (`CON`, `NUL`,
+  `COM1`, ...). Every name is in the cartridge's own folder,
+  `PRG32/DATA/<application id>/`, so a cartridge cannot reach another's
+  files. FAT compares names without case: `Level.txt` and `LEVEL.TXT` are one
+  file.
+- **Modes**: `PRG32_SD_READ` (0) reads an existing file, `PRG32_SD_WRITE` (1)
+  creates or empties it, `PRG32_SD_APPEND` (2) creates it or writes at its
+  end. A handle reads or writes, never both.
+- **Handles**: up to `PRG32_SD_MAX_OPEN` (4) files open at once. They are
+  closed for the cartridge when another cartridge loads or it is unloaded, but
+  only `prg32_sd_close()` promises the data reached the card.
+- **Read and write** return the bytes moved; `prg32_sd_read` returns 0 at the
+  end of the file. A write either writes everything or returns an error
+  (`PRG32_SD_ERR_FULL` when the card is full); part of it may be in the file
+  then.
+- **List** copies the name of the folder's file number `index` (0, 1, ... in
+  the card's directory order, which changes only when files do) into `name`
+  and returns that file's size; `PRG32_SD_ERR_NOT_FOUND` past the last file,
+  `PRG32_SD_ERR_INVALID` when `capacity` is too small
+  (`PRG32_SD_NAME_MAX + 1` is enough). Files a computer put there with names
+  outside the rules are not listed.
+- **Size** returns at most `INT_MAX` (2 GiB - 1), for a larger file too;
+  FAT32 files are at most 4 GiB.
+
+| Error | Value | Meaning |
+|---|---|---|
+| `PRG32_SD_ERR_UNAVAILABLE` | -1 | No card mounted, or no card slot on this target |
+| `PRG32_SD_ERR_NAME` | -2 | The name breaks the rules above |
+| `PRG32_SD_ERR_NOT_FOUND` | -3 | No such file (or past the last file in `list`) |
+| `PRG32_SD_ERR_HANDLE` | -4 | Not an open handle |
+| `PRG32_SD_ERR_TOO_MANY` | -5 | Four files are open already |
+| `PRG32_SD_ERR_IO` | -6 | The card failed |
+| `PRG32_SD_ERR_FULL` | -7 | The card is full |
+| `PRG32_SD_ERR_INVALID` | -8 | A bad argument: a NULL pointer, an unknown mode, reading a handle opened for writing or the reverse, deleting a file that is open |
+
+A cartridge that writes a high-score table:
+
+```c
+static void save_scores(const uint32_t *scores, uint32_t count) {
+    if (!prg32_sd_available()) {
+        return; /* no card: keep using the save slots */
+    }
+    int f = prg32_sd_open("scores.bin", PRG32_SD_WRITE);
+    if (f < 0) {
+        return;
+    }
+    prg32_sd_write(f, scores, count * sizeof(scores[0]));
+    prg32_sd_close(f);
+}
+```
+
+The files are plain files on a FAT card, so a computer reads them in
+`PRG32/DATA/<application id>/`. Cartridges should still treat the card as
+optional and check `prg32_sd_available()`.
+
+| Target | Behaviour |
+|---|---|
+| ESP32-P4 (`p4devkit1`) | Files on the card (not yet run with a card: see [microSD card](../hardware/sd_card.md)) |
+| ESP32-C6, QEMU | No card slot: `prg32_sd_available()` returns 0, the others `PRG32_SD_ERR_UNAVAILABLE` |
+| PRG32-QT, PRG32-iOS | Not added yet (follow-up in their repositories) |

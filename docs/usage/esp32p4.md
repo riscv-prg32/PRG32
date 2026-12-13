@@ -37,7 +37,8 @@ and feature bits, and the whole Cartridge Store ran on it on 2026-12-07
 | USB hubs (DEV-KIT ports 2 to 4 behind the CH334 hub) | **Not covered yet** | [limits](../hardware/usb_gamepad.md#limits) |
 | Ethernet link, DHCP, and services | **Not covered yet**: the PHY and driver start, no cable test | [Ethernet](network.md#ethernet) |
 | PSRAM (32 MB) as a separate heap for transfer buffers and Wi-Fi | Yes, since 2026-12-13 | [PSRAM on the ESP32-P4](../hardware/memory.md#psram-on-the-esp32-p4), [evidence](../../evidence/psram-c6-p4-test-2026-12-13/checks.txt) |
-| MIPI-DSI panel, PPA acceleration, microSD | **Not covered yet** | GFX-02 ([roadmap](../roadmap/README.md#phase-c-progress)) |
+| microSD card: cartridges on the card, Store downloads to it, the ABI 1.19 file calls | **Not covered yet**: built and boots with an empty socket; not run with a card | [microSD card](../hardware/sd_card.md), [evidence](../../evidence/p4-microsd-2026-12-13/checks.txt) |
+| MIPI-DSI panel, PPA acceleration | **Not covered yet** | GFX-02 ([roadmap](../roadmap/README.md#phase-c-progress)) |
 | Updating the companion C6's ESP-Hosted firmware | **Not covered yet** | [below](#wi-fi-and-bluetooth-through-the-esp32-c6) |
 | Legacy absolute-import cartridges | **No**: bound to the ESP32-C6 address `0x408023a0` | [ABI compatibility](../agents/cartridge_abi_compatibility.md) |
 | A QEMU ESP32-P4 machine | **No** | [QEMU](qemu.md) |
@@ -99,10 +100,11 @@ later increments linked from each row
 | Legacy absolute-import cartridges | Do not run: they are bound to the ESP32-C6 window address `0x408023a0` |
 | Wi-Fi through the ESP32-C6 companion | Works: the P4 drives the C6 over SDIO (ESP-Hosted), and **SETUP > WIFI SETUP** lists the networks ([below](#wi-fi-and-bluetooth-through-the-esp32-c6), [evidence](../../evidence/p4-wifi-hosted-2026-12-03/checks.txt)). On 2026-12-04 the board joined its stored network at boot, served the HTTP API, and browsed and installed a cartridge from the Store ([evidence](../../evidence/p4-wifi-join-2026-12-04/checks.txt)). On 2026-12-07 every Store cartridge ran and one Poing Wall room joined the P4 (as `esp32p4`) with the other four targets ([evidence](../../evidence/platform-alignment-2026-12-07/checks.txt)). The SoftAP upload page has not been tried on the board |
 | Ethernet | The IP101 PHY answers and the driver starts at boot ([Ethernet](network.md#ethernet)); no cable was connected, so link, DHCP, and services are not tried |
-| PSRAM | 32 MB at 20 MHz, enabled since 2026-12-13 as a separate heap that only explicit requests use: large transfer buffers, Wi-Fi and lwIP buffers ([PSRAM on the ESP32-P4](../hardware/memory.md#psram-on-the-esp32-p4)) |
+| PSRAM | 32 MB at 20 MHz, enabled since 2026-12-13 as a separate heap that only explicit requests use: large transfer buffers, cartridges run from the microSD card, Wi-Fi and lwIP buffers ([PSRAM on the ESP32-P4](../hardware/memory.md#psram-on-the-esp32-p4)) |
 | USB HID game controllers | Works with one controller: with the USB jumper on HOST, The A500 Mini Joypad in USB-A port 1 (next to Ethernet) gives every direction and button by its labels (2026-12-04, [evidence](../../evidence/p4-usb-hid-2026-12-04/checks.txt)); ports 2 to 4 sit behind the CH334 hub and are not used; other pads use the generic table, checked only on a computer ([USB game controllers](../hardware/usb_gamepad.md)) |
 | USB HID keyboards and mice | Work with a wired mouse and a wireless keyboard-and-mouse receiver in USB-A port 1 (2026-12-05, [evidence](../../evidence/p4-usb-kbm-2026-12-05/checks.txt)): keyboards press the QEMU keys, mouse movement drives the axes; not every key and button tried ([USB keyboards and mice](../hardware/usb_keyboard_mouse.md)) |
-| MIPI-DSI panel, microSD | Not started |
+| microSD card | Built in since 2026-12-13 ([microSD card](../hardware/sd_card.md)); with an empty socket the board boots and reports `NO CARD`; no card was available, so mounting, reading and writing are not tried |
+| MIPI-DSI panel | Not started |
 | QEMU | No ESP32-P4 machine build ([QEMU](qemu.md)) |
 
 ## Build

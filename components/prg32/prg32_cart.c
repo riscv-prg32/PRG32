@@ -2,6 +2,7 @@
 #include "prg32_config.h"
 #include "prg32_port.h"
 #include "prg32_storage.h"
+#include "prg32_sd.h"
 #include "prg32_audio_stress.h"
 #include <stdbool.h>
 #include <stdint.h>
@@ -86,6 +87,12 @@ static uint32_t g_init_generation;
 static prg32_storage_map_t g_image_map;
 static bool g_image_mapped;
 static uint8_t g_image_map_slot;
+
+/* A cartridge run from RAM instead of a slot (a file of the microSD card,
+ * prg32_sd.c): the runtime owns its image, because the AUDIO block plays
+ * from it, and frees it once another cartridge has replaced it or it is
+ * unloaded. NULL while the loaded cartridge came from a slot. */
+static void *g_owned_image;
 
 /* A streamed upload holds back the first bytes of its image (the "PRG2"
  * magic) in RAM and writes them only after prg32_cart_stream_end() has
@@ -622,6 +629,9 @@ static int load_image_locked(const void *image, size_t image_size) {
      * (prg32_read_key, prg32_read_mouse, ABI 1.16). */
     prg32_key_clear();
     prg32_mouse_clear();
+    /* Files the replaced cartridge left open on the microSD card are closed,
+     * so their data reaches the card (prg32_sd_open, ABI 1.19). */
+    prg32_sd_files_close_all();
     g_loaded = false;
     /* The replaced cartridge's sound may read the memory overwritten below:
      * samples and tracks it registered from its own data, a MOD playing from
@@ -720,14 +730,19 @@ void prg32_cart_unload(void) {
      * inherit. */
     prg32_perf_abort();
     prg32_multiplayer_leave();
+    prg32_sd_files_close_all();
     g_loaded = false;
     g_stored = false;
     g_generation++;
+    void *owned = g_owned_image;
+    g_owned_image = NULL;
     unlock_cart();
     /* Nothing of the unloaded cartridge plays on (increment 14): stop_all
      * left its track running, which kept starting notes from the
      * cartridge's events after the unload. */
     prg32_audio_clear_assets();
+    /* Its sound no longer reads the image: free a cartridge run from RAM. */
+    free(owned);
 }
 
 int prg32_cart_load_stored(void) {
@@ -790,6 +805,10 @@ int prg32_cart_load_stored(void) {
         g_image_map = map;
         g_image_map_slot = g_current_slot;
         g_image_mapped = true;
+        /* load_image_locked() stopped the sound of a cartridge run from RAM
+         * before it copied the new code: its image is no longer read. */
+        free(g_owned_image);
+        g_owned_image = NULL;
     } else {
         /* Audio that is still playing may reference the previous mapping. */
         prg32_storage_unmap(map);
@@ -842,6 +861,50 @@ static int saved_default_slot(void) {
     return slot;
 }
 
+int prg32_cart_check_image(const void *image, size_t image_size) {
+    const uint8_t *payload = NULL;
+    const uint8_t *audio_block = NULL;
+    size_t audio_size = 0;
+    if (!image) {
+        set_error("missing cartridge image");
+        return -1;
+    }
+    if (validate_header((const prg32_cart_header_t *)image, image_size,
+                        &payload, &audio_block, &audio_size) != 0) {
+        return -1;
+    }
+    set_error("ok");
+    return 0;
+}
+
+int prg32_cart_run_owned_image(void *image, size_t image_size) {
+    if (!image || image_size == 0) {
+        free(image);
+        set_error("missing cartridge image");
+        return -1;
+    }
+    if (lock_cart_for_takeover() != 0) {
+        free(image);
+        set_error("failed to lock cartridge runtime");
+        return -1;
+    }
+    int rc = load_image_locked(image, image_size);
+    if (rc == 0) {
+        /* The new cartridge's sound plays from this image only. */
+        if (g_image_mapped) {
+            prg32_storage_unmap(g_image_map);
+            g_image_mapped = false;
+        }
+        free(g_owned_image);
+        g_owned_image = image;
+        g_stored = false;
+    } else {
+        free(image);
+    }
+    unlock_cart();
+    return rc;
+}
+
 int prg32_cart_install(const void *image, size_t image_size, int persist) {
     if (!image || image_size == 0) {
         set_error("missing cartridge image");
@@ -871,6 +934,10 @@ int prg32_cart_install(const void *image, size_t image_size, int persist) {
         /* The installed cartridge's audio references the caller's image. */
         prg32_storage_unmap(g_image_map);
         g_image_mapped = false;
+    }
+    if (rc == 0) {
+        free(g_owned_image);
+        g_owned_image = NULL;
     }
     unlock_cart();
     if (rc != 0) {
@@ -1298,7 +1365,7 @@ int prg32_cart_get_slot_info(uint8_t slot, prg32_cart_info_t *info) {
         info->stored = 1;
         info->audio = audio_size > 0 ? 1 : 0;
     }
-    info->loaded = (g_loaded && g_current_slot == slot) ? 1 : 0;
+    info->loaded = (g_loaded && g_current_slot == slot && !g_owned_image) ? 1 : 0;
     info->generation = g_generation;
     unlock_cart();
     return 0;
@@ -1312,7 +1379,10 @@ int prg32_cart_get_info(prg32_cart_info_t *info) {
     if (lock_cart() != 0) {
         return -1;
     }
-    snprintf(info->slot_name, sizeof(info->slot_name), "%s", slot_name(g_current_slot));
+    /* A cartridge run from the microSD card is named "sd"; slot keeps the
+     * last slot, so that callers indexing slots stay in range. */
+    snprintf(info->slot_name, sizeof(info->slot_name), "%s",
+             g_owned_image ? "sd" : slot_name(g_current_slot));
     info->slot = g_current_slot;
     if (g_loaded) {
         snprintf(info->name, sizeof(info->name), "%s", g_header.name);

@@ -72,3 +72,14 @@ CONFIG_SPIRAM_USE_CAPS_ALLOC=y
 # CONFIG_SPIRAM_USE_MALLOC is not set
 # CONFIG_SPIRAM_MEMTEST is not set
 CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+
+# microSD card (CONFIG_PRG32_SD_CARD in the p4devkit1 pin profile,
+# components/prg32/prg32_sd.c, docs/hardware/sd_card.md): long file names
+# kept on the heap, as UTF-8, so the names a computer writes read back the
+# same; FATFS's sector buffers in PSRAM.
+CONFIG_FATFS_LFN_HEAP=y
+CONFIG_FATFS_MAX_LFN=255
+CONFIG_FATFS_API_ENCODING_UTF_8=y
+CONFIG_FATFS_ALLOC_PREFER_EXTRAM=y
+# A file open twice for writing is refused (FatFs file lock), not corrupted.
+CONFIG_FATFS_FS_LOCK=8

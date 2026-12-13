@@ -36,8 +36,10 @@ if(IDF_TARGET STREQUAL "esp32p4")
     # driver, for USB game controllers, keyboards, and mice (prg32_usb_hid.c,
     # CONFIG_PRG32_USB_HID).
     # The manifest says `require: no`, so the HID driver is named here.
+    # fatfs, sdmmc and esp_driver_sdmmc: the microSD card (prg32_sd.c,
+    # CONFIG_PRG32_SD_CARD); ESP-Hosted already uses the SDMMC host's slot 1.
     list(APPEND PRG32_PRIV_REQUIRES esp_mm esp_eth esp_websocket_client lwip mdns
-         usb espressif__usb_host_hid)
+         usb espressif__usb_host_hid fatfs sdmmc esp_driver_sdmmc)
 endif()
 
 if(CONFIG_PRG32_DISPLAY_QEMU_RGB)
@@ -91,6 +93,8 @@ idf_component_register(
         "prg32_setup_store.c"
         "prg32_splash.c"
         "prg32_save.c"
+        "prg32_sd.c"
+        "prg32_sd_names.c"
         "prg32_settings.c"
         "prg32_storage.c"
         "prg32_store.c"

@@ -10,6 +10,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 static volatile bool g_setup_requested;
 /* True while setup_menu() owns the screen. The on-screen keyboard and Wi-Fi
@@ -63,6 +65,8 @@ prg32_system_get_boot_checkpoints(prg32_boot_checkpoint_t **out_checkpoints) {
 
 #include "prg32_settings.h"
 #include "prg32_ethernet.h"
+#include "prg32_port.h"
+#include "prg32_sd.h"
 
 #ifndef PRG32_BOOT_SETUP_MODE
 #define PRG32_BOOT_SETUP_MODE 1
@@ -95,6 +99,7 @@ prg32_system_get_boot_checkpoints(prg32_boot_checkpoint_t **out_checkpoints) {
 typedef enum {
   SETUP_OPTION_RUN_CART,
   SETUP_OPTION_DEFAULT_CART,
+  SETUP_OPTION_SD_CARD,
   SETUP_OPTION_SETTINGS,
   SETUP_OPTION_STORE_BROWSE,
   SETUP_OPTION_ABOUT,
@@ -453,6 +458,292 @@ static int default_cartridge_picker(void) {
     last = input;
     vTaskDelay(pdMS_TO_TICKS(80));
   }
+}
+
+/* ---- MICROSD CARD (docs/hardware/sd_card.md) ----
+ *
+ * The cartridges of the card's PRG32/CARTS folder: A runs one from the card,
+ * SELECT opens its menu (run, copy to a slot, delete). Built in only with
+ * CONFIG_PRG32_SD_CARD (the ESP32-P4 p4devkit1 profile). */
+
+/* "A YES  B NO" for a step that cannot be undone. Returns true for A. */
+static bool setup_confirm(const char *title, const char *line) {
+  prg32_input_wait_released(SETUP_KEYS);
+  while (1) {
+    if (prg32_setup_interrupted()) {
+      return false;
+    }
+    prg32_gfx_clear(PRG32_COLOR_BLACK);
+    prg32_gfx_text8(8, 8, title, PRG32_COLOR_WHITE, 0);
+    prg32_gfx_text8(8, 40, line, PRG32_COLOR_YELLOW, 0);
+    prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "A YES  B NO", PRG32_COLOR_CYAN, 0);
+    prg32_gfx_present();
+    uint32_t input = prg32_input_menu_live();
+    if (input & PRG32_BTN_A) {
+      prg32_input_wait_released(PRG32_BTN_A);
+      return true;
+    }
+    if (input & MENU_CANCEL) {
+      prg32_input_wait_released(MENU_CANCEL);
+      return false;
+    }
+    vTaskDelay(pdMS_TO_TICKS(40));
+  }
+}
+
+/* Choose a slot for a cartridge of the card and copy it there. Returns
+ * true when the copy worked. */
+static bool sd_copy_to_slot(const char *file) {
+  uint8_t slot = 0;
+  prg32_input_wait_released(SETUP_KEYS);
+  while (1) {
+    if (prg32_setup_interrupted()) {
+      return false;
+    }
+    prg32_cart_info_t info;
+    prg32_cart_get_slot_info(slot, &info);
+    char line[48];
+    prg32_gfx_clear(PRG32_COLOR_BLACK);
+    prg32_gfx_text8(8, 8, "COPY TO SLOT", PRG32_COLOR_WHITE, 0);
+    snprintf(line, sizeof(line), "%.38s", file);
+    prg32_gfx_text8(8, 32, line, PRG32_COLOR_CYAN, 0);
+    snprintf(line, sizeof(line), "Slot: %s", info.slot_name);
+    prg32_gfx_text8(8, 64, line, PRG32_COLOR_WHITE, 0);
+    snprintf(line, sizeof(line), info.stored ? "Replaces: %.26s" : "Slot is empty",
+             info.name[0] ? info.name : "(unnamed)");
+    prg32_gfx_text8(8, 80, line, info.stored ? PRG32_COLOR_YELLOW : PRG32_COLOR_GREEN, 0);
+    prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "U/D SLOT  A COPY  B BACK", PRG32_COLOR_CYAN, 0);
+    prg32_gfx_present();
+    uint32_t input = prg32_input_menu_live();
+    if (input & PRG32_BTN_UP) {
+      slot = (uint8_t)((slot + PRG32_CART_SLOT_COUNT - 1) % PRG32_CART_SLOT_COUNT);
+      prg32_input_wait_released(PRG32_BTN_UP);
+    } else if (input & PRG32_BTN_DOWN) {
+      slot = (uint8_t)((slot + 1) % PRG32_CART_SLOT_COUNT);
+      prg32_input_wait_released(PRG32_BTN_DOWN);
+    } else if (input & MENU_CANCEL) {
+      prg32_input_wait_released(MENU_CANCEL);
+      return false;
+    } else if (input & PRG32_BTN_A) {
+      prg32_input_wait_released(PRG32_BTN_A);
+      prg32_gfx_clear(PRG32_COLOR_BLACK);
+      prg32_gfx_text8(8, 8, "COPY TO SLOT", PRG32_COLOR_WHITE, 0);
+      prg32_gfx_text8(8, 40, "COPYING...", PRG32_COLOR_CYAN, 0);
+      prg32_gfx_present();
+      if (prg32_sd_cart_copy(file, slot) == 0) {
+        snprintf(line, sizeof(line), "COPIED TO %s", info.slot_name);
+        show_setup_message("COPY TO SLOT", line, PRG32_COLOR_GREEN, 1200);
+        return true;
+      }
+      show_setup_message("COPY TO SLOT", prg32_sd_last_error(), PRG32_COLOR_RED, 0);
+      return false;
+    }
+    vTaskDelay(pdMS_TO_TICKS(40));
+  }
+}
+
+static cart_action_result_t sd_cart_menu(const prg32_sd_cart_entry_t *entry) {
+  static const char *const actions[] = {
+      "RUN FROM CARD",
+      "COPY TO SLOT",
+      "DELETE FROM CARD",
+      "BACK",
+  };
+  const int action_count = (int)(sizeof(actions) / sizeof(actions[0]));
+  int choice = 0;
+  prg32_input_wait_released(SETUP_KEYS);
+  uint32_t last = 0;
+  while (1) {
+    if (prg32_setup_interrupted()) {
+      return CART_ACTION_NONE;
+    }
+    uint32_t input = prg32_input_menu_live();
+    if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
+      choice--;
+    }
+    if ((input & PRG32_BTN_DOWN) && !(last & PRG32_BTN_DOWN) &&
+        choice + 1 < action_count) {
+      choice++;
+    }
+    if ((input & MENU_CANCEL) && !(last & MENU_CANCEL)) {
+      prg32_input_wait_released(MENU_CANCEL);
+      return CART_ACTION_NONE;
+    }
+    if ((input & MENU_ACCEPT) && !(last & MENU_ACCEPT)) {
+      prg32_input_wait_released(MENU_ACCEPT);
+      if (choice == 0) {
+        return CART_ACTION_RUN;
+      }
+      if (choice == 1) {
+        sd_copy_to_slot(entry->file);
+        return CART_ACTION_NONE;
+      }
+      if (choice == 2) {
+        if (setup_confirm("DELETE FROM CARD", entry->file)) {
+          if (prg32_sd_cart_delete(entry->file) == 0) {
+            show_setup_message("MICROSD CARD", "DELETED", PRG32_COLOR_GREEN, 1000);
+            return CART_ACTION_REFRESH;
+          }
+          show_setup_message("MICROSD CARD", prg32_sd_last_error(), PRG32_COLOR_RED, 0);
+        }
+        return CART_ACTION_NONE;
+      }
+      return CART_ACTION_NONE; /* BACK */
+    }
+
+    char line[48];
+    prg32_gfx_clear(PRG32_COLOR_BLACK);
+    prg32_gfx_text8(8, 8, "MICROSD CARTRIDGE", PRG32_COLOR_WHITE, 0);
+    snprintf(line, sizeof(line), "%.38s", entry->file);
+    prg32_gfx_text8(8, 28, line, PRG32_COLOR_CYAN, 0);
+    snprintf(line, sizeof(line), "%lu KB", (unsigned long)bytes_to_kib(entry->size));
+    prg32_gfx_text8(8, 40, line, PRG32_COLOR_WHITE, 0);
+    for (int i = 0; i < action_count; ++i) {
+      int y = 64 + i * 22;
+      prg32_gfx_text8(24, y, actions[i], PRG32_COLOR_WHITE, 0);
+      prg32_gfx_text8(8, y, i == choice ? ">" : " ", PRG32_COLOR_GREEN, 0);
+    }
+    prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "UP/DOWN CHOOSE  SELECT/A OK  B BACK",
+                    PRG32_COLOR_CYAN, 0);
+    prg32_gfx_present();
+    last = input;
+    vTaskDelay(pdMS_TO_TICKS(80));
+  }
+}
+
+/* Rows of cartridges on one screen of the card list. */
+#define SD_LIST_ROWS 9
+
+/* Returns 0 when a cartridge from the card was loaded, -1 otherwise. */
+static int sd_card_menu(void) {
+  if (!prg32_sd_mounted()) {
+    prg32_gfx_clear(PRG32_COLOR_BLACK);
+    prg32_gfx_text8(8, 8, "MICROSD CARD", PRG32_COLOR_WHITE, 0);
+    prg32_gfx_text8(8, 40, "READING CARD...", PRG32_COLOR_CYAN, 0);
+    prg32_gfx_present();
+    if (prg32_sd_mount() != 0) {
+      char line[48];
+      snprintf(line, sizeof(line), "%s: %s", prg32_sd_status(),
+               strcmp(prg32_sd_status(), "NOT FAT") == 0
+                   ? "FORMAT IT FAT32 ON A PC"
+                   : "INSERT A FAT CARD");
+      show_setup_message("MICROSD CARD", line, PRG32_COLOR_YELLOW, 0);
+      return -1;
+    }
+  }
+  /* Up to 64 entries of 68 bytes: in PSRAM on the ESP32-P4, freed on leaving. */
+  prg32_sd_cart_entry_t *entries =
+      prg32_port_malloc_large(sizeof(*entries) * PRG32_SD_CART_LIST_MAX);
+  if (!entries) {
+    show_setup_message("MICROSD CARD", "NOT ENOUGH MEMORY", PRG32_COLOR_RED, 0);
+    return -1;
+  }
+  int result = -1;
+  int count = prg32_sd_cart_list(entries, PRG32_SD_CART_LIST_MAX);
+  if (count < 0) {
+    count = 0;
+  }
+  uint64_t total = 0, free_bytes = 0;
+  prg32_sd_space(&total, &free_bytes);
+  /* Rows: the cartridges, then UNMOUNT CARD, then BACK. */
+  int choice = 0;
+  prg32_input_wait_released(SETUP_KEYS);
+  uint32_t last = 0;
+  while (1) {
+    if (prg32_setup_interrupted() || !prg32_sd_mounted()) {
+      break;
+    }
+    int rows = count + 2;
+    uint32_t input = prg32_input_menu_live();
+    if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
+      choice--;
+    }
+    if ((input & PRG32_BTN_DOWN) && !(last & PRG32_BTN_DOWN) && choice + 1 < rows) {
+      choice++;
+    }
+    if ((input & MENU_CANCEL) && !(last & MENU_CANCEL)) {
+      prg32_input_wait_released(MENU_CANCEL);
+      break;
+    }
+    if (choice < count && (input & PRG32_BTN_SELECT) && !(last & PRG32_BTN_SELECT)) {
+      cart_action_result_t action = sd_cart_menu(&entries[choice]);
+      if (action == CART_ACTION_RUN) {
+        if (prg32_sd_cart_run(entries[choice].file) == 0) {
+          result = 0;
+          break;
+        }
+        show_setup_message("MICROSD CARD", prg32_sd_last_error(), PRG32_COLOR_RED, 0);
+      }
+      if (action == CART_ACTION_REFRESH) {
+        count = prg32_sd_cart_list(entries, PRG32_SD_CART_LIST_MAX);
+        if (count < 0) {
+          count = 0;
+        }
+        prg32_sd_space(&total, &free_bytes);
+        if (choice > count + 1) {
+          choice = count + 1;
+        }
+      }
+      last = 0;
+      continue;
+    }
+    if ((input & PRG32_BTN_A) && !(last & PRG32_BTN_A)) {
+      prg32_input_wait_released(PRG32_BTN_A);
+      if (choice < count) {
+        if (prg32_sd_cart_run(entries[choice].file) == 0) {
+          result = 0;
+          break;
+        }
+        show_setup_message("MICROSD CARD", prg32_sd_last_error(), PRG32_COLOR_RED, 0);
+        last = 0;
+        continue;
+      }
+      if (choice == count) {
+        prg32_sd_unmount();
+        show_setup_message("MICROSD CARD",
+                           prg32_sd_mounted() ? prg32_sd_last_error()
+                                              : "THE CARD CAN BE TAKEN OUT",
+                           prg32_sd_mounted() ? PRG32_COLOR_RED : PRG32_COLOR_GREEN, 0);
+      }
+      break; /* UNMOUNT CARD or BACK */
+    }
+
+    char line[48];
+    prg32_gfx_clear(PRG32_COLOR_BLACK);
+    snprintf(line, sizeof(line), "MICROSD CARD  %lu MB FREE",
+             (unsigned long)(free_bytes / (1024u * 1024u)));
+    prg32_gfx_text8(8, 8, line, PRG32_COLOR_WHITE, 0);
+    if (count == 0) {
+      prg32_gfx_text8(8, 24, "NO CARTRIDGES IN PRG32/CARTS", PRG32_COLOR_YELLOW, 0);
+    }
+    /* A window of SD_LIST_ROWS rows that follows the choice, 14 pixels a
+     * row from y=40 (the last row at y=152, above the hint). */
+    int first = choice - SD_LIST_ROWS + 1;
+    if (first < 0) {
+      first = 0;
+    }
+    for (int row = 0; row < SD_LIST_ROWS && first + row < rows; ++row) {
+      int i = first + row;
+      int y = 40 + row * 14;
+      prg32_gfx_text8(8, y, i == choice ? ">" : " ", PRG32_COLOR_GREEN, 0);
+      if (i < count) {
+        snprintf(line, sizeof(line), "%-28.28s %5luK", entries[i].file,
+                 (unsigned long)bytes_to_kib(entries[i].size));
+        prg32_gfx_text8(24, y, line, PRG32_COLOR_WHITE, 0);
+      } else if (i == count) {
+        prg32_gfx_text8(24, y, "UNMOUNT CARD", PRG32_COLOR_CYAN, 0);
+      } else {
+        prg32_gfx_text8(24, y, "BACK", PRG32_COLOR_WHITE, 0);
+      }
+    }
+    prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "A RUN  SELECT MENU  B BACK",
+                    PRG32_COLOR_CYAN, 0);
+    prg32_gfx_present();
+    last = input;
+    vTaskDelay(pdMS_TO_TICKS(80));
+  }
+  free(entries);
+  return result;
 }
 
 static int autoload_cartridge(void) {
@@ -1135,6 +1426,12 @@ static int setup_menu(void) {
           "DEFAULT CARTRIDGE",
       };
     }
+    if (prg32_sd_built()) {
+      options[option_count++] = (setup_option_t){
+          SETUP_OPTION_SD_CARD,
+          "MICROSD CARD",
+      };
+    }
     options[option_count++] = (setup_option_t){
         SETUP_OPTION_SETTINGS,
         "SETUP",
@@ -1204,6 +1501,12 @@ static int setup_menu(void) {
         }
         if (selected == SETUP_OPTION_DEFAULT_CART) {
           default_cartridge_picker();
+          break;
+        }
+        if (selected == SETUP_OPTION_SD_CARD) {
+          if (sd_card_menu() == 0) {
+            return 0;
+          }
           break;
         }
         if (selected == SETUP_OPTION_SETTINGS) {
@@ -1391,6 +1694,11 @@ void prg32_init(void) {
   printf("prg32_init => prg32_cart_init()\n");
   prg32_cart_init();
   prg32_save_init();
+  /* The microSD card, when the build has one (ESP32-P4): mounted before
+   * Wi-Fi starts ESP-Hosted on the same SDMMC host's other slot. */
+  printf("prg32_init => prg32_sd_init()\n");
+  prg32_sd_init();
+  PRG32_MEM_CHECKPOINT("prg32_sd");
   printf("prg32_init => prg32_usb_protocol_start()\n");
   prg32_usb_protocol_start();
   printf("prg32_init => prg32_ethernet_start()\n");

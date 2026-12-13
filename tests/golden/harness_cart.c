@@ -406,6 +406,7 @@ int prg32_perf_abort(void) { out("  perf abort"); return 0; }
 int prg32_multiplayer_leave(void) { out("  multiplayer leave"); return 0; }
 void prg32_key_clear(void) { out("  keys clear"); }
 void prg32_mouse_clear(void) { out("  mouse clear"); }
+void prg32_sd_files_close_all(void) { out("  sd files close"); }
 void prg32_port_exec_sync(void *code, size_t size) {
     out("  port exec_sync %s+%zu",
         (uintptr_t)code == prg32_cart_load_addr() ? "exec" : "?", size);
@@ -925,6 +926,51 @@ static void scenario_identity(void) {
     print_app_id();
 }
 
+/* A cartridge run from RAM, as setup runs one from the microSD card
+ * (prg32_sd.c): the loader owns the copy and frees it at the next load or
+ * unload, or at once when the load fails. Run under AddressSanitizer, a
+ * double free or a read of a freed image stops the harness. */
+static uint8_t *copy_image(size_t size) {
+    uint8_t *copy = malloc(size);
+    if (!copy) {
+        abort();
+    }
+    memcpy(copy, g_image, size);
+    return copy;
+}
+
+static void scenario_owned(void) {
+    heading("check an image without loading it");
+    size_t size = make_image(&k_audio);
+    CALL(prg32_cart_check_image(g_image, size));
+    current_info();
+    bad_crc(&size);
+    CALL(prg32_cart_check_image(g_image, size));
+    CALL(prg32_cart_check_image(NULL, 64));
+
+    heading("run an owned image (a cartridge from the microSD card)");
+    size = make_image(&k_audio);
+    CALL(prg32_cart_run_owned_image(copy_image(size), size));
+    current_info();
+    slot_infos();
+    print_app_id();
+    size = make_image(&k_small);
+    CALL(prg32_cart_run_owned_image(copy_image(size), size));
+    current_info();
+    CALL(prg32_cart_select_slot(2));
+    current_info();
+    size = make_image(&k_small);
+    bad_crc(&size);
+    CALL(prg32_cart_run_owned_image(copy_image(size), size));
+    current_info();
+    CALL(prg32_cart_run_owned_image(NULL, 0));
+    size = make_image(&k_audio);
+    CALL(prg32_cart_run_owned_image(copy_image(size), size));
+    out("> prg32_cart_unload()");
+    prg32_cart_unload();
+    current_info();
+}
+
 int main(int argc, char **argv) {
     if (argc != 2) {
         fprintf(stderr, "usage: %s <out_dir>\n", argv[0]);
@@ -958,6 +1004,7 @@ int main(int argc, char **argv) {
     scenario_install();
     scenario_corrupt_flash();
     scenario_identity();
+    scenario_owned();
     fclose(g_out);
     if (g_audio_unmapped) {
         fprintf(stderr, "harness_cart: a loaded AUDIO block lost its flash mapping\n");

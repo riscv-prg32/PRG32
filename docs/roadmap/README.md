@@ -415,7 +415,7 @@ regressions pass. The task list is not finished:
 | Pin and resource matrix | Done in [`p4devkit1`](../hardware/profiles/p4devkit1.md#board-resource-matrix); GPIO6 is both the LCD CS and the C6's GPIO2 line |
 | Display | Picture confirmed by eye; 27 MHz from the system PLL; flicker traced to the GPIO-powered backlight (finding 13) |
 | Codec | Sound clean by ear after moving I2S to the audio PLL (finding 12) |
-| DSI panel, USB role routing, microSD | No panel attached; USB and SD not used yet: NOT RUN |
+| DSI panel, USB role routing, microSD | No panel attached: NOT RUN. USB host used since Phase E. microSD support built on 2026-12-13 ([microSD card](../hardware/sd_card.md)); not run with a card: NOT RUN |
 | Stack alignment | FreeRTOS gives 16-byte aligned task stacks; cartridge entries are ordinary C calls from the main task |
 | Relocation bounds | No relocation: cartridges are position-independent; header, sizes, and entry offsets are bounds-checked, and each call checks the entry pointer |
 | Multicore | Cartridges run only in the main task (CPU0); every entry call holds the cartridge lock that a replacement takes on any core; the cache sync invalidates both cores' instruction caches |

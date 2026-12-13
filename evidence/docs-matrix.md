@@ -1108,3 +1108,18 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | `prg32_port` external RAM, `prg32_heap.h`, `test_psram.py`, `memory.md` | DOC-01 | Review | New files listed |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
 
+## 2026-12-13: microSD card on the ESP32-P4 (ABI 1.19)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/sd_card.md` | New: the card (FAT32, never formatted, LDO power, hot swap), folders, setup's MICROSD CARD, the Store to the card, writing safely, configuration, limits; marked not yet run with a card | P4-01 | `tests/test_sd_card.py`, [record](p4-microsd-2026-12-13/checks.txt) | One page for the feature; pins stay in the profile |
+| `docs/software/abi.md` | ABI minor 19 note; new section "Files on the microSD Card": calls, names, modes, handles, errors, example, targets | COMP-01 | `python3 -m prg32 abi check`, `tests/test_prg32_abi_gen.py`, `tests/test_prg32.py` | ABI history and calls in one place |
+| `docs/software/api.md` | New "microSD Card": `GET /api/sd`, `POST /api/sd?action=`; `/api` index example | P4-01 | `tests/test_sd_card.py`, `tests/test_input_latency.py`, `tests/test_save_faults.py` | HTTP routes documented with the API |
+| `docs/software/platform_port.md` | The card is not part of the storage layer; the shared SDMMC controller; PSRAM users | ARCH-01 | `tests/test_single_source.py` | Port boundary stated |
+| `docs/software/golden_vectors.md` | `harness_cart.c` runs cartridges from an owned RAM image | QA-01 | `tests/golden/golden.py` | Golden scenario listed |
+| `docs/hardware/profiles/p4devkit1.md` | microSD row of the resource matrix, GPIO 39 to 44 in the usage summary, `CONFIG_PRG32_SD_*` lines, history | P4-01 | `tests/test_sd_card.py`, `tests/test_esp32p4_profile.py` | Pins live in the profile only |
+| `docs/usage/esp32p4.md` | Support table: microSD row, not covered yet (no card); state table line | P4-01 | Review against the record | Never claim untested results |
+| `docs/roadmap/README.md` | Phase B task table: microSD built, NOT RUN with a card | P4-01 | Review | Status kept current |
+| `docs/hardware/README.md` | Index row for the microSD card | DOC-01 | Review | Index |
+| `docs/repository_structure.md` | `prg32_sd.c`, `prg32_sd_names.c`, `sd_card.md`, `tests/sd_names/`, `test_sd_card.py` | DOC-01 | Review | New files listed |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

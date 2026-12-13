@@ -139,7 +139,9 @@ Response:
     {"method":"GET","path":"/api/saves/export","available":true},
     {"method":"POST","path":"/api/saves/import","available":true},
     {"method":"POST","path":"/api/saves/delete","available":true},
-    {"method":"GET","path":"/api/input/latency","available":true}
+    {"method":"GET","path":"/api/input/latency","available":true},
+    {"method":"GET","path":"/api/sd","available":true},
+    {"method":"POST","path":"/api/sd","available":true}
   ]
 }
 ```
@@ -150,7 +152,8 @@ Expected behavior:
 - endpoints compiled into the firmware are always listed consistently;
 - `available:false` means the route exists in the API model but the current
   build/configuration does not serve it, for example score routes when
-  `PRG32_WIFI_SCORES_ENABLE` is disabled.
+  `PRG32_WIFI_SCORES_ENABLE` is disabled, or `/api/sd` on a build without a
+  [microSD card](#microsd-card) slot.
 
 ### Get Runtime Information
 
@@ -762,6 +765,57 @@ Other targets have no USB HID and answer `{"usb_hid":false}`.
   buckets, `count`, `max_us`, `total_us`, and `p50_us`, `p95_us` at bucket
   resolution. Counts never decrease, so a client subtracts two readings to
   see a window.
+
+### microSD Card
+
+```http
+GET /api/sd
+POST /api/sd?action=mount
+POST /api/sd?action=unmount
+POST /api/sd?action=run&file=snake.prg32
+POST /api/sd?action=copy&file=snake.prg32&slot=3
+POST /api/sd?action=delete&file=snake.prg32
+POST /api/sd?action=upload&file=snake.prg32     (body: the .prg32 image)
+```
+
+Added on 2026-12-13 for the [microSD card](../hardware/sd_card.md) of the
+ESP32-P4. `file` is a file of `PRG32/CARTS` on the card, at most 63
+characters, percent-encoded like `app` in [Saves](#saves). `GET` answers:
+
+```json
+{"built":true,"mounted":true,"status":"READY","error":"ok",
+ "total_bytes":15923150848,"free_bytes":15903703040,
+ "carts":[{"file":"snake.prg32","size":48212}]}
+```
+
+- `built`: the firmware has a card slot (`false` on the ESP32-C6 and QEMU,
+  where every `POST` answers 404).
+- `status`: `READY`, `NO CARD`, `NOT FAT` (a card without a FAT file system:
+  format it on a computer), `POWER` (the card's power could not be switched
+  on), or `NOT BUILT`; `error` the last card error.
+- `carts`: up to 64 cartridges, in the card's order.
+
+A `POST` that works answers `{"ok":true,"action":"copy","status":"READY"}`.
+
+- `run` reads the file into memory and runs it, like A in setup's MICROSD
+  CARD; `copy` writes it into flash slot `slot` (0 to 7), replacing what the
+  slot held; `delete` deletes it.
+- `upload` writes the body to the card as `file`, after the same checks as a
+  [cartridge upload](#upload-a-cartridge) (at most
+  `PRG32_CART_MAX_SIZE` bytes). The card keeps the old file if the upload
+  fails.
+- 400 with the reason: `action missing`, `unknown action`, `file missing or
+  too long`, `invalid cartridge slot`, or the card's error (`no card`, `no
+  such cartridge file`, `card is full`, `card write failed`, a cartridge
+  check, ...).
+
+These requests have no client command yet; `curl -X POST` works:
+
+```bash
+curl -X POST "http://192.168.4.1/api/sd?action=copy&file=snake.prg32&slot=3"
+curl -X POST --data-binary @build/snake.prg32 \
+  "http://192.168.4.1/api/sd?action=upload&file=snake.prg32"
+```
 
 ## Score API
 
