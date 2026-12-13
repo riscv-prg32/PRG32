@@ -37,6 +37,7 @@ and feature bits, and the whole Cartridge Store ran on it on 2026-12-07
 | USB hubs (DEV-KIT ports 2 to 4 behind the CH334 hub) | **Not covered yet** | [limits](../hardware/usb_gamepad.md#limits) |
 | Ethernet link, DHCP, and services | **Not covered yet**: the PHY and driver start, no cable test | [Ethernet](network.md#ethernet) |
 | PSRAM (32 MB) as a separate heap for transfer buffers and Wi-Fi | Yes, since 2026-12-13 | [PSRAM on the ESP32-P4](../hardware/memory.md#psram-on-the-esp32-p4), [evidence](../../evidence/psram-c6-p4-test-2026-12-13/checks.txt) |
+| HDMI monitor through an LT8912B MIPI-DSI bridge (profile `p4devkit2`, no joystick) | **Not covered yet**: contributed in pull request 63, builds in CI, no board test recorded | [HDMI through the LT8912B](../hardware/lt8912b_hdmi.md), [profile](../hardware/profiles/p4devkit2.md), [record](../../evidence/pr63-lt8912b-2026-12-13/checks.txt) |
 | microSD card: cartridges on the card, Store downloads to it, the ABI 1.19 file calls | **Not covered yet**: built and boots with an empty socket; not run with a card | [microSD card](../hardware/sd_card.md), [evidence](../../evidence/p4-microsd-2026-12-13/checks.txt) |
 | MIPI-DSI panel, PPA acceleration | **Not covered yet** | GFX-02 ([roadmap](../roadmap/README.md#phase-c-progress)) |
 | Updating the companion C6's ESP-Hosted firmware | **Not covered yet** | [below](#wi-fi-and-bluetooth-through-the-esp32-c6) |

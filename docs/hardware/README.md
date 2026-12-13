@@ -29,6 +29,7 @@ PRG32 hardware documentation is organized into modular guides covering each subs
 | Subsystem | Documentation Guide | Description |
 |---|---|---|
 | **Display** | [**ILI9341 SPI TFT Guide**](ili9341.md) | 2.8" SPI TFT (320x240 landscape), 3.3V logic, high-speed SPI wiring, and active-high backlight control. |
+| **Display (ESP32-P4)** | [**HDMI through the LT8912B**](lt8912b_hdmi.md) | MIPI-DSI to DVI bridge for an HDMI monitor (800x600, console doubled); profile `p4devkit2`; not covered by the support status yet. |
 | **Audio** | [**Audio Hardware Guide**](audio.md) | MAX98357A I2S DAC/Amp, mono and stereo channel modes, SD/MODE 390 kΩ resistor divider, and speaker safety. |
 | **Joysticks & Controls** | [**Joystick & Input Guide**](joystick.md) | 5-way digital navigation joystick (`breadboard1`), KY-023 2-axis analog thumbstick read by ADC one-shot conversions (`breadboard2`), buttons A/B (plus C/D on `breadboard1` and `breadboard2`, and L/R bumpers on `breadboard2` only), and hardware shortcuts. |
 | **RGB LED** | [**Onboard RGB LED Guide**](rgb_led.md) | WS2812 addressable LED driver API, pin allocation considerations, and status/visualizer integration. |
@@ -37,7 +38,7 @@ PRG32 hardware documentation is organized into modular guides covering each subs
 | **USB Keyboards and Mice** | [**USB Keyboards and Mice (ESP32-P4)**](usb_keyboard_mouse.md) | USB HID keyboards (the QEMU keys) and mice (movement as the stick axes) on the same port (a mouse and a wireless receiver checked on the board). |
 | **microSD Card** | [**microSD Card (ESP32-P4)**](sd_card.md) | Cartridges on a FAT32 card: run from the card, copy to a slot, Store downloads, and a folder for each cartridge's files (the ABI 1.19 file calls); not yet run with a card. |
 | **Multiplayer / External** | [**External Controllers & Multiplayer**](external_controllers.md) | Local single-player architecture, Wi-Fi multi-console multiplayer, and input packet synchronization. |
-| **Hardware Profiles** | [**Pin Profiles Directory**](profiles/README.md) | Complete comparison and wiring tables for [`breadboard1`](profiles/breadboard1.md), [`breadboard2`](profiles/breadboard2.md), [`pcb1`](profiles/pcb1.md), [`prg32-pad`](profiles/prg32-pad.md), and the ESP32-P4 [`p4devkit1`](profiles/p4devkit1.md). |
+| **Hardware Profiles** | [**Pin Profiles Directory**](profiles/README.md) | Complete comparison and wiring tables for [`breadboard1`](profiles/breadboard1.md), [`breadboard2`](profiles/breadboard2.md), [`pcb1`](profiles/pcb1.md), [`prg32-pad`](profiles/prg32-pad.md), and the ESP32-P4 [`p4devkit1`](profiles/p4devkit1.md) and [`p4devkit2`](profiles/p4devkit2.md). |
 | **Bill of Materials** | [**Where to Buy & Sourcing Guide**](where_to_buy.md) | Central parts list, component specifications, and direct Amazon search links across 23 countries. |
 | **Availability** | [**Hardware Availability**](availability.md) | What fits the PRG32 specification and third-party boards that may fit. The University of Naples "Parthenope" has no agreement with any seller. |
 
@@ -87,6 +88,7 @@ PRG32 completely decouples physical GPIO numbers from Kconfig defaults. All pin 
 - **`breadboard2`**: Second breadboard using the KY-023 analog joystick read by the ADC, updated display harness with the display reset wired to the ESP32-C6 EN pin, buttons A/B/C/D, L/R bumpers, and I2S audio. Full pinout and wiring tables are detailed in [`breadboard2.md`](profiles/breadboard2.md).
 - **`prg32-pad`**: The PRG32-pad handheld PCB with the `breadboard2` pins, a 3.2-inch display, stereo audio, the RGB LED on GPIO8, a microSD socket (CS on GPIO16, firmware support planned), and USB-C with Li-ion charging. Full pinout, schematic, and power distribution are detailed in [`prg32-pad.md`](profiles/prg32-pad.md).
 - **`p4devkit1`** (ESP32-P4): Waveshare ESP32-P4-Module DEV-KIT with the ILI9341, an analog joystick whose click reads as A, buttons A to D, no START button, and the onboard ES8311 codec. Built only with `python3 -m prg32 esp32p4 build`. Full pinout in [`p4devkit1.md`](profiles/p4devkit1.md).
+- **`p4devkit2`** (ESP32-P4, desktop mode, contributed and not covered by the support status yet): the same DEV-KIT with an HDMI monitor through an LT8912B MIPI-DSI bridge, a USB keyboard or controller instead of a joystick and buttons, and the onboard ES8311 codec. Built only with `python3 -m prg32 esp32p4 build -p p4devkit2`. Full pinout in [`p4devkit2.md`](profiles/p4devkit2.md).
 
 ### Compiling for a Specific Profile
 

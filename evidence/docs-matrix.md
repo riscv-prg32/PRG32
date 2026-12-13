@@ -1132,3 +1132,17 @@ file reviewed; unchanged files say why.
 | `docs/software/api.md` | Screenshot: one row per send call, its cost on the C6 | COMP-01 | [record](c6-screenshot-load-2026-12-13/checks.txt) | Behaviour documented with the route; response unchanged |
 | `docs/repository_structure.md` | Unchanged: no new source file | DOC-01 | Review | — |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-13: PR 63, HDMI through an LT8912B bridge on the ESP32-P4 (`p4devkit2`)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/lt8912b_hdmi.md` | New: the LT8912B backend (mode, 2x scaling, PSRAM frame, DSI bus at 600 Mbit/s, shared I2C, the Espressif component), input without a joystick, limits; marked not covered | GFX-01, P4-01 | Review; [record](pr63-lt8912b-2026-12-13/checks.txt) | One page for the feature; pins stay in the profile |
+| `docs/hardware/profiles/p4devkit2.md` | New: the profile document in the required sections; pin source stated (the contributor's wiring and the DEV-KIT's onboard pins); no figure | P4-01 | Every GPIO matches `profiles/sdkconfig.pins.p4devkit2` (review) | Every pin file has one document |
+| `docs/hardware/profiles/README.md` | `p4devkit2` row; build command; menuconfig entry | DOC-01 | Relative-link check | Profile index |
+| `docs/hardware/README.md` | `p4devkit2` in the profile list and index; display row for the LT8912B | DOC-01 | Review | Index |
+| `docs/hardware/joystick.md` | "No joystick" (`CONFIG_PRG32_JOYSTICK_NONE`) | DOC-01 | Review | New Kconfig choice |
+| `docs/usage/profiles.md`, `docs/usage/configuration.md` | `p4devkit2` entries; bumper table row | DOC-01 | Review | Profile lists |
+| `docs/usage/esp32p4.md` | Support table: HDMI row, not covered yet | P4-01 | Review against the record | Never claim untested results |
+| `docs/repository_structure.md` | `prg32_display_lt8912b.c`, `lt8912b_hdmi.md`, `p4devkit2` in the profile lines | DOC-01 | Review | New files listed |
+| `CONTRIBUTORS.md`, `README.md` | Unchanged: the contributor line is kept identical in README, CONTRIBUTING, CITATION and the colophon, and README is not edited unless asked | — | — | Agent rule |

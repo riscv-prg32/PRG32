@@ -246,6 +246,15 @@ python3 -m prg32 esp32c6 build --pin-profile breadboard2
 Or configure via `idf.py menuconfig`:
 `Component config` -> `PRG32 Framework` -> `PRG32 Board Configuration` -> `Hardware Pin Profile`.
 
+### No joystick (`CONFIG_PRG32_JOYSTICK_NONE`)
+
+A board without a joystick chooses **Joystick Type > No joystick**
+(`CONFIG_PRG32_JOYSTICK_NONE=y`), as the ESP32-P4 desktop profile
+[`p4devkit2`](profiles/p4devkit2.md) does. The firmware then reads no
+joystick GPIO or ADC; directions come only from a
+[USB keyboard or mouse](usb_keyboard_mouse.md), a
+[USB game controller](usb_gamepad.md), or the device protocol's KEY message.
+
 ---
 
 ## Related Documentation

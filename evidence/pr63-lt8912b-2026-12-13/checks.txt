@@ -1,0 +1,51 @@
+# PR 63: HDMI monitor through an LT8912B MIPI-DSI bridge on the ESP32-P4 (profile p4devkit2)
+# Date: 2026-12-13. Contributor commit 12e665c (cjg/PRG32 lt8912b), merged with development (181e1fe) in f9ab0c6
+# and fixed in the commit that adds this file. macOS host, ESP-IDF v5.4 (local, export.sh sourced).
+# Request (user): "Fix and merge into development branch". The user did not agree to local firmware builds:
+# the firmware builds below are GitHub Actions runs, and no board was used.
+#
+# --- CI on the contributor's commit 12e665c (run 49048081503) ------------------------------- result ----------
+Host smoke test                                                                            FAIL  test_single_source: components/prg32/CMakeLists.txt
+                                                                                                 picked prg32_display_lt8912b.c inside an
+                                                                                                 if(IDF_TARGET STREQUAL "esp32p4") block
+ESP-IDF firmware build (ESP32-C6)                                                          FAIL  CMake: Environment variable "CONFIG" is not set:
+ESP-IDF QEMU firmware build                                                                FAIL  the manifest rule $CONFIG{PRG32_DISPLAY_LT8912B}
+                                                                                                 names an option that does not exist off the P4
+ESP-IDF ESP32-P4 firmware build (p4devkit1)                                                PASS
+Cartridge checks and packages                                                              PASS
+#
+# --- Fixes ----------------------------------------------------------------------------------------------------
+# - CMakeLists: the LT8912B source is chosen by CONFIG_PRG32_DISPLAY_LT8912B after the target blocks, like the
+#   QEMU panel; esp_lcd and espressif__esp_lcd_lt8912b are ESP32-P4 requirements (merged with development's
+#   fatfs/sdmmc requirements, which conflicted).
+# - idf_component.yml: espressif/esp_lcd_lt8912b ^0.2.1 with `require: no` and rule `target == esp32p4`.
+# - Kconfig: bridge I2C pins CONFIG_PRG32_PIN_LT8912B_I2C_SDA/SCL (were hard-coded 7/8 in the driver); help
+#   texts; typo "mopde"; trailing whitespace.
+# - Driver: pins from the profile, refused when unset; heap log through prg32_heap_caps()/prg32_heap_min_free()
+#   (tests/test_psram.py rejected the plain MALLOC_CAP_8BIT query, which counts PSRAM).
+# - prg32_pins_validate(): an LT8912B build needs its two I2C pins instead of the SPI panel and A/B pins.
+# - profiles/sdkconfig.pins.p4devkit2: no backlight GPIO (no SPI panel), no CONFIG_SPIRAM line (already in
+#   sdkconfig.defaults.esp32p4; test_psram allows PSRAM there only), SPI clock line removed.
+# - prg32/utilities/pin_profiles.py: p4devkit2 is an ESP32-P4 profile (the C6 build refuses it).
+#
+# --- Host checks (fixed tree) ---------------------------------------------------------------- exit ----------
+git diff --check (whole change against 12e665c)                                            0
+python3 -m compileall -q prg32 tests tools                                                 0
+python3 -m prg32 doctor                                                                    0
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test --unit-only                      0   726 tests OK (2 skipped); without the variable
+                                                                                                 the Kit parity test compares against a local
+                                                                                                 Construction Kit checkout (pre-existing, unrelated)
+python3 -m prg32 abi check                                                                 0   ABI unchanged
+cartridges/devicedemo/tests/check_source.sh                                                0
+cartridges/bachdemo/scripts/test.sh                                                        0
+cartridges/poing/tests/run.sh                                                              0
+cartridges/poingwall/tests/run.sh                                                          0
+cc ... blackjack test_rules.c; run                                                         0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                                      0
+python3 tests/golden/golden.py                                                             0   112 vectors, 0 mismatches
+#
+# --- Not run --------------------------------------------------------------------------------------------------
+python3 -m prg32 esp32p4 build -p p4devkit2                                                NOT RUN  locally (no build agreement); the CI P4 job
+                                                                                                    builds p4devkit1 only
+ESP32-C6 and QEMU firmware builds                                                          NOT RUN  locally; CI on the fixed PR head
+HDMI picture, USB keyboard input, ES8311 sound on a DEV-KIT with the bridge                NOT RUN  no board; no cartridge slots written or erased

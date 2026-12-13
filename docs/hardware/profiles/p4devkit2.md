@@ -1,0 +1,157 @@
+# PRG32 Hardware Pin Profile: P4 DEV-KIT 2 (desktop mode)
+
+This document specifies the pinout and wiring for the **`p4devkit2`**
+hardware profile (`profiles/sdkconfig.pins.p4devkit2`): a Waveshare
+ESP32-P4-Module DEV-KIT that drives an HDMI monitor through an LT8912B
+MIPI-DSI to DVI bridge, takes its input from a USB keyboard or game
+controller, and plays sound through the board's ES8311 codec. It has no
+ILI9341 panel, no joystick, and no GPIO buttons.
+
+> [!IMPORTANT]
+> This profile was contributed in
+> [pull request 63](https://github.com/riscv-prg32/PRG32/pull/63). It builds
+> in CI; no board test is recorded in [`evidence/`](../../../evidence/README.md),
+> so the HDMI output is **not covered** by the
+> [ESP32-P4 support status](../../usage/esp32p4.md#support-status). It builds
+> only for the ESP32-P4 (`python3 -m prg32 esp32p4 build -p p4devkit2`); the
+> ESP32-C6 build refuses it.
+
+*No figure yet: no drawing of this wiring exists.*
+
+**Source of the pins.** The bridge pins are the contributor's wiring in pull
+request 63; the codec, amplifier, and Ethernet pins are the DEV-KIT's
+onboard wiring, the same as in [`p4devkit1`](p4devkit1.md). None of them was
+read from the manufacturer schematic for this profile.
+
+> [!WARNING]
+> - **GPIO7 and GPIO8** carry I2C for both the LT8912B and the ES8311 codec.
+>   Do not wire other I2C devices with addresses 0x18 or 0x48 to 0x4A to them.
+> - **GPIO37 and GPIO38** are UART0 TX and RX, which carry the console, the
+>   [device protocol](../../software/usb_protocol.md), and esptool through the
+>   board's USB-UART bridge. Do not wire anything else to them.
+> - **GPIO53** switches the onboard speaker amplifier of the ES8311 path.
+
+## Overview
+
+- **Architecture Target**: ESP32-P4 (Waveshare ESP32-P4-Module DEV-KIT)
+- **Board**: Waveshare ESP32-P4-Module DEV-KIT; USB-UART bridge WCH CH343 on UART0
+- **Display**: HDMI monitor through an LT8912B MIPI-DSI to DVI bridge on the board's 2-lane MIPI-DSI connector; 800x600 60 Hz, console image doubled to 640x480 and centred ([LT8912B guide](../lt8912b_hdmi.md))
+- **Input Type**: None wired (`CONFIG_PRG32_JOYSTICK_NONE=y`); a USB keyboard, mouse, or game controller on the USB-A port, or the KEY message
+- **Action Buttons**: None wired; START is not required (`CONFIG_PRG32_START_BUTTON_REQUIRED=n`)
+- **Bumper Buttons**: None (`CONFIG_PRG32_ENABLE_LR_BUTTONS=n`)
+- **Audio**: Onboard ES8311 codec and speaker amplifier (default); external MAX98357A on the header as an option
+- **RGB LED**: None (`CONFIG_PRG32_PIN_RGB_LED=-1`, `CONFIG_PRG32_PIN_SHARED_RGB_LED=-1`)
+- **Memory**: PSRAM on (from `profiles/sdkconfig.defaults.esp32p4`); it holds the 1.44 MB frame
+- **Configuration Profile**: `profiles/sdkconfig.pins.p4devkit2`, with `profiles/sdkconfig.defaults.esp32p4`
+
+## Pinout and Wiring
+
+### Display: LT8912B MIPI-DSI to DVI bridge
+
+| ESP32-P4 signal | LT8912B signal | Description |
+|---|---|---|
+| MIPI-DSI connector, clock lane | DSI CLK | DSI clock, from the board's DSI flat cable connector |
+| MIPI-DSI connector, data lanes 0 and 1 | DSI D0, D1 | Two lanes at 600 Mbit/s each |
+| GPIO7 | I2C SDA | Bridge registers (0x48, 0x49, 0x4A), 100 kHz; shared with the ES8311 |
+| GPIO8 | I2C SCL | Shared with the ES8311 |
+| Not wired (-1) | RESET | Not driven by a GPIO |
+| — | HDMI connector | To the monitor |
+
+| ILI9341 signal | Setting |
+|---|---|
+| SCLK, MOSI, MISO, CS, DC, RST | Not wired (-1) |
+| Backlight | Not wired (`CONFIG_PRG32_PIN_LCD_BL=-1`) |
+
+### Controls
+
+| ESP32-P4 GPIO | Input Signal | Description |
+|---|---|---|
+| Not wired (-1) | Joystick X, Y, click | No joystick (`CONFIG_PRG32_JOYSTICK_NONE=y`) |
+| Not wired (-1) | A, B, C, D | No buttons: use a USB keyboard or controller |
+| Not wired (-1) | START / SELECT | No button: use a USB keyboard or controller, or `python3 -m prg32 esp32p4 key START --port PORT` |
+| Not wired (-1) | L, R | No bumpers |
+| Not wired (-1) | SETUP | No setup button (`CONFIG_PRG32_PIN_SETUP=-1`) |
+| USB-A port 1 (USB-OTG host) | USB HID | [Keyboards and mice](../usb_keyboard_mouse.md), [game controllers](../usb_gamepad.md) |
+
+### Audio: Onboard ES8311 Codec (default)
+
+| ESP32-P4 GPIO | ES8311 Signal | Description |
+|---|---|---|
+| GPIO7 | I2C SDA | Codec control (address 0x18); shared with the LT8912B |
+| GPIO8 | I2C SCL | Codec control |
+| GPIO13 | MCLK | Master clock |
+| GPIO12 | BCLK / SCLK | I2S bit clock |
+| GPIO10 | WS / LRCK | I2S word select |
+| GPIO9 | DSDIN | I2S data to the codec |
+| GPIO53 | PA enable | Speaker amplifier enable (high = on) |
+
+### Audio: External MAX98357A (option)
+
+Choosing **PRG32 Audio > Audio output device > MAX98357A**
+(`CONFIG_PRG32_AUDIO_MAX98357A`) sends I2S to the header instead.
+
+| ESP32-P4 GPIO | MAX98357A Pin | Description |
+|---|---|---|
+| GPIO20 | BCLK | I2S bit clock |
+| GPIO27 | LRC / WS | I2S word select |
+| GPIO32 | DIN | I2S data (shared with the I3C connector) |
+| Not wired (-1) | SD / MODE | Strap for the channel; not driven by a GPIO |
+
+### Ethernet (onboard)
+
+| ESP32-P4 GPIO | Signal |
+|---|---|
+| GPIO31 | MDC |
+| GPIO52 | MDIO |
+| GPIO51 | PHY reset |
+| GPIO28, 29, 30 | RMII RXDV, RXD0, RXD1 |
+| GPIO34, 35 | RMII TXD0, TXD1 |
+| GPIO49, 50 | RMII TXEN, REF_CLK (input) |
+
+PHY address 1 (`CONFIG_PRG32_ETHERNET_PHY_ADDR=1`); see
+[Ethernet](../../usage/network.md#ethernet).
+
+### Not Used by This Profile
+
+| Signal | Setting |
+|---|---|
+| Buzzer | `CONFIG_PRG32_PIN_BUZZER=-1` |
+| RGB LED | `CONFIG_PRG32_PIN_RGB_LED=-1`, `CONFIG_PRG32_PIN_SHARED_RGB_LED=-1` |
+| microSD card | Off (`CONFIG_PRG32_SD_CARD` is set only by `p4devkit1`) |
+| Wi-Fi | Through the onboard ESP32-C6 over SDIO, GPIO 14 to 19 and reset GPIO 54 ([ESP32-P4 Wi-Fi](../../usage/esp32p4.md#wi-fi-and-bluetooth-through-the-esp32-c6)) |
+
+### GPIO Usage Summary
+
+| ESP32-P4 GPIO | Function |
+|---|---|
+| GPIO7 | I2C SDA (LT8912B and ES8311) |
+| GPIO8 | I2C SCL (LT8912B and ES8311) |
+| GPIO9 | ES8311 I2S data |
+| GPIO10 | ES8311 I2S WS |
+| GPIO12 | ES8311 I2S BCLK |
+| GPIO13 | ES8311 MCLK |
+| GPIO20 | MAX98357A BCLK (option) |
+| GPIO27 | MAX98357A WS (option) |
+| GPIO28, 29, 30 | Ethernet RMII RXDV, RXD0, RXD1 |
+| GPIO31 | Ethernet MDC |
+| GPIO32 | MAX98357A DIN (option); I3C connector |
+| GPIO34, 35 | Ethernet RMII TXD0, TXD1 |
+| GPIO37 | UART0 TX (console, device protocol, esptool) |
+| GPIO38 | UART0 RX |
+| GPIO49, 50 | Ethernet RMII TXEN, REF_CLK (input) |
+| GPIO51 | Ethernet PHY reset |
+| GPIO52 | Ethernet MDIO |
+| GPIO53 | ES8311 speaker amplifier enable |
+| MIPI-DSI | LT8912B (clock lane, data lanes 0 and 1) |
+
+## Build and Flash
+
+```bash
+python3 -m prg32 esp32p4 build -p p4devkit2
+python3 -m prg32 esp32p4 flash --port PORT
+```
+
+## History
+
+- 2026-12-13: profile added from pull request 63 (LT8912B HDMI output, no
+  joystick); built in CI, not run on a board in this repository's evidence.
