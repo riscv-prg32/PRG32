@@ -1,0 +1,83 @@
+# PSRAM enabled on the ESP32-P4, then a full board test on the ESP32-P4 and the ESP32-C6
+# Date: 2026-12-13. Working tree on 0b3ad99 (development), committed with this file; HELLO reported
+# v1.9.1-5-g0b3ad99-dirty. ESP-IDF v5.4 (local).
+# Request (user): "active PSRAM on P4 if available / perform a full test with the connected c6 and p4 / fix
+# issues / commit and push to development".
+# Boards: ESP32-P4 DEV-KIT (profile p4devkit1, CH343 bridge) and ESP32-C6 pcb1 (flashed through its
+# USB-UART bridge; its native USB does not answer, so its tests ran over HTTP with --url). Both joined their
+# stored Wi-Fi network (name and addresses left out). No person used the boards during the run: the human
+# checks (input-keys, input-mouse, input-hotplug, listening, looking at the screen) were NOT run.
+#
+# --- The change -------------------------------------------------------------------------------------------------
+# profiles/sdkconfig.defaults.esp32p4: CONFIG_SPIRAM=y, MODE_HEX, SPEED_20M, BOOT_INIT, IGNORE_NOTFOUND,
+# USE_CAPS_ALLOC (not USE_MALLOC), MEMTEST off, TRY_ALLOCATE_WIFI_LWIP
+# (docs/hardware/memory.md#psram-on-the-esp32-p4). Firmware: prg32_port_malloc_large(),
+# prg32_port_psram_size()/_free(); every free-heap figure through components/prg32_audio/include/prg32_heap.h
+# (internal SRAM only); HELLO and /api/runtime gain psram_size and psram_free (HELLO buffer 704 -> 768 bytes).
+#
+# --- Boot (ESP32-P4) --------------------------------------------------------------------------------------------
+# esp_psram: Found 32MB PSRAM device, Speed: 20MHz; AP Memory vendor 0x0d, generation 4, 256 Mbit, good-die Pass.
+# HELLO: psram_size 33554432, psram_free 33539564.
+#
+# --- Checks --------------------------------------------------------------------- exit ---------------------------
+python3 -m unittest discover -s tests -p "test_psram.py"                                   0   PSRAM profile and source rules
+python3 -m prg32 test (QEMU build and smoke; PRG32_CONSTRUCTION_KIT=/nonexistent)          0   see the microSD record of the same day
+python3 -m prg32 esp32c6 build -p pcb1                                                     0
+python3 -m prg32 esp32p4 build                                                             0
+#
+# --- ESP32-P4 suite (cartridges written to cart5 only, then test saves) -------------------------------------------
+hello0, audio-selftest (39 outputs equal the golden vectors)                               0   PASS
+audio-stress --seconds 60                                                                  0   3001 ticks, 0 underruns, longest 6968 us,
+                                                                                                   heap min 145196
+run + alive: poing, poingwall, bach-stereo-showcase, devicedemo, blackjack,                0   all PASS
+    performancetest (the -esp32c6 portable builds) into cart5
+hot-replace-25 (25 uploads and runs in cart5)                                              0   181 s, no reset
+refuse bad CRC, truncated, bad magic, empty; alive after each                              1/0 all refused, device answered (PASS)
+input-trace --slot cart5                                                                   0   45 events, trace equals the expected file
+save-export --all                                                                          0
+save-limits                                                                                1   FAIL in the first run: test saves of an earlier
+                                                                                                   run (org.prg32.savelimits.*) were still stored.
+                                                                                                   The runner was stopped, the data region restored
+                                                                                                   from the backup taken before (read back, cmp
+                                                                                                   identical), and the save steps run again:
+save-limits                                                                                0   52 checks in 77.3 s, full_deletes +1
+save-wear                                                                                  0   150 writes, 11 compactions where the model says
+save-faults                                                                                0   8 resets, every save old or new, 4 others unchanged;
+                                                                                                   16 KiB commit median 69.5 ms, compaction max 4.0 s
+save-audio --url (MODDemo)                                                                 0   27 windows, 3 compactions, 0 underruns
+soak --url --minutes 10 (MODDemo in cart4)                                                 0   median 21.77 frames/s, lowest 21.6, 0 underruns,
+                                                                                                   56 polls, 136 keys, 274 screenshots, 0 errors;
+                                                                                                   internal heap 163.5 KB while playing (min 142352)
+# Data region restored again afterwards (esptool write_flash 0x210000, read back, cmp identical).
+#
+# --- ESP32-C6 pcb1 suite (over HTTP; cartridges written to cart4 only, then test saves) ---------------------------
+alive, audio-selftest (37 outputs equal the golden vectors)                                0   PASS
+audio-stress 60 s                                                                          0   3000 ticks, 0 underruns, longest 5091 us
+run + alive: the six cartridges into cart4                                                 0   all PASS
+hot-replace-25, the four refusals, input-trace                                             0   PASS (refusals exit 1 as expected)
+save-limits, save-wear, save-faults (8 resets), save-audio                                 0   all PASS
+soak --minutes 10, run while the P4 suite loaded the same Wi-Fi                            1   FAIL: lowest 1.2 frames/s < 50% of median 2.635
+soak --minutes 10, run alone                                                               0   PASS: median 1.96, lowest 1.04, 0 underruns,
+                                                                                                   701 screenshots, 0 errors
+# The C6 build has no PSRAM and its code paths equal the old ones (prg32_heap.h equals the ESP-IDF calls without
+# PSRAM). Its frame rate under screenshot load (about 2 frames/s) is far below the 5.5 of 2026-12-05, so the
+# unchanged 0b3ad99 firmware was built in a separate worktree, flashed to the C6 and soaked alone the same way:
+python3 -m prg32 esp32c6 soak --minutes 10 (0b3ad99 unchanged, alone)                     1   FAIL the same way: median 1.74, lowest 0.66
+                                                                                                   frames/s, 0 underruns, 59 polls, 182 keys,
+                                                                                                   734 screenshots, 0 errors
+# So the C6 frame-rate floor fails without this change too: a pre-existing problem of the soak's screenshot load
+# on the C6 (two of three runs failed the 50% floor), not caused by PSRAM. Left open; not fixed here.
+#
+# --- Internal heap on the ESP32-P4 with and without PSRAM (same source, HELLO over the bridge) ----------------
+# Same working tree; "without" is a scratch build with CONFIG_SPIRAM off (before the microSD code), "with" the
+# final build (which also holds the microSD code). Reset by RTS, HELLO over the bridge:
+#                             heap_free at 18-20 s   heap_free at 47-50 s   largest free block
+# without PSRAM               160768                 160776                 114688
+# with PSRAM (final)          167844                 169984                 118784
+# DIRAM used at build time: 319967 bytes without PSRAM, 324753 with (+4786 static bytes for the PSRAM driver).
+# PSRAM: psram_size 33554432, psram_free 33539712 at 47 s.
+#
+# --- Slots and saves written ------------------------------------------------------------------------------------
+# P4: cart5 (empty before), test saves; the data region (slots and saves, 0x210000, 0x1A0000 bytes) was restored
+# from the backup taken before the run. C6: cart4, test saves; its data region was restored from the full flash
+# backup taken before the run.

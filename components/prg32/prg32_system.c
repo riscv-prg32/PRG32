@@ -1,3 +1,4 @@
+#include "prg32_heap.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -22,6 +23,7 @@ void prg32_abi_exports_keep(void);
 
 #ifdef CONFIG_HEAP_TASK_TRACKING
 #include "esp_heap_caps.h"
+#include "prg32_port.h"
 
 typedef struct {
   const char *name;
@@ -35,7 +37,7 @@ static uint32_t g_last_boot_mem = 0;
 
 #define PRG32_MEM_CHECKPOINT(name_str)                                         \
   do {                                                                         \
-    uint32_t current_mem = heap_caps_get_free_size(MALLOC_CAP_8BIT);           \
+    uint32_t current_mem = heap_caps_get_free_size(prg32_heap_caps(MALLOC_CAP_8BIT)); \
     if (g_last_boot_mem != 0 &&                                                \
         g_boot_checkpoint_count < MAX_BOOT_CHECKPOINTS) {                      \
       g_boot_checkpoints[g_boot_checkpoint_count].name = name_str;             \
@@ -144,7 +146,7 @@ static size_t setup_available_cart_flash(void) {
 static int draw_setup_resources(int y) {
   char line[48];
   snprintf(line, sizeof(line), "RAM: %luK  CART FLASH: %luK",
-           bytes_to_kib(esp_get_free_heap_size()),
+           bytes_to_kib(prg32_heap_free()),
            bytes_to_kib(setup_available_cart_flash()));
   prg32_gfx_text8(8, y, line, PRG32_COLOR_YELLOW, 0);
   y += 10;

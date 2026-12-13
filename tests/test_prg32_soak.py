@@ -157,7 +157,8 @@ class FirmwareTest(unittest.TestCase):
         runtime = runtime[:runtime.index("\n}\n")]
         for field in ("uptime_ms", "heap_free", "heap_min"):
             self.assertIn(f'\\"{field}\\":%lu', runtime, field)
-        self.assertIn("esp_get_minimum_free_heap_size()", runtime)
+        # Least free internal heap since boot (prg32_heap.h: PSRAM left out).
+        self.assertIn("prg32_heap_min_free()", runtime)
         # The widest reply still fits the buffer: every number at its widest,
         # every string (version, magic, cartridge name, true/false) at most
         # the cartridge name's length.

@@ -1092,3 +1092,19 @@ file reviewed; unchanged files say why.
 |---|---|---|---|---|
 | `evidence/*` | New folder `store-buzzer-rebuild-2026-12-10`, traceability COMP-01, this matrix | QA-01 | `checks.txt` | Evidence bundle; no source or documentation file changed |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-13: PSRAM on the ESP32-P4
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/memory.md` | New section "PSRAM on the ESP32-P4": settings and why, what goes into PSRAM, internal-only heap figures, measured heap with and without PSRAM | P4-01 | `tests/test_psram.py`, [record](psram-c6-p4-test-2026-12-13/checks.txt) | One home for the memory facts; the profile comment links here |
+| `docs/software/platform_port.md` | "External RAM (PSRAM)": `prg32_port_malloc_large()`, `prg32_port_psram_size()`/`_free()`, `prg32_heap.h` | ARCH-01, P4-01 | `tests/test_psram.py`, `tests/test_single_source.py` | Port primitives belong to the port page |
+| `docs/software/usb_protocol.md` | HELLO `psram_size`, `psram_free`; buffer 704 to 768 bytes; dated validation record | P4-01 | `tests/test_reset_reason.py`, `tests/test_psram.py` | Protocol fields documented with the protocol |
+| `docs/software/api.md` | `/api/runtime` `psram_size`, `psram_free` | P4-01 | `tests/test_prg32_soak.py` | HTTP fields documented with the API |
+| `docs/hardware/profiles/p4devkit1.md` | PSRAM paragraph; history line | P4-01 | Review | The board's PSRAM state |
+| `docs/usage/esp32p4.md` | Support table: PSRAM row (supported, with evidence); state table PSRAM line | P4-01 | Review against the record | The support table must list a feature with its evidence |
+| `docs/roadmap/README.md` | PSRAM removed from the open items; Phase B task table and bring-up note dated | P4-01 | Review | Status kept current |
+| `docs/hardware/README.md` | Memory row mentions the ESP32-P4 PSRAM | DOC-01 | Review | Index |
+| `docs/repository_structure.md` | `prg32_port` external RAM, `prg32_heap.h`, `test_psram.py`, `memory.md` | DOC-01 | Review | New files listed |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+

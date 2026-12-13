@@ -1,3 +1,4 @@
+#include "prg32_heap.h"
 #include "prg32_audio_stress_report.h"
 
 #include "prg32.h"
@@ -102,7 +103,7 @@ char *prg32_audio_stress_report_json(void) {
     /* Free heap as this reply is made: a host that loaded the board reads it
      * again once its own requests have ended, so that a request still in
      * flight at the end of the run does not look like a leak. */
-    cJSON_AddNumberToObject(root, "heap_now", (double)esp_get_free_heap_size());
+    cJSON_AddNumberToObject(root, "heap_now", (double)prg32_heap_free());
     cJSON_AddNumberToObject(root, "mod_restarts", s.mod_restarts);
     add_delta(root, "stolen", n->voices_stolen, b->voices_stolen);
     add_delta(root, "overridden", n->voices_overridden, b->voices_overridden);

@@ -25,7 +25,7 @@ evidence are tracked in [`evidence/`](../../evidence/README.md).
 > **2026-12-07:** the ESP32-P4 was declared a supported target, built with the
 > same-source approach (P4-01 and IN-01 PASS). What the support covers and
 > what it does not cover yet (USB hubs, the Ethernet link, MIPI-DSI and PPA,
-> microSD, PSRAM, the companion C6's firmware update, a QEMU P4 machine) is in
+> microSD, the companion C6's firmware update, a QEMU P4 machine) is in
 > the [ESP32-P4 support status](../usage/esp32p4.md#support-status). The P4
 > parts of phases C to F below stay open where they say so.
 
@@ -305,7 +305,8 @@ pin profile; the Qt and iOS hosts (Phase G).
 - **Board.** Waveshare ESP32-P4-Module DEV-KIT: ESP32-P4 chip revision v1.3
   (ROM `esp32p4-eco2`), 16 MB flash (manufacturer `c8`, device `4018`),
   40 MHz crystal, 360 MHz CPU, two cores, ESP-IDF v5.4. The USB-UART bridge
-  is a WCH CH343 (`1a86:55d3`) on UART0. PSRAM is not enabled.
+  is a WCH CH343 (`1a86:55d3`) on UART0. PSRAM was not enabled then (enabled on
+  2026-12-13, [PSRAM on the ESP32-P4](../hardware/memory.md#psram-on-the-esp32-p4)).
 - **Pin and resource matrix** in [`p4devkit1`](../hardware/profiles/p4devkit1.md):
   ILI9341 on SPI2, analog joystick on ADC1, four buttons, ES8311 on I2C0 and
   I2S with MCLK, optional MAX98357A, UART0 for console and protocol. The
@@ -410,7 +411,7 @@ regressions pass. The task list is not finished:
 | Task | State |
 |---|---|
 | Manufacturer data, revision, flash | Done (increment 1); pins checked against Waveshare's GPIO table, not the schematic PDF |
-| PSRAM | 32 MB, memory test passes in a probe; not enabled (optional) |
+| PSRAM | 32 MB, memory test passes in a probe; enabled on 2026-12-13 as a separate heap for transfer buffers and Wi-Fi/lwIP ([PSRAM on the ESP32-P4](../hardware/memory.md#psram-on-the-esp32-p4)) |
 | Pin and resource matrix | Done in [`p4devkit1`](../hardware/profiles/p4devkit1.md#board-resource-matrix); GPIO6 is both the LCD CS and the C6's GPIO2 line |
 | Display | Picture confirmed by eye; 27 MHz from the system PLL; flicker traced to the GPIO-powered backlight (finding 13) |
 | Codec | Sound clean by ear after moving I2S to the audio PLL (finding 12) |

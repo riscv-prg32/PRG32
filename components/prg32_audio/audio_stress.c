@@ -19,6 +19,7 @@
  * linear congruential generator chooses the values, so every run makes the
  * same calls.
  */
+#include "prg32_heap.h"
 #include "prg32_audio_stress.h"
 
 #include "audio_internal.h"
@@ -362,7 +363,7 @@ static void stress_task(void *arg) {
         }
         /* Measured with the run's own memory (this task, the saved state,
          * the driver) already taken, so that the heap after compares. */
-        const uint32_t heap_before = (uint32_t)esp_get_free_heap_size();
+        const uint32_t heap_before = (uint32_t)prg32_heap_free();
         d->heap_min = heap_before;
         prg32_audio_stats_t before;
         prg32_audio_render_window_restart();
@@ -392,7 +393,7 @@ static void stress_task(void *arg) {
             }
             run_tick(d);
             d->ticks++;
-            const uint32_t heap = (uint32_t)esp_get_free_heap_size();
+            const uint32_t heap = (uint32_t)prg32_heap_free();
             if (heap < d->heap_min) {
                 d->heap_min = heap;
             }
@@ -415,7 +416,7 @@ static void stress_task(void *arg) {
             restore_state(s_saved);
             end.state = s_stop == STOP_REQUESTED ? PRG32_AUDIO_STRESS_STOPPED
                                                  : PRG32_AUDIO_STRESS_DONE;
-            end.heap_after = (uint32_t)esp_get_free_heap_size();
+            end.heap_after = (uint32_t)prg32_heap_free();
         }
         end.driver_stack_free = (uint32_t)uxTaskGetStackHighWaterMark(NULL);
         publish_progress(d);

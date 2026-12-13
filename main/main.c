@@ -1,3 +1,4 @@
+#include "prg32_heap.h"
 #include <inttypes.h>
 #include <stdio.h>
 
@@ -142,8 +143,8 @@ static void prg32_record_frame_metric(
       .draw_us = draw_us,
       .present_us = present_us,
       .frame_us = frame_us,
-      .heap_free = esp_get_free_heap_size(),
-      .heap_min_free = esp_get_minimum_free_heap_size(),
+      .heap_free = prg32_heap_free(),
+      .heap_min_free = prg32_heap_min_free(),
       .input_mask = input_snapshot,
       .fps_x100 = prg32_metric_fps_x100(frame_us),
       .upload_queue_depth = 0,

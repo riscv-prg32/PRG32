@@ -134,6 +134,32 @@ void prg32_port_dma_free(void *buffer) {
     heap_caps_free(buffer);
 }
 
+uint32_t prg32_port_psram_size(void) {
+#if defined(CONFIG_SPIRAM) && CONFIG_SPIRAM
+    return (uint32_t)heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+#else
+    return 0;
+#endif
+}
+
+uint32_t prg32_port_psram_free(void) {
+#if defined(CONFIG_SPIRAM) && CONFIG_SPIRAM
+    return (uint32_t)heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+#else
+    return 0;
+#endif
+}
+
+void *prg32_port_malloc_large(size_t size) {
+#if defined(CONFIG_SPIRAM) && CONFIG_SPIRAM
+    void *buffer = heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (buffer) {
+        return buffer;
+    }
+#endif
+    return malloc(size);
+}
+
 void prg32_port_dma_sync_for_device(const void *buffer, size_t size) {
 #if PRG32_PORT_SRAM_CACHED
     /* Write the CPU's stores back to SRAM, where the DMA engine reads.
@@ -245,5 +271,8 @@ void prg32_port_log_caps(void) {
              caps.audio_enabled ? (caps.audio_stereo ? "stereo" : "mono") : "off",
              (unsigned)caps.audio_max_voices, (unsigned long)caps.audio_sample_rate,
              (unsigned long)caps.audio_engine_rate);
+    ESP_LOGI(TAG, "psram=%lu free=%lu (heap_caps only)",
+             (unsigned long)prg32_port_psram_size(),
+             (unsigned long)prg32_port_psram_free());
     ESP_LOGI(TAG, "last reset: %s", prg32_port_reset_reason());
 }

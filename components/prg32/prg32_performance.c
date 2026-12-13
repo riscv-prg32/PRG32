@@ -1,6 +1,8 @@
+#include "prg32_heap.h"
 #include "prg32.h"
 #include "prg32_config.h"
 #include "esp_heap_caps.h"
+#include "prg32_port.h"
 #include "esp_timer.h"
 #include "sdkconfig.h"
 #include <stdarg.h>
@@ -61,8 +63,8 @@ static void release_values(void) {
   g.capacity = 0;
 }
 static void sample_heap(uint32_t *free_out, uint32_t *largest_out) {
-  *free_out = heap_caps_get_free_size(MALLOC_CAP_8BIT);
-  *largest_out = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
+  *free_out = heap_caps_get_free_size(prg32_heap_caps(MALLOC_CAP_8BIT));
+  *largest_out = heap_caps_get_largest_free_block(prg32_heap_caps(MALLOC_CAP_8BIT));
 }
 static void sort_values(uint32_t *v, uint32_t count) {
   for (uint32_t i = 1; i < count; ++i) {

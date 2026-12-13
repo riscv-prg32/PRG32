@@ -1,5 +1,6 @@
 /* ILI9341 panel driver (ESP32-C6 boards): shows the common framebuffer
  * (prg32_framebuffer.c) over SPI, in strips of a few rows. */
+#include "prg32_heap.h"
 #include "prg32.h"
 #include "prg32_framebuffer.h"
 #include "prg32_led_internal.h"
@@ -604,9 +605,9 @@ int prg32_panel_init(void) {
     g_lcd_ready = 1;
     ESP_LOGI(TAG, "ILI9341 initialization complete");
     ESP_LOGI(TAG, "heap after display init: free=%u largest=%u minimum=%u",
-             (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),
-             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
-             (unsigned)esp_get_minimum_free_heap_size());
+             (unsigned)heap_caps_get_free_size(prg32_heap_caps(MALLOC_CAP_8BIT)),
+             (unsigned)heap_caps_get_largest_free_block(prg32_heap_caps(MALLOC_CAP_8BIT)),
+             (unsigned)prg32_heap_min_free());
     lcd_boot_test_pattern();
     return 1;
 }
@@ -614,9 +615,9 @@ int prg32_panel_init(void) {
 void prg32_display_log_memory(const char *checkpoint) {
     ESP_LOGI(TAG, "heap %s: free=%u largest=%u minimum=%u",
              checkpoint ? checkpoint : "checkpoint",
-             (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),
-             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
-             (unsigned)esp_get_minimum_free_heap_size());
+             (unsigned)heap_caps_get_free_size(prg32_heap_caps(MALLOC_CAP_8BIT)),
+             (unsigned)heap_caps_get_largest_free_block(prg32_heap_caps(MALLOC_CAP_8BIT)),
+             (unsigned)prg32_heap_min_free());
 }
 
 #if !PRG32_LCD_SOFT_SPI

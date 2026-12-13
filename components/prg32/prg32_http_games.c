@@ -1,3 +1,4 @@
+#include "prg32_heap.h"
 #include "prg32.h"
 #include "prg32_config.h"
 #include "prg32_audio_stats.h"
@@ -137,6 +138,8 @@ static esp_err_t send_runtime(httpd_req_t *req) {
                            "\"reset_reason\":\"%s\","
                            "\"heap_free\":%lu,"
                            "\"heap_min\":%lu,"
+                           "\"psram_size\":%lu,"
+                           "\"psram_free\":%lu,"
                            "\"cart\":{"
                            "\"name\":\"%s\","
                            "\"loaded\":%s,"
@@ -189,8 +192,10 @@ static esp_err_t send_runtime(httpd_req_t *req) {
                            qemu ? "true" : "false",
                            (unsigned long)(esp_timer_get_time() / 1000),
                            prg32_port_reset_reason(),
-                           (unsigned long)esp_get_free_heap_size(),
-                           (unsigned long)esp_get_minimum_free_heap_size(),
+                           (unsigned long)prg32_heap_free(),
+                           (unsigned long)prg32_heap_min_free(),
+                           (unsigned long)prg32_port_psram_size(),
+                           (unsigned long)prg32_port_psram_free(),
                            have_cart ? info.name : "",
                            have_cart && info.loaded ? "true" : "false",
                            have_cart && info.stored ? "true" : "false",
@@ -503,7 +508,7 @@ static uint8_t *read_save(const char *app, uint32_t slot, uint32_t *size, bool *
         return NULL;
     }
     uint32_t total = PRG32_SAVE_HEADER_SIZE + first.size;
-    uint8_t *data = malloc(total);
+    uint8_t *data = prg32_port_malloc_large(total);
     if (!data) {
         *rc = PRG32_SAVE_ERR_IO;
         return NULL;
@@ -648,7 +653,7 @@ static esp_err_t post_save_import(httpd_req_t *req) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "save container size out of range");
         return ESP_FAIL;
     }
-    uint8_t *data = malloc(total);
+    uint8_t *data = prg32_port_malloc_large(total);
     if (!data) {
         httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "out of memory");
         return ESP_FAIL;

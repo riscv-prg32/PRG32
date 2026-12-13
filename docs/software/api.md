@@ -188,6 +188,8 @@ Typical response fields:
   "reset_reason": "POWERON",
   "heap_free": 105344,
   "heap_min": 86372,
+  "psram_size": 0,
+  "psram_free": 0,
   "cart": {
     "name": "pong",
     "loaded": true,
@@ -257,7 +259,10 @@ how long old sound played in all; 0 on QEMU.
 
 `uptime_ms` is the time since the firmware started (32-bit, it wraps after
 49.7 days), `heap_free` the free heap in bytes now, and `heap_min` the least
-free heap since boot (Phase D increment 18). The
+free heap since boot (Phase D increment 18). Both count internal SRAM only:
+`psram_size` and `psram_free` (2026-12-13) give the PSRAM heap of a build
+that has one (the ESP32-P4), 0 and 0 otherwise
+([external RAM](platform_port.md#external-ram-psram)). The
 [soak test](audio_engine.md#board-soak-test) reads them to see a restart
 (uptime going back), a leak, or the heap running low; firmware before
 increment 18 does not send them. `reset_reason` (Phase F increment 14) says

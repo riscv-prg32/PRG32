@@ -151,6 +151,40 @@ A new port shows that it reads input as the firmware does when the
 [input trace](input_trace.md) gives the expected trace on it. That is the
 Phase E exit criterion.
 
+## External RAM (PSRAM)
+
+Since 2026-12-13 a build with `CONFIG_SPIRAM` (only the ESP32-P4 profile,
+[PSRAM on the ESP32-P4](../hardware/memory.md#psram-on-the-esp32-p4)) has
+external RAM as a heap of its own. Only requests that ask for
+`MALLOC_CAP_SPIRAM` reach it (`CONFIG_SPIRAM_USE_CAPS_ALLOC`): plain
+`malloc()`, task stacks, DMA buffers and the cartridge window stay in
+internal SRAM. Three primitives in `prg32_port.c` use it, and do the same as
+before on a build without PSRAM:
+
+| Primitive | With PSRAM | Without |
+|---|---|---|
+| `prg32_port_malloc_large(size)` | a CPU-only transfer buffer from PSRAM, from internal SRAM when PSRAM is full; free it with `free()` | `malloc(size)` |
+| `prg32_port_psram_size()`, `prg32_port_psram_free()` | bytes of the PSRAM heap and free | 0 and 0 |
+
+`prg32_port_malloc_large()` holds the save containers of the device
+protocol and of `GET /api/saves/export` and `POST /api/saves/import`, every
+device-protocol frame payload, and the Store catalog download window. A
+flash write from such a buffer is safe: ESP-IDF copies a buffer outside
+internal RAM through a bounce buffer. Nothing an interrupt reads, or that is
+read while the flash is busy, may live there.
+
+The PSRAM heap carries `MALLOC_CAP_DEFAULT` and `MALLOC_CAP_8BIT`, so
+`esp_get_free_heap_size()` and a `MALLOC_CAP_8BIT` query would count its
+32 MB. Every free-heap figure the firmware reports (HELLO, `GET
+/api/runtime`, the soak and stress tests, the performance suite, the boot
+checkpoints) therefore reads internal SRAM through
+`components/prg32_audio/include/prg32_heap.h`: `prg32_heap_free()`,
+`prg32_heap_min_free()`, and `prg32_heap_caps(caps)` for a
+`heap_caps_*` query. Without PSRAM they equal the ESP-IDF calls, so the C6
+and QEMU figures do not change. The header sits in `prg32_audio`, the lowest
+PRG32 component, because `audio_stress.c` reads the heap too.
+`tests/test_psram.py` keeps both rules.
+
 ## Storage (`prg32_storage`)
 
 `components/prg32/prg32_storage.h` and `prg32_storage.c` hold the cartridge

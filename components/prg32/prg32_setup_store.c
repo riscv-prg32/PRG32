@@ -1,4 +1,6 @@
+#include "prg32_heap.h"
 #include "esp_heap_caps.h"
+#include "prg32_port.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_netif.h"
@@ -272,14 +274,14 @@ static int fetch_catalog(const char *base_url, const char *query, char *status,
   char url[PRG32_STORE_URL_MAX_LEN + 32];
   snprintf(url, sizeof(url), "%s/api/games?limit=%d", base_url, STORE_MAX_GAMES);
   ESP_LOGI(TAG, "fetch catalog: %s heap=%lu", url,
-           (unsigned long)esp_get_free_heap_size());
+           (unsigned long)prg32_heap_free());
 
   if (!games) {
     snprintf(status, status_len, "NO MEM");
     return -1;
   }
 
-  char *window = heap_caps_malloc(PRG32_STORE_WINDOW_BYTES, MALLOC_CAP_8BIT);
+  char *window = prg32_port_malloc_large(PRG32_STORE_WINDOW_BYTES);
   if (!window) {
     snprintf(status, status_len, "NO MEM");
     return -1;
@@ -295,7 +297,7 @@ static int fetch_catalog(const char *base_url, const char *query, char *status,
   esp_http_client_handle_t client = esp_http_client_init(&config);
   if (!client) {
     ESP_LOGI(TAG, "catalog client init failed heap=%lu",
-             (unsigned long)esp_get_free_heap_size());
+             (unsigned long)prg32_heap_free());
     snprintf(status, status_len, "NO MEM");
     heap_caps_free(window);
     return -1;

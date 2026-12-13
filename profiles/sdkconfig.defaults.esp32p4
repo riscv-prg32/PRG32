@@ -53,3 +53,22 @@ CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y
 CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
 # CONFIG_SPI_MASTER_ISR_IN_IRAM is not set
 # CONFIG_HAL_SPI_MASTER_FUNC_IN_IRAM is not set
+# PSRAM (2026-12-13, docs/hardware/memory.md#psram-on-the-esp32-p4): the
+# module's 32 MB in-package AP Memory hex PSRAM, at 20 MHz (the only speed
+# ESP-IDF v5.4 offers outside its experimental features). It is a separate
+# heap that only explicit requests reach (MALLOC_CAP_SPIRAM): plain malloc and
+# every free-heap figure (HELLO, /api/runtime, soak and stress limits) stay on
+# internal SRAM, and no cartridge code, stack or DMA buffer lands there. The
+# firmware puts its large transfer buffers there through
+# prg32_port_malloc_large() and Wi-Fi/lwIP buffers try it first. A board
+# without PSRAM still boots (IGNORE_NOTFOUND); the probe's boot memory test
+# (3.8 s at 20 MHz, evidence/phase-b-completion-2026-12-03/) is left off.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_HEX=y
+CONFIG_SPIRAM_SPEED_20M=y
+CONFIG_SPIRAM_BOOT_INIT=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+CONFIG_SPIRAM_USE_CAPS_ALLOC=y
+# CONFIG_SPIRAM_USE_MALLOC is not set
+# CONFIG_SPIRAM_MEMTEST is not set
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
