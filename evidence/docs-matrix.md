@@ -1123,3 +1123,12 @@ file reviewed; unchanged files say why.
 | `docs/hardware/README.md` | Index row for the microSD card | DOC-01 | Review | Index |
 | `docs/repository_structure.md` | `prg32_sd.c`, `prg32_sd_names.c`, `sd_card.md`, `tests/sd_names/`, `test_sd_card.py` | DOC-01 | Review | New files listed |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-13: ESP32-C6 frame rate under screenshot load
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | New "Screenshot Load on the ESP32-C6": cause, fix, before/after soaks, the `TCP_NODELAY` trial, the 50 % floor kept | AUD-03, QA-01 | `soak --url` on the C6 `pcb1` ([record](c6-screenshot-load-2026-12-13/checks.txt)) | The soak's results live with the soak |
+| `docs/software/api.md` | Screenshot: one row per send call, its cost on the C6 | COMP-01 | [record](c6-screenshot-load-2026-12-13/checks.txt) | Behaviour documented with the route; response unchanged |
+| `docs/repository_structure.md` | Unchanged: no new source file | DOC-01 | Review | — |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |

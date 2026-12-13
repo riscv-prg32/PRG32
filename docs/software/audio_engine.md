@@ -1584,6 +1584,49 @@ its 46.4 ms queue (`render_max_us` is a maximum since boot; the P4's
 boot includes the save and stress tests run before. Evidence:
 [`evidence/phase-f-inc7-2026-12-06/`](../../evidence/phase-f-inc7-2026-12-06/checks.txt).
 
+#### Screenshot Load on the ESP32-C6
+
+On 2026-12-13 the C6 `pcb1` failed the frame-rate check in two of three
+10-minute soaks (median 1.7 to 2.6 frames/s, lowest 0.66 to 1.2), with
+today's firmware and with the firmware before it
+([record](../../evidence/psram-c6-p4-test-2026-12-13/checks.txt)). The
+firmware was at fault, not the limit:
+
+- **Cause.** `GET /api/screenshot.bmp` handed the 230,454-byte bitmap to the
+  network stack 64 bytes at a time, about 3,600 send calls per screenshot.
+  Each call is a hand-off from the HTTP server task (priority 5) to the lwIP
+  task and the Wi-Fi driver, all above the main loop (priority 1, the
+  `app_main` task). On the single-core C6 the main loop only runs when those
+  tasks wait. With screenshots back to back, the network work took most
+  of the core. How much it left changed with the Wi-Fi link from one 10 s
+  window to the next. The median was low and the windows uneven, so the
+  lowest fell under half the median.
+- **Fix.** The handler now passes each 960-byte BMP row to the network
+  stack in one call, and the stack splits it into segments. The screenshot
+  is unchanged (same bytes, `Content-Length` and rows) and no buffer grew.
+- **Measured** on the same board, MODDemo, a key every 3 s, `soak --url`:
+
+| Firmware | Load | Time | Frames/s median (lowest) | Screenshots | Main-loop time per screenshot | Result |
+|---|---|---:|---:|---:|---:|---|
+| before (64-byte sends) | none | 2 min | 20.5 (20.3) | - | - | every limit met |
+| before (64-byte sends) | screenshots | 3 min | 4.3 (2.05) | 190 | 0.75 s | **frame rate failed** |
+| row per send | screenshots | 3 min | 11.3 (9.1) | 152 | 0.53 s | every limit met |
+| row per send, `TCP_NODELAY` (trial, not kept) | screenshots | 3 min | 7.95 (5.75) | 185 | 0.60 s | every limit met |
+| row per send | screenshots | 10 min | 9.68 (8.08) | 604 | 0.52 s | every limit met |
+| row per send, second run | screenshots | 10 min | 9.38 (7.83) | 635 | 0.51 s | every limit met |
+
+"Main-loop time per screenshot" is the share of frames the load took
+(compared with 20.5 frames/s without load) divided by screenshots per second.
+`TCP_NODELAY` made each screenshot quicker, so the board served more of them,
+and it cost more main-loop time per screenshot, so it was left out. The
+remaining cost is the rest of a 230 KB transfer on one core: building each
+row and running TCP and Wi-Fi.
+
+The 50 % floor stays. Without load the C6 now draws 20.5 frames/s (16.5 on
+2026-12-05, before the [asynchronous flush](display_presentation.md#asynchronous-flush)).
+Evidence:
+[`evidence/c6-screenshot-load-2026-12-13/`](../../evidence/c6-screenshot-load-2026-12-13/checks.txt).
+
 ## Not Done Yet
 
 The rest of Phase D: external I2S stereo on the boards (the ESP32-C6's one

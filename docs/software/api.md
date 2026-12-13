@@ -467,6 +467,10 @@ Expected behavior:
   the ILI9341 hardware backend and the QEMU RGB backend; hardware game pixels
   are expanded from the indexed framebuffer when the row is captured;
 - the response is marked `Cache-Control: no-store`;
+- the firmware builds and sends the bitmap one row at a time (960 bytes per
+  send call), so the image needs no full-frame buffer; on the single-core
+  ESP32-C6 every screenshot still takes about half a second of the main loop's
+  time ([screenshot load](audio_engine.md#screenshot-load-on-the-esp32-c6));
 - screenshot transfer is larger than JSON endpoints, so clients should use a
   timeout of at least 30 seconds on weak Wi-Fi links.
 

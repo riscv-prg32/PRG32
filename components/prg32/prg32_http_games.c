@@ -894,11 +894,15 @@ static void rgb565_to_bgr888(uint16_t color, uint8_t *bgr) {
     bgr[2] = (uint8_t)((r5 << 3) | (r5 >> 2));
 }
 
+/* Send a whole buffer: one call per screenshot row, which the network stack
+ * splits into segments itself. Until 2026-12-13 this sent 64 bytes per call,
+ * about 3,600 calls per screenshot, each one a hand-off to the lwIP task; on
+ * the single-core ESP32-C6 that cost left the main loop about 2 frames/s
+ * under back-to-back screenshots (docs/software/audio_engine.md#screenshot-load-on-the-esp32-c6). */
 static esp_err_t screenshot_send_all(httpd_req_t *req, int sock, const void *data, size_t length) {
     const uint8_t *bytes = (const uint8_t *)data;
     while (length > 0) {
-        size_t chunk = length > 64 ? 64 : length;
-        int sent = httpd_socket_send(req->handle, sock, (const char *)bytes, chunk, 0);
+        int sent = httpd_socket_send(req->handle, sock, (const char *)bytes, length, 0);
         if (sent <= 0) {
             return ESP_FAIL;
         }
