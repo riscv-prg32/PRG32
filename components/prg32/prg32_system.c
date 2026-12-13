@@ -1619,7 +1619,14 @@ static bool prg32_pins_validate(void) {
 #if !defined(CONFIG_PRG32_PINS_CONFIGURED) || !CONFIG_PRG32_PINS_CONFIGURED
   return false;
 #else
-#if !defined(CONFIG_PRG32_DISPLAY_LT8912B)
+#if defined(CONFIG_PRG32_DISPLAY_LT8912B) && CONFIG_PRG32_DISPLAY_LT8912B
+  /* HDMI through the LT8912B (p4devkit2): no SPI panel and no GPIO buttons;
+   * input comes from a USB keyboard or controller. */
+  if (CONFIG_PRG32_PIN_LT8912B_I2C_SDA < 0 ||
+      CONFIG_PRG32_PIN_LT8912B_I2C_SCL < 0) {
+    return false;
+  }
+#else
   if (PRG32_PIN_LCD_MOSI < 0 || PRG32_PIN_LCD_SCLK < 0 ||
       PRG32_PIN_LCD_CS < 0 || PRG32_PIN_LCD_DC < 0 ||
       PRG32_PIN_BTN_A < 0 || PRG32_PIN_BTN_B < 0) {

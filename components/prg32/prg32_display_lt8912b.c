@@ -1,12 +1,14 @@
 //
-// Adafruit LT8912B DSI-to-DVI bridge on the ESP32-P4 DEV-KIT.
+// Adafruit LT8912B MIPI-DSI to DVI (HDMI) bridge on the ESP32-P4 DEV-KIT
+// (CONFIG_PRG32_DISPLAY_LT8912B, profile p4devkit2,
+// docs/hardware/lt8912b_hdmi.md).
 //
-// It sets the display at resolution of 800x600 (common for LT8912B) and
-// it displays the framebuffer at the center of the screen with a 2X zoom
-// (640x480).
+// The monitor runs at 800x600 60 Hz. The 320x240 console image is doubled
+// to 640x480 and centred; the border stays black.
 //
 
 #include "prg32.h"
+#include "prg32_heap.h"
 #include "prg32_framebuffer.h"
 #include "sdkconfig.h"
 
@@ -25,8 +27,9 @@
 #include <string.h>
 
 #define DSI_I2C_PORT I2C_NUM_0
-#define DSI_I2C_SCL_GPIO 8
-#define DSI_I2C_SDA_GPIO 7
+/* The bridge pins come from the pin profile (sdkconfig.pins.p4devkit2). */
+#define DSI_I2C_SCL_GPIO CONFIG_PRG32_PIN_LT8912B_I2C_SCL
+#define DSI_I2C_SDA_GPIO CONFIG_PRG32_PIN_LT8912B_I2C_SDA
 #define DSI_I2C_HZ 100000
 #define LT8912B_RST_GPIO -1
 #define MIPI_DPHY_LDO_CHAN 3
@@ -44,7 +47,7 @@ static esp_lcd_panel_handle_t g_panel;
 static uint8_t *g_dpi_fb;
 static uint16_t g_row_rgb565[PRG32_LCD_W];
 
-// converts rgb565 used in the common framebuffer to rgb888 required by the
+// converts the RGB565 of the common framebuffer to the RGB888 of the DPI panel
 static inline void rgb565_to_rgb888(uint16_t c, uint8_t *dst) {
   uint8_t r5 = (uint8_t)((c >> 11) & 0x1Fu);
   uint8_t g6 = (uint8_t)((c >> 5) & 0x3Fu);
@@ -56,6 +59,11 @@ static inline void rgb565_to_rgb888(uint16_t c, uint8_t *dst) {
 }
 
 int prg32_panel_init(void) {
+  if (DSI_I2C_SDA_GPIO < 0 || DSI_I2C_SCL_GPIO < 0) {
+    ESP_LOGE(TAG, "LT8912B I2C pins not configured");
+    return 0;
+  }
+
   // power the ESP32-P4 MIPI D-PHY (2.5 V)
   ESP_LOGI(TAG, "Powering up MIPI D-PHY LDO");
   esp_ldo_channel_handle_t ldo_mipi_phy = NULL;
@@ -69,7 +77,8 @@ int prg32_panel_init(void) {
     return 0;
   }
 
-  // initialize shared legacy I2C bus (SDA 7, SCL 8) and 3 LT8912B IOs
+  // initialize the shared legacy I2C bus (also the ES8311's) and the three
+  // LT8912B register pages
   i2c_config_t i2c_cfg = {
       .mode = I2C_MODE_MASTER,
       .sda_io_num = DSI_I2C_SDA_GPIO,
@@ -141,7 +150,7 @@ int prg32_panel_init(void) {
   if (err != ESP_OK) {
     ESP_LOGE(
         TAG,
-        "esp_lcd_new_panel_lt8912b failed: %s (is CONFIG_SPIRAM=y enabled?)",
+        "esp_lcd_new_panel_lt8912b failed: %s (needs PSRAM for the frame)",
         esp_err_to_name(err));
     return 0;
   }
@@ -153,8 +162,8 @@ int prg32_panel_init(void) {
   err = esp_lcd_panel_init(g_panel);
   if (err != ESP_OK) {
     ESP_LOGE(TAG,
-             "LT8912B init failed: %s (check DSI I2C SDA=7 SCL=8, 0x48..0x4A)",
-             esp_err_to_name(err));
+             "LT8912B init failed: %s (check I2C SDA=%d SCL=%d, 0x48..0x4A)",
+             esp_err_to_name(err), DSI_I2C_SDA_GPIO, DSI_I2C_SCL_GPIO);
     return 0;
   }
 
@@ -235,7 +244,8 @@ void prg32_panel_flush(int x0, int y0, int x1, int y1) {
 void prg32_display_log_memory(const char *checkpoint) {
   ESP_LOGI(TAG, "heap %s: free=%u largest=%u minimum=%u",
            checkpoint ? checkpoint : "checkpoint",
-           (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),
-           (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
-           (unsigned)esp_get_minimum_free_heap_size());
+           (unsigned)heap_caps_get_free_size(prg32_heap_caps(MALLOC_CAP_8BIT)),
+           (unsigned)heap_caps_get_largest_free_block(
+               prg32_heap_caps(MALLOC_CAP_8BIT)),
+           (unsigned)prg32_heap_min_free());
 }

@@ -9,6 +9,7 @@ PROFILES_DIR = ROOT_DIR / "profiles"
 # so the build of another chip refuses it. Profiles not listed are ESP32-C6.
 PIN_PROFILE_TARGETS = {
     "p4devkit1": "esp32p4",
+    "p4devkit2": "esp32p4",
 }
 
 

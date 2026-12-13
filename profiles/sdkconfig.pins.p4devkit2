@@ -1,43 +1,40 @@
-# PRG32 Hardware Pin Profile: p4devkit2 (ESP32-P4 bring-up, Phase B)
+# PRG32 Hardware Pin Profile: p4devkit2 (ESP32-P4 desktop mode)
+#
+# Waveshare ESP32-P4-Module DEV-KIT driving an HDMI monitor through an
+# Adafruit LT8912B MIPI-DSI to DVI bridge on the board's 2-lane MIPI-DSI
+# connector, with a USB keyboard or game controller instead of a joystick and
+# GPIO buttons. ESP32-P4 builds only:
+#   python3 -m prg32 esp32p4 build -p p4devkit2
+# Document: docs/hardware/profiles/p4devkit2.md
 
 CONFIG_PRG32_PIN_PROFILE_P4DEVKIT2=y
 CONFIG_PRG32_PINS_CONFIGURED=y
 CONFIG_PRG32_PIN_PROFILE_NAME="p4devkit2"
 
-# This profile does NOT use the small display (ILI9341 SPI TFT)
-CONFIG_PRG32_DISPLAY_ILI9341=n
+# Display: HDMI through the LT8912B bridge (800x600 60 Hz, the console image
+# doubled to 640x480). The bridge is configured over the I2C bus it shares
+# with the ES8311 codec (GPIO7/GPIO8, I2C port 0).
+CONFIG_PRG32_DISPLAY_LT8912B=y
+CONFIG_PRG32_PIN_LT8912B_I2C_SDA=7
+CONFIG_PRG32_PIN_LT8912B_I2C_SCL=8
+
+# No ILI9341 SPI panel and no backlight.
 CONFIG_PRG32_PIN_LCD_SCLK=-1
 CONFIG_PRG32_PIN_LCD_MOSI=-1
 CONFIG_PRG32_PIN_LCD_MISO=-1
 CONFIG_PRG32_PIN_LCD_CS=-1
 CONFIG_PRG32_PIN_LCD_DC=-1
 CONFIG_PRG32_PIN_LCD_RST=-1
+CONFIG_PRG32_PIN_LCD_BL=-1
 
-# Using DSI-to-DVI
-CONFIG_PRG32_DISPLAY_LT8912B=y
-
-# Backlight switch on GPIO1. Powering the LED pin from a P4 GPIO (GPIO26 or
-# GPIO1) made the panel flicker, while the LED on 3V3 was steady (2026-12-04),
-# so the LED should take 3V3 through a switch that GPIO1 controls
-# (docs/hardware/profiles/p4devkit1.md#display-ili9341-spi-tft). The bring-up
-# board has the LED wired directly to GPIO1 for now, and flickers.
-CONFIG_PRG32_PIN_LCD_BL=1
-
-# The same clock as the ESP32-C6 profiles. The firmware takes the P4's SPI
-# clock from the system PLL (prg32_port.h): from the default 40 MHz crystal
-# the limit was 20 MHz, and the panel flickered.
-CONFIG_PRG32_LCD_SPI_CLOCK_HZ=27000000
-
-# No joysticks just a keyboard
-CONFIG_PRG32_JOYSTICK_DIGITAL=n
-CONFIG_PRG32_JOYSTICK_ANALOG=n
+# No joystick: directions come from a USB keyboard or controller.
 CONFIG_PRG32_JOYSTICK_NONE=y
 CONFIG_PRG32_PIN_JOYSTICK_X=-1
 CONFIG_PRG32_PIN_JOYSTICK_Y=-1
 CONFIG_PRG32_PIN_JOYSTICK_CLICK=-1
 CONFIG_PRG32_JOYSTICK_DIRECTION_THRESHOLD=40
 
-# No other buttons, just keyboard
+# No GPIO buttons: a USB keyboard or controller gives A, B, C, D, and START.
 CONFIG_PRG32_START_BUTTON_REQUIRED=n
 CONFIG_PRG32_PIN_BTN_START=-1
 CONFIG_PRG32_PIN_BTN_A=-1
@@ -67,15 +64,13 @@ CONFIG_PRG32_PIN_BUZZER=-1
 CONFIG_PRG32_PIN_RGB_LED=-1
 CONFIG_PRG32_PIN_SHARED_RGB_LED=-1
 
-# Onboard Ethernet: IP101 PHY on the internal EMAC (RMII). Pins from Waveshare's
-# GPIO allocation table for the DEV-KIT: MDC 31, MDIO 52, PHY_RST 51; the RMII
-# data and clock pins (28-30, 34, 35, 49, REF_CLK 50) are ESP-IDF's ESP32-P4
-# defaults. The PHY answered at address 1 (ID 0x0243/0x0c54) on the board.
+# Onboard Ethernet: IP101 PHY on the internal EMAC (RMII), the same pins as
+# p4devkit1 (MDC 31, MDIO 52, PHY_RST 51, PHY address 1).
 CONFIG_PRG32_ETHERNET_EMAC=y
 CONFIG_PRG32_ETHERNET_MDC_GPIO=31
 CONFIG_PRG32_ETHERNET_MDIO_GPIO=52
 CONFIG_PRG32_ETHERNET_PHY_RST_GPIO=51
 CONFIG_PRG32_ETHERNET_PHY_ADDR=1
 
-# We need to enable SPRAM to drive the 800x600 framebuffer
-CONFIG_SPIRAM=y
+# PSRAM, which holds the 800x600 RGB888 frame buffer, is on for every ESP32-P4
+# build in profiles/sdkconfig.defaults.esp32p4.
