@@ -41,6 +41,7 @@ read from the manufacturer schematic for this profile.
 - **Bumper Buttons**: None (`CONFIG_PRG32_ENABLE_LR_BUTTONS=n`)
 - **Audio**: Onboard ES8311 codec and speaker amplifier (default); external MAX98357A on the header as an option
 - **RGB LED**: None (`CONFIG_PRG32_PIN_RGB_LED=-1`, `CONFIG_PRG32_PIN_SHARED_RGB_LED=-1`)
+- **Storage**: onboard microSD socket (`CONFIG_PRG32_SD_CARD=y`, [microSD card](../sd_card.md))
 - **Memory**: PSRAM on (from `profiles/sdkconfig.defaults.esp32p4`); it holds the 1.44 MB frame
 - **Configuration Profile**: `profiles/sdkconfig.pins.p4devkit1_lt8912b`, with `profiles/sdkconfig.defaults.esp32p4`
 
@@ -111,13 +112,30 @@ Choosing **PRG32 Audio > Audio output device > MAX98357A**
 PHY address 1 (`CONFIG_PRG32_ETHERNET_PHY_ADDR=1`); see
 [Ethernet](../../usage/network.md#ethernet).
 
+### microSD Card
+
+The DEV-KIT's onboard microSD socket, on SDMMC slot 0 with a 4-bit bus at
+20 MHz (`CONFIG_PRG32_SD_CARD=y`). The socket's I/O is powered by the chip's
+on-chip LDO channel 4 (`CONFIG_PRG32_SD_LDO_CHANNEL=4`), not the MIPI D-PHY's
+channel 3. Behaviour, folders and limits: [microSD card](../sd_card.md); not yet
+tried with a card.
+
+| ESP32-P4 GPIO | Card Signal | Description |
+|---|---|---|
+| GPIO39 | D0 | Data 0 |
+| GPIO40 | D1 | Data 1 |
+| GPIO41 | D2 | Data 2 |
+| GPIO42 | D3 | Data 3 |
+| GPIO43 | CLK | Clock |
+| GPIO44 | CMD | Command |
+| Not wired (-1) | Power switch | `CONFIG_PRG32_SD_POWER_GPIO=-1` (the board table names GPIO45; left alone) |
+
 ### Not Used by This Profile
 
 | Signal | Setting |
 |---|---|
 | Buzzer | `CONFIG_PRG32_PIN_BUZZER=-1` |
 | RGB LED | `CONFIG_PRG32_PIN_RGB_LED=-1`, `CONFIG_PRG32_PIN_SHARED_RGB_LED=-1` |
-| microSD card | Off (`CONFIG_PRG32_SD_CARD` is set only by `p4devkit1_ili9341`) |
 | Wi-Fi | Through the onboard ESP32-C6 over SDIO, GPIO 14 to 19 and reset GPIO 54 ([ESP32-P4 Wi-Fi](../../usage/esp32p4.md#wi-fi-and-bluetooth-through-the-esp32-c6)) |
 
 ### GPIO Usage Summary
@@ -138,6 +156,9 @@ PHY address 1 (`CONFIG_PRG32_ETHERNET_PHY_ADDR=1`); see
 | GPIO34, 35 | Ethernet RMII TXD0, TXD1 |
 | GPIO37 | UART0 TX (console, device protocol, esptool) |
 | GPIO38 | UART0 RX |
+| GPIO39, 40, 41, 42 | microSD D0 to D3 (SDMMC slot 0) |
+| GPIO43 | microSD CLK |
+| GPIO44 | microSD CMD |
 | GPIO49, 50 | Ethernet RMII TXEN, REF_CLK (input) |
 | GPIO51 | Ethernet PHY reset |
 | GPIO52 | Ethernet MDIO |
@@ -157,3 +178,5 @@ python3 -m prg32 esp32p4 flash --port PORT
   joystick) as `p4devkit2`, renamed `p4devkit1_lt8912b` before merging (the
   same DEV-KIT as `p4devkit1_ili9341`); built in CI and locally, not run on a
   board in this repository's evidence.
+- 2026-12-13: microSD card on (`CONFIG_PRG32_SD_*`, the same settings as
+  `p4devkit1_ili9341`), so every ESP32-P4 profile builds it.

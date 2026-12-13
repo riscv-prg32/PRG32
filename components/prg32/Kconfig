@@ -932,8 +932,9 @@ config PRG32_SD_CARD
         copies them to a slot, the Store downloads to the card, and
         cartridges read and write their own files with the prg32_sd_* calls
         (ABI 1.19). Without it those calls return PRG32_SD_ERR_UNAVAILABLE.
-        On in the p4devkit1_ili9341 profile (docs/hardware/sd_card.md). The card is
-        never formatted by the firmware.
+        On in every ESP32-P4 profile (p4devkit1_ili9341, p4devkit1_lt8912b;
+        docs/hardware/sd_card.md). The card is never formatted by the
+        firmware.
 
 config PRG32_SD_SLOT
     int "SDMMC slot of the card"

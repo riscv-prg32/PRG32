@@ -1167,3 +1167,14 @@ file reviewed; unchanged files say why.
 | `AGENTS.md`, `docs/agents/hardware_guidelines.md`, `docs/hardware/*.md`, `docs/software/*.md`, `docs/usage/*.md`, `docs/roadmap/README.md`, `docs/repository_structure.md` | `p4devkit1` to `p4devkit1_ili9341`, links to the renamed page | DOC-01 | Relative-link check in the unit tests | One current name in the docs |
 | `evidence/*/checks.txt` (earlier records) | Unchanged: dated records keep the name the profile had then | — | — | Evidence is not rewritten |
 | `README.md` | Its two links to `docs/hardware/profiles/p4devkit1.md` and their label now name `p4devkit1_ili9341`; nothing else changed | DOC-01 | Review | Edited with the user's permission (README is edited only when asked) |
+
+## 2026-12-13: microSD card in every ESP32-P4 profile
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/sd_card.md` | On in every ESP32-P4 profile with the same settings; both profile pages linked | P4-01 | `tests/test_sd_card.py`, [record](p4-microsd-all-profiles-2026-12-13/checks.txt) | User request |
+| `docs/hardware/profiles/p4devkit1_lt8912b.md` | New "microSD Card" section, storage line, GPIO 39 to 44 in the summary, history; the "Not used" row removed | P4-01 | Every GPIO matches the pin file (review) | Pins live in the profile pages |
+| `docs/repository_structure.md` | `prg32_sd.c` and `test_sd_card.py` lines: every ESP32-P4 profile | DOC-01 | Review | Structure kept current |
+| `docs/usage/esp32p4.md` | Unchanged: the microSD row already describes the ESP32-P4, not a profile | — | Review | Still not run with a card |
+| `docs/hardware/lt8912b_hdmi.md` | The shared I2C bus goes through `prg32_i2c_bus_acquire()`; the lost-sound bug and its record | P4-01, AUD-01 | `tests/test_i2c_bus.py`, board ([record](p4-microsd-all-profiles-2026-12-13/checks.txt)) | Found on the board |
+| `docs/repository_structure.md` | `prg32_i2c_bus.c`/`.h` in `prg32_audio`; `test_i2c_bus.py` | DOC-01 | Review | New files listed |

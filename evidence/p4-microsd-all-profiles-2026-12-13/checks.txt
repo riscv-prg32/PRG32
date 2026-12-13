@@ -1,0 +1,67 @@
+# microSD card built into every ESP32-P4 profile (p4devkit1_ili9341 and p4devkit1_lt8912b)
+# Date: 2026-12-13. Working tree on development 23d2c8b (uncommitted). macOS host, ESP-IDF v5.4 (local).
+# Request (user): "be sure that all P4 profiles have the miroSD support".
+# Before: CONFIG_PRG32_SD_CARD=y only in p4devkit1_ili9341; tests/test_sd_card.py refused it anywhere else.
+# Change: the same CONFIG_PRG32_SD_* block in profiles/sdkconfig.pins.p4devkit1_lt8912b (one socket on the
+# DEV-KIT, SDMMC slot 0, GPIO 39-44, LDO channel 4; the LT8912B's MIPI D-PHY uses LDO channel 3 and no
+# GPIO of the socket). The test now takes the ESP32-P4 profiles from PIN_PROFILE_TARGETS and requires the
+# card in each, with identical CONFIG_PRG32_SD_* settings, and in no other profile.
+#
+# --- Host checks ------------------------------------------------------------------------------ exit ----------
+git diff --check                                                                           0
+python3 -m compileall -q prg32 tests tools                                                 0
+python3 -m prg32 doctor                                                                    0
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test --unit-only                      0   731 tests OK (2 skipped)
+python3 -m prg32 abi check                                                                 0   ABI unchanged
+cartridges devicedemo, bachdemo, poing, poingwall scripts; blackjack rules; SHA256SUMS     0
+#
+# --- Firmware builds (the user asked: "Run the full p4devkit1_ili9341 ESP32-P4 build; run the full pcb1 ESP32-C6
+# build"), one after the other ------------------------------------------------------------------ exit ----------
+python3 -m prg32 esp32p4 build -p p4devkit1_ili9341 (full)                                 0   PRG32.bin 0x1a9120, 17% free, 0 warnings;
+                                                                                                 PROFILE_NAME="p4devkit1_ili9341", SD_CARD=y
+python3 -m prg32 esp32c6 build -p pcb1 (full)                                              0   PRG32.bin 0x1a6400, 18% free, 0 warnings; no SD_CARD
+git checkout -- dependencies.lock                                                          0   the builds rewrote the tracked lock (local ESP-IDF
+                                                                                                 5.4.0 instead of 5.4.1; manifest_hash of the
+                                                                                                 idf_component.yml merged with PR 63)
+#
+python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b (full; the user: "Yes, build it")       0   PRG32.bin 0x1a9130, 17% free, 0 warnings;
+                                                                                                 PROFILE_NAME="p4devkit1_lt8912b", LT8912B,
+                                                                                                 SD_CARD=y, slot 0, LDO 4; prg32_sd.c compiled;
+                                                                                                 0x19d4e0 without the card (+0xbc50)
+git checkout -- dependencies.lock                                                          0   restored
+#
+# --- Board test (the user asked: "Test on the connected boards") ---------------------------------- result ------
+# Boards: ESP32-P4 DEV-KIT (CH343 bridge, ILI9341 wired, no LT8912B bridge, no microSD card: the user's answer)
+# and ESP32-C6 pcb1 (flashed and read through its CP2102N bridge; its native USB does not answer). Each flash
+# wrote only the bootloader, partition table and app (esptool write_flash @flash_args): no cartridge slot or save
+# was written or erased. Console logged for 30 s after an RTS reset (scratchpad script, nothing sent but HELLO).
+P4 before the test: HELLO firmware v1.9.1-5-g0b3ad99-dirty                                 -
+P4 p4devkit1_lt8912b (as built, no bridge on the board)                                    PASS  one reset, no panic; LT8912B reset failed: ESP_FAIL
+                                                                                                 (no bridge) and boot went on; prg32_sd: no card
+                                                                                                 (ESP_ERR_TIMEOUT, 44 ms); HELLO answers
+  found: no sound                                                                          FAIL  "i2c driver install error" x2, no "ES8311 ready":
+                                                                                                 the bridge installed I2C port 0 and ESP-IDF 5.4's
+                                                                                                 legacy driver answers ESP_FAIL (not
+                                                                                                 ESP_ERR_INVALID_STATE, which PR 63 checked) to the
+                                                                                                 codec's second install. Same firmware tree with
+                                                                                                 p4devkit1_ili9341: ES8311 ready, no error.
+  found: boot log said display=ili9341                                                     FAIL  prg32_port_get_caps() knew only ili9341/qemu-rgb
+# Fixes: components/prg32_audio/prg32_i2c_bus.c (prg32_i2c_bus_acquire: install once, share same pins, mutex),
+# used by audio_es8311.c and prg32_display_lt8912b.c; tests/test_i2c_bus.py. prg32_port.c reports "lt8912b".
+python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b -s -k (label fix)                      0   0 warnings; board: display=lt8912b
+python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b (full, I2C fix)                         0   PRG32.bin 0x1a9300, 17% free, 0 warnings
+P4 p4devkit1_lt8912b with the fixes                                                        PASS  prg32_i2c_bus: I2C port 0 ready (SDA 7, SCL 8);
+                                                                                                 ES8311 ready: 48000 Hz, MCLK 12288000 Hz; no install
+                                                                                                 error; no card; display=lt8912b; HELLO answers
+python3 -m prg32 esp32p4 build -p p4devkit1_ili9341 (full, I2C fix)                        0   PRG32.bin 0x1a9330, 17% free, 0 warnings
+P4 p4devkit1_ili9341 with the fixes (left on the board)                                    PASS  ILI9341 init complete; I2C port 0 ready; ES8311
+                                                                                                 ready 48 kHz; prg32_sd: no card; one reset, no panic
+python3 -m prg32 esp32c6 build -p pcb1 -s -k                                               0   PRG32.bin 0x1a6400, 18% free, 0 warnings; the image
+                                                                                                 holds neither prg32_i2c_bus_acquire nor
+                                                                                                 i2c_driver_install (riscv32-esp-elf-nm)
+C6 pcb1 (left on the board)                                                                PASS  one reset (POWERON), no panic, display=ili9341,
+                                                                                                 card stubs only; HELLO not tried (bridge port)
+git checkout -- dependencies.lock after each build                                         0
+#
+# --- Not run ----------------------------------------------------------------------------------------------------
+A card in either profile; the LT8912B picture and USB input                                NOT RUN  no card, no bridge on the board; no slots written

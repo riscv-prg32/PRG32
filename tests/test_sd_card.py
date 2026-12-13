@@ -2,7 +2,7 @@
 
 No card is needed: the name rules are compiled and run on the host with
 sanitizers, and the rest are source and configuration checks. The card is
-built only into the p4devkit1_ili9341 pin profile, it is never formatted, a
+built into every ESP32-P4 pin profile and no other, it is never formatted, a
 cartridge's files close when another cartridge loads, the nine ABI calls are
 wired on every target, and setup, the Store and the HTTP API reach it.
 """
@@ -13,6 +13,8 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+
+from prg32.utilities.pin_profiles import PIN_PROFILE_TARGETS
 
 ROOT = Path(__file__).resolve().parents[1]
 FIRMWARE = ROOT / "components" / "prg32"
@@ -70,14 +72,24 @@ class NameRulesTest(unittest.TestCase):
 
 
 class ConfigurationTest(unittest.TestCase):
-    def test_only_the_p4devkit1_profile_builds_the_card(self) -> None:
-        p4 = settings("sdkconfig.pins.p4devkit1_ili9341")
-        self.assertEqual(p4.get("CONFIG_PRG32_SD_CARD"), "y")
-        # SDMMC slot 0: the P4's own pins (slot 1 belongs to ESP-Hosted).
-        self.assertEqual(p4.get("CONFIG_PRG32_SD_SLOT"), "0")
-        self.assertEqual(p4.get("CONFIG_PRG32_SD_LDO_CHANNEL"), "4")
+    def test_every_p4_profile_and_no_other_builds_the_card(self) -> None:
+        p4_profiles = sorted(name for name, chip in PIN_PROFILE_TARGETS.items() if chip == "esp32p4")
+        self.assertIn("p4devkit1_ili9341", p4_profiles)
+        self.assertIn("p4devkit1_lt8912b", p4_profiles)
+        reference = None
+        for profile in p4_profiles:
+            p4 = settings(f"sdkconfig.pins.{profile}")
+            self.assertEqual(p4.get("CONFIG_PRG32_SD_CARD"), "y", profile)
+            # SDMMC slot 0: the P4's own pins (slot 1 belongs to ESP-Hosted).
+            self.assertEqual(p4.get("CONFIG_PRG32_SD_SLOT"), "0", profile)
+            self.assertEqual(p4.get("CONFIG_PRG32_SD_LDO_CHANNEL"), "4", profile)
+            # The DEV-KIT has one socket: every P4 profile sets it up alike.
+            card = {key: value for key, value in p4.items() if key.startswith("CONFIG_PRG32_SD_")}
+            if reference is None:
+                reference = card
+            self.assertEqual(card, reference, profile)
         for name in sorted(PROFILES.glob("sdkconfig.pins.*")):
-            if name.name != "sdkconfig.pins.p4devkit1_ili9341":
+            if name.name.removeprefix("sdkconfig.pins.") not in p4_profiles:
                 self.assertNotEqual(settings(name.name).get("CONFIG_PRG32_SD_CARD"), "y", name)
         kconfig = (FIRMWARE / "Kconfig").read_text(encoding="utf-8")
         block = kconfig[kconfig.index("config PRG32_SD_CARD\n"):]
