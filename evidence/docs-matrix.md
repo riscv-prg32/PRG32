@@ -1133,6 +1133,15 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | Unchanged: no new source file | DOC-01 | Review | — |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
 
+## 2026-12-13: PRG32 Python SDK aligned with the Construction Kit
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/python_language.md` | Buttons C, D, L, R (no `P2_*`); stick and multiplayer values; `mp_join(room="")`, `mp_share(x, y, look=0, flags=0)`, `mp_send_buttons()`, `mp_leave()`; art calls refused by the SDK; five copied modules at `b480c35`, the merge command; "Pending kit change" replaced by "Copied again"; validation record | COMP-01, DOC-01 | `tests/test_prg32_python.py` with the kit and the toolchain ([record](sdk-python-kit-align-2026-12-13/checks.txt)) | The language page must follow the compiler |
+| `docs/agents/python_language_consistency.md` | `project_assets.py` in the list of shared kit modules | DOC-01 | Review | The rule lists what is copied |
+| `docs/repository_structure.md` | `prg32/python/`: copies of five kit modules | DOC-01 | Review | New file in the tree |
+| `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
 ## 2026-12-13: PR 63, HDMI through an LT8912B bridge on the ESP32-P4 (`p4devkit1_lt8912b`)
 
 | File | Change | Requirement | Validation | Rationale |

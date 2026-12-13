@@ -32,7 +32,7 @@ preprocessor, so full-line comments use ``/* ... */`` (a line starting with
 only after an instruction.
 """
 
-# Shared with PRG32-Construction-Kit: prg32_construction_kit/asm_generator.py at revision 0b9f1c0.
+# Shared with PRG32-Construction-Kit: prg32_construction_kit/asm_generator.py at revision b480c35.
 # Keep the two copies identical apart from the lines marked "SDK:"; see
 # docs/software/python_language.md#keeping-the-sdk-and-the-kit-aligned.
 
@@ -61,6 +61,7 @@ from .generator import (
     SINE_TABLE,
     _Emitter,
     _statements_read_input,
+    room_signature,
     bitmap_picture,
     blocks_to_ir,
     c_comment,
@@ -128,6 +129,7 @@ ASM_GLOSSARY = {
     "remu": "remu rd, rs1, rs2: unsigned remainder",
     "ret": "ret: return to the caller (pseudo: jalr zero, 0(ra))",
     "sb": "sb rs, off(rb): store the low byte of rs at address rb + off",
+    "sh": "sh rs, off(rb): store the low 16 bits (a halfword) of rs at address rb + off",
     "seqz": "seqz rd, rs: rd = 1 if rs == 0, else 0 (pseudo: sltiu rd, rs, 1)",
     "sgtz": "sgtz rd, rs: rd = 1 if rs > 0, else 0 (pseudo: slt rd, zero, rs)",
     "sll": "sll rd, rs1, rs2: shift left by rs2 (only its low 5 bits count)",
@@ -518,11 +520,12 @@ ASM_HELPERS: dict[str, list[str]] = {
         ("ret", ""),
     ]),
     "peer_value": _function("prg32_kit_peer_value", _doc(
-        "int prg32_kit_peer_value(int index, int what)        a0 = player index, a1 = 0 x / 1 y / 2 look",
+        "int prg32_kit_peer_value(int index, int what)        a0 = player index",
+        "a1 = 0 x / 1 y / 2 look / 3 flags / 4 buttons / 5 player ID",
         "The firmware fills a prg32_player_state_t that lives in our stack frame:",
         "|   offset 0  uint32_t player_id    offset 4  int16_t x    offset 6  int16_t y",
-        "|   offset 8  uint16_t sprite       offset 10 uint16_t flags  ...  24 bytes in all",
-        "lh sign-extends the signed fields, lhu zero-extends the unsigned one."), [
+        "|   offset 8  uint16_t sprite       offset 10 uint16_t flags  offset 12 uint32_t input  ...  24 bytes in all",
+        "lh sign-extends the signed fields, lhu zero-extends the unsigned ones."), [
         ("addi sp, sp, -32", "frame: 24-byte structure, what, ra"),
         ("sw ra, 28(sp)", ""),
         ("sw a1, 24(sp)", "keep 'what' during the call"),
@@ -533,7 +536,22 @@ ASM_HELPERS: dict[str, list[str]] = {
         ("beqz t0, .Lkit_peer_x", ""),
         ("li t1, 1", ""),
         ("beq t0, t1, .Lkit_peer_y", ""),
+        ("li t1, 2", ""),
+        ("beq t0, t1, .Lkit_peer_look", ""),
+        ("li t1, 3", ""),
+        ("beq t0, t1, .Lkit_peer_flags", ""),
+        ("li t1, 4", ""),
+        ("beq t0, t1, .Lkit_peer_input", ""),
+        ("lw a0, 0(sp)", "a0 = peer.player_id"),
+        ("j .Lkit_peer_done", ""),
+        (".Lkit_peer_look:", ""),
         ("lhu a0, 8(sp)", "a0 = peer.sprite"),
+        ("j .Lkit_peer_done", ""),
+        (".Lkit_peer_flags:", ""),
+        ("lhu a0, 10(sp)", "a0 = peer.flags"),
+        ("j .Lkit_peer_done", ""),
+        (".Lkit_peer_input:", ""),
+        ("lw a0, 12(sp)", "a0 = peer.input"),
         ("j .Lkit_peer_done", ""),
         (".Lkit_peer_x:", ""),
         ("lh a0, 4(sp)", "a0 = peer.x"),
@@ -557,6 +575,43 @@ ASM_HELPERS: dict[str, list[str]] = {
         ("li a1, 1", "what = 1: y"), ("j prg32_kit_peer_value", "tail call")]),
     "peer_look": _function("prg32_kit_peer_look", _doc("int prg32_kit_peer_look(int index)"), [
         ("li a1, 2", "what = 2: look"), ("j prg32_kit_peer_value", "tail call")]),
+    "peer_flags": _function("prg32_kit_peer_flags", _doc("int prg32_kit_peer_flags(int index)"), [
+        ("li a1, 3", "what = 3: flags"), ("j prg32_kit_peer_value", "tail call")]),
+    "peer_input": _function("prg32_kit_peer_input", _doc("int prg32_kit_peer_input(int index)"), [
+        ("li a1, 4", "what = 4: buttons"), ("j prg32_kit_peer_value", "tail call")]),
+    "peer_id": _function("prg32_kit_peer_id", _doc("int prg32_kit_peer_id(int index)"), [
+        ("li a1, 5", "what = 5: player ID"), ("j prg32_kit_peer_value", "tail call")]),
+    "my_id": _function("prg32_kit_my_id", _doc("int prg32_kit_my_id(void): the server's ID for us, 0 outside the room"), [
+        ("tail prg32_multiplayer_local_player_id", "the firmware answers directly to our caller"),
+    ]),
+    "mp_join": _function("prg32_kit_mp_join", _doc(
+        "void prg32_kit_mp_join(const char *room)        a0 = room name",
+        "Asks once: every firmware join forgets the other players, so a join block that",
+        "runs every frame would never see anyone."), [
+        ("la t0, prg32_kit_mp_joined", "t0 = address of the 'already asked' word"),
+        ("lw t1, 0(t0)", ""),
+        ("bnez t1, .Lkit_mp_asked", "already asked: nothing to do"),
+        ("li t1, 1", ""),
+        ("sw t1, 0(t0)", "remember that we asked"),
+        ("li a1, 1", "a1 = PRG32_MP_FLAG_ENABLE"),
+        ("tail prg32_multiplayer_join", "a0 is still the room name"),
+        (".Lkit_mp_asked:", ""),
+        ("ret", ""),
+    ]),
+    "mp_leave": _function("prg32_kit_mp_leave", _doc("void prg32_kit_mp_leave(void): a later join block may ask again"), [
+        ("la t0, prg32_kit_mp_joined", ""),
+        ("sw zero, 0(t0)", "not asked any more"),
+        ("tail prg32_multiplayer_leave", ""),
+    ]),
+    "stick_x": _function("prg32_kit_stick_x", _doc("int prg32_kit_stick_x(void): -127 (left) .. 127 (right), 0 at rest"), [
+        ("tail prg32_input_axis_x", "the firmware answers directly to our caller"),
+    ]),
+    "stick_y": _function("prg32_kit_stick_y", _doc("int prg32_kit_stick_y(void): -127 (up) .. 127 (down), 0 at rest"), [
+        ("tail prg32_input_axis_y", "the firmware answers directly to our caller"),
+    ]),
+    "has_stick": _function("prg32_kit_has_stick", _doc("int prg32_kit_has_stick(void): 1 with an analog stick"), [
+        ("tail prg32_input_has_analog", "the firmware answers directly to our caller"),
+    ]),
     "beep": _function("prg32_kit_note_from_hz", _doc(
         "uint8_t prg32_kit_note_from_hz(int hz): nearest MIDI note, 48..84     a0 = hz",
         "prg32_kit_note_frequencies holds the 37 frequencies of notes 48..84 as halfwords.",
@@ -874,9 +929,11 @@ ASM_HELPERS: dict[str, list[str]] = {
 
 # C-only helpers: the assembly has no div/mod helper and keeps "once" as data.
 _ASM_HELPER_NEEDS = {"cos": {"sin"}, "band": {"number"}, "peer_x": {"peer_value"}, "peer_y": {"peer_value"},
-                     "peer_look": {"peer_value"}}
+                     "peer_look": {"peer_value"}, "peer_flags": {"peer_value"}, "peer_input": {"peer_value"},
+                     "peer_id": {"peer_value"}, "mp_leave": {"mp_join"}}
 _ASM_HELPER_ORDER = ["list_get", "list_set", "list_fill", "abs", "sign", "min", "max", "clamp", "sin", "cos", "rgb",
-                     "random", "frame", "tile", "peer_value", "peers", "peer_x", "peer_y", "peer_look", "beep",
+                     "random", "frame", "tile", "peer_value", "peers", "peer_x", "peer_y", "peer_look", "peer_flags",
+                     "peer_input", "peer_id", "my_id", "mp_join", "mp_leave", "stick_x", "stick_y", "has_stick", "beep",
                      "number", "band", "frame_rect", "line", "circle", "bitmap"]
 
 _NOTE_FREQUENCIES = [131, 139, 147, 156, 165, 175, 185, 196, 208, 220, 233, 247, 262, 277, 294, 311, 330, 349, 370,
@@ -1041,8 +1098,9 @@ class _AsmEmitter:
         conversion) or ("addr", symbol, None). Arguments that need real work are
         computed first (into a0, or into stack slots when there are several), then
         every register is filled, then narrow parameters are widened by the ABI rules.
-        Several computed arguments are evaluated right to left, matching the GCC
-        used by the PRG32 toolchain. This matters when two arguments call random().
+        Several computed arguments are evaluated left to right, like the generated C,
+        which gives each argument that calls random() its own line when two or more do
+        (C itself leaves the order to the compiler).
         """
         work = [i for i, (kind, value, _conv) in enumerate(args) if kind == "expr" and not _leaf(value)]
         if len(work) == 1:
@@ -1051,10 +1109,10 @@ class _AsmEmitter:
             if index:
                 self.emit(f"mv a{index}, a0", f"argument {index + 1} is ready in a{index}")
         elif work:
-            for offset, index in enumerate(reversed(work)):
+            for offset, index in enumerate(work):
                 self.expr(args[index][1], slot + offset)
                 self.emit(f"sw a0, {self.slot(slot + offset)}", f"argument {index + 1} waits in stack slot {slot + offset}")
-            for offset, index in enumerate(reversed(work)):
+            for offset, index in enumerate(work):
                 self.emit(f"lw a{index}, {self.slot(slot + offset)}", f"a{index} = argument {index + 1}")
         for index, (kind, value, conversion) in enumerate(args):
             reg = f"a{index}"
@@ -1290,6 +1348,14 @@ class _AsmEmitter:
             self.needs.add("bitmap")
             self.call("prg32_kit_draw_bitmap", [t("x"), t("y"), ("addr", self.c.bitmap(stmt.get("rows")), None),
                                                 colour(stmt.get("color")), t("scale")], slot, "draw it")
+        elif op == "sprite_draw":
+            name = c_identifier(stmt.get("sprite"), "sprite")
+            self.call(f"{name}_draw", [t("x"), t("y")], slot, f"draw the sprite {stmt.get('name')}")
+        elif op in ("background_load", "background_draw"):
+            name = c_identifier(stmt.get("background"), "background")
+            self.call(f"{name}_{op.split('_')[1]}", [], slot,
+                      ("define the tiles, fill the map" if op == "background_load" else "draw the layers")
+                      + f" of {stmt.get('name')}")
         elif op == "sprite8":
             self.call("prg32_sprite_draw_8x8", [t("x"), t("y"), ("addr", self.c.bitmap(stmt.get("rows")), None),
                                                 colour(stmt.get("fg")), colour(stmt.get("bg"), "BLACK")], slot, "draw it")
@@ -1367,12 +1433,19 @@ class _AsmEmitter:
         elif op == "player_name":
             self.call("prg32_score_player_prompt", [], slot, "the firmware asks for a name")
         elif op == "mp_join":
-            self.call("prg32_multiplayer_join", [("addr", self.string(self.title[:31]), None), ("imm", 1, None)], slot,
-                      "join with PRG32_MP_FLAG_ENABLE (1)")
+            self.needs.add("mp_join")
+            self.call("prg32_kit_mp_join", [("addr", self.string(room_signature(stmt.get("room"), self.title)), None)],
+                      slot, "ask for a place in the room, once")
+        elif op == "mp_leave":
+            self.needs.add("mp_leave")
+            self.emit("call prg32_kit_mp_leave", "leave the room")
+        elif op == "mp_send_buttons":
+            self.emit("call prg32_input_read", "a0 = the buttons held now")
+            self.emit("call prg32_multiplayer_set_input", "a0 is already the argument")
         elif op == "mp_share":
             self.call("prg32_multiplayer_set_local_state", [typed("x", "i16"), typed("y", "i16"), typed("look", "u16"),
-                                                            ("imm", 0, None)], slot, "publish our state")
-            self.call("prg32_multiplayer_tick", [], slot, "exchange messages with the relay")
+                                                            typed("flags", "u16")], slot,
+                      "the firmware sends this at the end of the frame")
         else:
             self.lines.extend(comment_block([f"Unsupported op: {op}"], "    "))
 
@@ -1436,6 +1509,8 @@ class _AsmEmitter:
             self.emit("call prg32_input_read", "buttons already held do not count as a press")
             self.emit("la t0, prg32_kit_previous_input", "")
             self.emit("sw a0, 0(t0)", "previous input = buttons now")
+        elif kind == "mp_tick":
+            self.emit("call prg32_multiplayer_tick", "every frame: send our state, receive the others'")
         elif kind == "once_save":
             self.emit("lw t0, 0(sp)", "t0 = this frame's buttons")
             self.emit("la t1, prg32_kit_previous_input", "")
@@ -1469,11 +1544,13 @@ def _mnemonics(lines: list[str]) -> set[str]:
     return found
 
 
-def ir_to_asm(game_ir: dict[str, Any], trace: dict[int, str] | None = None) -> str:
+def ir_to_asm(game_ir: dict[str, Any], trace: dict[int, str] | None = None, art_include: bool = False) -> str:
     """Write the game IR as RISC-V assembly, explained line by line for students.
 
-    ``trace`` adds source-map marker lines, as in generator.ir_to_c.
+    ``trace`` adds source-map marker lines, as in generator.ir_to_c. ``art_include`` writes
+    ``#include "prg32_assets.S"`` instead of the sprites and backgrounds themselves.
     """
+    from .project_assets import ASM_INCLUDE, asm_lines as art_lines
     prefix = c_identifier(game_ir.get("entry_prefix"), "prg32_game")
     emitter = _AsmEmitter(game_ir)
     state = [(state_name(item.get("name")), int32(c_int(item.get("initial"), 0)))
@@ -1509,6 +1586,8 @@ def ir_to_asm(game_ir: dict[str, Any], trace: dict[int, str] | None = None) -> s
     update_after: list[tuple] = []
     if once:
         update_after.append(("once_save",))
+    if "multiplayer" in (game_ir.get("required_features") or []):
+        update_after.append(("mp_tick",))
     if frame:
         update_after.append(("frame_count",))
     if update_after:
@@ -1523,6 +1602,14 @@ def ir_to_asm(game_ir: dict[str, Any], trace: dict[int, str] | None = None) -> s
     helpers: list[str] = []
     for name in _needed(needs):
         helpers.extend(ASM_HELPERS[name])
+    # Sprites and backgrounds (Sprite Lab, Backgrounds): the same functions as in the C file.
+    art = game_ir.get("assets") if isinstance(game_ir.get("assets"), dict) else None
+    art_data, art_code = art_lines(art, sounds=False) if art and not art_include else ([], [])
+    if art and art_include:
+        art_code = [*comment_block(["This project's sprites and backgrounds: the kit writes them in place of the "
+                                    "next line when the game is built (Sprite Lab, Backgrounds)."]),
+                    f'#include "{ASM_INCLUDE}"', ""]
+    helpers.extend(art_code)
 
     # ---- data ------------------------------------------------------------
     rodata: list[str] = []
@@ -1533,6 +1620,7 @@ def ir_to_asm(game_ir: dict[str, Any], trace: dict[int, str] | None = None) -> s
         rodata.extend(["/* " + label + ":", *(f" *   {row}" for row in bitmap_picture(rows)), " */"])
         rodata.append(asm_line(f"{label}:", ""))
         rodata.append(asm_line(".byte " + ", ".join(f"0x{row:02X}" for row in rows), "8 rows, top to bottom"))
+    rodata.extend(art_data)
     wanted = set(_needed(needs))
     if "sin" in wanted:
         rodata.append(asm_line(".balign 2", "halfwords start at even addresses"))
@@ -1558,6 +1646,8 @@ def ir_to_asm(game_ir: dict[str, Any], trace: dict[int, str] | None = None) -> s
         bss.append(asm_line(f".zero {4 * size}", f"{size} x 4 = {4 * size} bytes, all 0"))
     if frame:
         bss += [asm_line("prg32_kit_frame_count:", "frames finished since the start"), asm_line(".zero 4", "")]
+    if "mp_join" in wanted:
+        bss += [asm_line("prg32_kit_mp_joined:", "1 once the game has asked for a room"), asm_line(".zero 4", "")]
     if once:
         bss += [asm_line("prg32_kit_previous_input:", "buttons held one frame ago"), asm_line(".zero 4", "")]
     if "band" in wanted:

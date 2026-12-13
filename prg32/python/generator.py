@@ -13,7 +13,7 @@ The pipeline has two small steps that students can inspect:
 browser simulator and the generated C behave alike.
 """
 
-# Shared with PRG32-Construction-Kit: prg32_construction_kit/generator.py at revision 0b9f1c0.
+# Shared with PRG32-Construction-Kit: prg32_construction_kit/generator.py at revision b480c35.
 # Keep the two copies identical apart from the lines marked "SDK:"; see
 # docs/software/python_language.md#keeping-the-sdk-and-the-kit-aligned.
 
@@ -37,6 +37,7 @@ from .expressions import (
     render,
     state_name,
 )
+from .messages import text as say
 
 IR_ABI = "prg32-construction-kit-game-1.1"
 # SDK: the name written in the first comment of generated files (the kit writes "PRG32-Construction-Kit").
@@ -47,9 +48,8 @@ COLOR_NAMES = ["BLACK", "WHITE", "RED", "GREEN", "BLUE", "YELLOW", "CYAN", "MAGE
 COLOR_MAP = {name: f"PRG32_COLOR_{name}" for name in COLOR_NAMES}
 COLOR_DEFINES = {macro: f"0x{CONSTANTS[macro]:04X}" for macro in COLOR_MAP.values()}
 
-BUTTON_NAMES = ["LEFT", "RIGHT", "UP", "DOWN", "A", "B", "START", "SELECT"]
+BUTTON_NAMES = ["LEFT", "RIGHT", "UP", "DOWN", "A", "B", "C", "D", "L", "R", "START", "SELECT"]
 BUTTON_MAP = {name: f"PRG32_BTN_{name}" for name in BUTTON_NAMES}
-BUTTON_MAP.update({f"P2_{name}": f"PRG32_P2_BTN_{name}" for name in BUTTON_NAMES})
 
 MAX_LIST_SIZE = 1024
 MAX_REPEAT = 1024
@@ -158,6 +158,15 @@ def button_macro(value: Any) -> str:
     return BUTTON_MAP.get(key, "PRG32_BTN_A")
 
 
+def room_signature(room: Any, title: Any) -> str:
+    """The name of a multiplayer room. Only consoles with the same name see each other.
+
+    The firmware and the server accept 1-47 characters from A-Z a-z 0-9 _ - . : and nothing else,
+    so "Star Catcher" becomes "Star-Catcher". The room block's name wins; without one, the game's title."""
+    name = str(room or "").strip() or str(title or "").strip()
+    return re.sub(r"[^A-Za-z0-9_.:-]+", "-", name).strip("-")[:47] or "prg32-game"
+
+
 def bitmap_rows(block: dict[str, Any]) -> list[int]:
     """Read the eight ROW0..ROW7 fields: '.' is an empty pixel, anything else is lit."""
     rows = []
@@ -251,6 +260,21 @@ class ParseContext:
     origins: dict[int, str] = field(default_factory=dict)
     # The project's AudioStudio document (audio_studio.py): sound effects and soundtracks by name.
     audio: dict[str, Any] | None = None
+    # The project's art (project_assets.catalog): sprites and backgrounds by name, and the ones used.
+    art: dict[str, Any] | None = None
+    used_art: dict[str, set[str]] = field(default_factory=lambda: {"sprites": set(), "backgrounds": set()})
+
+    def art_entry(self, kind: str, wanted: Any) -> dict[str, Any] | None:
+        """The sprite or background a block names; a warning when the project has none of that name."""
+        from .project_assets import find
+
+        entry = find((self.art or {}).get(kind) or [], wanted)
+        if entry is None:
+            what = "sprite" if kind == "sprites" else "background"
+            self.warnings.append(f"The {what} {str(wanted)[:64]!r} is not in this project")
+            return None
+        self.used_art[kind].add(entry["name"])
+        return entry
 
     def remember(self, stmt: dict[str, Any], block: dict[str, Any]) -> None:
         if isinstance(block.get("id"), str) and block["id"]:
@@ -334,6 +358,10 @@ def parse_statement(block: dict[str, Any], ctx: ParseContext) -> dict[str, Any] 
         return {"op": "list_change", "list": name, "index": f("INDEX", 0), "delta": f("DELTA", 1)}
     if btype in {"prg32_if_button", "prg32_if_button_once"}:
         button = str(field_value(block, "BUTTON", "A")).upper()
+        if button.startswith("P2_"):   # a project saved when PRG32 had local player-2 buttons
+            raise RetiredButtonError(say("blocks", "The block reads button {button}, but PRG32 no longer has "
+                                         "player 2 buttons: choose another button, or use the Multiplayer blocks",
+                                         button=button), str(btype), [str(block.get("id", ""))])
         if button not in BUTTON_MAP:
             button = "A"
         return {"op": "if_button" if btype == "prg32_if_button" else "if_button_once", "button": button,
@@ -445,6 +473,23 @@ def parse_statement(block: dict[str, Any], ctx: ParseContext) -> dict[str, Any] 
     if btype == "prg32_sound_stop_all":
         ctx.features.add("audio")
         return {"op": "sound_stop_all"}
+    if btype == "prg32_draw_project_sprite":
+        # Sprite Lab (docs/project_art.md): the picture travels in the IR, drawn by <name>_draw(x, y).
+        ctx.features.add("sprites")
+        entry = ctx.art_entry("sprites", field_value(block, "SPRITE", ""))
+        if entry is None:
+            return {"op": "comment", "text": f"skipped: no sprite named {str(field_value(block, 'SPRITE', ''))[:64]}"}
+        return {"op": "sprite_draw", "sprite": entry["name"], "name": entry["title"], "x": f("X", 0), "y": f("Y", 0)}
+    if btype in ("prg32_background_load", "prg32_background_draw"):
+        # Backgrounds (docs/backgrounds.md): <name>_load() defines its tiles and map, <name>_draw() draws it.
+        ctx.features.add("tilemap")
+        entry = ctx.art_entry("backgrounds", field_value(block, "BACKGROUND", ""))
+        if entry is None:
+            return {"op": "comment", "text": f"skipped: no background named {str(field_value(block, 'BACKGROUND', ''))[:64]}"}
+        if btype == "prg32_background_load" and any(tile["flags"] for tile in entry["tiles"]):
+            ctx.features.add("platformer")
+        op = "background_load" if btype == "prg32_background_load" else "background_draw"
+        return {"op": op, "background": entry["name"], "name": entry["title"]}
     if btype == "prg32_band_text":
         value = field_value(block, "VALUE", "")
         stmt = {"op": "band", "text": _text(block, "TEXT", "SCORE", 24)}
@@ -463,10 +508,17 @@ def parse_statement(block: dict[str, Any], ctx: ParseContext) -> dict[str, Any] 
         return {"op": "player_name"}
     if btype == "prg32_mp_join":
         ctx.features.add("multiplayer")
-        return {"op": "mp_join"}
+        return {"op": "mp_join", "room": _text(block, "ROOM", "", 47)}
+    if btype == "prg32_mp_leave":
+        ctx.features.add("multiplayer")
+        return {"op": "mp_leave"}
+    if btype == "prg32_mp_send_buttons":
+        ctx.features.add("multiplayer")
+        return {"op": "mp_send_buttons"}
     if btype == "prg32_mp_share":
         ctx.features.add("multiplayer")
-        return {"op": "mp_share", "x": f("X", "player_x"), "y": f("Y", "player_y"), "look": f("LOOK", 0)}
+        return {"op": "mp_share", "x": f("X", "player_x"), "y": f("Y", "player_y"), "look": f("LOOK", 0),
+                "flags": f("FLAGS", 0)}
     if btype == "prg32_comment":
         return {"op": "comment", "text": str(field_value(block, "TEXT", "comment"))}
     ctx.warnings.append(f"Skipped unsupported block type: {str(btype)[:40]}")
@@ -483,6 +535,40 @@ def parse_stack(first_block: dict[str, Any] | None, ctx: ParseContext) -> list[d
     return statements
 
 
+# The three blocks that become <prefix>_init, <prefix>_update and <prefix>_draw: a Blocks
+# cartridge has exactly one of each (docs/blockly.md), so each function has one clear body.
+EVENT_BLOCKS = {"prg32_on_start": "when game starts", "prg32_update": "every frame update",
+                "prg32_draw": "every frame draw"}
+
+
+class EventBlockError(ValueError):
+    """A Blocks game without exactly one of each event block. args[0] is the Message;
+    ``block_type`` names the block and ``block_ids`` the extra copies (empty when it is missing)."""
+
+    def __init__(self, message: Any, block_type: str, block_ids: list[str]):
+        super().__init__(message)
+        self.block_type = block_type
+        self.block_ids = block_ids
+
+
+class RetiredButtonError(EventBlockError):
+    """A saved button block names a player-2 button, which PRG32 no longer has."""
+
+
+def check_event_blocks(top_blocks: list[dict[str, Any]]) -> None:
+    """Raise EventBlockError unless there is one and only one of each event block."""
+    for btype, label in EVENT_BLOCKS.items():
+        found = [top for top in top_blocks if top.get("type") == btype]
+        if not found:
+            raise EventBlockError(say("blocks", "Add one '{block}' block: every Blocks game needs exactly one",
+                                      block=label), btype, [])
+        if len(found) > 1:
+            raise EventBlockError(say("blocks", "There are {count} '{block}' blocks: a Blocks game needs exactly one. "
+                                      "Move their blocks into one of them and delete the others",
+                                      count=len(found), block=label),
+                                  btype, [str(top.get("id", "")) for top in found[1:]])
+
+
 def blocks_to_ir(blocks_json: Any, project: dict[str, Any] | None = None) -> dict[str, Any]:
     return blocks_to_ir_traced(blocks_json, project)[0]
 
@@ -490,11 +576,12 @@ def blocks_to_ir(blocks_json: Any, project: dict[str, Any] | None = None) -> dic
 def blocks_to_ir_traced(blocks_json: Any, project: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[int, str]]:
     """blocks_to_ir, plus which block made each IR statement (keyed by id() of the statement)."""
     project = project or {}
-    ctx = ParseContext(audio=project.get("audio_studio") or None)
+    ctx = ParseContext(audio=project.get("audio_studio") or None, art=project.get("assets") or None)
     init: list[dict[str, Any]] = []
     update: list[dict[str, Any]] = []
     draw: list[dict[str, Any]] = []
     top_blocks = workspace_blocks(blocks_json)
+    check_event_blocks(top_blocks)
 
     # Lists are found first, so any block may read a list made in 'when game starts'.
     for block in all_blocks(top_blocks):
@@ -533,7 +620,7 @@ def blocks_to_ir_traced(blocks_json: Any, project: dict[str, Any] | None = None)
 
     title = project.get("title") or "PRG32 Game"
     prefix = c_identifier(project.get("entry_prefix") or title, "prg32_game")
-    return {
+    game_ir = {
         "abi": IR_ABI,
         "title": title,
         "description": project.get("description", ""),
@@ -545,8 +632,35 @@ def blocks_to_ir_traced(blocks_json: Any, project: dict[str, Any] | None = None)
         "init": init,
         "update": update,
         "draw": draw,
-        "warnings": ctx.warnings,
-    }, ctx.origins
+        "warnings": ctx.warnings + multiplayer_warnings(ctx.features, init, update, draw),
+    }
+    return with_art(game_ir, ctx.art, ctx.used_art), ctx.origins
+
+
+def _ops(statements: Any):
+    """Every op in a statement list, nested ones too."""
+    for stmt in statements if isinstance(statements, list) else []:
+        if isinstance(stmt, dict):
+            yield stmt.get("op")
+            for value in stmt.values():
+                if isinstance(value, list):
+                    yield from _ops(value)
+
+
+def multiplayer_warnings(features: Any, *phases: Any) -> list[str]:
+    """A game that shares or reads players but never joins a room stays alone, without any error."""
+    if "multiplayer" not in features or any("mp_join" in _ops(phase) for phase in phases):
+        return []
+    return ["This game uses multiplayer but never joins a room, so it will always be alone: add a join step."]
+
+
+def with_art(game_ir: dict[str, Any], art: dict[str, Any] | None, used: dict[str, set[str]]) -> dict[str, Any]:
+    """The IR with the sprites and backgrounds it uses (catalog order); unchanged when it uses none."""
+    if not any(used.values()):
+        return game_ir
+    chosen = {kind: [entry for entry in (art or {}).get(kind) or [] if entry["name"] in used[kind]]
+              for kind in ("sprites", "backgrounds")}
+    return {**game_ir, "assets": chosen}
 
 
 # ---------------------------------------------------------------------------
@@ -564,7 +678,7 @@ def _button_words(value: Any) -> str:
     key = str(value or "A").upper().strip()
     if key not in BUTTON_MAP:
         key = "A"
-    return key.replace("P2_", "player 2 ")
+    return key
 
 
 def narrate(sentence: str, python: bool) -> str:
@@ -701,6 +815,15 @@ def describe_statement(stmt: dict[str, Any], show: Callable[[Any], str] | None =
         return 'Block "stop soundtrack": the soundtrack stops (notes already playing fade out).'
     if op == "sound_stop_all":
         return 'Block "stop all sounds": every voice goes silent at once.'
+    if op == "sprite_draw":
+        return (f'Block "draw sprite {stmt.get("name")}": the firmware copies the Sprite Lab picture with its '
+                f'top-left corner at ({v("x")}, {v("y")}); see-through pixels are skipped.')
+    if op == "background_load":
+        return (f'Block "load background {stmt.get("name")}": define its tiles and fill the playfield layers with '
+                'its map (do this once, when the game starts).')
+    if op == "background_draw":
+        return (f'Block "draw background {stmt.get("name")}": copy its playfield layers to the screen, layer 0 first, '
+                'then layer 1 with tile 0 see-through.')
     if op == "band":
         shown = f' followed by the value of {v("value")}' if "value" in stmt else ""
         return f'Block "status band": show "{stmt.get("text", "")}"{shown} in the firmware status band.'
@@ -714,10 +837,15 @@ def describe_statement(stmt: dict[str, Any], show: Callable[[Any], str] | None =
     if op == "player_name":
         return 'Block "ask player name": the firmware shows its keyboard so the player can type a name.'
     if op == "mp_join":
-        return 'Block "join multiplayer": connect to other PRG32 players of this game through the Cartridge Store relay.'
+        return ('Block "join multiplayer": ask the PRG32 Multiplayer Server for a place in this room. '
+                'The answer takes a moment: my_id() stays 0 until the server has said yes.')
+    if op == "mp_leave":
+        return 'Block "leave multiplayer": leave the room; the other players stop seeing this console.'
+    if op == "mp_send_buttons":
+        return 'Block "share my buttons": the other players read these buttons with peer_input(i).'
     if op == "mp_share":
-        return (f'Block "share my position": send x {v("x")}, y {v("y")} and look {v("look")} to the other players, '
-                f'then exchange messages with the relay.')
+        return (f'Block "share my position": give the firmware x {v("x")}, y {v("y")}, look {v("look")} and flags '
+                f'{v("flags")}; it sends them at the end of this frame\'s update.')
     return ""
 
 
@@ -751,6 +879,8 @@ C_SYNTAX_NOTES = {
     "number": "kit helper: turns the number into text, then draws it",
     "bitmap": "the picture is passed by its address: the name of an array is its address",
     "sprite8": "the picture is passed by its address: the name of an array is its address",
+    "sprite_draw": "a function written in part 3 from the Sprite Lab picture",
+    "background_load": "a function written in part 3 from the Backgrounds map",
     "beep": "the inner call runs first; its result becomes the third input of the outer call",
     "band": "1 says 'a number follows'; 0 would show the text alone",
 }
@@ -762,6 +892,54 @@ def c_comment_block(text: str, indent: str = "", width: int = _C_WRAP) -> list[s
     if len(body) == 1:
         return [f"{indent}/* {body[0]} */"]
     return [f"{indent}/* {body[0]}", *(f"{indent} * {line}" for line in body[1:-1]), f"{indent} * {body[-1]} */"]
+
+
+def _top_level_arguments(text: str) -> list[str] | None:
+    """The arguments of ``text`` split at the commas outside brackets, or None if the brackets do not match."""
+    parts, depth, start = [], 0, 0
+    for index, char in enumerate(text):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth < 0:
+                return None
+        elif char == "," and depth == 0:
+            parts.append(text[start:index].strip())
+            start = index + 1
+    parts.append(text[start:].strip())
+    return parts if depth == 0 else None
+
+
+_CALL_LINE = re.compile(r"^(\s*)(\w+)\((.*)\);$")
+
+
+def random_arguments_in_order(code: list[str], indent: str, explain: bool) -> list[str]:
+    """A call whose arguments use random() two or more times gets them worked out first, left to right.
+
+    C does not say in which order a call's arguments are worked out: one compiler picks the
+    numbers for column then row, another row then column, so the same game could place a random
+    tile differently. Giving each such argument its own line fixes the order for every compiler
+    (and the generated assembly does the same, left to right)."""
+    if len(code) != 1:
+        return code
+    found = _CALL_LINE.match(code[0])
+    arguments = _top_level_arguments(found.group(3)) if found else None
+    if not arguments or sum("prg32_kit_random(" in argument for argument in arguments) < 2:
+        return code
+    inner = indent + "    "
+    lines, names = [f"{indent}{{"], []
+    for number, argument in enumerate(arguments, start=1):
+        if "prg32_kit_random(" in argument:
+            name = f"prg32_kit_arg{number}"
+            lines.extend(annotate_c([(f"{inner}int {name} = {argument};",
+                                      f"argument {number}, worked out before the next one" if explain else "")]))
+            names.append(name)
+        else:
+            names.append(argument)
+    lines.append(f"{inner}{found.group(2)}({', '.join(names)});")
+    lines.append(f"{indent}}}")
+    return lines
 
 
 def annotate_c(rows: list[Any], column: int = C_COMMENT_COLUMN) -> list[str]:
@@ -926,14 +1104,21 @@ _HELPER_SOURCE: dict[str, list[Any]] = {
         ("}", ""),
     ],
     "peer_value": [
-        *_doc("prg32_kit_peer_value(index, what): one value about another player on the Cartridge Store relay.",
-              "what = 0 gives x, 1 gives y, 2 gives the 'look' (sprite) number. When the player",
-              "does not exist (for example when playing alone) the answer is 0.",
+        *_doc("prg32_kit_peer_value(index, what): one value about another player in the multiplayer room.",
+              "what = 0 gives x, 1 y, 2 the 'look' (sprite) number, 3 the flags, 4 the buttons, 5 the",
+              "player ID. When the player does not exist (for example when playing alone) the answer is 0.",
               "The firmware fills a structure (a group of named values) that lives on the stack."),
         ("static int prg32_kit_peer_value(int index, int what) {", ""),
         ("    prg32_player_state_t peer;", "space for the other player's data"),
         ("    if (prg32_multiplayer_get_peer(index, &peer) != 0) return 0;", "&peer is the address the firmware fills"),
-        ("    return what == 0 ? peer.x : what == 1 ? peer.y : peer.sprite;", "pick one field of the structure"),
+        ("    switch (what) {", "pick one field of the structure"),
+        ("        case 0: return peer.x;", ""),
+        ("        case 1: return peer.y;", ""),
+        ("        case 2: return peer.sprite;", ""),
+        ("        case 3: return peer.flags;", ""),
+        ("        case 4: return (int)peer.input;", ""),
+        ("        default: return (int)peer.player_id;", ""),
+        ("    }", ""),
         ("}", ""),
     ],
     "peers": [
@@ -943,6 +1128,45 @@ _HELPER_SOURCE: dict[str, list[Any]] = {
     "peer_x": [("static int prg32_kit_peer_x(int index) { return prg32_kit_peer_value(index, 0); }", "x of player 'index'")],
     "peer_y": [("static int prg32_kit_peer_y(int index) { return prg32_kit_peer_value(index, 1); }", "y of player 'index'")],
     "peer_look": [("static int prg32_kit_peer_look(int index) { return prg32_kit_peer_value(index, 2); }", "look of player 'index'")],
+    "peer_flags": [("static int prg32_kit_peer_flags(int index) { return prg32_kit_peer_value(index, 3); }", "flags of player 'index'")],
+    "peer_input": [("static int prg32_kit_peer_input(int index) { return prg32_kit_peer_value(index, 4); }", "buttons of player 'index'")],
+    "peer_id": [("static int prg32_kit_peer_id(int index) { return prg32_kit_peer_value(index, 5); }", "ID of player 'index'")],
+    "my_id": [
+        *_doc("prg32_kit_my_id(): the player ID the server gave this console, 0 while it is not in the room."),
+        ("static int prg32_kit_my_id(void) { return (int)prg32_multiplayer_local_player_id(); }", ""),
+    ],
+    "mp_join": [
+        *_doc("prg32_kit_mp_join(room): ask for a place in the room, once.",
+              "Every firmware join forgets the other players, so a join block that runs",
+              "every frame would never see anyone. The static variable lets only the first one through."),
+        ("static int prg32_kit_mp_joined;", "0 until the first join"),
+        ("static void prg32_kit_mp_join(const char *room) {", ""),
+        ("    if (prg32_kit_mp_joined) return;", "already asked"),
+        ("    prg32_kit_mp_joined = 1;", ""),
+        ("    prg32_multiplayer_join(room, PRG32_MP_FLAG_ENABLE);", "0 means 'asked', not 'in the room': see my_id()"),
+        ("}", ""),
+    ],
+    "mp_leave": [
+        *_doc("prg32_kit_mp_leave(): leave the room; a later join block may ask again."),
+        ("static void prg32_kit_mp_leave(void) {", ""),
+        ("    prg32_kit_mp_joined = 0;", ""),
+        ("    prg32_multiplayer_leave();", ""),
+        ("}", ""),
+    ],
+    "stick_x": [
+        *_doc("prg32_kit_stick_x(): how far the stick is tilted, -127 (left) to 127 (right), 0 at rest.",
+              "Without an analog stick the left and right buttons give -127 and 127."),
+        ("static int prg32_kit_stick_x(void) { return (int)prg32_input_axis_x(); }", ""),
+    ],
+    "stick_y": [
+        *_doc("prg32_kit_stick_y(): how far the stick is tilted, -127 (up) to 127 (down), 0 at rest.",
+              "Without an analog stick the up and down buttons give -127 and 127."),
+        ("static int prg32_kit_stick_y(void) { return (int)prg32_input_axis_y(); }", ""),
+    ],
+    "has_stick": [
+        *_doc("prg32_kit_has_stick(): 1 when this console has an analog stick, 0 when it has only buttons."),
+        ("static int prg32_kit_has_stick(void) { return prg32_input_has_analog(); }", ""),
+    ],
     "once": [
         *_doc("The buttons held during the previous frame, for the 'was just pressed' blocks.",
               "A button was just pressed when its bit is 1 now and was 0 one frame ago."),
@@ -1122,9 +1346,11 @@ _HELPER_SOURCE: dict[str, list[Any]] = {
 HELPERS: dict[str, list[str]] = {name: annotate_c(rows) for name, rows in _HELPER_SOURCE.items()}
 # Helpers that call other helpers.
 _HELPER_NEEDS = {"cos": {"sin"}, "band": {"number"}, "peer_x": {"peer_value"}, "peer_y": {"peer_value"},
-                 "peer_look": {"peer_value"}}
+                 "peer_look": {"peer_value"}, "peer_flags": {"peer_value"}, "peer_input": {"peer_value"},
+                 "peer_id": {"peer_value"}, "mp_leave": {"mp_join"}}
 _HELPER_ORDER = ["list_get", "list_set", "list_fill", "div", "mod", "abs", "sign", "min", "max", "clamp", "sin", "cos", "rgb", "random", "frame", "tile",
-                 "peer_value", "peers", "peer_x", "peer_y", "peer_look", "once", "beep", "number", "band", "frame_rect", "line", "circle", "bitmap"]
+                 "peer_value", "peers", "peer_x", "peer_y", "peer_look", "peer_flags", "peer_input", "peer_id", "my_id", "mp_join", "mp_leave",
+                 "stick_x", "stick_y", "has_stick", "once", "beep", "number", "band", "frame_rect", "line", "circle", "bitmap"]
 
 
 def needed_helpers(needs: set[str]) -> list[str]:
@@ -1198,12 +1424,13 @@ class _Emitter:
                 sentence = narrate(describe_statement(stmt, self.show), self.python)
                 if sentence:
                     lines.extend(c_comment_block(sentence, indent))
-            code = self.statement(stmt, indent, depth)
+            code = random_arguments_in_order(self.statement(stmt, indent, depth), indent, self.explain)
             op = stmt.get("op")
             if self.explain and code and op in C_SYNTAX_NOTES and op not in self.explained:
                 # The first time a C construct appears, a note beside it explains the syntax.
                 self.explained.add(op)
-                code = annotate_c([(code[0], C_SYNTAX_NOTES[op])]) + code[1:]
+                at = next(index for index, line in enumerate(code) if line.strip() != "{")
+                code = code[:at] + annotate_c([(code[at], C_SYNTAX_NOTES[op])]) + code[at + 1:]
             lines.extend(code)
             if mark:
                 lines.append(MAP_END + mark)
@@ -1300,6 +1527,10 @@ class _Emitter:
         if op == "bitmap":
             self.needs.add("bitmap")
             return [f"{indent}prg32_kit_draw_bitmap({x(stmt.get('x'))}, {x(stmt.get('y'))}, {self.bitmap(stmt.get('rows'))}, {color_macro(stmt.get('color'))}, {x(stmt.get('scale'))});"]
+        if op == "sprite_draw":
+            return [f"{indent}{c_identifier(stmt.get('sprite'), 'sprite')}_draw({x(stmt.get('x'))}, {x(stmt.get('y'))});"]
+        if op in ("background_load", "background_draw"):
+            return [f"{indent}{c_identifier(stmt.get('background'), 'background')}_{op.split('_')[1]}();"]
         if op == "sprite8":
             return [f"{indent}prg32_sprite_draw_8x8({x(stmt.get('x'))}, {x(stmt.get('y'))}, {self.bitmap(stmt.get('rows'))}, {color_macro(stmt.get('fg'))}, {color_macro(stmt.get('bg'))});"]
         if op == "palette_set":
@@ -1365,10 +1596,15 @@ class _Emitter:
         if op == "player_name":
             return [f"{indent}prg32_score_player_prompt();"]
         if op == "mp_join":
-            return [f"{indent}prg32_multiplayer_join(\"{c_string(self.title[:31])}\", PRG32_MP_FLAG_ENABLE);"]
+            self.needs.add("mp_join")
+            return [f"{indent}prg32_kit_mp_join(\"{c_string(room_signature(stmt.get('room'), self.title))}\");"]
+        if op == "mp_leave":
+            self.needs.add("mp_leave")
+            return [f"{indent}prg32_kit_mp_leave();"]
+        if op == "mp_send_buttons":
+            return [f"{indent}prg32_multiplayer_set_input(prg32_input_read());"]
         if op == "mp_share":
-            return [f"{indent}prg32_multiplayer_set_local_state({x(stmt.get('x'))}, {x(stmt.get('y'))}, {x(stmt.get('look'))}, 0);",
-                    f"{indent}prg32_multiplayer_tick();"]
+            return [f"{indent}prg32_multiplayer_set_local_state({x(stmt.get('x'))}, {x(stmt.get('y'))}, {x(stmt.get('look'))}, {x(stmt.get('flags', 0))});"]
         if op == "comment":
             return [f"{indent}/* {c_comment(stmt.get('text'))} */"]
         return [f"{indent}/* Unsupported op: {c_comment(op)} */"]
@@ -1388,13 +1624,18 @@ def _section(title: str, *text: str) -> list[str]:
     return ["/* " + rule, f" * {title}", *(f" * {line}".rstrip() for line in text), " * " + rule + " */"]
 
 
-def ir_to_c(game_ir: dict[str, Any], explain: bool = True, trace: dict[int, str] | None = None) -> str:
+def ir_to_c(game_ir: dict[str, Any], explain: bool = True, trace: dict[int, str] | None = None,
+            art_include: bool = False) -> str:
     """Write the game IR as freestanding C, explained line by line for students.
 
     ``explain=False`` leaves out the explanations (the slide decks show short excerpts).
     ``trace`` (from blocks_to_ir_traced) adds source-map marker lines; source_maps.py
     removes them again, leaving exactly the normal output.
+    ``art_include`` writes ``#include "prg32_assets.h"`` instead of the sprites and backgrounds
+    themselves (a Blocks project converted to C keeps following Sprite Lab and Backgrounds).
     """
+    from .project_assets import C_INCLUDE, c_lines as art_lines, c_parts as art_parts
+
     prefix = c_identifier(game_ir.get("entry_prefix"), "prg32_game")
     emitter = _Emitter(game_ir, explain)
     emitter.trace = trace
@@ -1455,10 +1696,13 @@ def ir_to_c(game_ir: dict[str, Any], explain: bool = True, trace: dict[int, str]
     ]
     if explain:
         lines.extend(guide)
+    art = game_ir.get("assets") if isinstance(game_ir.get("assets"), dict) else None
     lines += [
         " */",
         ("#include <stdint.h>", "exact-size types: uint8_t, int16_t, uint32_t, ..."),
         ("#include \"prg32.h\"", "the PRG32 firmware functions and constants"),
+        *(["/* This project's sprites and backgrounds (Sprite Lab, Backgrounds), written in place of the next line: */",
+           f"#include \"{C_INCLUDE}\""] if art and art_include else []),
         "",
         *section("1. CONSTANTS",
                   "#define gives a name to a number. #ifndef ... #endif defines the name only when",
@@ -1497,6 +1741,14 @@ def ir_to_c(game_ir: dict[str, Any], explain: bool = True, trace: dict[int, str]
                 lines.append("/* " + "  ".join(row[:8] for row in bitmap_picture(rows)) + " */")
             lines.append(f"static const uint8_t {name}[8] = {{{', '.join(f'0x{row:02X}' for row in rows)}}};")
         lines.append("")
+    if art and not art_include:
+        lines.extend(section("3. PICTURES: SPRITES AND BACKGROUNDS",
+                              "Made from Sprite Lab and Backgrounds. Each sprite gets a <name>_draw(x, y)",
+                              "function, each background <name>_load() and <name>_draw()."))
+        if explain:
+            lines.extend(art_lines(art, sounds=False))
+        else:
+            lines.extend([line for _comment, code in art_parts(art, sounds=False) for line in code] + [""])
     lines.extend(section("4. GAME STATE",
                           "Variables declared outside any function keep their values from one frame",
                           "to the next. Every variable is a whole number (int); a list is an array."))
@@ -1538,6 +1790,8 @@ def ir_to_c(game_ir: dict[str, Any], explain: bool = True, trace: dict[int, str]
         lines.extend(annotate([read_input]))
     lines.extend(bodies["update"])
     tail: list[Any] = []
+    if "multiplayer" in (game_ir.get("required_features") or []):
+        tail.append(("    prg32_multiplayer_tick();", "every frame: send our state, receive the others'"))
     if "once" in needs:
         tail.append(("    prg32_kit_previous_input = input;", "remember this frame's buttons for the next frame"))
     if "frame" in needs:
@@ -1557,9 +1811,10 @@ def ir_to_c(game_ir: dict[str, Any], explain: bool = True, trace: dict[int, str]
     return "\n".join(lines)
 
 
-def blocks_to_c(blocks_json: Any, project: dict[str, Any] | None = None, explain: bool = True) -> tuple[dict[str, Any], str]:
+def blocks_to_c(blocks_json: Any, project: dict[str, Any] | None = None, explain: bool = True,
+                art_include: bool = False) -> tuple[dict[str, Any], str]:
     game_ir = blocks_to_ir(blocks_json, project)
-    return game_ir, ir_to_c(game_ir, explain)
+    return game_ir, ir_to_c(game_ir, explain, art_include=art_include)
 
 
 # Source-map marker lines (ADR-0015): only ever present while source_maps.py builds a map.
