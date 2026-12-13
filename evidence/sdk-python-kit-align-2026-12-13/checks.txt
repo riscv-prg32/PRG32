@@ -1,0 +1,50 @@
+# PRG32 Python SDK copied again from PRG32-Construction-Kit (2026-12-13)
+#
+# Why: tests/test_prg32_python.py ConstructionKitParityTests failed (seen in evidence/c6-screenshot-load-2026-12-13/
+# and skipped in the day's earlier records). The SDK's prg32/python/ copies came from kit revision 0b9f1c0
+# (2026-10-29). The kit, which is the origin of the language (docs/agents/python_language_consistency.md), changed
+# afterwards: db97a44 (2026-11-01, multiplayer that works: join once, peer flags/buttons/player ID, my_id, mp_leave,
+# mp_send_buttons; analog stick; buttons C, D, L, R instead of P2_*), 26b8813-era project art (project_assets.py),
+# 7511404 (2026-12-08, random() arguments in a fixed order). First differences seen, kit (-) against SDK (+):
+# prg32_kit_peer_value with 6 fields against 3, prg32_kit_mp_join (join once) against a plain
+# prg32_multiplayer_join, the multiplayer tick placement, and the order of stacked call arguments in the assembly.
+#
+# Base: development 181e1fe. Kit: PRG32-Construction-Kit b480c35 (branch align/prg32-79428bb, contained in
+# origin/development of the kit). The kit was not changed.
+#
+# What changed here:
+#   prg32/python/{expressions,generator,asm_generator,compiler}.py: three-way merge
+#     git merge-file -p <sdk copy> <kit file at 0b9f1c0> <kit file at b480c35>   (0 conflicts each)
+#     which keeps the SDK: lines (GENERATED_BY) and the headers; revision in the headers -> b480c35.
+#   prg32/python/project_assets.py: new copy of the kit module (ir_to_c and ir_to_asm import it on every call),
+#     header added. Not copied: sprite_palette.py, backgrounds.py, source_project.py (reached only by project art,
+#     which a game.py outside a kit project cannot name: the SDK stops with "This project has no sprite named ...").
+#
+# command                                                                     exit  result
+python3 -m unittest discover -s tests -p test_prg32_python.py -v (no toolchain) 0   14 tests, parity ok, 2 builds skipped
+same, after source $HOME/esp-idf/export.sh                                   0     14 tests OK: parity with the kit at
+                                                                                   b480c35 (starter, Pong, every
+                                                                                   function: C and assembly), cartridge
+                                                                                   builds from C and from assembly
+compiler probe (scratch game.py): stick_x, mp_join, mp_leave, mp_send_buttons,  -    accepted
+  mp_share(x, y), peer_id + my_id, held(prg32.C)
+compiler probe: prg32.sprite("hero", ...), background_load("sky")            -     refused with the line ("This project
+                                                                                   has no sprite/background named ...")
+compiler probe: held(prg32.P2_LEFT)                                           -    refused ("Name a button: ... C, D,
+                                                                                   L, R ...")
+grep prg32.P2_ in examples, cartridges, tests, prg32 (*.py)                   1    none (grep found nothing)
+git diff --check                                                              0
+python3 -m compileall prg32 tests tools                                       0
+python3 -m prg32 doctor                                                       0
+python3 -m prg32 test --unit-only                                             0    726 tests OK (1 skipped: ES8311 MCLK
+                                                                                   check, managed_components not
+                                                                                   fetched); parity test ran and passed
+python3 -m prg32 abi check                                                    0
+cartridges/devicedemo/tests/check_source.sh                                   0
+cartridges/bachdemo/scripts/test.sh                                           0
+cartridges/poing/tests/run.sh                                                 0
+cartridges/poingwall/tests/run.sh                                             0
+cc ... blackjack test_rules.c && run                                          0
+shasum -a 256 -c cartridges/blackjack/SHA256SUMS                              0
+# No firmware source changed: no firmware build or QEMU run was needed (AGENTS.md: --unit-only for Python tooling).
+# No board was used; no cartridge slot was written.

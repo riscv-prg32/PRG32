@@ -175,10 +175,8 @@ def double(v: int) -> int:
 
 Colours: `prg32.BLACK, WHITE, RED, GREEN, BLUE, YELLOW, CYAN, MAGENTA, ORANGE,
 PINK, GRAY, DARK_GRAY, BROWN, PURPLE, NAVY, LIME`. Buttons: `prg32.LEFT, RIGHT,
-UP, DOWN, A, B, START, SELECT`. The `prg32.P2_LEFT`, `prg32.P2_A`, ... names
-still parse but are being retired: the firmware no longer defines local
-player-2 buttons, so C output that uses them does not compile (see
-[Keeping the SDK and the Kit Aligned](#keeping-the-sdk-and-the-kit-aligned)). Numbers: `prg32.SCREEN_W` (320), `prg32.SCREEN_H` (200) and the other
+UP, DOWN, A, B, C, D, L, R, START, SELECT`. The firmware has no local player-2
+buttons; a `prg32.P2_*` name is refused. Numbers: `prg32.SCREEN_W` (320), `prg32.SCREEN_H` (200) and the other
 `PRG32_` constants of [the C API](api.md) without the `PRG32_` start
 (`prg32.TILE_W`, ...).
 
@@ -188,8 +186,8 @@ player-2 buttons, so C output that uses them does not compile (see
 | Tiles and playfields | `tile_define(id, rows, fg, bg)`, `playfield_clear(layer, id)`, `playfield_put(layer, tx, ty, id)`, `playfield_scroll(layer, x, y)`, `playfield_camera(x, y)`, `playfield_draw(layer, transparent=False)`, value `tile(layer, tx, ty)` |
 | Sound | `note(note, voice=0, ms=250)` (60 is middle C, voices 0-7), `note_off(voice)`, `volume(0..255)`, `beep(freq, ms)`, `soundtrack_stop()`, `sound_stop_all()` |
 | Tests for `if` | `held(button)`, `pressed(button)` (only the frame it goes down), `touching(ax, ay, aw, ah, bx, by, bw, bh)` |
-| Values | `clamp(v, low, high)`, `sign(x)`, `sin(degrees)` and `cos(degrees)` (times 256), `rgb(r, g, b)`, `random(low, high)` (both included), `frame()` (the frame count), `peers()`, `peer_x(n)`, `peer_y(n)`, `peer_look(n)` |
-| Game services | `band("TEXT", value)`, `score_submit(value)`, `scoreboard("TITLE")`, `splash("TITLE", "SUBTITLE", ms, bg, fg, accent)`, `player_name()`, `mp_join()`, `mp_share(x, y, look)` |
+| Values | `clamp(v, low, high)`, `sign(x)`, `sin(degrees)` and `cos(degrees)` (times 256), `rgb(r, g, b)`, `random(low, high)` (both included), `frame()` (the frame count), the analog stick `stick_x()`, `stick_y()` (-127 to 127) and `has_stick()` ([joystick](../hardware/joystick.md#analog-axes-calibration-and-deadzone)), and for multiplayer `peers()`, `peer_x(n)`, `peer_y(n)`, `peer_look(n)`, `peer_flags(n)`, `peer_input(n)`, `peer_id(n)`, `my_id()` |
+| Game services | `band("TEXT", value)`, `score_submit(value)`, `scoreboard("TITLE")`, `splash("TITLE", "SUBTITLE", ms, bg, fg, accent)`, `player_name()`, `mp_join(room="")` (asks for a place once; `my_id()` stays 0 until the server answers), `mp_share(x, y, look=0, flags=0)`, `mp_send_buttons()`, `mp_leave()` |
 
 - A picture (`rows`) is written in place as 8 strings of up to 8 characters,
   `.` for an empty pixel: `["..XX....", ".XXXX...", ...]`.
@@ -201,6 +199,11 @@ player-2 buttons, so C output that uses them does not compile (see
   kit's AudioStudio, which is part of a kit project. The SDK has no AudioStudio
   document, so it refuses these two calls; use `note`, `beep`, or build in the
   kit. A packed AUDIO block can still be attached with `build --audio-block`.
+- `sprite("name", x, y)`, `background_load("name")` and `background_draw("name")`
+  draw art made in the kit's Sprite Lab and Backgrounds, which is part of a kit
+  project. The SDK has no project art, so it stops on such a line ("This
+  project has no sprite named ..."); use `bitmap`, `sprite8` or tiles, or build
+  in the kit.
 
 ## Limits
 
@@ -238,9 +241,11 @@ available only in the kit's IDE, which keeps source maps.
 ## Keeping the SDK and the Kit Aligned
 
 `prg32/python/` holds copies of the kit's `expressions.py`, `generator.py`,
-`asm_generator.py` and `python_project.py` (renamed `compiler.py`), taken from
-PRG32-Construction-Kit revision `0b9f1c0`, plus the part of `messages.py` the
-compiler needs. The copies differ from the kit only on lines marked `SDK:`: the
+`asm_generator.py`, `python_project.py` (renamed `compiler.py`) and, since
+2026-12-13, `project_assets.py` (which the generators import), taken from
+PRG32-Construction-Kit revision `b480c35`, plus the part of `messages.py` the
+compiler needs. The kit modules that only project art reaches
+(`sprite_palette.py`, `backgrounds.py`, `source_project.py`) are not copied. The copies differ from the kit only on lines marked `SDK:`: the
 generated files name `GENERATED_BY` instead of `PRG32-Construction-Kit`.
 Problem codes and message keys are the kit's, so tools can translate them.
 
@@ -248,19 +253,22 @@ Problem codes and message keys are the kit's, so tools can translate them.
 cartridge builds (when the toolchain is installed), and compares the SDK's C
 and assembly with the kit's when a kit checkout is found beside this
 repository or in `PRG32_CONSTRUCTION_KIT`. When the kit's language changes,
-copy the four modules again, re-apply the `SDK:` lines, update the revision
-above and in each file, and run that test.
+copy the five modules again, re-apply the `SDK:` lines (a three-way merge
+does it: `git merge-file -p <sdk copy> <kit file at the old revision> <kit file
+now>`), update the revision above and in each file, and run that test.
 
-**Pending kit change (2026-10-30).** The firmware added buttons C and D
-(`PRG32_BTN_C` = bit 7, `PRG32_BTN_D` = bit 8) and removed the local player-2
-bits `PRG32_P2_BTN_*` (multiplayer is online only). In PRG32-Construction-Kit,
-remove the `P2_*` button names and constants, add `C` and `D`, then copy the
-modules here. Until then the SDK still accepts `prg32.P2_*`, and its constant
-value for `P2_LEFT` equals button D's bit. The firmware has since added the
-left and right bumpers L and R (`PRG32_BTN_L` = bit 9, `PRG32_BTN_R` = bit 10);
-add them in the same kit change.
+**Copied again (2026-12-13).** From `0b9f1c0` (2026-10-29) to `b480c35`: the
+kit's multiplayer that works (join once, flags, buttons and player IDs of the
+other players, `mp_leave`), the analog stick, buttons C, D, L and R in place of
+the player-2 names, project art, and `random()` arguments taken in a fixed
+order. Until then the parity test failed.
 
 ## Validation Record
+
+2026-12-13, macOS, ESP-IDF toolchain: `tests/test_prg32_python.py` passed (14
+tests), including byte-identical C and assembly against the kit at `b480c35`
+and the cartridge builds from C and from assembly
+([record](../../evidence/sdk-python-kit-align-2026-12-13/checks.txt)).
 
 2026-10-29, macOS, Python 3.12, ESP-IDF toolchain `riscv32-esp-elf-gcc`:
 

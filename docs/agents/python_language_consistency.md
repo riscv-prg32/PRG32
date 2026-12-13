@@ -2,7 +2,7 @@
 
 PRG32 Python is implemented twice: in `prg32/python/` here and in
 PRG32-Construction-Kit (`prg32_construction_kit/python_project.py`,
-`generator.py`, `expressions.py`, `asm_generator.py`). The same `game.py` must
+`generator.py`, `expressions.py`, `asm_generator.py`, `project_assets.py`). The same `game.py` must
 give byte-identical C and assembly in both, apart from the `GENERATED_BY` name.
 
 - Treat the kit as the origin of the language. Change the language there first,

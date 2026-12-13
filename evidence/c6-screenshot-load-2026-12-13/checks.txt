@@ -57,10 +57,13 @@ cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules         0
 shasum -a 256 -c cartridges/blackjack/SHA256SUMS (sha256sum)        0
 python3 -m prg32 esp32c6 build -p pcb1 -s -k                        0
 python3 -m prg32 test (first run, plain)                            1   726 unit tests, 1 failure: ConstructionKitParityTests
-                                                                          (PRE-EXISTING: fd24a41 changed the Python SDK's C
-                                                                          text for ABI 1.19 and the sibling Construction Kit
-                                                                          (b480c35) has no matching change; no Python touched
-                                                                          here); QEMU not reached
+                                                                          (PRE-EXISTING, no Python touched here); QEMU not
+                                                                          reached. CORRECTED 2026-12-13: the first note blamed
+                                                                          fd24a41, which is wrong. The SDK's prg32/python/
+                                                                          copies (kit 0b9f1c0, 2026-10-29) lagged the kit's
+                                                                          multiplayer (2026-11-01) and random() argument order
+                                                                          (2026-12-08); fixed by copying the kit modules again
+                                                                          (evidence/sdk-python-kit-align-2026-12-13/).
 PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test           1   726 OK (2 skipped); smoke refused the ESP-IDF QEMU
                                                                           9.0.0 (older than esp-develop-9.2.2-20260417)
 PRG32_QEMU=source-built esp-develop 9.2.2 (093b0c3)                 0   726 unit tests OK (2 skipped: Kit parity and one
