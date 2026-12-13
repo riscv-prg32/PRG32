@@ -5,13 +5,13 @@
 > with the same-source approach: one firmware tree, one ESP-IDF project, and
 > one source list for the ESP32-C6, the ESP32-P4, and QEMU, and one cartridge
 > file for all of them. The supported board is the Waveshare
-> ESP32-P4-Module DEV-KIT with the [`p4devkit1`](../hardware/profiles/p4devkit1.md)
+> ESP32-P4-Module DEV-KIT with the [`p4devkit1_ili9341`](../hardware/profiles/p4devkit1_ili9341.md)
 > pin profile. The [support status](#support-status) below lists what the
 > support covers, each with its evidence, and what it does not cover yet.
 
 The ESP32-P4 builds from the same ESP-IDF project as the ESP32-C6 and QEMU, into
 its own `build-esp32p4/` directory. The `esp32c6` (`pcb1`) and `esp32p4`
-(`p4devkit1`) builds compile the same source files; targets differ only in
+(`p4devkit1_ili9341`) builds compile the same source files; targets differ only in
 Kconfig defaults, `profiles/`, component requirements, and the
 [platform primitives](../software/platform_port.md#one-source-for-every-target)
 (`tests/test_single_source.py` keeps it so). Cartridges are not built per
@@ -28,7 +28,7 @@ and feature bits, and the whole Cartridge Store ran on it on 2026-12-07
 | Dual-core runtime: cartridge on core 0, audio on core 1 | Yes | P4-01, AUD-03 ([core allocation](../software/firmware_architecture.md#tasks-and-core-allocation)) |
 | ILI9341 display, 320x200 indexed framebuffer | Yes | GFX-01 ([display](#differences-from-the-esp32-c6)) |
 | ES8311 audio at 48 kHz, 32 voices, MOD player | Yes | AUD-01 to AUD-03 ([audio](#esp32-p4-features)) |
-| Analog joystick and buttons of `p4devkit1` | Yes | [profile](../hardware/profiles/p4devkit1.md) |
+| Analog joystick and buttons of `p4devkit1_ili9341` | Yes | [profile](../hardware/profiles/p4devkit1_ili9341.md) |
 | USB HID game controllers, keyboards, and mice on USB-A port 1 | Yes | IN-01 PASS, IN-02 ([controllers](../hardware/usb_gamepad.md), [keyboards and mice](../hardware/usb_keyboard_mouse.md)) |
 | Saves and `.prg32sav` export and import | Yes | SAVE-01, SAVE-02 ([save ABI](../software/save_abi.md)) |
 | Wi-Fi through the ESP32-C6 companion: join, HTTP API, Store, scores, multiplayer | Yes | NET-01 ([Wi-Fi](#wi-fi-and-bluetooth-through-the-esp32-c6), [multiplayer](../software/multiplayer_protocol.md)) |
@@ -37,7 +37,7 @@ and feature bits, and the whole Cartridge Store ran on it on 2026-12-07
 | USB hubs (DEV-KIT ports 2 to 4 behind the CH334 hub) | **Not covered yet** | [limits](../hardware/usb_gamepad.md#limits) |
 | Ethernet link, DHCP, and services | **Not covered yet**: the PHY and driver start, no cable test | [Ethernet](network.md#ethernet) |
 | PSRAM (32 MB) as a separate heap for transfer buffers and Wi-Fi | Yes, since 2026-12-13 | [PSRAM on the ESP32-P4](../hardware/memory.md#psram-on-the-esp32-p4), [evidence](../../evidence/psram-c6-p4-test-2026-12-13/checks.txt) |
-| HDMI monitor through an LT8912B MIPI-DSI bridge (profile `p4devkit2`, no joystick) | **Not covered yet**: contributed in pull request 63, builds (CI, local `p4devkit2` build), no board test recorded | [HDMI through the LT8912B](../hardware/lt8912b_hdmi.md), [profile](../hardware/profiles/p4devkit2.md), [record](../../evidence/pr63-lt8912b-2026-12-13/checks.txt) |
+| HDMI monitor through an LT8912B MIPI-DSI bridge (profile `p4devkit1_lt8912b`, no joystick) | **Not covered yet**: contributed in pull request 63, builds (CI, local `p4devkit1_lt8912b` build), no board test recorded | [HDMI through the LT8912B](../hardware/lt8912b_hdmi.md), [profile](../hardware/profiles/p4devkit1_lt8912b.md), [record](../../evidence/pr63-lt8912b-2026-12-13/checks.txt) |
 | microSD card: cartridges on the card, Store downloads to it, the ABI 1.19 file calls | **Not covered yet**: built and boots with an empty socket; not run with a card | [microSD card](../hardware/sd_card.md), [evidence](../../evidence/p4-microsd-2026-12-13/checks.txt) |
 | MIPI-DSI panel, PPA acceleration | **Not covered yet** | GFX-02 ([roadmap](../roadmap/README.md#phase-c-progress)) |
 | Updating the companion C6's ESP-Hosted firmware | **Not covered yet** | [below](#wi-fi-and-bluetooth-through-the-esp32-c6) |
@@ -62,7 +62,7 @@ What the P4 adds over the ESP32-C6, from the same source:
   `prg32_read_mouse()` ([USB game controllers](../hardware/usb_gamepad.md),
   [USB keyboards and mice](../hardware/usb_keyboard_mouse.md)). The ESP32-C6
   has no USB host; there the device protocol uses its USB Serial/JTAG port.
-- **ESP32-P4 DEV-KIT pin profile.** [`p4devkit1`](../hardware/profiles/p4devkit1.md)
+- **ESP32-P4 DEV-KIT pin profile.** [`p4devkit1_ili9341`](../hardware/profiles/p4devkit1_ili9341.md)
   is the only P4 profile and the default of `esp32p4 build`: ILI9341 on SPI,
   an analog joystick whose click reads as A, buttons A to D, the onboard
   ES8311 codec (a MAX98357A on the header as an option), and the board's
@@ -83,7 +83,7 @@ What the P4 adds over the ESP32-C6, from the same source:
 
 ## Measured on the Board
 
-Checked on the `p4devkit1` board on 2026-12-03 and 2026-12-04, and in the
+Checked on the `p4devkit1_ili9341` board on 2026-12-03 and 2026-12-04, and in the
 later increments linked from each row
 ([evidence](../../evidence/phase-b-inc1-2026-12-03/checks.txt)):
 
@@ -95,9 +95,9 @@ later increments linked from each row
 | Repeated hot replacement | Works: 25 uploads and runs in a row, no reset |
 | Malformed cartridges | Refused (bad CRC, truncated, bad magic, empty), and the device keeps answering |
 | Cartridge saves | Work: saved slots survive a hard reset. A compaction (3.7 s) counts no underrun: the profile's 64 ms audio queue (`CONFIG_PRG32_AUDIO_QUEUE_MIN_MS`) outlasts one 4 KiB sector erase of this flash (about 45 ms), and every sound plays up to 64 ms after it is rendered. With MODDemo playing it counts none either, and with every voice of the stress test busy none since the store waits for a full audio queue between flash operations (Phase F increment 8; compactions then take 5.9 to 7.7 s) ([audio during a compaction](../software/save_abi.md#audio-during-a-compaction)). Its saves copy to and from both QEMU machines and the C6 `pcb1` board, equal except the sequence ([every directed transfer](../software/save_abi.md#every-directed-transfer), increment 9) |
-| ILI9341 display | Works at 27 MHz from the system PLL: picture confirmed by a person on 2026-12-03; the flicker seen next to an ESP32-C6 came from powering the backlight from a GPIO: it should take 3V3 through a switch on GPIO1; the bring-up board drives it from GPIO1 directly for now and flickers ([profile](../hardware/profiles/p4devkit1.md#display-ili9341-spi-tft)) |
+| ILI9341 display | Works at 27 MHz from the system PLL: picture confirmed by a person on 2026-12-03; the flicker seen next to an ESP32-C6 came from powering the backlight from a GPIO: it should take 3V3 through a switch on GPIO1; the bring-up board drives it from GPIO1 directly for now and flickers ([profile](../hardware/profiles/p4devkit1_ili9341.md#display-ili9341-spi-tft)) |
 | ES8311 audio | Works at 48 kHz since Phase D increment 11: MCLK 12.288 MHz from the audio PLL, 47997 output frames per host second measured over 20 s, 0 underruns with 32 voices and HTTP load ([evidence](../../evidence/phase-d-inc11-2026-12-04/checks.txt)); a person heard the `bachdemo` clean at 48 kHz on 2026-12-04 ([listening](../../evidence/listening-2026-12-05/checks.txt)). At 16 kHz (MCLK 4.096 MHz) a person confirmed clean `bachdemo` sound on 2026-12-03, after the crystal-derived clock had given noise and distortion ([audio](../hardware/audio.md#esp32-p4-es8311-codec)) |
-| Joystick and buttons | Initialize and read at boot; the joystick's rest position is measured at boot ([profile](../hardware/profiles/p4devkit1.md#controls-analog-joystick--buttons)) |
+| Joystick and buttons | Initialize and read at boot; the joystick's rest position is measured at boot ([profile](../hardware/profiles/p4devkit1_ili9341.md#controls-analog-joystick--buttons)) |
 | Legacy absolute-import cartridges | Do not run: they are bound to the ESP32-C6 window address `0x408023a0` |
 | Wi-Fi through the ESP32-C6 companion | Works: the P4 drives the C6 over SDIO (ESP-Hosted), and **SETUP > WIFI SETUP** lists the networks ([below](#wi-fi-and-bluetooth-through-the-esp32-c6), [evidence](../../evidence/p4-wifi-hosted-2026-12-03/checks.txt)). On 2026-12-04 the board joined its stored network at boot, served the HTTP API, and browsed and installed a cartridge from the Store ([evidence](../../evidence/p4-wifi-join-2026-12-04/checks.txt)). On 2026-12-07 every Store cartridge ran and one Poing Wall room joined the P4 (as `esp32p4`) with the other four targets ([evidence](../../evidence/platform-alignment-2026-12-07/checks.txt)). The SoftAP upload page has not been tried on the board |
 | Ethernet | The IP101 PHY answers and the driver starts at boot ([Ethernet](network.md#ethernet)); no cable was connected, so link, DHCP, and services are not tried |
@@ -111,7 +111,7 @@ later increments linked from each row
 ## Build
 
 ```bash
-python3 -m prg32 esp32p4 build              # p4devkit1 is the default profile
+python3 -m prg32 esp32p4 build              # p4devkit1_ili9341 is the default profile
 python3 -m prg32 esp32p4 build -s -k        # incremental: keep target and sdkconfig
 ```
 
@@ -119,7 +119,7 @@ python3 -m prg32 esp32p4 build -s -k        # incremental: keep target and sdkco
 `-d`, `-p`). It uses `profiles/sdkconfig.defaults`,
 `profiles/sdkconfig.defaults.esp32p4`, and the pin profile. A pin profile
 names GPIOs of one chip, so `esp32p4 build -p pcb1` and
-`esp32c6 build -p p4devkit1` are refused, and a refused build leaves
+`esp32c6 build -p p4devkit1_ili9341` are refused, and a refused build leaves
 `build-esp32p4/` as it was.
 
 The P4 build needs `idf-component-manager` 2.4 or later. Older versions, such
@@ -134,7 +134,7 @@ below 3.0. Upgrade it in ESP-IDF's environment, as the CI job does:
 ## Find the Port and Flash
 
 To flash a published release instead of a build of your own, use the
-stand-alone flasher with `--profile p4devkit1 --port PORT`
+stand-alone flasher with `--profile p4devkit1_ili9341 --port PORT`
 ([firmware releases](firmware_releases.md#esp32-p4-dev-kit)); from `v1.9.0`
 every release carries the ESP32-P4 firmware.
 
@@ -202,7 +202,7 @@ state.
 - **Audio**: ES8311 codec at 48 kHz by default (16 kHz before Phase D increment 11), clocked from the audio PLL,
   fed by the engine's 22050 Hz output resampled to 48 kHz ([output stage](../software/audio_engine.md#output-stage));
   the audio task runs on core 1 ([audio task core](../software/audio_engine.md#audio-task-core)); the MAX98357A on the header is
-  a menuconfig option ([profile](../hardware/profiles/p4devkit1.md)). The P4 build mixes 32 voices, the C6 and
+  a menuconfig option ([profile](../hardware/profiles/p4devkit1_ili9341.md)). The P4 build mixes 32 voices, the C6 and
   QEMU 8 ([voices and reserves](../software/audio_engine.md#voices-and-reserves)).
 - **Wi-Fi through a companion chip**: the radio is the DEV-KIT's ESP32-C6,
   reached over SDIO ([below](#wi-fi-and-bluetooth-through-the-esp32-c6)).
@@ -276,6 +276,6 @@ Bluetooth option of ESP-Hosted.
 
 ## Related Documentation
 
-- [p4devkit1 profile](../hardware/profiles/p4devkit1.md): pins and wiring
+- [p4devkit1_ili9341 profile](../hardware/profiles/p4devkit1_ili9341.md): pins and wiring
 - [Tooling](tooling.md): every CLI command
 - [Roadmap](../roadmap/README.md): Phase B status and findings

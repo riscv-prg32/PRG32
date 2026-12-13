@@ -16,7 +16,7 @@ PRG32-iOS run the same cartridges without this firmware
 |---|---|---|---|---|---|
 | ESP32-C3 QEMU | 1 HP core | `rv32imc_zicsr_zifencei` | 160 MHz (emulated) | none | the one core |
 | ESP32-C6 (`breadboard1`, `breadboard2`, `pcb1`, `prg32-pad`) | 1 HP core | `rv32imac_zicsr_zifencei` | 160 MHz | the C6's LP core | HP core only; the LP core is unused |
-| ESP32-P4 (`p4devkit1`) | 2 HP cores (core 0, core 1) | `rv32imafc_zicsr_zifencei_xesppie` | 360 MHz (chip v1.3) | the P4's LP core; the DEV-KIT's ESP32-C6 companion chip | both HP cores; the LP core is unused; the companion runs Espressif's ESP-Hosted firmware, not PRG32 code ([below](#the-esp32-c6-companion-of-the-esp32-p4)) |
+| ESP32-P4 (`p4devkit1_ili9341`) | 2 HP cores (core 0, core 1) | `rv32imafc_zicsr_zifencei_xesppie` | 360 MHz (chip v1.3) | the P4's LP core; the DEV-KIT's ESP32-C6 companion chip | both HP cores; the LP core is unused; the companion runs Espressif's ESP-Hosted firmware, not PRG32 code ([below](#the-esp32-c6-companion-of-the-esp32-p4)) |
 
 The ISA and clock columns come from the build of each target
 (`-march` in `build-*/compile_commands.json`, `CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ`

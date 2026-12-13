@@ -68,8 +68,15 @@ if(NOT SDKCONFIG_DEFAULTS MATCHES "sdkconfig\\.pins\\." AND
             elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_PCB1=y" AND NOT PRG32_AUTOPROFILE)
                 set(PRG32_AUTOPROFILE "pcb1")
                 set(PRG32_IS_CUSTOM FALSE)
+            elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_ILI9341=y" AND NOT PRG32_AUTOPROFILE)
+                set(PRG32_AUTOPROFILE "p4devkit1_ili9341")
+                set(PRG32_IS_CUSTOM FALSE)
+            elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B=y" AND NOT PRG32_AUTOPROFILE)
+                set(PRG32_AUTOPROFILE "p4devkit1_lt8912b")
+                set(PRG32_IS_CUSTOM FALSE)
             elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1=y" AND NOT PRG32_AUTOPROFILE)
-                set(PRG32_AUTOPROFILE "p4devkit1")
+                # The name of p4devkit1_ili9341 before 2026-12-13.
+                set(PRG32_AUTOPROFILE "p4devkit1_ili9341")
                 set(PRG32_IS_CUSTOM FALSE)
             elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_PRG32_PAD=y" AND NOT PRG32_AUTOPROFILE)
                 set(PRG32_AUTOPROFILE "prg32-pad")
@@ -77,6 +84,12 @@ if(NOT SDKCONFIG_DEFAULTS MATCHES "sdkconfig\\.pins\\." AND
             endif()
         endforeach()
     endforeach()
+
+    # An sdkconfig written before 2026-12-13 names p4devkit1, now
+    # p4devkit1_ili9341 (prg32/utilities/pin_profiles.py PIN_PROFILE_ALIASES).
+    if(PRG32_AUTOPROFILE STREQUAL "p4devkit1")
+        set(PRG32_AUTOPROFILE "p4devkit1_ili9341")
+    endif()
 
     if(NOT PRG32_IS_CUSTOM AND PRG32_AUTOPROFILE AND NOT PRG32_AUTOPROFILE STREQUAL "none")
         set(PRG32_PROFILE_FILE "${CMAKE_CURRENT_LIST_DIR}/profiles/sdkconfig.pins.${PRG32_AUTOPROFILE}")
@@ -119,11 +132,11 @@ endif()
 # ESP32-C6 profiles name GPIOs of another chip. Kconfig hides the P4 profile
 # from other targets, so the reverse cannot happen.
 if(IDF_TARGET STREQUAL "esp32p4" AND
-   NOT (CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1 OR CONFIG_PRG32_PIN_PROFILE_P4DEVKIT2 OR CONFIG_PRG32_PIN_PROFILE_CUSTOM))
+   NOT (CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_ILI9341 OR CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B OR CONFIG_PRG32_PIN_PROFILE_CUSTOM))
     message(FATAL_ERROR
         "\n=================================================================\n"
         "ERROR: ESP32-P4 builds need an ESP32-P4 pin profile.\n"
-        "  python3 -m prg32 esp32p4 build --pin-profile p4devkit1\n"
+        "  python3 -m prg32 esp32p4 build --pin-profile p4devkit1_ili9341\n"
         "The ESP32-C6 profiles (breadboard1, breadboard2, pcb1, prg32-pad) do not apply.\n"
         "=================================================================\n"
     )
@@ -132,7 +145,7 @@ endif()
 if(NOT IDF_TARGET STREQUAL "esp32p4" AND SDKCONFIG_DEFAULTS MATCHES "sdkconfig\\.pins\\.p4")
     message(FATAL_ERROR
         "\nThe ESP32-P4 pin profile names GPIOs that ${IDF_TARGET} does not have.\n"
-        "Build it for the ESP32-P4: python3 -m prg32 esp32p4 build -p p4devkit1\n")
+        "Build it for the ESP32-P4: python3 -m prg32 esp32p4 build -p p4devkit1_ili9341\n")
 endif()
 
 if(IDF_TARGET STREQUAL "esp32c6" AND NOT CONFIG_PRG32_PINS_CONFIGURED)

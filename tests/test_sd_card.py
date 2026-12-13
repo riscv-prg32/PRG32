@@ -2,7 +2,7 @@
 
 No card is needed: the name rules are compiled and run on the host with
 sanitizers, and the rest are source and configuration checks. The card is
-built only into the p4devkit1 pin profile, it is never formatted, a
+built only into the p4devkit1_ili9341 pin profile, it is never formatted, a
 cartridge's files close when another cartridge loads, the nine ABI calls are
 wired on every target, and setup, the Store and the HTTP API reach it.
 """
@@ -71,13 +71,13 @@ class NameRulesTest(unittest.TestCase):
 
 class ConfigurationTest(unittest.TestCase):
     def test_only_the_p4devkit1_profile_builds_the_card(self) -> None:
-        p4 = settings("sdkconfig.pins.p4devkit1")
+        p4 = settings("sdkconfig.pins.p4devkit1_ili9341")
         self.assertEqual(p4.get("CONFIG_PRG32_SD_CARD"), "y")
         # SDMMC slot 0: the P4's own pins (slot 1 belongs to ESP-Hosted).
         self.assertEqual(p4.get("CONFIG_PRG32_SD_SLOT"), "0")
         self.assertEqual(p4.get("CONFIG_PRG32_SD_LDO_CHANNEL"), "4")
         for name in sorted(PROFILES.glob("sdkconfig.pins.*")):
-            if name.name != "sdkconfig.pins.p4devkit1":
+            if name.name != "sdkconfig.pins.p4devkit1_ili9341":
                 self.assertNotEqual(settings(name.name).get("CONFIG_PRG32_SD_CARD"), "y", name)
         kconfig = (FIRMWARE / "Kconfig").read_text(encoding="utf-8")
         block = kconfig[kconfig.index("config PRG32_SD_CARD\n"):]

@@ -28,7 +28,7 @@ The possible answers should include:
 
 If the user's request already says to build or test on QEMU and/or ESP32-C6, that is the answer to both questions; do not ask again.
 
-If the user asks for ESP32-P4, check the [roadmap status](docs/roadmap/README.md). The tree has a P4 build (`python3 -m prg32 esp32p4 build`, pin profile `p4devkit1`, see [ESP32-P4](docs/usage/esp32p4.md)); build it in addition to the targets they chose. There is no QEMU P4 build: record a QEMU P4 request as BLOCKED in [`evidence/`](evidence/README.md).
+If the user asks for ESP32-P4, check the [roadmap status](docs/roadmap/README.md). The tree has a P4 build (`python3 -m prg32 esp32p4 build`, pin profile `p4devkit1_ili9341`, see [ESP32-P4](docs/usage/esp32p4.md)); build it in addition to the targets they chose. There is no QEMU P4 build: record a QEMU P4 request as BLOCKED in [`evidence/`](evidence/README.md).
 
 4. IF AND ONLY IF the answer is yes AND the user is building for ESP32C6, you should then ask:
 "What pin configuration are you targeting?"
@@ -176,7 +176,7 @@ If you are working on the ESP32-P4, build it after the other
 targets, never at the same time. Without `Kconfig`, `profiles/*` or `sdkconfig*`
 changes and with an existing `build-esp32p4/`, add `-s -k`:
 ```bash
-python3 -m prg32 esp32p4 build        # full, p4devkit1 by default
+python3 -m prg32 esp32p4 build        # full, p4devkit1_ili9341 by default
 python3 -m prg32 esp32p4 build -s -k  # incremental
 ```
 Flash and talk to the board through its USB-UART bridge with `--port`

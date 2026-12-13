@@ -15,7 +15,7 @@ use it to:
 > reports `NO CARD` ([evidence](../../evidence/p4-microsd-2026-12-13/checks.txt)).
 > Mounting, reading and writing a card have **not** been run on hardware.
 
-The socket's GPIOs are in the [`p4devkit1` profile](profiles/p4devkit1.md#board-resource-matrix),
+The socket's GPIOs are in the [`p4devkit1_ili9341` profile](profiles/p4devkit1_ili9341.md#board-resource-matrix),
 not here ([single source for pins](README.md)). The ESP32-C6 boards and QEMU
 have no card slot. On those targets the ABI calls return
 `PRG32_SD_ERR_UNAVAILABLE` and setup shows no MICROSD CARD entry.
@@ -98,7 +98,7 @@ leaves the card as it was. After it is installed, A runs it from the card.
 ## Configuration
 
 `CONFIG_PRG32_SD_CARD` (menuconfig: `PRG32 Framework` -> `microSD card`)
-builds the card support. It is on only in the `p4devkit1` pin profile; the
+builds the card support. It is on only in the `p4devkit1_ili9341` pin profile; the
 slot, bus width, clock, GPIOs, LDO channel and an optional power-switch GPIO
 are options of the same menu. The ESP32-P4 profile also builds FAT with long
 file names (UTF-8) and file locking, with FAT's buffers in PSRAM.
@@ -118,6 +118,6 @@ host by `tests/test_sd_card.py`).
 
 - [microSD ABI](../software/abi.md#files-on-the-microsd-card)
 - [Web API: microSD card](../software/api.md#microsd-card)
-- [`p4devkit1` profile](profiles/p4devkit1.md)
+- [`p4devkit1_ili9341` profile](profiles/p4devkit1_ili9341.md)
 - [ESP32-P4 support status](../usage/esp32p4.md#support-status)
 - [PSRAM on the ESP32-P4](memory.md#psram-on-the-esp32-p4)

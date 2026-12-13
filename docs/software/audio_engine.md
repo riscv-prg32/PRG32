@@ -1326,7 +1326,7 @@ golden vector.
 | Target | Transport | Outputs equal | Run time | Caller stack left |
 |---|---|---|---|---|
 | QEMU (ESP32-C3 machine) | device protocol, socket | 37 of 37 | 9.1 s | 2,224 bytes |
-| ESP32-P4 (`p4devkit1`) | HTTP | 39 of 39 | 20.3 s | 4,368 bytes |
+| ESP32-P4 (`p4devkit1_ili9341`) | HTTP | 39 of 39 | 20.3 s | 4,368 bytes |
 | ESP32-C6 (`pcb1`) | HTTP | 37 of 37 | 44.1 s | 4,484 bytes |
 
 The C6 reported feature bit 22 (`audio_mod_invert_loop`) and the unchanged
@@ -1340,8 +1340,8 @@ and SHA-256, to its golden vector.
 | Target | Transport | Outputs equal | Run time | Caller stack left |
 |---|---|---|---|---|
 | QEMU (ESP32-C3 machine) | device protocol, socket | 35 of 35, twice | 8.3 s | 2,240 bytes |
-| ESP32-P4 (`p4devkit1`) | device protocol, USB-UART | 37 of 37 | 18.7 s | 2,216 bytes |
-| ESP32-P4 (`p4devkit1`) | HTTP | 37 of 37 | 18.8 s | 4,428 bytes |
+| ESP32-P4 (`p4devkit1_ili9341`) | device protocol, USB-UART | 37 of 37 | 18.7 s | 2,216 bytes |
+| ESP32-P4 (`p4devkit1_ili9341`) | HTTP | 37 of 37 | 18.8 s | 4,428 bytes |
 | ESP32-C6 (`pcb1`) | HTTP | 35 of 35 | 39.7 s | 4,540 bytes |
 
 The longest output on both boards is `bachdemo_p4_cadence` (the 47-tap
@@ -1361,8 +1361,8 @@ cartridge loaded:
 | Target | Transport | Outputs equal | Run time | Caller stack left |
 |---|---|---|---|---|
 | QEMU (ESP32-C3 machine) | device protocol, socket | 12 of 12, twice | 0.56 s | 2,252 bytes |
-| ESP32-P4 (`p4devkit1`) | device protocol, USB-UART | 12 of 12 | 0.99 s | 2,216 bytes |
-| ESP32-P4 (`p4devkit1`) | HTTP | 12 of 12 | 1.00 s | 4,384 bytes |
+| ESP32-P4 (`p4devkit1_ili9341`) | device protocol, USB-UART | 12 of 12 | 0.99 s | 2,216 bytes |
+| ESP32-P4 (`p4devkit1_ili9341`) | HTTP | 12 of 12 | 1.00 s | 4,384 bytes |
 | ESP32-C6 (`pcb1`) | HTTP | 12 of 12 | 1.94 s | 4,528 bytes |
 
 The longest output, `audio_tracker_stereo.pcm` (8.9 s of audio), took

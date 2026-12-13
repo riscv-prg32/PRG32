@@ -1,15 +1,15 @@
-# PRG32 Hardware Pin Profile: p4devkit2 (ESP32-P4 desktop mode)
+# PRG32 Hardware Pin Profile: p4devkit1_lt8912b (ESP32-P4 desktop mode)
 #
 # Waveshare ESP32-P4-Module DEV-KIT driving an HDMI monitor through an
 # Adafruit LT8912B MIPI-DSI to DVI bridge on the board's 2-lane MIPI-DSI
 # connector, with a USB keyboard or game controller instead of a joystick and
 # GPIO buttons. ESP32-P4 builds only:
-#   python3 -m prg32 esp32p4 build -p p4devkit2
-# Document: docs/hardware/profiles/p4devkit2.md
+#   python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b
+# Document: docs/hardware/profiles/p4devkit1_lt8912b.md
 
-CONFIG_PRG32_PIN_PROFILE_P4DEVKIT2=y
+CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B=y
 CONFIG_PRG32_PINS_CONFIGURED=y
-CONFIG_PRG32_PIN_PROFILE_NAME="p4devkit2"
+CONFIG_PRG32_PIN_PROFILE_NAME="p4devkit1_lt8912b"
 
 # Display: HDMI through the LT8912B bridge (800x600 60 Hz, the console image
 # doubled to 640x480). The bridge is configured over the I2C bus it shares
@@ -65,7 +65,7 @@ CONFIG_PRG32_PIN_RGB_LED=-1
 CONFIG_PRG32_PIN_SHARED_RGB_LED=-1
 
 # Onboard Ethernet: IP101 PHY on the internal EMAC (RMII), the same pins as
-# p4devkit1 (MDC 31, MDIO 52, PHY_RST 51, PHY address 1).
+# p4devkit1_ili9341 (MDC 31, MDIO 52, PHY_RST 51, PHY address 1).
 CONFIG_PRG32_ETHERNET_EMAC=y
 CONFIG_PRG32_ETHERNET_MDC_GPIO=31
 CONFIG_PRG32_ETHERNET_MDIO_GPIO=52

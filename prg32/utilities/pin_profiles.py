@@ -8,14 +8,28 @@ PROFILES_DIR = ROOT_DIR / "profiles"
 # The chip each pin profile is written for. A profile names GPIOs of one chip,
 # so the build of another chip refuses it. Profiles not listed are ESP32-C6.
 PIN_PROFILE_TARGETS = {
-    "p4devkit1": "esp32p4",
-    "p4devkit2": "esp32p4",
+    "p4devkit1_ili9341": "esp32p4",
+    "p4devkit1_lt8912b": "esp32p4",
 }
+
+# Former profile names that still work. p4devkit1 was renamed
+# p4devkit1_ili9341 on 2026-12-13, when the LT8912B HDMI variant of the same
+# DEV-KIT was added; releases up to v1.9.x and older notes use the old name.
+PIN_PROFILE_ALIASES = {
+    "p4devkit1": "p4devkit1_ili9341",
+}
+
+
+def canonical_pin_profile(name: str) -> str:
+    """Return the current name of a pin profile name, following aliases."""
+    key = name.strip().lower()
+    return PIN_PROFILE_ALIASES.get(key, key)
 
 
 def pin_profile_target(name: str) -> str:
     """Return the ESP-IDF target a pin profile is written for."""
-    return PIN_PROFILE_TARGETS.get(Path(name).name.removeprefix("sdkconfig.pins.").strip().lower(), "esp32c6")
+    key = canonical_pin_profile(Path(name).name.removeprefix("sdkconfig.pins."))
+    return PIN_PROFILE_TARGETS.get(key, "esp32c6")
 
 
 def check_pin_profile_target(name: str, target: str) -> None:
@@ -72,7 +86,7 @@ def resolve_pin_profile(name: str, profiles_dir: Path | None = None) -> Path:
         return direct_path
 
     available = list_pin_profiles(profiles_dir)
-    lookup_name = name.strip().lower()
+    lookup_name = canonical_pin_profile(name)
 
     if lookup_name in available:
         return available[lookup_name]

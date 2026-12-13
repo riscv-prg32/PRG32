@@ -6,7 +6,7 @@
  * Espressif's es8311 driver (managed component espressif/es8311, Apache-2.0),
  * and switches the speaker amplifier on and off.
  *
- * Pins come from the pin profile (profiles/sdkconfig.pins.p4devkit1). */
+ * Pins come from the pin profile (profiles/sdkconfig.pins.p4devkit1_ili9341). */
 #include "audio_internal.h"
 #include "sdkconfig.h"
 

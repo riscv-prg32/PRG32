@@ -12,7 +12,7 @@ keyboard or game controller, and no handheld parts.
 > in CI. No board test is recorded in [`evidence/`](../../evidence/README.md)
 > yet, so it is **not covered** by the
 > [ESP32-P4 support status](../usage/esp32p4.md#support-status). The pins are
-> in the [`p4devkit2`](profiles/p4devkit2.md) profile document.
+> in the [`p4devkit1_lt8912b`](profiles/p4devkit1_lt8912b.md) profile document.
 
 ## How it works
 
@@ -47,7 +47,7 @@ keyboard or game controller, and no handheld parts.
 
 ## Input without a joystick
 
-The `p4devkit2` profile has no joystick and no GPIO buttons
+The `p4devkit1_lt8912b` profile has no joystick and no GPIO buttons
 (`CONFIG_PRG32_JOYSTICK_NONE`). Directions and buttons come from a
 [USB keyboard or mouse](usb_keyboard_mouse.md) or a
 [USB game controller](usb_gamepad.md) on the DEV-KIT's USB-A port, and from

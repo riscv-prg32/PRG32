@@ -1,6 +1,6 @@
 # ESP32-P4 board builds (Phase B bring-up, docs/roadmap/README.md).
 # Applied after profiles/sdkconfig.defaults, before the pin profile:
-#   python3 -m prg32 esp32p4 build -p p4devkit1
+#   python3 -m prg32 esp32p4 build -p p4devkit1_ili9341
 #
 # The Waveshare ESP32-P4-Module DEV-KIT reports 16 MB of flash (esptool
 # flash_id, evidence/phase-b-inc1-2026-12-03/). The partition table keeps the
@@ -18,7 +18,7 @@ CONFIG_PRG32_DISPLAY_ILI9341=y
 # The P4 has no Wi-Fi radio of its own. The DEV-KIT's ESP32-C6 companion chip
 # provides it over SDIO (ESP-Hosted, components/prg32/idf_component.yml). The
 # esp_hosted defaults match the board: SDIO slot 1, 4-bit, CLK 18, CMD 19,
-# D0-D3 14-17, companion reset on GPIO 54 (docs/hardware/profiles/p4devkit1.md).
+# D0-D3 14-17, companion reset on GPIO 54 (docs/hardware/profiles/p4devkit1_ili9341.md).
 CONFIG_ESP_HOSTED_CP_TARGET_ESP32C6=y
 CONFIG_ESP_HOSTED_SDIO_HOST_INTERFACE=y
 # With the esp_hosted default of 20 SDIO buffers per queue the PRG32 image
@@ -73,7 +73,7 @@ CONFIG_SPIRAM_USE_CAPS_ALLOC=y
 # CONFIG_SPIRAM_MEMTEST is not set
 CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
 
-# microSD card (CONFIG_PRG32_SD_CARD in the p4devkit1 pin profile,
+# microSD card (CONFIG_PRG32_SD_CARD in the p4devkit1_ili9341 pin profile,
 # components/prg32/prg32_sd.c, docs/hardware/sd_card.md): long file names
 # kept on the heap, as UTF-8, so the names a computer writes read back the
 # same; FATFS's sector buffers in PSRAM.

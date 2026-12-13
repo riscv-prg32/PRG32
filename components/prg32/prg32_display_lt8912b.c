@@ -1,6 +1,6 @@
 //
 // Adafruit LT8912B MIPI-DSI to DVI (HDMI) bridge on the ESP32-P4 DEV-KIT
-// (CONFIG_PRG32_DISPLAY_LT8912B, profile p4devkit2,
+// (CONFIG_PRG32_DISPLAY_LT8912B, profile p4devkit1_lt8912b,
 // docs/hardware/lt8912b_hdmi.md).
 //
 // The monitor runs at 800x600 60 Hz. The 320x240 console image is doubled
@@ -27,7 +27,7 @@
 #include <string.h>
 
 #define DSI_I2C_PORT I2C_NUM_0
-/* The bridge pins come from the pin profile (sdkconfig.pins.p4devkit2). */
+/* The bridge pins come from the pin profile (sdkconfig.pins.p4devkit1_lt8912b). */
 #define DSI_I2C_SCL_GPIO CONFIG_PRG32_PIN_LT8912B_I2C_SCL
 #define DSI_I2C_SDA_GPIO CONFIG_PRG32_PIN_LT8912B_I2C_SDA
 #define DSI_I2C_HZ 100000

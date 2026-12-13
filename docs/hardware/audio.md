@@ -150,7 +150,7 @@ other targets, and the [output stage](../software/audio_engine.md#output-stage)
 resamples to the codec's rate (up to 48 kHz by interpolation; below the engine
 rate, such as the old 16 kHz, after a low-pass filter); before increment 2 the
 whole engine ran at 16 kHz. The pins of both paths are in the
-[`p4devkit1` profile](profiles/p4devkit1.md).
+[`p4devkit1_ili9341` profile](profiles/p4devkit1_ili9341.md).
 
 With the ES8311, on chips that have an audio PLL (the ESP32-P4), I2S takes its
 clock from the APLL instead of the crystal. The codec builds its DAC timing

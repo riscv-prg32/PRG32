@@ -1,7 +1,7 @@
-# PRG32 Hardware Pin Profile: P4 DEV-KIT 2 (desktop mode)
+# PRG32 Hardware Pin Profile: P4 DEV-KIT 1, LT8912B HDMI (desktop mode)
 
-This document specifies the pinout and wiring for the **`p4devkit2`**
-hardware profile (`profiles/sdkconfig.pins.p4devkit2`): a Waveshare
+This document specifies the pinout and wiring for the **`p4devkit1_lt8912b`**
+hardware profile (`profiles/sdkconfig.pins.p4devkit1_lt8912b`): a Waveshare
 ESP32-P4-Module DEV-KIT that drives an HDMI monitor through an LT8912B
 MIPI-DSI to DVI bridge, takes its input from a USB keyboard or game
 controller, and plays sound through the board's ES8311 codec. It has no
@@ -13,14 +13,14 @@ ILI9341 panel, no joystick, and no GPIO buttons.
 > in CI; no board test is recorded in [`evidence/`](../../../evidence/README.md),
 > so the HDMI output is **not covered** by the
 > [ESP32-P4 support status](../../usage/esp32p4.md#support-status). It builds
-> only for the ESP32-P4 (`python3 -m prg32 esp32p4 build -p p4devkit2`); the
+> only for the ESP32-P4 (`python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b`); the
 > ESP32-C6 build refuses it.
 
 *No figure yet: no drawing of this wiring exists.*
 
 **Source of the pins.** The bridge pins are the contributor's wiring in pull
 request 63; the codec, amplifier, and Ethernet pins are the DEV-KIT's
-onboard wiring, the same as in [`p4devkit1`](p4devkit1.md). None of them was
+onboard wiring, the same as in [`p4devkit1_ili9341`](p4devkit1_ili9341.md). None of them was
 read from the manufacturer schematic for this profile.
 
 > [!WARNING]
@@ -42,7 +42,7 @@ read from the manufacturer schematic for this profile.
 - **Audio**: Onboard ES8311 codec and speaker amplifier (default); external MAX98357A on the header as an option
 - **RGB LED**: None (`CONFIG_PRG32_PIN_RGB_LED=-1`, `CONFIG_PRG32_PIN_SHARED_RGB_LED=-1`)
 - **Memory**: PSRAM on (from `profiles/sdkconfig.defaults.esp32p4`); it holds the 1.44 MB frame
-- **Configuration Profile**: `profiles/sdkconfig.pins.p4devkit2`, with `profiles/sdkconfig.defaults.esp32p4`
+- **Configuration Profile**: `profiles/sdkconfig.pins.p4devkit1_lt8912b`, with `profiles/sdkconfig.defaults.esp32p4`
 
 ## Pinout and Wiring
 
@@ -117,7 +117,7 @@ PHY address 1 (`CONFIG_PRG32_ETHERNET_PHY_ADDR=1`); see
 |---|---|
 | Buzzer | `CONFIG_PRG32_PIN_BUZZER=-1` |
 | RGB LED | `CONFIG_PRG32_PIN_RGB_LED=-1`, `CONFIG_PRG32_PIN_SHARED_RGB_LED=-1` |
-| microSD card | Off (`CONFIG_PRG32_SD_CARD` is set only by `p4devkit1`) |
+| microSD card | Off (`CONFIG_PRG32_SD_CARD` is set only by `p4devkit1_ili9341`) |
 | Wi-Fi | Through the onboard ESP32-C6 over SDIO, GPIO 14 to 19 and reset GPIO 54 ([ESP32-P4 Wi-Fi](../../usage/esp32p4.md#wi-fi-and-bluetooth-through-the-esp32-c6)) |
 
 ### GPIO Usage Summary
@@ -147,11 +147,13 @@ PHY address 1 (`CONFIG_PRG32_ETHERNET_PHY_ADDR=1`); see
 ## Build and Flash
 
 ```bash
-python3 -m prg32 esp32p4 build -p p4devkit2
+python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b
 python3 -m prg32 esp32p4 flash --port PORT
 ```
 
 ## History
 
 - 2026-12-13: profile added from pull request 63 (LT8912B HDMI output, no
-  joystick); built in CI, not run on a board in this repository's evidence.
+  joystick) as `p4devkit2`, renamed `p4devkit1_lt8912b` before merging (the
+  same DEV-KIT as `p4devkit1_ili9341`); built in CI and locally, not run on a
+  board in this repository's evidence.

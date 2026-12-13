@@ -16,7 +16,7 @@ Typical use, with an ESP32-C6 board on its connector labelled USB:
 An ESP32-P4 DEV-KIT is flashed through its USB-UART bridge, whose port must be
 given:
 
-    python3 prg32_flash_release.py --release v1.9.0 --profile p4devkit1 --port /dev/cu.usbmodemXXXX
+    python3 prg32_flash_release.py --release v1.9.0 --profile p4devkit1_ili9341 --port /dev/cu.usbmodemXXXX
 
 Only the bootloader, the partition table, and the application are written.
 Wi-Fi settings, joystick calibration, the eight cartridge slots, scores, and
@@ -204,12 +204,22 @@ def validate_manifest(manifest: dict) -> None:
                 raise FlashError(f"part {part.get('file')!r} has no SHA-256")
 
 
+# Profile names that changed between releases, in both directions, so that
+# either name finds the profile in old and new releases. p4devkit1 (up to
+# v1.9.x) is p4devkit1_ili9341 since 2026-12-13.
+PROFILE_ALIASES = {
+    "p4devkit1": "p4devkit1_ili9341",
+    "p4devkit1_ili9341": "p4devkit1",
+}
+
+
 def select_profile(manifest: dict, wanted: str | None) -> dict:
     profiles = manifest["profiles"]
     if wanted:
-        for profile in profiles:
-            if profile["name"] == wanted:
-                return profile
+        for name in (wanted, PROFILE_ALIASES.get(wanted)):
+            for profile in profiles:
+                if name and profile["name"] == name:
+                    return profile
         names = ", ".join(profile["name"] for profile in profiles)
         raise FlashError(f"profile {wanted!r} not in this release; available: {names}")
     print("\nPin profiles in this release (see docs/hardware/profiles/):")
@@ -379,7 +389,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--list", action="store_true", help="list the firmware releases and their profiles, then stop")
     parser.add_argument("--release", help="release tag to flash, or 'latest' (default: ask, or the newest)")
     parser.add_argument("--profile", help="pin profile: breadboard1, breadboard2, pcb1, prg32-pad (ESP32-C6), "
-                                          "p4devkit1 (ESP32-P4) (default: ask)")
+                                          "p4devkit1_ili9341 (ESP32-P4) (default: ask)")
     parser.add_argument("--port", help="serial port of the board (default: find the ESP32-C6 native USB port; "
                                        "required for the ESP32-P4)")
     parser.add_argument("--baud", type=int, default=460800, help="flashing baud rate (default 460800)")

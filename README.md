@@ -78,7 +78,7 @@ ABI.
 > **The ESP32-P4 is a supported target (since 2026-12-07).** The supported
 > firmware targets are the ESP32-C6, the ESP32-P4, and the ESP32-C3 QEMU
 > emulator, all built from one source tree and one ESP-IDF project. On the
-> Waveshare ESP32-P4-Module DEV-KIT ([`p4devkit1`](docs/hardware/profiles/p4devkit1.md)
+> Waveshare ESP32-P4-Module DEV-KIT ([`p4devkit1_ili9341`](docs/hardware/profiles/p4devkit1_ili9341.md)
 > pin profile) the same `.prg32` files built for the ESP32-C6 run natively
 > with ABI 1.17: the cartridge on core 0 and audio on core 1, sound at 48 kHz
 > through the onboard ES8311 codec, USB game controllers, keyboards, and mice
@@ -105,7 +105,7 @@ The platform is designed around the **Espressif ESP32-C6** microcontroller and u
 
 The firmware is built for one pin profile: the breadboards [`breadboard1`](docs/hardware/profiles/breadboard1.md) and [`breadboard2`](docs/hardware/profiles/breadboard2.md), the soldered [`pcb1`](docs/hardware/profiles/pcb1.md), or the [`prg32-pad`](docs/hardware/profiles/prg32-pad.md) handheld PCB (the `breadboard2` pins with a 3.2" display, stereo audio, and an RGB LED). See [Pin Profiles](docs/hardware/profiles/README.md).
 
-The ESP32-P4 runs on the Waveshare ESP32-P4-Module DEV-KIT with an ILI9341 display, an analog joystick, and buttons ([`p4devkit1`](docs/hardware/profiles/p4devkit1.md)); see [ESP32-P4](docs/usage/esp32p4.md).
+The ESP32-P4 runs on the Waveshare ESP32-P4-Module DEV-KIT with an ILI9341 display, an analog joystick, and buttons ([`p4devkit1_ili9341`](docs/hardware/profiles/p4devkit1_ili9341.md)); see [ESP32-P4](docs/usage/esp32p4.md).
 
 Please refer to the [Hardware & Pinouts](docs/hardware/hardware.md) guide for further information about breadboard wiring diagrams, PCB references and the full bill of materials.
 

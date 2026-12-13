@@ -729,6 +729,6 @@ optional and check `prg32_sd_available()`.
 
 | Target | Behaviour |
 |---|---|
-| ESP32-P4 (`p4devkit1`) | Files on the card (not yet run with a card: see [microSD card](../hardware/sd_card.md)) |
+| ESP32-P4 (`p4devkit1_ili9341`) | Files on the card (not yet run with a card: see [microSD card](../hardware/sd_card.md)) |
 | ESP32-C6, QEMU | No card slot: `prg32_sd_available()` returns 0, the others `PRG32_SD_ERR_UNAVAILABLE` |
 | PRG32-QT, PRG32-iOS | Not added yet (follow-up in their repositories) |

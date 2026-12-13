@@ -6,10 +6,10 @@ choice PRG32_DISPLAY_BACKEND
     help
         Select the display implementation used by the PRG32 graphics ABI.
         The ILI9341 backend is for the physical ESP32-C6 classroom board and
-        the ESP32-P4 profile p4devkit1. The QEMU RGB backend is for
+        the ESP32-P4 profile p4devkit1_ili9341. The QEMU RGB backend is for
         desktop screen testing with Espressif's ESP32-C3 RISC-V QEMU target
         and idf.py qemu --graphics. The LT8912B backend drives an HDMI
-        monitor from the ESP32-P4 (profile p4devkit2).
+        monitor from the ESP32-P4 (profile p4devkit1_lt8912b).
 
 config PRG32_DISPLAY_ILI9341
     bool "ILI9341 SPI TFT"
@@ -374,8 +374,12 @@ choice PRG32_PIN_PROFILE_CHOICE
         "None": pins are unconfigured and the build will halt unless a profile is specified.
         "breadboard1": reference breadboard pin profile loaded from profiles/sdkconfig.pins.breadboard1.
         "pcb1": soldered PCB pin profile loaded from profiles/sdkconfig.pins.pcb1.
-        "p4devkit1": ESP32-P4 bring-up profile (Waveshare ESP32-P4-Module
-        DEV-KIT), loaded from profiles/sdkconfig.pins.p4devkit1.
+        "p4devkit1_ili9341": ESP32-P4 profile (Waveshare ESP32-P4-Module
+        DEV-KIT with an ILI9341), loaded from
+        profiles/sdkconfig.pins.p4devkit1_ili9341; named p4devkit1 before
+        2026-12-13 (the old name still works).
+        "p4devkit1_lt8912b": the same DEV-KIT with an HDMI monitor through
+        an LT8912B bridge, profiles/sdkconfig.pins.p4devkit1_lt8912b.
         "prg32-pad": soldered PRG32-pad handheld, profiles/sdkconfig.pins.prg32-pad.
         "Custom": configure GPIO pins manually below in menuconfig.
 
@@ -407,25 +411,27 @@ config PRG32_PIN_PROFILE_PCB1
         Pin configuration profile loaded from profiles/sdkconfig.pins.pcb1.
         It is the profile for the first version of the Maypad.
 
-config PRG32_PIN_PROFILE_P4DEVKIT1
-    bool "p4devkit1 (ESP32-P4 DEV-KIT, ILI9341 and analog joystick)"
+config PRG32_PIN_PROFILE_P4DEVKIT1_ILI9341
+    bool "p4devkit1_ili9341 (ESP32-P4 DEV-KIT, ILI9341 and analog joystick)"
     depends on IDF_TARGET_ESP32P4
     help
         ESP32-P4 bring-up profile loaded from
-        profiles/sdkconfig.pins.p4devkit1: an ILI9341 panel, an analog
+        profiles/sdkconfig.pins.p4devkit1_ili9341: an ILI9341 panel, an analog
         joystick with a click button, and four buttons on the 40-pin header
         of the Waveshare ESP32-P4-Module DEV-KIT. Only for ESP32-P4 builds
-        (python3 -m prg32 esp32p4 build); docs/hardware/profiles/p4devkit1.md.
+        (python3 -m prg32 esp32p4 build, the default profile);
+        docs/hardware/profiles/p4devkit1_ili9341.md. Named p4devkit1 before
+        2026-12-13; the PRG32 CLI still accepts that name.
 
-config PRG32_PIN_PROFILE_P4DEVKIT2
-    bool "p4devkit2 (ESP32-P4 DEV-KIT, HDMI through an LT8912B, USB keyboard; desktop mode)"
+config PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B
+    bool "p4devkit1_lt8912b (ESP32-P4 DEV-KIT, HDMI through an LT8912B, USB keyboard; desktop mode)"
     depends on IDF_TARGET_ESP32P4
     help
         Desktop mode of the Waveshare ESP32-P4-Module DEV-KIT: an HDMI
         monitor through an LT8912B MIPI-DSI bridge, input from a USB
         keyboard or game controller, no joystick or GPIO buttons. Only for
-        ESP32-P4 builds (python3 -m prg32 esp32p4 build -p p4devkit2);
-        docs/hardware/profiles/p4devkit2.md.
+        ESP32-P4 builds (python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b);
+        docs/hardware/profiles/p4devkit1_lt8912b.md.
 
 config PRG32_PIN_PROFILE_PRG32_PAD
     bool "prg32-pad (Soldered PRG32-pad handheld, breadboard2 ABI)"
@@ -455,8 +461,8 @@ config PRG32_DEFAULT_PIN_PROFILE
     default "breadboard1" if PRG32_PIN_PROFILE_BREADBOARD1
     default "breadboard2" if PRG32_PIN_PROFILE_BREADBOARD2
     default "pcb1" if PRG32_PIN_PROFILE_PCB1
-    default "p4devkit1" if PRG32_PIN_PROFILE_P4DEVKIT1
-    default "p4devkit2" if PRG32_PIN_PROFILE_P4DEVKIT2
+    default "p4devkit1_ili9341" if PRG32_PIN_PROFILE_P4DEVKIT1_ILI9341
+    default "p4devkit1_lt8912b" if PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B
     default "prg32-pad" if PRG32_PIN_PROFILE_PRG32_PAD
     default PRG32_PIN_PROFILE_CUSTOM_NAME if PRG32_PIN_PROFILE_CUSTOM
     default ""
@@ -657,7 +663,7 @@ config PRG32_START_BUTTON_REQUIRED
     help
         Every ESP32-C6 profile wires START (SELECT), and the firmware stops
         at boot when it is missing, to catch an incomplete profile. Turn it
-        off for a board without that button, such as p4devkit1: menus accept
+        off for a board without that button, such as p4devkit1_ili9341: menus accept
         with A, and START can still be pressed remotely
         (python3 -m prg32 esp32p4 key START).
 
@@ -926,7 +932,7 @@ config PRG32_SD_CARD
         copies them to a slot, the Store downloads to the card, and
         cartridges read and write their own files with the prg32_sd_* calls
         (ABI 1.19). Without it those calls return PRG32_SD_ERR_UNAVAILABLE.
-        On in the p4devkit1 profile (docs/hardware/sd_card.md). The card is
+        On in the p4devkit1_ili9341 profile (docs/hardware/sd_card.md). The card is
         never formatted by the firmware.
 
 config PRG32_SD_SLOT
@@ -1016,7 +1022,7 @@ config PRG32_ETHERNET_EMAC
         HTTP API and multiplayer then also work over a cable. The RMII data
         and clock pins are ESP-IDF's defaults for the target; the pin profile
         sets the management pins, the PHY reset, and the PHY address. On in
-        the p4devkit1 profile (docs/usage/network.md#ethernet).
+        the p4devkit1_ili9341 profile (docs/usage/network.md#ethernet).
 
 config PRG32_ETHERNET_MDC_GPIO
     int "Ethernet MDC GPIO"

@@ -171,7 +171,7 @@ reply, read with Pompeii 2.2.0 (the largest Store cartridge in memory,
 | Board | Before | After, setup menu | After, Pompeii playing |
 |---|---:|---:|---:|
 | ESP32-C6 `pcb1` | 100,356 B | 113,852 B | 113,788 to 113,912 B (lowest ever 106,232 B) |
-| ESP32-P4 `p4devkit1` | 132,864 B | 153,668 B | 152,432 B |
+| ESP32-P4 `p4devkit1_ili9341` | 132,864 B | 153,668 B | 152,432 B |
 
 The P4 "before" is the same tree with Bluetooth already removed (83,804 B
 with the Bluetooth LE host of commit `6d75ac4`, see the
@@ -249,7 +249,7 @@ commands) counts internal SRAM only, so it stays comparable with the C6 and
 with earlier P4 builds. HELLO and `/api/runtime` report the PSRAM apart, as
 `psram_size` and `psram_free` (0 on the C6 and QEMU).
 
-Measured on a `p4devkit1` board on 2026-12-13, the same source with and
+Measured on a `p4devkit1_ili9341` board on 2026-12-13, the same source with and
 without PSRAM, HELLO about 20 s and 50 s after a reset
 ([evidence](../../evidence/psram-c6-p4-test-2026-12-13/checks.txt)):
 

@@ -1,11 +1,11 @@
-# PRG32 Hardware Pin Profile: p4devkit1 (ESP32-P4 bring-up, Phase B)
+# PRG32 Hardware Pin Profile: p4devkit1_ili9341 (ESP32-P4 bring-up, Phase B)
 # Waveshare ESP32-P4-Module DEV-KIT, GPIO labels of its 40-pin header.
 # Wiring supplied by the user on 2026-12-03 and recorded in
-# docs/hardware/profiles/p4devkit1.md. ESP32-P4 builds only:
-#   python3 -m prg32 esp32p4 build -p p4devkit1
-CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1=y
+# docs/hardware/profiles/p4devkit1_ili9341.md. ESP32-P4 builds only:
+#   python3 -m prg32 esp32p4 build -p p4devkit1_ili9341
+CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_ILI9341=y
 CONFIG_PRG32_PINS_CONFIGURED=y
-CONFIG_PRG32_PIN_PROFILE_NAME="p4devkit1"
+CONFIG_PRG32_PIN_PROFILE_NAME="p4devkit1_ili9341"
 
 # Display (ILI9341 SPI TFT). The panel's MISO is not wired.
 CONFIG_PRG32_PIN_LCD_SCLK=4
@@ -17,7 +17,7 @@ CONFIG_PRG32_PIN_LCD_RST=2
 # Backlight switch on GPIO1. Powering the LED pin from a P4 GPIO (GPIO26 or
 # GPIO1) made the panel flicker, while the LED on 3V3 was steady (2026-12-04),
 # so the LED should take 3V3 through a switch that GPIO1 controls
-# (docs/hardware/profiles/p4devkit1.md#display-ili9341-spi-tft). The bring-up
+# (docs/hardware/profiles/p4devkit1_ili9341.md#display-ili9341-spi-tft). The bring-up
 # board has the LED wired directly to GPIO1 for now, and flickers.
 CONFIG_PRG32_PIN_LCD_BL=1
 # The same clock as the ESP32-C6 profiles. The firmware takes the P4's SPI

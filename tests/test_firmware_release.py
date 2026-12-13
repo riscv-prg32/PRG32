@@ -61,7 +61,7 @@ class FirmwareReleaseTests(unittest.TestCase):
         self.lock = self.root / "dependencies.lock"
         self.lock.write_text("target: esp32p4\n")
         with redirect_stdout(io.StringIO()):
-            for profile, chip in (("breadboard1", "esp32c6"), ("pcb1", "esp32c6"), ("p4devkit1", "esp32p4")):
+            for profile, chip in (("breadboard1", "esp32c6"), ("pcb1", "esp32c6"), ("p4devkit1_ili9341", "esp32p4")):
                 build = self.root / f"build-{profile}"
                 fake_build(build, "v9.9.9", f"app-{profile}".encode(), chip)
                 extra = ["--dependencies-lock", str(self.lock)] if chip == "esp32p4" else []
@@ -101,18 +101,18 @@ class FirmwareReleaseTests(unittest.TestCase):
         self.assertEqual(m["version"], self.manifest["version"])
         self.assertEqual(m["abi"], self.manifest["abi"])
         by_name = {p["name"]: p for p in m["profiles"]}
-        self.assertEqual(sorted(by_name), ["breadboard1", "p4devkit1", "pcb1"])
-        p4 = by_name["p4devkit1"]
+        self.assertEqual(sorted(by_name), ["breadboard1", "p4devkit1_ili9341", "pcb1"])
+        p4 = by_name["p4devkit1_ili9341"]
         self.assertEqual(p4["chip"], "esp32p4")
         self.assertEqual(p4["flash"]["flash_size"], "16MB")
         self.assertEqual([part["offset"] for part in p4["parts"]], ["0x2000", "0x8000", "0x10000"])
         self.assertIn("--port", p4["note"])
-        self.assertTrue(p4["parts"][0]["file"].startswith("prg32-firmware-v9.9.9-esp32p4-p4devkit1-"))
+        self.assertTrue(p4["parts"][0]["file"].startswith("prg32-firmware-v9.9.9-esp32p4-p4devkit1_ili9341-"))
         self.assertEqual(by_name["pcb1"]["chip"], "esp32c6")
         self.assertIn("warning", by_name["pcb1"])
 
     def test_the_esp32p4_dependencies_lock_is_published(self):
-        name = "prg32-firmware-v9.9.9-esp32p4-p4devkit1-dependencies.lock"
+        name = "prg32-firmware-v9.9.9-esp32p4-p4devkit1_ili9341-dependencies.lock"
         self.assertEqual((self.out / name).read_text(), "target: esp32p4\n")
 
     def test_manifest_refuses_a_release_without_esp32c6(self):
@@ -120,7 +120,7 @@ class FirmwareReleaseTests(unittest.TestCase):
         build = self.root / "build-p4-only"
         fake_build(build, "v9.9.9", b"app", "esp32p4")
         with redirect_stdout(io.StringIO()):
-            release.main(["package", "--build-dir", str(build), "--profile", "p4devkit1",
+            release.main(["package", "--build-dir", str(build), "--profile", "p4devkit1_ili9341",
                           "--version", "v9.9.9", "--out-dir", str(out)])
         with self.assertRaises(SystemExit):
             release.main(["manifest", "--out-dir", str(out),
@@ -161,9 +161,22 @@ class FirmwareReleaseTests(unittest.TestCase):
         with self.assertRaises(flasher.FlashError):
             flasher.fetch_part(broken, str(self.out), cache)
 
+    def test_flasher_finds_the_p4_profile_by_its_old_and_new_name(self):
+        # Releases up to v1.9.x name it p4devkit1; later ones p4devkit1_ili9341.
+        new = flasher.select_profile(self.manifest_1_1, "p4devkit1")
+        self.assertEqual(new["name"], "p4devkit1_ili9341")
+        old_manifest = json.loads(json.dumps(self.manifest_1_1))
+        for profile in old_manifest["profiles"]:
+            if profile["name"] == "p4devkit1_ili9341":
+                profile["name"] = "p4devkit1"
+        old = flasher.select_profile(old_manifest, "p4devkit1_ili9341")
+        self.assertEqual(old["name"], "p4devkit1")
+        with self.assertRaises(flasher.FlashError):
+            flasher.select_profile(self.manifest_1_1, "p4devkit2")
+
     def test_flasher_accepts_the_1_1_manifest_and_flashes_the_p4_as_esp32p4(self):
         flasher.validate_manifest(self.manifest_1_1)
-        profile = flasher.select_profile(self.manifest_1_1, "p4devkit1")
+        profile = flasher.select_profile(self.manifest_1_1, "p4devkit1_ili9341")
         files = [(part["offset"], Path(part["file"])) for part in profile["parts"]]
         command = flasher.esptool_command("python", "/dev/cu.usbmodem1", 460800, self.manifest_1_1, files, profile)
         self.assertEqual(command[command.index("--chip") + 1], "esp32p4")
@@ -195,7 +208,7 @@ class FirmwareReleaseTests(unittest.TestCase):
         output = io.StringIO()
         with redirect_stdout(output):
             code = flasher.main(["--manifest", str(self.out / release.MANIFEST_1_1_NAME), "--profile",
-                                 "p4devkit1", "--port", "/dev/cu.usbmodem1", "--dry-run",
+                                 "p4devkit1_ili9341", "--port", "/dev/cu.usbmodem1", "--dry-run",
                                  "--cache-dir", str(self.root / "cache")])
         self.assertEqual(code, 0)
         text = output.getvalue()

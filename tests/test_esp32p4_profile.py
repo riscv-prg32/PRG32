@@ -1,8 +1,8 @@
 """The ESP32-P4 pin profile and CLI (Phase B bring-up, docs/usage/esp32p4.md).
 
 A pin profile names GPIOs of one chip, so each build refuses the profiles of
-the other chip; these tests keep that rule and the p4devkit1 wiring the user
-supplied (docs/hardware/profiles/p4devkit1.md).
+the other chip; these tests keep that rule and the p4devkit1_ili9341 wiring the user
+supplied (docs/hardware/profiles/p4devkit1_ili9341.md).
 """
 
 import io
@@ -13,7 +13,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from prg32.utilities.pin_profiles import check_pin_profile_target, pin_profile_target
+from prg32.utilities.pin_profiles import (
+    canonical_pin_profile,
+    check_pin_profile_target,
+    pin_profile_target,
+    resolve_pin_profile,
+)
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,16 +36,48 @@ def kconfig_entry(path, name):
 
 class PinProfileTargetTests(unittest.TestCase):
     def test_each_profile_names_its_chip(self):
-        self.assertEqual(pin_profile_target("p4devkit1"), "esp32p4")
-        self.assertEqual(pin_profile_target("profiles/sdkconfig.pins.p4devkit1"), "esp32p4")
+        self.assertEqual(pin_profile_target("p4devkit1_ili9341"), "esp32p4")
+        self.assertEqual(pin_profile_target("profiles/sdkconfig.pins.p4devkit1_ili9341"), "esp32p4")
         for name in ("breadboard1", "breadboard2", "pcb1"):
             self.assertEqual(pin_profile_target(name), "esp32c6")
 
-    def test_a_build_refuses_the_other_chips_profile(self):
-        check_pin_profile_target("p4devkit1", "esp32p4")
-        check_pin_profile_target("pcb1", "esp32c6")
-        with self.assertRaisesRegex(ValueError, "prg32 esp32p4 build -p p4devkit1"):
+    def test_the_lt8912b_profile_is_an_esp32p4_profile(self):
+        self.assertEqual(pin_profile_target("p4devkit1_lt8912b"), "esp32p4")
+        with self.assertRaisesRegex(ValueError, "prg32 esp32p4 build"):
+            check_pin_profile_target("p4devkit1_lt8912b", "esp32c6")
+
+    def test_the_old_name_p4devkit1_still_works(self):
+        # Renamed p4devkit1_ili9341 on 2026-12-13; the old name stays usable.
+        self.assertEqual(canonical_pin_profile("p4devkit1"), "p4devkit1_ili9341")
+        self.assertEqual(canonical_pin_profile(" P4DEVKIT1 "), "p4devkit1_ili9341")
+        self.assertEqual(pin_profile_target("p4devkit1"), "esp32p4")
+        self.assertEqual(resolve_pin_profile("p4devkit1"),
+                         ROOT / "profiles/sdkconfig.pins.p4devkit1_ili9341")
+        with self.assertRaisesRegex(ValueError, "prg32 esp32p4 build"):
             check_pin_profile_target("p4devkit1", "esp32c6")
+        self.assertFalse((ROOT / "profiles/sdkconfig.pins.p4devkit1").exists())
+
+    def test_cmake_maps_an_old_sdkconfig_to_the_new_profile(self):
+        cmake = (ROOT / "CMakeLists.txt").read_text()
+        self.assertIn('"CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1=y"', cmake)
+        self.assertIn('if(PRG32_AUTOPROFILE STREQUAL "p4devkit1")', cmake)
+        self.assertIn('"CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B=y"', cmake)
+
+    def test_each_p4_profile_has_its_name_in_kconfig(self):
+        kconfig = (ROOT / "components/prg32/Kconfig").read_text()
+        for name in ("p4devkit1_ili9341", "p4devkit1_lt8912b"):
+            symbol = "PRG32_PIN_PROFILE_" + name.upper()
+            self.assertIn(f'default "{name}" if {symbol}', kconfig)
+            pins = (ROOT / f"profiles/sdkconfig.pins.{name}").read_text()
+            self.assertIn(f"CONFIG_{symbol}=y", pins)
+            self.assertIn(f'CONFIG_PRG32_PIN_PROFILE_NAME="{name}"', pins)
+            self.assertTrue((ROOT / f"docs/hardware/profiles/{name}.md").is_file())
+
+    def test_a_build_refuses_the_other_chips_profile(self):
+        check_pin_profile_target("p4devkit1_ili9341", "esp32p4")
+        check_pin_profile_target("pcb1", "esp32c6")
+        with self.assertRaisesRegex(ValueError, "prg32 esp32p4 build -p p4devkit1_ili9341"):
+            check_pin_profile_target("p4devkit1_ili9341", "esp32c6")
         with self.assertRaisesRegex(ValueError, "prg32 esp32c6 build -p pcb1"):
             check_pin_profile_target("pcb1", "esp32p4")
 
@@ -58,10 +95,10 @@ class PinProfileTargetTests(unittest.TestCase):
 
 class P4ProfileFileTests(unittest.TestCase):
     def setUp(self):
-        self.text = (ROOT / "profiles/sdkconfig.pins.p4devkit1").read_text()
+        self.text = (ROOT / "profiles/sdkconfig.pins.p4devkit1_ili9341").read_text()
 
     def test_kconfig_offers_the_profile_only_on_the_p4(self):
-        entry = kconfig_entry("components/prg32/Kconfig", "PRG32_PIN_PROFILE_P4DEVKIT1")
+        entry = kconfig_entry("components/prg32/Kconfig", "PRG32_PIN_PROFILE_P4DEVKIT1_ILI9341")
         self.assertIn("depends on IDF_TARGET_ESP32P4", entry)
         self.assertIn("depends on IDF_TARGET_ESP32P4",
                       kconfig_entry("components/prg32_audio/Kconfig", "PRG32_AUDIO_ES8311"))
@@ -105,12 +142,12 @@ class P4CliTests(unittest.TestCase):
             with self.subTest(argv=argv), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 main(argv)
 
-    def test_build_defaults_to_p4devkit1(self):
+    def test_build_defaults_to_p4devkit1_ili9341(self):
         from prg32.prg32 import main
         with mock.patch("prg32.prg32.build_esp32p4") as build:
             main(["esp32p4", "build", "-s", "-k"])
         args = build.call_args[0][0]
-        self.assertEqual(args.pin_profile, "p4devkit1")
+        self.assertEqual(args.pin_profile, "p4devkit1_ili9341")
         self.assertTrue(args.skip_target)
         self.assertTrue(args.no_erase_sdkconfig)
 
@@ -153,6 +190,6 @@ class HostedWifiTests(unittest.TestCase):
             self.assertLessEqual(int(size.group(1)), 5)
 
     def test_profile_leaves_the_companion_pins_free(self):
-        pins = (ROOT / "profiles/sdkconfig.pins.p4devkit1").read_text()
+        pins = (ROOT / "profiles/sdkconfig.pins.p4devkit1_ili9341").read_text()
         used = {int(value) for value in re.findall(r"^CONFIG_PRG32_\w*(?:PIN|GPIO)\w*=(\d+)$", pins, re.M)}
         self.assertFalse(used & self.HOSTED_GPIOS, sorted(used & self.HOSTED_GPIOS))

@@ -1,4 +1,4 @@
-# PR 63: HDMI monitor through an LT8912B MIPI-DSI bridge on the ESP32-P4 (profile p4devkit2)
+# PR 63: HDMI monitor through an LT8912B MIPI-DSI bridge on the ESP32-P4 (profile p4devkit2, renamed p4devkit1_lt8912b)
 # Date: 2026-12-13. Contributor commit 12e665c (cjg/PRG32 lt8912b), merged with development (181e1fe) in f9ab0c6
 # and fixed in the commit that adds this file. macOS host, ESP-IDF v5.4 (local, export.sh sourced).
 # Request (user): "Fix and merge into development branch". The user did not agree to local firmware builds:
@@ -58,3 +58,28 @@ git checkout -- dependencies.lock                                               
 # --- Not run --------------------------------------------------------------------------------------------------
 ESP32-C6 and QEMU firmware builds                                                          NOT RUN  locally; CI on the fixed PR head
 HDMI picture, USB keyboard input, ES8311 sound on a DEV-KIT with the bridge                NOT RUN  no board; no cartridge slots written or erased
+#
+# --- Rename (the user asked: "Rename the profile from p4devkit2 to p4devkit1_LT8912B; rename the profile from
+# p4devkit1 to p4devkit1_ILI9341"; chosen with the user: lowercase names, as every profile and the CLI's lowercase
+# lookup need; p4devkit1 kept as an alias; done inside PR 63 before the merge) -------------------------------
+# profiles/sdkconfig.pins.p4devkit1 -> sdkconfig.pins.p4devkit1_ili9341; sdkconfig.pins.p4devkit2 ->
+# sdkconfig.pins.p4devkit1_lt8912b; Kconfig PRG32_PIN_PROFILE_P4DEVKIT1_ILI9341 / _P4DEVKIT1_LT8912B.
+# Alias p4devkit1: prg32/utilities/pin_profiles.py PIN_PROFILE_ALIASES (CLI), CMakeLists.txt (an sdkconfig
+# naming CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1=y or the profile name "p4devkit1"), tools/prg32_flash_release.py
+# PROFILE_ALIASES (both directions, so old and new releases are found by either name).
+# Release builds after v1.9.x name the P4 parts esp32p4-p4devkit1_ili9341; the companion web flashers read the
+# names from the manifest (follow-up to check there, not edited from this repository).
+#
+# --- Checks after the rename ------------------------------------------------------------------ exit ----------
+git diff --check; compileall; doctor; abi check; cartridge scripts; blackjack; SHA256SUMS      0
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test --unit-only                      0   731 tests OK (1 skipped); 5 new alias/name tests
+python3 tests/golden/golden.py                                                             0   112 vectors, 0 mismatches
+python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b (full)                                 0   PRG32.bin 0x19d4e0, 19% free, 0 warnings;
+                                                                                                 PROFILE_NAME="p4devkit1_lt8912b", LT8912B, no joystick
+python3 -m prg32 esp32p4 build -p p4devkit1_ili9341 (full, after the one above)            0   PRG32.bin 0x1a9110, 17% free, 0 warnings;
+                                                                                                 PROFILE_NAME="p4devkit1_ili9341", ILI9341, analog
+                                                                                                 joystick, microSD on
+esp32p4_sdkconfig_defaults(pin_profile="p4devkit1")                                        -   ...;profiles/sdkconfig.pins.p4devkit1_ili9341 (alias)
+git checkout -- dependencies.lock                                                          0   restored after the P4 builds
+# README.md: its two links to docs/hardware/profiles/p4devkit1.md now name p4devkit1_ili9341 (user's permission).
+# No board was used; no cartridge slots written or erased.

@@ -24,7 +24,7 @@ ESP32P4_IMAGE = f"{ESP32P4_BUILD_DIR}/PRG32.bin"
 ESP32P4_ELF = f"{ESP32P4_BUILD_DIR}/PRG32.elf"
 ESP32P4_SDKCONFIG = f"{ESP32P4_BUILD_DIR}/sdkconfig"
 ESP32P4_SDKCONFIG_DEFAULTS = "profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32p4"
-ESP32P4_DEFAULT_PIN_PROFILE = "p4devkit1"
+ESP32P4_DEFAULT_PIN_PROFILE = "p4devkit1_ili9341"
 
 # QEMU environment variables
 QEMU_BUILD_DIR = "build-qemu"

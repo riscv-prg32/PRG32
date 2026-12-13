@@ -3,7 +3,7 @@
 The ESP32-P4 builds the same ESP-IDF project as the ESP32-C6 and QEMU, into
 its own directory (build-esp32p4/), from profiles/sdkconfig.defaults,
 profiles/sdkconfig.defaults.esp32p4, and an ESP32-P4 pin profile
-(p4devkit1). See docs/usage/esp32p4.md.
+(p4devkit1_ili9341). See docs/usage/esp32p4.md.
 
 The board is reached through its USB-UART bridge (a WCH CH343 on the
 Waveshare ESP32-P4-Module DEV-KIT), which carries UART0: the console, the

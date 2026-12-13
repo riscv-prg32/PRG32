@@ -148,7 +148,7 @@
 #define PRG32_PIN_JOYSTICK_Y -1
 #endif
 
-/* The stick's push switch reads as A (p4devkit1); -1 when not wired. */
+/* The stick's push switch reads as A (p4devkit1_ili9341); -1 when not wired. */
 #ifdef CONFIG_PRG32_PIN_JOYSTICK_CLICK
 #define PRG32_PIN_JOYSTICK_CLICK CONFIG_PRG32_PIN_JOYSTICK_CLICK
 #else

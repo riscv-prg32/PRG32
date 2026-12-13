@@ -3,7 +3,7 @@
 
 /* The microSD card (docs/hardware/sd_card.md).
  *
- * Built in with CONFIG_PRG32_SD_CARD (the ESP32-P4 p4devkit1 profile). The
+ * Built in with CONFIG_PRG32_SD_CARD (the ESP32-P4 p4devkit1_ili9341 profile). The
  * card holds a FAT file system (FAT12, FAT16 or FAT32), mounted at
  * PRG32_SD_MOUNT_POINT, so that any computer can read and write it:
  *
