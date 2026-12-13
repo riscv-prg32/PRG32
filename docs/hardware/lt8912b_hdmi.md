@@ -36,8 +36,14 @@ keyboard or game controller, and no handheld parts.
   default of the Espressif component was too fast for the breakout's ribbon
   cable, and 800x600 needs at least about 480 Mbit/s per lane.
 - **Control.** The bridge is configured over I2C (addresses 0x48, 0x49,
-  0x4A) on I2C port 0, which it shares with the ES8311 codec. Each driver
-  accepts a port the other already installed. The I2C pins are
+  0x4A) on I2C port 0, which it shares with the ES8311 codec. ESP-IDF's
+  legacy I2C driver installs once per port (a second install answers
+  `ESP_FAIL`), so both drivers ask `prg32_i2c_bus_acquire()`
+  (`components/prg32_audio/prg32_i2c_bus.c`): the first installs the bus,
+  the other shares it when the pins match. Before 2026-12-13 the codec's
+  own install failed after the bridge's and the HDMI build had no sound
+  ([record](../../evidence/p4-microsd-all-profiles-2026-12-13/checks.txt)).
+  The I2C pins are
   `CONFIG_PRG32_PIN_LT8912B_I2C_SDA` and `CONFIG_PRG32_PIN_LT8912B_I2C_SCL`,
   set by the pin profile.
 - **Driver.** The bridge registers come from Espressif's

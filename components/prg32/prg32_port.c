@@ -227,6 +227,8 @@ void prg32_port_get_caps(prg32_port_caps_t *caps) {
     caps->target = CONFIG_IDF_TARGET;
 #if defined(CONFIG_PRG32_DISPLAY_QEMU_RGB) && CONFIG_PRG32_DISPLAY_QEMU_RGB
     caps->display = "qemu-rgb";
+#elif defined(CONFIG_PRG32_DISPLAY_LT8912B) && CONFIG_PRG32_DISPLAY_LT8912B
+    caps->display = "lt8912b";
 #else
     caps->display = "ili9341";
 #endif

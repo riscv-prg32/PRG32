@@ -9,6 +9,7 @@
 
 #include "prg32.h"
 #include "prg32_heap.h"
+#include "prg32_i2c_bus.h"
 #include "prg32_framebuffer.h"
 #include "sdkconfig.h"
 
@@ -77,23 +78,10 @@ int prg32_panel_init(void) {
     return 0;
   }
 
-  // initialize the shared legacy I2C bus (also the ES8311's) and the three
-  // LT8912B register pages
-  i2c_config_t i2c_cfg = {
-      .mode = I2C_MODE_MASTER,
-      .sda_io_num = DSI_I2C_SDA_GPIO,
-      .scl_io_num = DSI_I2C_SCL_GPIO,
-      .sda_pullup_en = GPIO_PULLUP_ENABLE,
-      .scl_pullup_en = GPIO_PULLUP_ENABLE,
-      .master.clk_speed = DSI_I2C_HZ,
-  };
-  err = i2c_param_config(DSI_I2C_PORT, &i2c_cfg);
-  if (err == ESP_OK) {
-    err = i2c_driver_install(DSI_I2C_PORT, I2C_MODE_MASTER, 0, 0, 0);
-    if (err == ESP_ERR_INVALID_STATE) {
-      err = ESP_OK; // already installed
-    }
-  }
+  // the I2C bus to the bridge, shared with the ES8311 codec
+  // (prg32_i2c_bus.h), and the bridge's three register pages
+  err = prg32_i2c_bus_acquire(DSI_I2C_PORT, DSI_I2C_SDA_GPIO, DSI_I2C_SCL_GPIO,
+                              DSI_I2C_HZ);
   if (err != ESP_OK) {
     ESP_LOGE(TAG, "I2C init failed: %s", esp_err_to_name(err));
     return 0;

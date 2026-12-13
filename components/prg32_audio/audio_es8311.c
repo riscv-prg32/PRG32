@@ -17,6 +17,7 @@
 #include "es8311.h"
 #include "esp_err.h"
 #include "esp_log.h"
+#include "prg32_i2c_bus.h"
 #include <stdio.h>
 
 static const char *TAG = "prg32_es8311";
@@ -53,22 +54,12 @@ int prg32_audio_es8311_start(uint32_t sample_rate, char *error, size_t error_siz
     }
 
     if (!g_i2c_ready) {
-        i2c_config_t bus = {
-            .mode = I2C_MODE_MASTER,
-            .sda_io_num = CONFIG_PRG32_AUDIO_ES8311_I2C_SDA_GPIO,
-            .scl_io_num = CONFIG_PRG32_AUDIO_ES8311_I2C_SCL_GPIO,
-            .sda_pullup_en = GPIO_PULLUP_ENABLE,
-            .scl_pullup_en = GPIO_PULLUP_ENABLE,
-            .master.clk_speed = ES8311_I2C_HZ,
-        };
-        esp_err_t err = i2c_param_config(ES8311_I2C_PORT, &bus);
-        if (err == ESP_OK) {
-            err = i2c_driver_install(ES8311_I2C_PORT, I2C_MODE_MASTER, 0, 0, 0);
-            if (err == ESP_ERR_INVALID_STATE) {
-                /* Already installed on shared I2C_NUM_0 (e.g. DSI bridge). */
-                err = ESP_OK;
-            }
-        }
+        /* The bus may already be up: the LT8912B HDMI bridge shares it
+         * (prg32_i2c_bus.h). */
+        esp_err_t err = prg32_i2c_bus_acquire(ES8311_I2C_PORT,
+                                              CONFIG_PRG32_AUDIO_ES8311_I2C_SDA_GPIO,
+                                              CONFIG_PRG32_AUDIO_ES8311_I2C_SCL_GPIO,
+                                              ES8311_I2C_HZ);
         if (err != ESP_OK) {
             snprintf(error, error_size, "ES8311 I2C: %s", esp_err_to_name(err));
             return -1;

@@ -171,7 +171,7 @@ void prg32_port_static_ram(uint32_t *bss_bytes, uint32_t *data_bytes);
  * nothing is probed at run time. */
 typedef struct {
     const char *target;            /* ESP-IDF target: "esp32c6", "esp32p4", "esp32c3" (QEMU) */
-    const char *display;           /* "ili9341" or "qemu-rgb" */
+    const char *display;           /* "ili9341", "lt8912b", or "qemu-rgb" */
     uintptr_t exec_base;           /* cartridge execution window */
     uint32_t exec_size;            /* bytes */
     uint8_t exec_ok;               /* prg32_port_exec_check() of the window */

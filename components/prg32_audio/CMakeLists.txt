@@ -18,6 +18,7 @@ idf_component_register(
         "audio_stress.c"
         "audio_synth.c"
         "audio_tracker.c"
+        "prg32_i2c_bus.c"
         "prg32_qemu_audio.c"
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "."
