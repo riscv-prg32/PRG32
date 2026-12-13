@@ -4,7 +4,7 @@
 > USB game controllers are a supported feature of the
 > [ESP32-P4](../usage/esp32p4.md) (requirement IN-01 in the
 > [traceability matrix](../../evidence/traceability.md)) on the DEV-KIT's
-> USB-A port 1. On the `p4devkit1` board one joypad
+> USB-A port 1. On the `p4devkit1_ili9341` board one joypad
 > ([known controllers](#known-controllers)) was checked button by button;
 > other controllers use the generic table and are checked only on a computer,
 > and hubs are not supported ([limits](#limits)).
@@ -95,7 +95,7 @@ line names the table in use (`buttons The A500 Mini Joypad` or
 
 | Controller | USB ID | Buttons | Checked |
 |---|---|---|---|
-| The A500 Mini Joypad | `1c59:0026` (low speed) | A → A, B → B, X → C, Y → D, L → L, R → R, Menu → START; D-pad as X/Y axes; Home sends nothing | Each button and direction on the `p4devkit1` board, 2026-12-04 ([evidence](../../evidence/p4-usb-hid-2026-12-04/checks.txt)) |
+| The A500 Mini Joypad | `1c59:0026` (low speed) | A → A, B → B, X → C, Y → D, L → L, R → R, Menu → START; D-pad as X/Y axes; Home sends nothing | Each button and direction on the `p4devkit1_ili9341` board, 2026-12-04 ([evidence](../../evidence/p4-usb-hid-2026-12-04/checks.txt)) |
 
 To add a controller, set `PRG32_USB_HID_LOG_REPORTS` to 1 at the top of
 `prg32_usb_hid.c`, build, and press each button once: the console prints the

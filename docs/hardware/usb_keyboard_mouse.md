@@ -4,7 +4,7 @@
 > USB keyboards and mice are a supported feature of the
 > [ESP32-P4](../usage/esp32p4.md) (requirement IN-01 in the
 > [traceability matrix](../../evidence/traceability.md)) on the DEV-KIT's
-> USB-A port 1. On the `p4devkit1` board a wired mouse and a wireless
+> USB-A port 1. On the `p4devkit1_ili9341` board a wired mouse and a wireless
 > keyboard-and-mouse receiver were checked on 2026-12-05 and 2026-12-06, but
 > not every key or button, and hubs are not supported ([limits](#limits)).
 

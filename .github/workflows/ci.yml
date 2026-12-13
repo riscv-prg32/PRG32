@@ -89,12 +89,12 @@ jobs:
       # through esp_wifi_remote even though the manifest keeps esp_hosted
       # below 3.0, and stops with 'Environment variable "CONFIG" is not set'.
       # 2.4 and later read them (docs/usage/esp32p4.md#build).
-      - name: Build ESP32-P4 firmware (p4devkit1)
+      - name: Build ESP32-P4 firmware (p4devkit1_ili9341)
         shell: bash
         run: |
           . "$IDF_PATH/export.sh"
           python3 -m pip install "idf-component-manager>=2.4,<3"
-          python3 -m prg32 esp32p4 build -p p4devkit1
+          python3 -m prg32 esp32p4 build -p p4devkit1_ili9341
 
   cartridge-build:
     name: Cartridge checks and packages

@@ -38,12 +38,23 @@ if(IDF_TARGET STREQUAL "esp32p4")
     # The manifest says `require: no`, so the HID driver is named here.
     # fatfs, sdmmc and esp_driver_sdmmc: the microSD card (prg32_sd.c,
     # CONFIG_PRG32_SD_CARD); ESP-Hosted already uses the SDMMC host's slot 1.
+    # esp_lcd and espressif__esp_lcd_lt8912b: the MIPI-DSI bus and the
+    # LT8912B DSI-to-HDMI bridge (prg32_display_lt8912b.c,
+    # CONFIG_PRG32_DISPLAY_LT8912B, profile p4devkit1_lt8912b). Requirements cannot
+    # depend on Kconfig, so every ESP32-P4 build lists them.
     list(APPEND PRG32_PRIV_REQUIRES esp_mm esp_eth esp_websocket_client lwip mdns
-         usb espressif__usb_host_hid fatfs sdmmc esp_driver_sdmmc)
+         usb espressif__usb_host_hid fatfs sdmmc esp_driver_sdmmc
+         esp_lcd espressif__esp_lcd_lt8912b)
 endif()
 
 if(CONFIG_PRG32_DISPLAY_QEMU_RGB)
     set(PRG32_DISPLAY_SRC "prg32_display_qemu_rgb.c" "prg32_qemu_rgb_panel.c")
+endif()
+
+# The LT8912B HDMI output exists only on the ESP32-P4 (Kconfig hides it from
+# the other targets), so it is chosen by Kconfig, never by IDF_TARGET.
+if(CONFIG_PRG32_DISPLAY_LT8912B)
+    set(PRG32_DISPLAY_SRC "prg32_display_lt8912b.c")
 endif()
 
 idf_component_register(

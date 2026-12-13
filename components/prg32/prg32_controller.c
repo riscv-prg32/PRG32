@@ -208,7 +208,7 @@ static uint32_t read_gpio_buttons(void) {
     if (PRG32_PIN_BTN_A >= 0 && !gpio_get_level(PRG32_PIN_BTN_A)) {
         v |= PRG32_BTN_A;
     }
-    /* A stick's push switch is a second A button (p4devkit1). */
+    /* A stick's push switch is a second A button (p4devkit1_ili9341). */
     if (PRG32_PIN_JOYSTICK_CLICK >= 0 && !gpio_get_level(PRG32_PIN_JOYSTICK_CLICK)) {
         v |= PRG32_BTN_A;
     }

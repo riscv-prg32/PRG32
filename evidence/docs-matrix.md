@@ -1141,3 +1141,29 @@ file reviewed; unchanged files say why.
 | `docs/agents/python_language_consistency.md` | `project_assets.py` in the list of shared kit modules | DOC-01 | Review | The rule lists what is copied |
 | `docs/repository_structure.md` | `prg32/python/`: copies of five kit modules | DOC-01 | Review | New file in the tree |
 | `README.md` | Unchanged: not to be edited unless asked | — | — | Agent rule |
+
+## 2026-12-13: PR 63, HDMI through an LT8912B bridge on the ESP32-P4 (`p4devkit1_lt8912b`)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/lt8912b_hdmi.md` | New: the LT8912B backend (mode, 2x scaling, PSRAM frame, DSI bus at 600 Mbit/s, shared I2C, the Espressif component), input without a joystick, limits; marked not covered | GFX-01, P4-01 | Review; [record](pr63-lt8912b-2026-12-13/checks.txt) | One page for the feature; pins stay in the profile |
+| `docs/hardware/profiles/p4devkit1_lt8912b.md` | New: the profile document in the required sections; pin source stated (the contributor's wiring and the DEV-KIT's onboard pins); no figure | P4-01 | Every GPIO matches `profiles/sdkconfig.pins.p4devkit1_lt8912b` (review) | Every pin file has one document |
+| `docs/hardware/profiles/README.md` | `p4devkit1_lt8912b` row; build command; menuconfig entry | DOC-01 | Relative-link check | Profile index |
+| `docs/hardware/README.md` | `p4devkit1_lt8912b` in the profile list and index; display row for the LT8912B | DOC-01 | Review | Index |
+| `docs/hardware/joystick.md` | "No joystick" (`CONFIG_PRG32_JOYSTICK_NONE`) | DOC-01 | Review | New Kconfig choice |
+| `docs/usage/profiles.md`, `docs/usage/configuration.md` | `p4devkit1_lt8912b` entries; bumper table row | DOC-01 | Review | Profile lists |
+| `docs/usage/esp32p4.md` | Support table: HDMI row, not covered yet | P4-01 | Review against the record | Never claim untested results |
+| `docs/repository_structure.md` | `prg32_display_lt8912b.c`, `lt8912b_hdmi.md`, `p4devkit1_lt8912b` in the profile lines | DOC-01 | Review | New files listed |
+| `CONTRIBUTORS.md`, `README.md` | Unchanged: the contributor line is kept identical in README, CONTRIBUTING, CITATION and the colophon, and README is not edited unless asked | — | — | Agent rule |
+
+## 2026-12-13: P4 profiles renamed `p4devkit1_ili9341` and `p4devkit1_lt8912b`
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/profiles/p4devkit1_ili9341.md` | Renamed from `p4devkit1.md`; title and the former name, which still works | DOC-01, P4-01 | `tests/test_esp32p4_profile.py` (every P4 profile has its page) | Both DEV-KIT variants share the `p4devkit1_` prefix (user request) |
+| `docs/hardware/profiles/p4devkit1_lt8912b.md` | Renamed from `p4devkit2.md` (never merged under that name); history line | DOC-01 | Same | User request |
+| `docs/usage/firmware_releases.md` | Current name in commands and manifests; releases up to `v1.9.x` keep `p4devkit1` (file names, history), the flasher accepts both | DOC-01 | `tests/test_firmware_release.py` (`select_profile` alias) | Released names are history and are not rewritten |
+| `docs/software/web_usb_deployment.md` | History unchanged; the companion web flashers show the new name from the next release's manifest | DOC-01 | Review | Companions are not edited from here |
+| `AGENTS.md`, `docs/agents/hardware_guidelines.md`, `docs/hardware/*.md`, `docs/software/*.md`, `docs/usage/*.md`, `docs/roadmap/README.md`, `docs/repository_structure.md` | `p4devkit1` to `p4devkit1_ili9341`, links to the renamed page | DOC-01 | Relative-link check in the unit tests | One current name in the docs |
+| `evidence/*/checks.txt` (earlier records) | Unchanged: dated records keep the name the profile had then | — | — | Evidence is not rewritten |
+| `README.md` | Its two links to `docs/hardware/profiles/p4devkit1.md` and their label now name `p4devkit1_ili9341`; nothing else changed | DOC-01 | Review | Edited with the user's permission (README is edited only when asked) |

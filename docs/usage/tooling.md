@@ -252,8 +252,8 @@ listed in [ESP32-P4](esp32p4.md).
 
 - `build`: build the ESP32-P4 firmware into `build-esp32p4/`, with the same
   `-s`, `-k`, `-d`, and `-p` options as `esp32c6 build`. The default pin
-  profile is `p4devkit1`; ESP32-C6 profiles are refused (and
-  `esp32c6 build` refuses `p4devkit1`).
+  profile is `p4devkit1_ili9341`; ESP32-C6 profiles are refused (and
+  `esp32c6 build` refuses `p4devkit1_ili9341`).
 - `flash --port PORT`: flash bootloader, partition table, and firmware through
   the board's USB-UART bridge (`--flash-baud`, default 921600; `--monitor`).
   Cartridge slots, scores, and saves are kept.

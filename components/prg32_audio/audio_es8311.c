@@ -6,7 +6,7 @@
  * Espressif's es8311 driver (managed component espressif/es8311, Apache-2.0),
  * and switches the speaker amplifier on and off.
  *
- * Pins come from the pin profile (profiles/sdkconfig.pins.p4devkit1). */
+ * Pins come from the pin profile (profiles/sdkconfig.pins.p4devkit1_ili9341). */
 #include "audio_internal.h"
 #include "sdkconfig.h"
 
@@ -64,6 +64,10 @@ int prg32_audio_es8311_start(uint32_t sample_rate, char *error, size_t error_siz
         esp_err_t err = i2c_param_config(ES8311_I2C_PORT, &bus);
         if (err == ESP_OK) {
             err = i2c_driver_install(ES8311_I2C_PORT, I2C_MODE_MASTER, 0, 0, 0);
+            if (err == ESP_ERR_INVALID_STATE) {
+                /* Already installed on shared I2C_NUM_0 (e.g. DSI bridge). */
+                err = ESP_OK;
+            }
         }
         if (err != ESP_OK) {
             snprintf(error, error_size, "ES8311 I2C: %s", esp_err_to_name(err));

@@ -464,7 +464,7 @@ static int default_cartridge_picker(void) {
  *
  * The cartridges of the card's PRG32/CARTS folder: A runs one from the card,
  * SELECT opens its menu (run, copy to a slot, delete). Built in only with
- * CONFIG_PRG32_SD_CARD (the ESP32-P4 p4devkit1 profile). */
+ * CONFIG_PRG32_SD_CARD (the ESP32-P4 p4devkit1_ili9341 profile). */
 
 /* "A YES  B NO" for a step that cannot be undone. Returns true for A. */
 static bool setup_confirm(const char *title, const char *line) {
@@ -1470,7 +1470,6 @@ static int setup_menu(void) {
         printf("setup_menu => cartridge loaded asynchronously\n");
         return 0;
       }
-      printf("setup_menu => prg32_input_menu_live()\n");
       uint32_t input = prg32_input_menu_live();
       if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
         choice--;
@@ -1547,7 +1546,6 @@ static int setup_menu(void) {
        * waits for A or START to open setup again. */
       prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "UP/DOWN MOVE  SELECT/A OK  B EXIT",
                       PRG32_COLOR_CYAN, 0);
-      printf("setup_menu => prg32_gfx_present()\n");
       prg32_gfx_present();
       last = input;
       vTaskDelay(pdMS_TO_TICKS(80));
@@ -1621,12 +1619,21 @@ static bool prg32_pins_validate(void) {
 #if !defined(CONFIG_PRG32_PINS_CONFIGURED) || !CONFIG_PRG32_PINS_CONFIGURED
   return false;
 #else
+#if defined(CONFIG_PRG32_DISPLAY_LT8912B) && CONFIG_PRG32_DISPLAY_LT8912B
+  /* HDMI through the LT8912B (p4devkit1_lt8912b): no SPI panel and no GPIO buttons;
+   * input comes from a USB keyboard or controller. */
+  if (CONFIG_PRG32_PIN_LT8912B_I2C_SDA < 0 ||
+      CONFIG_PRG32_PIN_LT8912B_I2C_SCL < 0) {
+    return false;
+  }
+#else
   if (PRG32_PIN_LCD_MOSI < 0 || PRG32_PIN_LCD_SCLK < 0 ||
       PRG32_PIN_LCD_CS < 0 || PRG32_PIN_LCD_DC < 0 ||
       PRG32_PIN_BTN_A < 0 || PRG32_PIN_BTN_B < 0) {
     return false;
   }
-  /* Kconfig default y; a profile without START (p4devkit1) turns it off. */
+#endif
+  /* Kconfig default y; a profile without START (p4devkit1_ili9341) turns it off. */
 #if defined(CONFIG_PRG32_START_BUTTON_REQUIRED) && CONFIG_PRG32_START_BUTTON_REQUIRED
   if (PRG32_PIN_BTN_START < 0) {
     return false;

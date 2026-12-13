@@ -10,7 +10,7 @@ cartridge sees them, and they are not part of the [ABI](abi.md). The
 
 The ESP32-C6 boards, the ESP32-P4 board, and both QEMU machines compile the
 same source files from one ESP-IDF project: the `esp32c6` (`pcb1`) and
-`esp32p4` (`p4devkit1`) builds compile the same 52 files of `components/` and
+`esp32p4` (`p4devkit1_ili9341`) builds compile the same 52 files of `components/` and
 `main/` ([evidence](../../evidence/same-source-c6-p4-2026-12-03/checks.txt)).
 Targets differ only in:
 
@@ -50,7 +50,7 @@ board:
 I (3147) prg32_port: target=esp32c6 cores=1 display=ili9341 game=320x200 exec=0x408023a0+131072 slots=8 audio=mono voices=8 rate=22050
 ```
 
-and on the ESP32-P4 `p4devkit1` board
+and on the ESP32-P4 `p4devkit1_ili9341` board
 ([evidence](../../evidence/phase-b-inc1-2026-12-03/checks.txt)):
 
 ```text

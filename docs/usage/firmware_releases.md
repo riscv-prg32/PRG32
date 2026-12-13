@@ -44,13 +44,14 @@ python3 prg32_flash_release.py --release v1.9.0 --profile breadboard1 --yes
 
 ### ESP32-P4 DEV-KIT
 
-The ESP32-P4 (`p4devkit1`) is flashed through the DEV-KIT's USB-UART bridge
+The ESP32-P4 (`p4devkit1_ili9341`, named `p4devkit1` in releases up to
+`v1.9.x`; the flasher accepts either name) is flashed through the DEV-KIT's USB-UART bridge
 (WCH CH343), not a native USB port. The bridge cannot be told from other
 serial devices, so give its port
 ([finding it](esp32p4.md#find-the-port-and-flash)):
 
 ```bash
-python3 prg32_flash_release.py --release v1.9.0 --profile p4devkit1 --port /dev/cu.usbmodemXXXX
+python3 prg32_flash_release.py --release v1.9.0 --profile p4devkit1_ili9341 --port /dev/cu.usbmodemXXXX
 ```
 
 esptool resets the board into its ROM bootloader through the bridge by itself.
@@ -63,7 +64,7 @@ whole 16 MB.
 |---|---|
 | `--list` | List the firmware releases, their ABI, and their profiles |
 | `--release TAG` | Flash this release; `latest` is the newest non-pre-release |
-| `--profile NAME` | `breadboard1`, `breadboard2`, `pcb1`, `prg32-pad` (ESP32-C6), or `p4devkit1` (ESP32-P4) |
+| `--profile NAME` | `breadboard1`, `breadboard2`, `pcb1`, `prg32-pad` (ESP32-C6), or `p4devkit1_ili9341` (ESP32-P4) |
 | `--port PORT` | Serial port: needed when several ESP32-C6 boards are connected, and always for the ESP32-P4 |
 | `--manifest FILE_OR_URL` | Use a `prg32-firmware-1.1.json` or `prg32-firmware.json` from a folder or a mirror instead of GitHub (offline classrooms) |
 | `--download-only` | Download and verify, do not flash |
@@ -93,13 +94,14 @@ prg32-firmware.json                                         manifest of the ESP3
 prg32-firmware-v1.9.0-<chip>-<profile>-bootloader.bin       written at 0x0 (ESP32-C6) or 0x2000 (ESP32-P4)
 prg32-firmware-v1.9.0-<chip>-<profile>-partition-table.bin  written at 0x8000
 prg32-firmware-v1.9.0-<chip>-<profile>-app.bin              written at 0x10000
-prg32-firmware-v1.9.0-esp32p4-p4devkit1-dependencies.lock   the component versions the ESP32-P4 build resolved
+prg32-firmware-v1.9.0-esp32p4-p4devkit1-dependencies.lock           the component versions the ESP32-P4 build resolved
 prg32_flash_release.py                                      the stand-alone flasher
 SHA256SUMS                                                  checksums of every file
 ```
 
 with `<chip>-<profile>` one of `esp32c6-breadboard1`, `esp32c6-breadboard2`,
-`esp32c6-pcb1`, `esp32c6-prg32-pad`, and `esp32p4-p4devkit1`. Releases up to
+`esp32c6-pcb1`, `esp32c6-prg32-pad`, and `esp32p4-p4devkit1` (`esp32p4-p4devkit1_ili9341`
+in releases after `v1.9.x`). Releases up to
 `v1.8.1` have only `prg32-firmware.json` and the ESP32-C6 parts of
 `breadboard1`, `breadboard2`, and `pcb1`.
 
@@ -198,7 +200,7 @@ profile may carry a `note`:
       "parts": ["..."]
     },
     {
-      "name": "p4devkit1",
+      "name": "p4devkit1_ili9341",
       "chip": "esp32p4",
       "flash": { "flash_mode": "dio", "flash_size": "16MB", "flash_freq": "80m" },
       "description": "ESP32-P4: Waveshare ESP32-P4-Module DEV-KIT, ...",
@@ -233,7 +235,7 @@ runs when a `v*` tag is pushed:
    with `profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.<chip>;profiles/sdkconfig.pins.<profile>`
    (the same defaults as `python3 -m prg32 esp32c6 build -p <profile>` and
    `python3 -m prg32 esp32p4 build`): `breadboard1`, `breadboard2`, `pcb1`,
-   and `prg32-pad` for the `esp32c6`, `p4devkit1` for the `esp32p4`.
+   and `prg32-pad` for the `esp32c6`, `p4devkit1_ili9341` for the `esp32p4`.
 2. [`tools/prg32_firmware_release.py`](../../tools/prg32_firmware_release.py) `package`
    copies the three parts and fails if the firmware does not report exactly
    the tag as its version: a `-dirty` suffix means the build changed a tracked
@@ -264,7 +266,7 @@ selection, download, and flashing in the browser, using Web Serial and
 Espressif's `esptool-js`. They follow the manifest rules above. Since
 2026-12-07 both read `prg32-firmware-1.1.json` when a release has it, and
 `prg32-firmware.json` otherwise, so they offer every profile of `v1.9.0` and
-later, `p4devkit1` included, and the ESP32-C6 profiles of earlier releases.
+later, `p4devkit1` (renamed `p4devkit1_ili9341` after `v1.9.x`) included, and the ESP32-C6 profiles of earlier releases.
 Because GitHub's download servers do not allow browser pages on other sites to
 read release files, both servers fetch and cache the manifest and the parts
 and serve them from their own origin. Their status, and which branch carries

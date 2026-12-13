@@ -17,7 +17,7 @@ PRG32 supports two primary hardware joystick architectures on the ESP32-C6:
 
 Both architectures combine directional input with two tactile momentary pushbuttons (A and B).
 
-On the ESP32-P4 `p4devkit1` board a USB HID game controller can be used as well;
+On the ESP32-P4 `p4devkit1_ili9341` board a USB HID game controller can be used as well;
 it is described in [USB game controllers](usb_gamepad.md).
 
 ---
@@ -166,12 +166,12 @@ All PRG32 hardware setups use at least two tactile momentary pushbuttons:
   Otherwise the firmware configures no GPIO for them and the bits always read
   as released. They are separate from the joystick directions
   `PRG32_BTN_LEFT` and `PRG32_BTN_RIGHT`.
-- **Joystick click** (`p4devkit1`): an analog stick's push switch can be a
+- **Joystick click** (`p4devkit1_ili9341`): an analog stick's push switch can be a
   second A button. `CONFIG_PRG32_PIN_JOYSTICK_CLICK` (analog joysticks only,
   default `-1`) sets its GPIO; a press reads as `PRG32_BTN_A`, exactly like the
   A button.
 - **START / SELECT**: every ESP32-C6 profile wires it, and the firmware halts
-  at boot when it is missing. A board without one (`p4devkit1`) turns off
+  at boot when it is missing. A board without one (`p4devkit1_ili9341`) turns off
   `CONFIG_PRG32_START_BUTTON_REQUIRED`; its menus accept with A, and START can
   still be pressed remotely with the `key` command.
 - **Wiring**: Normally-open switches connected directly between the assigned signal GPIO and GND. The internal pull-up holds the pin HIGH until pressed.
@@ -245,6 +245,15 @@ python3 -m prg32 esp32c6 build --pin-profile breadboard2
 
 Or configure via `idf.py menuconfig`:
 `Component config` -> `PRG32 Framework` -> `PRG32 Board Configuration` -> `Hardware Pin Profile`.
+
+### No joystick (`CONFIG_PRG32_JOYSTICK_NONE`)
+
+A board without a joystick chooses **Joystick Type > No joystick**
+(`CONFIG_PRG32_JOYSTICK_NONE=y`), as the ESP32-P4 desktop profile
+[`p4devkit1_lt8912b`](profiles/p4devkit1_lt8912b.md) does. The firmware then reads no
+joystick GPIO or ADC; directions come only from a
+[USB keyboard or mouse](usb_keyboard_mouse.md), a
+[USB game controller](usb_gamepad.md), or the device protocol's KEY message.
 
 ---
 

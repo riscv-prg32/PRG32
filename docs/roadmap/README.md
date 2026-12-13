@@ -307,14 +307,14 @@ pin profile; the Qt and iOS hosts (Phase G).
   40 MHz crystal, 360 MHz CPU, two cores, ESP-IDF v5.4. The USB-UART bridge
   is a WCH CH343 (`1a86:55d3`) on UART0. PSRAM was not enabled then (enabled on
   2026-12-13, [PSRAM on the ESP32-P4](../hardware/memory.md#psram-on-the-esp32-p4)).
-- **Pin and resource matrix** in [`p4devkit1`](../hardware/profiles/p4devkit1.md):
+- **Pin and resource matrix** in [`p4devkit1_ili9341`](../hardware/profiles/p4devkit1_ili9341.md):
   ILI9341 on SPI2, analog joystick on ADC1, four buttons, ES8311 on I2C0 and
   I2S with MCLK, optional MAX98357A, UART0 for console and protocol. The
   pins are the wiring the user supplied, checked by the firmware on the board
   (finding 9).
 - **Build.** The same tree and ESP-IDF project, target `esp32p4`, into
   `build-esp32p4/` (`profiles/sdkconfig.defaults.esp32p4`,
-  `profiles/sdkconfig.pins.p4devkit1`). The C6 and QEMU builds are kept and
+  `profiles/sdkconfig.pins.p4devkit1_ili9341`). The C6 and QEMU builds are kept and
   refuse the P4 profile; the P4 build refuses the C6 profiles.
 - **Platform primitives** ([platform port](../software/platform_port.md)):
   instruction sync writes back the data cache and invalidates the instruction
@@ -351,7 +351,7 @@ pin profile; the Qt and iOS hosts (Phase G).
    can.
 3. **No START button.** The board has none, and the firmware halted at boot
    without one. `CONFIG_PRG32_START_BUTTON_REQUIRED` (default `y`, `n` in
-   `p4devkit1`) keeps the check for every other profile.
+   `p4devkit1_ili9341`) keeps the check for every other profile.
 4. **No network.** The P4 has no radio; in increment 1, Wi-Fi, SoftAP
    upload, the Store, scores, and multiplayer were off (`PRG32_WIFI_ENABLE`
    0, offline multiplayer stub), and uploads used the device protocol over
@@ -361,7 +361,7 @@ pin profile; the Qt and iOS hosts (Phase G).
    PRG32 tools keep the operating system's line state, as the
    [device protocol rules](../agents/device_protocol_consistency.md) require.
 6. **Golden vectors.** The controller harness assumes the ESP32-C6 mapping of
-   ADC channel = GPIO and scans GPIO 0 to 30, so no `p4devkit1` controller
+   ADC channel = GPIO and scans GPIO 0 to 30, so no `p4devkit1_ili9341` controller
    trace was recorded; the other vectors are unchanged.
 7. **`dependencies.lock`.** The one lock file records the ESP32-C6 solve.
    `espressif/es8311` is P4-only (a rule in
@@ -412,7 +412,7 @@ regressions pass. The task list is not finished:
 |---|---|
 | Manufacturer data, revision, flash | Done (increment 1); pins checked against Waveshare's GPIO table, not the schematic PDF |
 | PSRAM | 32 MB, memory test passes in a probe; enabled on 2026-12-13 as a separate heap for transfer buffers and Wi-Fi/lwIP ([PSRAM on the ESP32-P4](../hardware/memory.md#psram-on-the-esp32-p4)) |
-| Pin and resource matrix | Done in [`p4devkit1`](../hardware/profiles/p4devkit1.md#board-resource-matrix); GPIO6 is both the LCD CS and the C6's GPIO2 line |
+| Pin and resource matrix | Done in [`p4devkit1_ili9341`](../hardware/profiles/p4devkit1_ili9341.md#board-resource-matrix); GPIO6 is both the LCD CS and the C6's GPIO2 line |
 | Display | Picture confirmed by eye; 27 MHz from the system PLL; flicker traced to the GPIO-powered backlight (finding 13) |
 | Codec | Sound clean by ear after moving I2S to the audio PLL (finding 12) |
 | DSI panel, USB role routing, microSD | No panel attached: NOT RUN. USB host used since Phase E. microSD support built on 2026-12-13 ([microSD card](../hardware/sd_card.md)); not run with a card: NOT RUN |
@@ -1820,6 +1820,6 @@ A check across the five targets, not a phase increment.
    new cartridge is built for P4.
 3. Bring up P4 only on verified hardware, recording the board revision and the
    pin and resource matrix in [hardware](../hardware/README.md) (increment 1:
-   [`p4devkit1`](../hardware/profiles/p4devkit1.md)).
+   [`p4devkit1_ili9341`](../hardware/profiles/p4devkit1_ili9341.md)).
 4. Update the documents each phase touches, and the
    [documentation matrix](../../evidence/docs-matrix.md), in the same change.

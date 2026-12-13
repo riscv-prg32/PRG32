@@ -89,11 +89,11 @@ Multiplayer does: the firmware starts QEMU's emulated OpenCores Ethernet the fir
 
 Boards with an Ethernet MAC and an IP101 RMII PHY can start wired Ethernet at
 boot (`CONFIG_PRG32_ETHERNET_EMAC`, menu **PRG32 > Ethernet**). Only the
-[`p4devkit1`](../hardware/profiles/p4devkit1.md) profile turns it on; the
+[`p4devkit1_ili9341`](../hardware/profiles/p4devkit1_ili9341.md) profile turns it on; the
 ESP32-C6 has no Ethernet MAC, and QEMU keeps its own emulated Ethernet
 (above).
 
-| Option | p4devkit1 | Meaning |
+| Option | p4devkit1_ili9341 | Meaning |
 |---|---|---|
 | `CONFIG_PRG32_ETHERNET_MDC_GPIO` | 31 | PHY management clock |
 | `CONFIG_PRG32_ETHERNET_MDIO_GPIO` | 52 | PHY management data |
@@ -107,7 +107,7 @@ wait for a cable: the link comes up whenever one is plugged in. The firmware
 code is in `components/prg32/prg32_ethernet.c`.
 
 > [!NOTE]
-> On the ESP32-P4 `p4devkit1` board the PHY answers and the driver starts, but no
+> On the ESP32-P4 `p4devkit1_ili9341` board the PHY answers and the driver starts, but no
 > cable was connected, so the link, DHCP, and the services over Ethernet have
 > not been tried ([evidence](../../evidence/phase-b-completion-2026-12-03/checks.txt)).
 
