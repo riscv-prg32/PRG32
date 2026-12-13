@@ -37,7 +37,12 @@ if(IDF_TARGET STREQUAL "esp32p4")
     # CONFIG_PRG32_USB_HID).
     # The manifest says `require: no`, so the HID driver is named here.
     list(APPEND PRG32_PRIV_REQUIRES esp_mm esp_eth esp_websocket_client lwip mdns
-         usb espressif__usb_host_hid)
+         usb espressif__usb_host_hid esp_lcd)
+
+    # using LT8912B DSI-to-DVI
+    if(CONFIG_PRG32_DISPLAY_LT8912B)
+        set(PRG32_DISPLAY_SRC "prg32_display_lt8912b.c")
+    endif()
 endif()
 
 if(CONFIG_PRG32_DISPLAY_QEMU_RGB)

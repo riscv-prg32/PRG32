@@ -25,6 +25,13 @@ config PRG32_DISPLAY_QEMU_RGB
         Build and run with: python3 -m prg32 qemu build / run
         (add --chip esp32c6 for the ESP32-C6 machine).
 
+config PRG32_DISPLAY_LT8912B
+    bool "LT8912B DSI-to-DVI bridge"
+    depends on IDF_TARGET_ESP32P4
+    help
+        Use the Adafruit LT8912B DSI-to-DVI bridge for attaching
+        an external HDMI monitor.
+
 endchoice
 
 config PRG32_DISPLAY_ASYNC_FLUSH
@@ -405,6 +412,12 @@ config PRG32_PIN_PROFILE_P4DEVKIT1
         of the Waveshare ESP32-P4-Module DEV-KIT. Only for ESP32-P4 builds
         (python3 -m prg32 esp32p4 build); docs/hardware/profiles/p4devkit1.md.
 
+config PRG32_PIN_PROFILE_P4DEVKIT2
+    bool "p4devkit2 (ESP32-P4 DEV-KIT, LT8912B DSI-to-DVI bridge and no joystick; 'desktop mode')"
+    depends on IDF_TARGET_ESP32P4
+    help
+        Desktop mopde for ESP32-P4 
+        
 config PRG32_PIN_PROFILE_PRG32_PAD
     bool "prg32-pad (Soldered PRG32-pad handheld, breadboard2 ABI)"
     help
@@ -504,6 +517,11 @@ config PRG32_JOYSTICK_ANALOG
         Converts the analog potentiometer voltage on two ADC1 channels each time
         input is read into calibrated -127..127 axes and derives direction
         states from them (allowing diagonals).
+
+config PRG32_JOYSTICK_NONE
+    bool "Do not use a Joystick, requires keyboard"
+    help
+        Do not configure any Joystick.
 
 endchoice
 

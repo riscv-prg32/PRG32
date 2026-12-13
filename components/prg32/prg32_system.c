@@ -1171,7 +1171,6 @@ static int setup_menu(void) {
         printf("setup_menu => cartridge loaded asynchronously\n");
         return 0;
       }
-      printf("setup_menu => prg32_input_menu_live()\n");
       uint32_t input = prg32_input_menu_live();
       if ((input & PRG32_BTN_UP) && !(last & PRG32_BTN_UP) && choice > 0) {
         choice--;
@@ -1242,7 +1241,6 @@ static int setup_menu(void) {
        * waits for A or START to open setup again. */
       prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "UP/DOWN MOVE  SELECT/A OK  B EXIT",
                       PRG32_COLOR_CYAN, 0);
-      printf("setup_menu => prg32_gfx_present()\n");
       prg32_gfx_present();
       last = input;
       vTaskDelay(pdMS_TO_TICKS(80));
@@ -1316,11 +1314,13 @@ static bool prg32_pins_validate(void) {
 #if !defined(CONFIG_PRG32_PINS_CONFIGURED) || !CONFIG_PRG32_PINS_CONFIGURED
   return false;
 #else
+#if !defined(CONFIG_PRG32_DISPLAY_LT8912B)
   if (PRG32_PIN_LCD_MOSI < 0 || PRG32_PIN_LCD_SCLK < 0 ||
       PRG32_PIN_LCD_CS < 0 || PRG32_PIN_LCD_DC < 0 ||
       PRG32_PIN_BTN_A < 0 || PRG32_PIN_BTN_B < 0) {
     return false;
   }
+#endif
   /* Kconfig default y; a profile without START (p4devkit1) turns it off. */
 #if defined(CONFIG_PRG32_START_BUTTON_REQUIRED) && CONFIG_PRG32_START_BUTTON_REQUIRED
   if (PRG32_PIN_BTN_START < 0) {

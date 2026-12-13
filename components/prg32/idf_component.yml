@@ -30,3 +30,7 @@ dependencies:
     require: no
     rules:
       - if: "target == esp32p4"
+  espressif/esp_lcd_lt8912b:
+      version: "^0.2.1"
+      rules:
+        - if: "$CONFIG{PRG32_DISPLAY_LT8912B} == True"

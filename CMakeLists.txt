@@ -119,7 +119,7 @@ endif()
 # ESP32-C6 profiles name GPIOs of another chip. Kconfig hides the P4 profile
 # from other targets, so the reverse cannot happen.
 if(IDF_TARGET STREQUAL "esp32p4" AND
-   NOT (CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1 OR CONFIG_PRG32_PIN_PROFILE_CUSTOM))
+   NOT (CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1 OR CONFIG_PRG32_PIN_PROFILE_P4DEVKIT2 OR CONFIG_PRG32_PIN_PROFILE_CUSTOM))
     message(FATAL_ERROR
         "\n=================================================================\n"
         "ERROR: ESP32-P4 builds need an ESP32-P4 pin profile.\n"
