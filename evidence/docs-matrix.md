@@ -1178,3 +1178,15 @@ file reviewed; unchanged files say why.
 | `docs/usage/esp32p4.md` | Unchanged: the microSD row already describes the ESP32-P4, not a profile | — | Review | Still not run with a card |
 | `docs/hardware/lt8912b_hdmi.md` | The shared I2C bus goes through `prg32_i2c_bus_acquire()`; the lost-sound bug and its record | P4-01, AUD-01 | `tests/test_i2c_bus.py`, board ([record](p4-microsd-all-profiles-2026-12-13/checks.txt)) | Found on the board |
 | `docs/repository_structure.md` | `prg32_i2c_bus.c`/`.h` in `prg32_audio`; `test_i2c_bus.py` | DOC-01 | Review | New files listed |
+
+## 2026-12-14: pull request 64, ESP32-P4 PSRAM at 200 MHz
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `profiles/sdkconfig.defaults.esp32p4` | `CONFIG_SPIRAM_SPEED_200M` (PR 64) and `CONFIG_IDF_EXPERIMENTAL_FEATURES`, which ESP-IDF v5.4 requires for it; comment updated | P4-01 | P4 build's `sdkconfig`; [record](pr64-psram-200m-2026-12-14/checks.txt) | Without the flag the PR changed nothing |
+| `docs/hardware/memory.md` | PSRAM settings table: 200 MHz, the experimental-features flag, memtest figure dated at 20 MHz | P4-01 | Review | One home for the memory facts |
+| `docs/usage/esp32p4.md` | Support status PSRAM row: suites passed at 20 MHz, 200 MHz not yet run on the board | P4-01 | Review | No untested claim in the support table |
+| `docs/hardware/profiles/p4devkit1_ili9341.md` | PSRAM note: 200 MHz since 2026-12-14 | P4-01 | Review | Profile pointed at 20 MHz |
+| `docs/hardware/lt8912b_hdmi.md` | Frame buffer: PSRAM at 200 MHz, the author's report at 20 MHz | GFX-01, P4-01 | Review | The reason for the change |
+| `evidence/README.md`, `evidence/traceability.md` | New record; P4-01 note | QA-01 | Review | Evidence rules |
+| `docs/repository_structure.md` | Unchanged | DOC-01 | Review | No file added outside `evidence/`, which it lists as a whole |

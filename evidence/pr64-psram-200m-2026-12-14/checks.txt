@@ -1,0 +1,47 @@
+# PR 64: ESP32-P4 PSRAM at 200 MHz ("to allow proper framebuffer displaying")
+# Date: 2026-12-14. Contributor commit 456bacc (cjg/PRG32 development), merged into development (98ea47e).
+# macOS host, ESP-IDF v5.4 (local, export.sh sourced). Request (user): "Merge PR 64 into the development branch";
+# the user chose to also enable ESP-IDF's experimental features and agreed to the ESP32-P4 build.
+#
+# --- Finding ----------------------------------------------------------------------------------------------------
+# The PR changes CONFIG_SPIRAM_SPEED_20M=y to CONFIG_SPIRAM_SPEED_200M=y. In ESP-IDF v5.4 (local) and v5.4.1 (CI),
+# components/esp_psram/esp32p4/Kconfig.spiram declares SPIRAM_SPEED_200M "depends on IDF_EXPERIMENTAL_FEATURES",
+# which PRG32 did not set: the line is dropped and the choice falls back to SPIRAM_SPEED_20M, so the PR alone
+# changed nothing (the build-esp32p4/sdkconfig before this change: CONFIG_SPIRAM_SPEED_20M=y,
+# "# CONFIG_IDF_EXPERIMENTAL_FEATURES is not set"). The merge adds CONFIG_IDF_EXPERIMENTAL_FEATURES=y to
+# profiles/sdkconfig.defaults.esp32p4. No other ESP-IDF v5.4 default depends on that flag
+# (grep "default.*IDF_EXPERIMENTAL_FEATURES" over components/: no match); no PRG32 test names the PSRAM speed.
+#
+# --- CI on the contributor's commit 456bacc (run 49179890454) ---------------------------------- result ----------
+Host smoke test                                                                            PASS
+ESP-IDF firmware build (ESP32-C6)                                                          PASS
+ESP-IDF QEMU firmware build                                                                PASS
+ESP-IDF ESP32-P4 firmware build (bring-up)                                                 PASS  (at 20 MHz: the 200 MHz line was dropped)
+Cartridge checks and packages                                                              FAIL  "Upload progress stalled" in an artifact
+                                                                                                 upload, after every check step passed;
+                                                                                                 infrastructure, not the change
+#
+# --- Host checks (merged tree) --------------------------------------------------------------- exit ----------
+git diff --check                                                                           0
+python3 -m compileall -q prg32 tests tools                                                 0
+python3 -m prg32 doctor                                                                    0
+PRG32_CONSTRUCTION_KIT=/nonexistent python3 -m prg32 test --unit-only                      0   unit tests passed
+python3 -m prg32 abi check                                                                 0   ABI unchanged
+cartridges/devicedemo/tests/check_source.sh                                                0
+cartridges/bachdemo/scripts/test.sh                                                        0
+cartridges/poing/tests/run.sh                                                              0
+cartridges/poingwall/tests/run.sh                                                          0
+cc ... blackjack test_rules.c; run                                                         0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                                      0
+#
+# --- Local firmware build ---------------------------------------------------------------------- exit ----------
+python3 -m prg32 esp32p4 build (full, p4devkit1_ili9341)                                   0   PRG32.bin 0x1aa6b0, 17% free; 0 compiler warnings;
+                                                                                                 sdkconfig: CONFIG_SPIRAM_SPEED_200M=y,
+                                                                                                 CONFIG_SPIRAM_SPEED=200,
+                                                                                                 CONFIG_IDF_EXPERIMENTAL_FEATURES=y
+git checkout -- dependencies.lock                                                          0   the P4 build rewrote the tracked (ESP32-C6) lock
+#
+# --- Not run ----------------------------------------------------------------------------------------------------
+ESP32-C6 and QEMU firmware builds                                                          NOT RUN  the change is in the ESP32-P4 defaults only
+PSRAM at 200 MHz on a board (boot, heap, the board suites, the LT8912B HDMI picture)       NOT RUN  no board used; no cartridge slots written
+                                                                                                    or erased

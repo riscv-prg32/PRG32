@@ -232,11 +232,12 @@ has no PSRAM, and the C6 and QEMU builds do not change.
 | Setting | Value | Why |
 |---|---|---|
 | `CONFIG_SPIRAM`, `CONFIG_SPIRAM_MODE_HEX` | on | The module's PSRAM |
-| `CONFIG_SPIRAM_SPEED_20M` | 20 MHz | The only speed ESP-IDF v5.4 offers for it outside its experimental features |
+| `CONFIG_SPIRAM_SPEED_200M` | 200 MHz | Since 2026-12-14 (pull request 64, which reports that the [HDMI frame buffer](lt8912b_hdmi.md) did not display properly at 20 MHz). Not yet run on the board ([record](../../evidence/pr64-psram-200m-2026-12-14/checks.txt)) |
+| `CONFIG_IDF_EXPERIMENTAL_FEATURES` | on | ESP-IDF v5.4 offers 200 MHz for this PSRAM only among its experimental features; without this option the 200 MHz line is dropped and the PSRAM runs at its 20 MHz default |
 | `CONFIG_SPIRAM_USE_CAPS_ALLOC` | on | A heap of its own: only requests that ask for `MALLOC_CAP_SPIRAM` get PSRAM. Plain `malloc()`, task stacks, DMA buffers and the cartridge window stay in internal SRAM, which is faster and which interrupts and the flash driver can always reach |
 | `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` | on | ESP-Hosted's Wi-Fi and lwIP buffers try PSRAM first |
 | `CONFIG_SPIRAM_IGNORE_NOTFOUND` | on | A module without PSRAM still boots, with the same heap as before |
-| `CONFIG_SPIRAM_MEMTEST` | off | The boot memory test takes 3.8 s at 20 MHz; the PSRAM passed it in a probe on 2026-12-03 |
+| `CONFIG_SPIRAM_MEMTEST` | off | The boot memory test takes 3.8 s at 20 MHz; the PSRAM passed it at 20 MHz in a probe on 2026-12-03 |
 
 What goes into PSRAM, through `prg32_port_malloc_large()`
 ([external RAM](../software/platform_port.md#external-ram-psram)): the save

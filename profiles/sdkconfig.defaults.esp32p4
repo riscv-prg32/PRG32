@@ -54,8 +54,12 @@ CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
 # CONFIG_SPI_MASTER_ISR_IN_IRAM is not set
 # CONFIG_HAL_SPI_MASTER_FUNC_IN_IRAM is not set
 # PSRAM (2026-12-13, docs/hardware/memory.md#psram-on-the-esp32-p4): the
-# module's 32 MB in-package AP Memory hex PSRAM, at 20 MHz (the only speed
-# ESP-IDF v5.4 offers outside its experimental features). It is a separate
+# module's 32 MB in-package AP Memory hex PSRAM, at 200 MHz since PR #64
+# (2026-12-14), which reports that the HDMI frame buffer in PSRAM
+# (docs/hardware/lt8912b_hdmi.md) did not display properly at 20 MHz.
+# ESP-IDF v5.4 offers 200 MHz only among its
+# experimental features, so IDF_EXPERIMENTAL_FEATURES is on (without it the
+# 200 MHz line is dropped and the speed stays at 20 MHz). It is a separate
 # heap that only explicit requests reach (MALLOC_CAP_SPIRAM): plain malloc and
 # every free-heap figure (HELLO, /api/runtime, soak and stress limits) stay on
 # internal SRAM, and no cartridge code, stack or DMA buffer lands there. The
@@ -63,9 +67,10 @@ CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
 # prg32_port_malloc_large() and Wi-Fi/lwIP buffers try it first. A board
 # without PSRAM still boots (IGNORE_NOTFOUND); the probe's boot memory test
 # (3.8 s at 20 MHz, evidence/phase-b-completion-2026-12-03/) is left off.
+CONFIG_IDF_EXPERIMENTAL_FEATURES=y
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_HEX=y
-CONFIG_SPIRAM_SPEED_20M=y
+CONFIG_SPIRAM_SPEED_200M=y
 CONFIG_SPIRAM_BOOT_INIT=y
 CONFIG_SPIRAM_IGNORE_NOTFOUND=y
 CONFIG_SPIRAM_USE_CAPS_ALLOC=y

@@ -28,7 +28,8 @@ keyboard or game controller, and no handheld parts.
   centred; the 80-pixel and 60-pixel borders stay black.
 - **Frame buffer.** The DSI panel driver keeps one 800x600 RGB888 frame
   (1.44 MB) in [PSRAM](memory.md#psram-on-the-esp32-p4), which every ESP32-P4
-  build turns on. A flush converts the changed rows from RGB565 to RGB888,
+  build turns on, at 200 MHz since pull request 64: its author reports the
+  frame did not display properly with the PSRAM at 20 MHz. A flush converts the changed rows from RGB565 to RGB888,
   writes each pixel as a 2x2 block, and writes the cache back
   (`esp_cache_msync`) so the DSI DMA sees the new rows.
 - **Bus.** The ESP32-P4 powers its MIPI D-PHY from internal LDO channel 3 at

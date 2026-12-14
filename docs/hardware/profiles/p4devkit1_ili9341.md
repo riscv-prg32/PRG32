@@ -230,7 +230,7 @@ showed up, but a C6 firmware that drives its GPIO2 would disturb the display.
 
 **PSRAM.** The module's 32 MB in-package PSRAM (AP Memory, generation 4)
 passed ESP-IDF's memory test in a separate probe. Since 2026-12-13 PRG32
-enables it at 20 MHz as a separate heap
+enables it as a separate heap, at 200 MHz since 2026-12-14
 ([PSRAM on the ESP32-P4](../memory.md#psram-on-the-esp32-p4)).
 
 ## Power Distribution
