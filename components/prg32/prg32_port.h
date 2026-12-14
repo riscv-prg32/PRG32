@@ -21,7 +21,8 @@
 
 /* Alignment of the cartridge execution window. ESP32-C6 and ESP32-C3 keep
  * the historical 16 bytes, so prg32_cart_exec stays at the address legacy
- * cartridges are linked against (0x408023a0 on ESP32-C6). The ESP32-P4 runs
+ * cartridges are linked against (on ESP32-C6, 0x408023a0 with ESP-IDF v5.4
+ * and 0x40802140 in the pcb1 build with ESP-IDF v5.5.6). The ESP32-P4 runs
  * its internal SRAM through L1 caches: the window starts and ends on a cache
  * line there, so the cache maintenance after a load never touches a line it
  * shares with other variables. 128 bytes covers the P4's 64-byte L1 lines. */

@@ -520,8 +520,8 @@ class CartRamProfileTests(unittest.TestCase):
             "# CONFIG_SPI_MASTER_ISR_IN_IRAM is not set",
         ):
             self.assertIn(line, text)
-        # Moving FreeRTOS to flash shifts prg32_cart_exec away from 0x408023a0,
-        # the address legacy Store cartridges are linked against.
+        # Moving FreeRTOS to flash shifts prg32_cart_exec, the address legacy
+        # cartridges are linked against (docs/agents/cartridge_abi_compatibility.md).
         self.assertNotIn("CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y", text)
 
     def test_contract_uses_128_kib_without_runtime_info(self) -> None:

@@ -28,8 +28,9 @@ release = load_tool("prg32_firmware_release")
 flasher = load_tool("prg32_flash_release")
 
 
-# What ESP-IDF 5.4 writes in flasher_args.json for each chip: the ESP32-P4
-# bootloader sits at 0x2000 and the DEV-KIT has 16 MB of flash.
+# What ESP-IDF 5.4 and 5.5.6 write in flasher_args.json for each chip (checked
+# on the pcb1 and p4devkit1_ili9341 builds): the ESP32-P4 bootloader sits at
+# 0x2000 and the DEV-KIT has 16 MB of flash.
 CHIP_FLASH = {
     "esp32c6": ({"flash_mode": "dio", "flash_size": "4MB", "flash_freq": "80m"}, "0x0"),
     "esp32p4": ({"flash_mode": "dio", "flash_size": "16MB", "flash_freq": "80m"}, "0x2000"),
@@ -68,7 +69,7 @@ class FirmwareReleaseTests(unittest.TestCase):
                 release.main(["package", "--build-dir", str(build), "--profile", profile,
                               "--version", "v9.9.9", "--out-dir", str(self.out), *extra])
             release.main(["manifest", "--out-dir", str(self.out), "--commit", "abc123",
-                          "--esp-idf", "v5.4.1",
+                          "--esp-idf", "v5.5.6",
                           "--abi-header", str(ROOT / "components/prg32/include/prg32_abi_hash.h")])
         self.manifest = json.loads((self.out / release.MANIFEST_NAME).read_text())
         self.manifest_1_1 = json.loads((self.out / release.MANIFEST_1_1_NAME).read_text())

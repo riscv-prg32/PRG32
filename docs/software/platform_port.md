@@ -254,7 +254,8 @@ Rules:
 
 - The cartridge execution window (`prg32_cart_exec` in `prg32_cart.c`) stays
   where it is. Legacy absolute-import cartridges depend on its address
-  (`0x408023a0` on the ESP32-C6 `breadboard1` build); see
+  (`0x408023a0` on the ESP32-C6 builds made with ESP-IDF v5.4, `0x40802140`
+  on the `pcb1` build with ESP-IDF v5.5.6); see
   [ABI compatibility](../agents/cartridge_abi_compatibility.md).
   `PRG32_PORT_EXEC_SECTION` and `PRG32_PORT_EXEC_ALIGN` in `prg32_port.h`
   place it: `.iram1.data`, 16-byte aligned, on the ESP32-C6 and QEMU

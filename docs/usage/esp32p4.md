@@ -41,8 +41,9 @@ and feature bits, and the whole Cartridge Store ran on it on 2026-12-07
 | microSD card: cartridges on the card, Store downloads to it, the ABI 1.19 file calls | **Not covered yet**: built and boots with an empty socket; not run with a card | [microSD card](../hardware/sd_card.md), [evidence](../../evidence/p4-microsd-2026-12-13/checks.txt) |
 | MIPI-DSI panel, PPA acceleration | **Not covered yet** | GFX-02 ([roadmap](../roadmap/README.md#phase-c-progress)) |
 | Updating the companion C6's ESP-Hosted firmware | **Not covered yet** | [below](#wi-fi-and-bluetooth-through-the-esp32-c6) |
-| Legacy absolute-import cartridges | **No**: bound to the ESP32-C6 address `0x408023a0` | [ABI compatibility](../agents/cartridge_abi_compatibility.md) |
+| Legacy absolute-import cartridges | **No**: bound to an ESP32-C6 window address (`0x408023a0` with ESP-IDF v5.4) | [ABI compatibility](../agents/cartridge_abi_compatibility.md) |
 | A QEMU ESP32-P4 machine | **No** | [QEMU](qemu.md) |
+| ESP32-P4 chip revision 3.0 and later | **No**: the firmware is built for chip revisions below 3.0, the DEV-KIT's v1.3 | [chip revision](#chip-revision) |
 
 ## ESP32-P4 Features
 
@@ -98,10 +99,10 @@ later increments linked from each row
 | ILI9341 display | Works at 27 MHz from the system PLL: picture confirmed by a person on 2026-12-03; the flicker seen next to an ESP32-C6 came from powering the backlight from a GPIO: it should take 3V3 through a switch on GPIO1; the bring-up board drives it from GPIO1 directly for now and flickers ([profile](../hardware/profiles/p4devkit1_ili9341.md#display-ili9341-spi-tft)) |
 | ES8311 audio | Works at 48 kHz since Phase D increment 11: MCLK 12.288 MHz from the audio PLL, 47997 output frames per host second measured over 20 s, 0 underruns with 32 voices and HTTP load ([evidence](../../evidence/phase-d-inc11-2026-12-04/checks.txt)); a person heard the `bachdemo` clean at 48 kHz on 2026-12-04 ([listening](../../evidence/listening-2026-12-05/checks.txt)). At 16 kHz (MCLK 4.096 MHz) a person confirmed clean `bachdemo` sound on 2026-12-03, after the crystal-derived clock had given noise and distortion ([audio](../hardware/audio.md#esp32-p4-es8311-codec)) |
 | Joystick and buttons | Initialize and read at boot; the joystick's rest position is measured at boot ([profile](../hardware/profiles/p4devkit1_ili9341.md#controls-analog-joystick--buttons)) |
-| Legacy absolute-import cartridges | Do not run: they are bound to the ESP32-C6 window address `0x408023a0` |
+| Legacy absolute-import cartridges | Do not run: they are bound to an ESP32-C6 window address (`0x408023a0` with ESP-IDF v5.4) |
 | Wi-Fi through the ESP32-C6 companion | Works: the P4 drives the C6 over SDIO (ESP-Hosted), and **SETUP > WIFI SETUP** lists the networks ([below](#wi-fi-and-bluetooth-through-the-esp32-c6), [evidence](../../evidence/p4-wifi-hosted-2026-12-03/checks.txt)). On 2026-12-04 the board joined its stored network at boot, served the HTTP API, and browsed and installed a cartridge from the Store ([evidence](../../evidence/p4-wifi-join-2026-12-04/checks.txt)). On 2026-12-07 every Store cartridge ran and one Poing Wall room joined the P4 (as `esp32p4`) with the other four targets ([evidence](../../evidence/platform-alignment-2026-12-07/checks.txt)). The SoftAP upload page has not been tried on the board |
 | Ethernet | The IP101 PHY answers and the driver starts at boot ([Ethernet](network.md#ethernet)); no cable was connected, so link, DHCP, and services are not tried |
-| PSRAM | 32 MB, enabled since 2026-12-13 as a separate heap that only explicit requests use: large transfer buffers, cartridges run from the microSD card, Wi-Fi and lwIP buffers ([PSRAM on the ESP32-P4](../hardware/memory.md#psram-on-the-esp32-p4)). The board suites passed at 20 MHz; since 2026-12-14 the firmware sets 200 MHz (an ESP-IDF v5.4 experimental feature), which has not yet run on the board |
+| PSRAM | 32 MB, enabled since 2026-12-13 as a separate heap that only explicit requests use: large transfer buffers, cartridges run from the microSD card, Wi-Fi and lwIP buffers ([PSRAM on the ESP32-P4](../hardware/memory.md#psram-on-the-esp32-p4)). The board suites passed at 20 MHz; since 2026-12-14 the firmware sets 200 MHz (an experimental feature in ESP-IDF v5.4, a plain choice in v5.5), which has not yet run on the board |
 | USB HID game controllers | Works with one controller: with the USB jumper on HOST, The A500 Mini Joypad in USB-A port 1 (next to Ethernet) gives every direction and button by its labels (2026-12-04, [evidence](../../evidence/p4-usb-hid-2026-12-04/checks.txt)); ports 2 to 4 sit behind the CH334 hub and are not used; other pads use the generic table, checked only on a computer ([USB game controllers](../hardware/usb_gamepad.md)) |
 | USB HID keyboards and mice | Work with a wired mouse and a wireless keyboard-and-mouse receiver in USB-A port 1 (2026-12-05, [evidence](../../evidence/p4-usb-kbm-2026-12-05/checks.txt)): keyboards press the QEMU keys, mouse movement drives the axes; not every key and button tried ([USB keyboards and mice](../hardware/usb_keyboard_mouse.md)) |
 | microSD card | Built in since 2026-12-13 ([microSD card](../hardware/sd_card.md)); with an empty socket the board boots and reports `NO CARD`; no card was available, so mounting, reading and writing are not tried |
@@ -122,8 +123,23 @@ names GPIOs of one chip, so `esp32p4 build -p pcb1` and
 `esp32c6 build -p p4devkit1_ili9341` are refused, and a refused build leaves
 `build-esp32p4/` as it was.
 
-The P4 build needs `idf-component-manager` 2.4 or later. Older versions, such
-as 2.1.2 in the `espressif/idf:v5.4.1` image, stop with
+### Chip revision
+
+The bring-up DEV-KIT's ESP32-P4 reports chip revision v1.3 at boot
+([boot console](../../evidence/phase-b-inc1-2026-12-03/p4_boot_console.txt)).
+ESP-IDF v5.5, which PRG32 builds with, treats revisions below 3.0 and from
+3.0 on as two incompatible families: by default it builds for revision v3.1
+and later, and its bootloader refuses an older chip. The ESP32-P4 defaults
+(`profiles/sdkconfig.defaults.esp32p4`) therefore set
+`CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y`, which builds for revisions below 3.0,
+and keep v5.4's minimum revision, v0.1 (`CONFIG_ESP32P4_REV_MIN_1=y`): with
+v0.0 ESP-IDF would also lower the flash clock from 80 to 40 MHz.
+Such a firmware does not run on a revision 3.x chip; no such board has been
+tried, so there is no profile for one ([record](../../evidence/esp-idf-v5.5-2026-12-14/checks.txt)).
+
+The P4 build needs `idf-component-manager` 2.4 or later; ESP-IDF v5.5.6
+installs 2.5.3. Older versions, such as 2.1.2 in ESP-IDF v5.4.1 and its
+`espressif/idf:v5.4.1` image, stop with
 `Environment variable "CONFIG" is not set`: esp_wifi_remote allows any
 esp_hosted from 2.11 on, and the `$CONFIG{...}` rules of esp_hosted 3.1.0 are
 read while the dependencies are solved, even though PRG32 keeps esp_hosted

@@ -34,7 +34,7 @@ jobs:
   esp-idf-build:
     name: ESP-IDF firmware build
     runs-on: ubuntu-latest
-    container: espressif/idf:v5.4.1
+    container: espressif/idf:v5.5.6
 
     steps:
       - name: Check out repository
@@ -54,7 +54,7 @@ jobs:
   esp-idf-qemu-build:
     name: ESP-IDF QEMU firmware build
     runs-on: ubuntu-latest
-    container: espressif/idf:v5.4.1
+    container: espressif/idf:v5.5.6
 
     steps:
       - name: Check out repository
@@ -75,7 +75,7 @@ jobs:
   esp-idf-p4-build:
     name: ESP-IDF ESP32-P4 firmware build (bring-up)
     runs-on: ubuntu-latest
-    container: espressif/idf:v5.4.1
+    container: espressif/idf:v5.5.6
 
     steps:
       - name: Check out repository
@@ -84,11 +84,12 @@ jobs:
       - name: Configure Git workspace
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      # The image's idf-component-manager (2.1.2) cannot read the
-      # "$CONFIG{...}" rules of esp_hosted 3.1.0, which the solver reads
-      # through esp_wifi_remote even though the manifest keeps esp_hosted
-      # below 3.0, and stops with 'Environment variable "CONFIG" is not set'.
-      # 2.4 and later read them (docs/usage/esp32p4.md#build).
+      # idf-component-manager before 2.4 (2.1.2 in the ESP-IDF v5.4.1 image)
+      # cannot read the "$CONFIG{...}" rules of esp_hosted 3.1.0, which the
+      # solver reads through esp_wifi_remote even though the manifest keeps
+      # esp_hosted below 3.0, and stops with 'Environment variable "CONFIG" is
+      # not set'. ESP-IDF v5.5.6 installs 2.5; the pip line keeps 2.4 as the
+      # floor (docs/usage/esp32p4.md#build).
       - name: Build ESP32-P4 firmware (p4devkit1_ili9341)
         shell: bash
         run: |
@@ -99,7 +100,7 @@ jobs:
   cartridge-build:
     name: Cartridge checks and packages
     runs-on: ubuntu-latest
-    container: espressif/idf:v5.4.1
+    container: espressif/idf:v5.5.6
 
     steps:
       - name: Check out repository

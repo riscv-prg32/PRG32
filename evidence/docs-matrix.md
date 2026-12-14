@@ -1190,3 +1190,23 @@ file reviewed; unchanged files say why.
 | `docs/hardware/lt8912b_hdmi.md` | Frame buffer: PSRAM at 200 MHz, the author's report at 20 MHz | GFX-01, P4-01 | Review | The reason for the change |
 | `evidence/README.md`, `evidence/traceability.md` | New record; P4-01 note | QA-01 | Review | Evidence rules |
 | `docs/repository_structure.md` | Unchanged | DOC-01 | Review | No file added outside `evidence/`, which it lists as a whole |
+
+## 2026-12-14: ESP-IDF v5.5.6 on every target
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `.github/workflows/ci.yml`, `.github/workflows/release.yml` | `espressif/idf:v5.5.6` image and `ESP_IDF_VERSION`; the component-manager comment says v5.5.6 ships 2.5 | QA-01 | Image tag exists; [record](esp-idf-v5.5-2026-12-14/checks.txt) | User request |
+| `profiles/sdkconfig.defaults.esp32p4` | `ESP32P4_SELECTS_REV_LESS_V3`, `ESP32P4_REV_MIN_1`; `IDF_EXPERIMENTAL_FEATURES` and `HAL_SPI_MASTER_FUNC_IN_IRAM` removed | P4-01 | P4 build's `sdkconfig` and `flasher_args.json` | v5.5 defaults to P4 revision 3.1 and later; the board is v1.3 |
+| `profiles/sdkconfig.defaults.esp32c6` | `HAL_SPI_MASTER_FUNC_IN_IRAM` removed; window comment gives both addresses | COMP-01 | `pcb1` image size unchanged by the removal | Unknown symbol in v5.5 |
+| `docs/usage/esp32p4.md` | New "Chip revision" section and support row; PSRAM row; component manager 2.5.3; legacy window address dated | P4-01 | Review | No untested claim: revision 3.x not tried |
+| `docs/usage/qemu.md`, `docs/usage/troubleshooting.md`, `prg32/qemu/qemu_release.py` | v5.5.6 installs the first fixed QEMU release; the older one named as v5.4's | QA-01 | `prg32 test` passed with the QEMU on `PATH` | Toolchain changed |
+| `docs/usage/firmware_releases.md` | Release container `espressif/idf:v5.5.6`; the v1.8.0 and v1.9.0 example manifests keep `v5.4.1`, the version they were built with | QA-01 | Review | Examples are past releases |
+| `docs/hardware/memory.md` | PSRAM table: the experimental flag only for v5.4; heap tracing still unsupported in v5.5; window move not pinned to one address | P4-01 | v5.5.6 `Kconfig` read | One home for the memory facts |
+| `docs/hardware/usb_gamepad.md` | No transaction translator in 5.4 and 5.5 | IN-01 | v5.5.6 `usb_host.rst` read | Still true |
+| `docs/agents/cartridge_abi_compatibility.md`, `docs/software/platform_port.md`, `components/prg32/prg32_port.h`, `tests/test_prg32.py` | The legacy window address announced: `0x40802140` on `pcb1` with v5.5.6 | COMP-01 | `riscv32-esp-elf-nm` | The rule asks for an announced move |
+| `docs/roadmap/README.md` | Phase B board entry: v5.5.6 and the revision setting | P4-01 | Review | Status kept current |
+| `prg32/esp32c6/memory_esp32c6.py`, `tests/test_firmware_release.py` | Version text; the fixture's flash settings checked on v5.5.6 builds | QA-01 | Unit tests | Version references |
+| `dependencies.lock` | `idf` 5.5.6, `mdns` 1.15.1 | QA-01 | The `pcb1` builds used it | Re-solved by the new ESP-IDF |
+| `README.md` | Windows installer step and both `git clone -b` lines now name ESP-IDF v5.5.6; nothing else changed | DOC-01 | Review | Edited with the user's permission (README is edited only when asked) |
+| `docs/repository_structure.md` | Unchanged | DOC-01 | Review | No file added outside `evidence/`, which it lists as a whole |
+| Dated records (`docs/roadmap/README.md` baseline and Phase B, `docs/measurement/`, `docs/software/multiplayer_protocol.md`, `docs/hardware/rgb_led.md`, `docs/cartridge_store/cartridge_store.md`, `tests/golden/harness_cart.c`, `components/prg32/prg32_bands.c`) | Unchanged | — | Review | They describe runs made with v5.4 |

@@ -58,8 +58,8 @@ ESP32-C6 prototype and in QEMU.
    in IRAM. Classroom uploads and score traffic do not need peak Wi-Fi
    throughput. FreeRTOS stays in IRAM on purpose:
    `FREERTOS_PLACE_FUNCTIONS_INTO_FLASH` would free about 10 KiB but enlarges
-   the newlib lock code placed before `prg32_cart_exec` and moves the window
-   from 0x408023a0, the address legacy cartridges are linked against (see
+   the newlib lock code placed before `prg32_cart_exec` and moves the window,
+   the address legacy cartridges are linked against (see
    [cartridge ABI compatibility](../agents/cartridge_abi_compatibility.md)).
 4. **Fewer Wi-Fi receive buffers.** `ESP_WIFI_STATIC_RX_BUFFER_NUM` is 4
    instead of 10 (6 until 2026-12-07), and `ESP_WIFI_RX_MGMT_BUF_NUM_DEF` 3
@@ -232,8 +232,7 @@ has no PSRAM, and the C6 and QEMU builds do not change.
 | Setting | Value | Why |
 |---|---|---|
 | `CONFIG_SPIRAM`, `CONFIG_SPIRAM_MODE_HEX` | on | The module's PSRAM |
-| `CONFIG_SPIRAM_SPEED_200M` | 200 MHz | Since 2026-12-14 (pull request 64, which reports that the [HDMI frame buffer](lt8912b_hdmi.md) did not display properly at 20 MHz). Not yet run on the board ([record](../../evidence/pr64-psram-200m-2026-12-14/checks.txt)) |
-| `CONFIG_IDF_EXPERIMENTAL_FEATURES` | on | ESP-IDF v5.4 offers 200 MHz for this PSRAM only among its experimental features; without this option the 200 MHz line is dropped and the PSRAM runs at its 20 MHz default |
+| `CONFIG_SPIRAM_SPEED_200M` | 200 MHz | Since 2026-12-14 (pull request 64, which reports that the [HDMI frame buffer](lt8912b_hdmi.md) did not display properly at 20 MHz). Not yet run on the board ([record](../../evidence/pr64-psram-200m-2026-12-14/checks.txt)). ESP-IDF v5.4 offered 200 MHz only with `CONFIG_IDF_EXPERIMENTAL_FEATURES`, which the profile set until the move to ESP-IDF v5.5, where 200 MHz is a plain choice ([record](../../evidence/esp-idf-v5.5-2026-12-14/checks.txt)) |
 | `CONFIG_SPIRAM_USE_CAPS_ALLOC` | on | A heap of its own: only requests that ask for `MALLOC_CAP_SPIRAM` get PSRAM. Plain `malloc()`, task stacks, DMA buffers and the cartridge window stay in internal SRAM, which is faster and which interrupts and the flash driver can always reach |
 | `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` | on | ESP-Hosted's Wi-Fi and lwIP buffers try PSRAM first |
 | `CONFIG_SPIRAM_IGNORE_NOTFOUND` | on | A module without PSRAM still boots, with the same heap as before |
@@ -351,6 +350,6 @@ For example, if you look at a checkpoint for Wi-Fi initialization, the global fr
 
 **Call Stack Breakdown (Heap Tracing):**
 > [!WARNING]
-> Detailed heap tracing with function-level call stacks is officially disabled and unsupported in ESP-IDF v5.4 for all RISC-V architectures (including the ESP32-C6). This is due to a limitation in the GCC toolchain's `__builtin_return_address` function on RISC-V, which forces the stack depth to be clamped to 0. 
+> Detailed heap tracing with function-level call stacks is officially disabled and unsupported in ESP-IDF v5.4 and v5.5 for all RISC-V architectures (including the ESP32-C6). This is due to a limitation in the GCC toolchain's `__builtin_return_address` function on RISC-V, which forces the stack depth to be clamped to 0.
 > 
 > Because of this hardware/toolchain limitation, we do not provide a `--enable-heap-tracing` flag, as it cannot record the Program Counters (PCs) necessary to resolve function names. Task Tracking (`--enable-heap-tracking`) is the deepest level of memory profiling officially supported on this architecture.

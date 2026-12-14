@@ -7,6 +7,15 @@
 # 4 MB ESP32-C6 layout, so slots and saves sit at the same offsets.
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+# Chip revision. The DEV-KIT's ESP32-P4 reports chip revision v1.3 at boot
+# (evidence/phase-b-inc1-2026-12-03/p4_boot_console.txt). ESP-IDF v5.5 builds
+# for revision v3.1 and later by default, and its bootloader refuses older
+# chips; revisions below 3.0 and from 3.0 on need separate builds. This option
+# builds for revisions below 3.0, the bring-up board's (docs/usage/esp32p4.md).
+# The minimum stays v0.1, ESP-IDF v5.4's default: with v0.0 ESP-IDF would also
+# lower the flash clock from 80 to 40 MHz.
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+CONFIG_ESP32P4_REV_MIN_1=y
 # The console and the device protocol share UART0, which the board's USB-UART
 # bridge (WCH CH343) carries; the P4's USB Serial/JTAG is not the connector
 # used here.
@@ -52,14 +61,13 @@ CONFIG_PRG32_AUDIO_QUEUE_MIN_MS=64
 CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y
 CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
 # CONFIG_SPI_MASTER_ISR_IN_IRAM is not set
-# CONFIG_HAL_SPI_MASTER_FUNC_IN_IRAM is not set
 # PSRAM (2026-12-13, docs/hardware/memory.md#psram-on-the-esp32-p4): the
 # module's 32 MB in-package AP Memory hex PSRAM, at 200 MHz since PR #64
 # (2026-12-14), which reports that the HDMI frame buffer in PSRAM
 # (docs/hardware/lt8912b_hdmi.md) did not display properly at 20 MHz.
-# ESP-IDF v5.4 offers 200 MHz only among its
-# experimental features, so IDF_EXPERIMENTAL_FEATURES is on (without it the
-# 200 MHz line is dropped and the speed stays at 20 MHz). It is a separate
+# ESP-IDF v5.4 offered 200 MHz only among its experimental features; v5.5
+# offers it as a plain choice, so IDF_EXPERIMENTAL_FEATURES is no longer set.
+# It is a separate
 # heap that only explicit requests reach (MALLOC_CAP_SPIRAM): plain malloc and
 # every free-heap figure (HELLO, /api/runtime, soak and stress limits) stay on
 # internal SRAM, and no cartridge code, stack or DMA buffer lands there. The
@@ -67,7 +75,6 @@ CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
 # prg32_port_malloc_large() and Wi-Fi/lwIP buffers try it first. A board
 # without PSRAM still boots (IGNORE_NOTFOUND); the probe's boot memory test
 # (3.8 s at 20 MHz, evidence/phase-b-completion-2026-12-03/) is left off.
-CONFIG_IDF_EXPERIMENTAL_FEATURES=y
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_HEX=y
 CONFIG_SPIRAM_SPEED_200M=y

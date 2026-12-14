@@ -121,7 +121,7 @@ their wiring:
 | Jumper (USB role) | Sockets connected to the ESP32-P4 | Use with PRG32 |
 |---|---|---|
 | **HOST** | Port 1 only: the lower socket next to the Ethernet jack, wired directly | **Plug the controller here** |
-| DEVICE | Ports 2 to 4, through the board's CH334 USB hub | Not usable: hub support is off, and ESP-IDF 5.4 has no transaction translator on the P4, so full- and low-speed pads behind a high-speed hub are not supported |
+| DEVICE | Ports 2 to 4, through the board's CH334 USB hub | Not usable: hub support is off, and ESP-IDF (5.4 and 5.5) has no transaction translator on the P4, so full- and low-speed pads behind a high-speed hub are not supported |
 
 ESP-IDF 5.4 runs port 1 as a USB 2.0 host on the ESP32-P4's high-speed OTG
 controller; low- and full-speed controllers work on it directly. A controller

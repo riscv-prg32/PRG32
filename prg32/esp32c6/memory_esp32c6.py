@@ -179,5 +179,5 @@ def memory_esp32c6(args):
         print("  python3 -m prg32 esp32c6 build --enable-heap-tracking && python3 -m prg32 esp32c6 flash")
 
     print("\nNOTE: Detailed dynamic heap tracing (Call Stack Breakdown) is officially unsupported")
-    print("on ESP32-C6 and all other RISC-V architectures in ESP-IDF v5.4 due to a limitation")
+    print("on ESP32-C6 and all other RISC-V architectures in ESP-IDF v5.4 and v5.5 due to a limitation")
     print("with the GCC toolchain's `__builtin_return_address`. Stack traces are clamped to 0.")

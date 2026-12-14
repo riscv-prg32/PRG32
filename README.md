@@ -145,7 +145,7 @@ in [Hardware Availability](docs/hardware/availability.md).
 
 1. Install Git for Windows and Python 3.
 2. Download and run the Espressif ESP-IDF Tools Installer for Windows.
-3. Select an ESP-IDF 5.4 or newer release.
+3. Select ESP-IDF v5.5.6 (or a newer v5.5 release).
 4. Include support for `esp32c3` and `esp32c6`.
 5. (Optional) Check the QEMU RISC-V emulator box during installation if you want to use the QEMU desktop emulator.
 6. Open the "ESP-IDF PowerShell" shortcut created by the installer. This will activate the ESP-IDF environment, so `pip` will install into it.
@@ -194,7 +194,7 @@ sudo apt install -y libgcrypt20 libglib2.0-0 libpixman-1-0 libsdl2-2.0-0 libslir
 Install ESP-IDF:
 ```bash
 cd $HOME
-git clone -b v5.4 --recursive https://github.com/espressif/esp-idf.git
+git clone -b v5.5.6 --recursive https://github.com/espressif/esp-idf.git
 cd esp-idf
 ./install.sh esp32c3,esp32c6
 . ./export.sh
@@ -250,7 +250,7 @@ brew install libgcrypt glib pixman sdl2 libslirp
 Install ESP-IDF:
 ```bash
 cd $HOME
-git clone -b v5.4 --recursive https://github.com/espressif/esp-idf.git
+git clone -b v5.5.6 --recursive https://github.com/espressif/esp-idf.git
 cd esp-idf
 ./install.sh esp32c3,esp32c6
 . ./export.sh

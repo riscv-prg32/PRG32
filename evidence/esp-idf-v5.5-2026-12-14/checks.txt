@@ -1,0 +1,93 @@
+# ESP-IDF v5.4 -> v5.5.6 for every target (ESP32-C6, ESP32-P4, QEMU ESP32-C3)
+# Date: 2026-12-14. Base commit 28185f9 (development), changes uncommitted at the time of these runs.
+# Request (user): "Update to ESP-IDF v5.5 / Run the tests / Update all affected documentation".
+# The user chose: builds by the agent, QEMU and ESP32-C6 pcb1, plus the ESP32-P4 (p4devkit1_ili9341);
+# ESP-IDF v5.5.6 (the newest v5.5 release) as a separate checkout beside the v5.4 one.
+#
+# --- Toolchain (macOS arm64 host) -----------------------------------------------------------------------------------
+# ~/esp-idf-v5.5: git clone -b v5.5.6 --depth 1 --recursive --shallow-submodules (tag v5.5.6); ~/esp-idf stays v5.4.
+# ./install.sh esp32c6,esp32p4,esp32c3 (needed SSL_CERT_FILE=/etc/ssl/cert.pem: the system Python has no CA bundle),
+# python tools/idf_tools.py install qemu-riscv32.
+idf.py --version                        ESP-IDF v5.5.6
+riscv32-esp-elf-gcc --version           14.2.0 (crosstool-NG esp-14.2.0_20260121)   v5.4: esp-14.2.0_20241119
+qemu-system-riscv32 --version           9.2.2 (esp_develop_9.2.2_20260417)           v5.4: esp_develop_9.0.0_20240606
+idf-component-manager                   2.5.3                                        v5.4.1 image: 2.1.2
+# v5.5.6's QEMU is the first release with the fixed interrupt matrix (prg32/qemu/qemu_release.py), so the smoke test
+# accepted the QEMU on PATH: no PRG32_QEMU was set for these runs.
+# CI and release images: espressif/idf:v5.5.6 exists on Docker Hub (HTTP 200); both are ubuntu:24.04 (GCC 13 for `cc`).
+#
+# --- Findings -------------------------------------------------------------------------------------------------------
+# 1. ESP32-P4 chip revision. v5.5 treats P4 revisions <3.0 and >=3.0 as exclusive (ESP32P4_SELECTS_REV_LESS_V3,
+#    default n) and defaults to minimum revision v3.1, which the bootloader enforces. The DEV-KIT's P4 is v1.3
+#    (phase-b-inc1-2026-12-03/p4_boot_console.txt). profiles/sdkconfig.defaults.esp32p4 now sets
+#    CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y and CONFIG_ESP32P4_REV_MIN_1=y (v0.1, v5.4's default). With the first
+#    build only REV_LESS_V3 was set: the minimum fell to v0.0 and components/spi_flash/esp32p4/Kconfig.flash_freq
+#    then defaults the flash clock to 40 MHz (flasher_args.json "flash_freq": "40m"); with REV_MIN_1 it is 80 MHz as
+#    before. The firmware does not run on P4 revision 3.x chips; none was tried.
+# 2. PSRAM 200 MHz. In v5.5.6 components/esp_psram/esp32p4/Kconfig.spiram offers SPIRAM_SPEED_200M without
+#    IDF_EXPERIMENTAL_FEATURES (it is the default), so CONFIG_IDF_EXPERIMENTAL_FEATURES=y (added for v5.4 by PR 64)
+#    is removed. The P4 sdkconfig keeps CONFIG_SPIRAM_SPEED=200.
+# 3. CONFIG_HAL_SPI_MASTER_FUNC_IN_IRAM no longer exists in v5.5.6 (kconfgen: "unknown kconfig symbol"). In v5.4
+#    it was a hidden bool depending on SPI_MASTER_ISR_IN_IRAM, which both profiles turn off, so the line set
+#    nothing there either. Removed from sdkconfig.defaults.esp32c6 and .esp32p4; the pcb1 image before and after
+#    the removal has the same size (0x1b1090).
+# 4. Legacy cartridge window. v5.5.6 places 608 fewer bytes of firmware code in IRAM before prg32_cart_exec:
+#      ESP32-C6 pcb1   0x408023a0 (v5.4, documented) -> 0x40802140
+#      QEMU ESP32-C3   0x40381950 (v5.4, cartridge_store.md) -> 0x40381660
+#      ESP32-P4        0x4ff40000 unchanged (data window, 128-byte aligned)
+#    The tooling reads the address from the built ELF (prg32/utilities/runtime_handler.py), so legacy builds made
+#    against this firmware follow it. Legacy Store cartridges linked at 0x408023a0 already fault on current
+#    firmware (their absolute calls match no function, docs/cartridge_store/cartridge_store.md); the loader now
+#    refuses them at upload ("rebuild it with --portable") instead of accepting them. The move is announced in
+#    docs/agents/cartridge_abi_compatibility.md, as that file requires; no IRAM padding was added.
+# 5. dependencies.lock (tracked, esp32c6): idf 5.4.1 -> 5.5.6, the re-solve moved espressif/mdns 1.14.1 -> 1.15.1;
+#    the lock committed is the one the pcb1 builds below used.
+# 6. The fresh v5.5 Python environment had no pytest; tests/test_prg32_audio_engine.py imports it, so the first
+#    `prg32 test` failed to import that module (735 run, 1 error). pip install pytest in the v5.5 env, as CI does.
+# 7. components/prg32/prg32_wifi.c: WIFI_AUTH_WPA3_ENTERPRISE exists in v5.4 and v5.5; its 6.0 guards are left
+#    alone. components/prg32/prg32_port.c already handles v5.5's unified P4 _bss/_data symbols; the P4 links.
+#
+# --- Host checks (after the edits) -------------------------------------------------------- exit --------------------
+git diff --check                                                                           0   (one trailing space on a
+                                                                                                 touched line removed)
+python3 -m compileall -q prg32 tests tools                                                 0
+python3 -m prg32 doctor                                                                    0
+python3 -m prg32 abi check                                                                 0   ABI unchanged
+cartridges/devicedemo/tests/check_source.sh                                                0
+cartridges/bachdemo/scripts/test.sh                                                        0
+cartridges/poing/tests/run.sh                                                              0
+cartridges/poingwall/tests/run.sh                                                          0
+cc ... blackjack test_rules.c; run                                                         0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                                      0
+#
+# --- Full QEMU test -------------------------------------------------------------------------- exit ---------------
+script -q <log> python3 -m prg32 test </dev/null (1st)                                     1   unit tests: 735 run,
+                                                                                                 1 error (no pytest), QEMU not built
+script -q <log> python3 -m prg32 test </dev/null (after pip install pytest)                0   734 unit tests OK;
+                                                                                                 full QEMU build PRG32.bin 0x124000, 43% free (v5.4: 0x125a00),
+                                                                                                 the 3 unused-function warnings seen with v5.4 too;
+                                                                                                 smoke: qemu-hello (esp32c3), qemu-upload-run (pong in cart0),
+                                                                                                 qemu-frames-advance: SMOKE TEST PASSED
+python3 -m prg32 test --unit-only (after the last edits)                                   0   unit tests passed
+#
+# --- Firmware builds, one after the other --------------------------------------------------- exit ---------------
+python3 -m prg32 esp32c6 build -p pcb1 (full)                                              0   PRG32.bin 0x1b1090, 15% free (v5.4: 0x1a6400, 18%);
+                                                                                                 0 compiler warnings; kconfgen warned about
+                                                                                                 HAL_SPI_MASTER_FUNC_IN_IRAM (finding 3)
+python3 -m prg32 esp32p4 build (full, p4devkit1_ili9341, REV_LESS_V3 only)                 0   PRG32.bin 0x1b4bf0; flash 40m (finding 1)
+python3 -m prg32 esp32p4 build (full, with REV_MIN_1)                                      0   PRG32.bin 0x1b4bc0, 15% free (v5.4: 0x1aa6b0, 17%);
+                                                                                                 bootloader 0x5840 (8% free); 0 warnings;
+                                                                                                 sdkconfig: ESP32P4_SELECTS_REV_LESS_V3=y, REV_MIN_FULL=1,
+                                                                                                 ESPTOOLPY_FLASHFREQ="80m", SPIRAM_SPEED=200,
+                                                                                                 IDF_EXPERIMENTAL_FEATURES not set; flasher_args: dio, 16MB,
+                                                                                                 80m, bootloader 0x2000
+python3 -m prg32 esp32c6 build -p pcb1 (full, after removing the dead line)                0   PRG32.bin 0x1b1090, 15% free; 0 warnings, no kconfgen
+                                                                                                 warning; flasher_args: dio, 4MB, 80m, bootloader 0x0;
+                                                                                                 dependencies.lock equal to the first pcb1 build's
+#
+# --- Not run ---------------------------------------------------------------------------------------------------------
+Flashing and running on the ESP32-C6 pcb1 or the ESP32-P4 board                            NOT RUN  no board used; no cartridge slot
+                                                                                                    written or erased
+CI on GitHub with espressif/idf:v5.5.6                                                     NOT RUN  nothing pushed
+ESP32-C6 breadboard1/breadboard2/prg32-pad, ESP32-P4 p4devkit1_lt8912b builds              NOT RUN  not requested
+QEMU ESP32-C6 machine (build-qemu-esp32c6, patched source QEMU)                            NOT RUN  not requested

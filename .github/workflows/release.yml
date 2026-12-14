@@ -18,13 +18,13 @@ permissions:
   contents: read
 
 env:
-  ESP_IDF_VERSION: v5.4.1
+  ESP_IDF_VERSION: v5.5.6
 
 jobs:
   build:
     name: Build ${{ matrix.target }} ${{ matrix.profile }}
     runs-on: ubuntu-latest
-    container: espressif/idf:v5.4.1
+    container: espressif/idf:v5.5.6
     strategy:
       fail-fast: true
       matrix:

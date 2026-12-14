@@ -307,6 +307,9 @@ pin profile; the Qt and iOS hosts (Phase G).
   40 MHz crystal, 360 MHz CPU, two cores, ESP-IDF v5.4. The USB-UART bridge
   is a WCH CH343 (`1a86:55d3`) on UART0. PSRAM was not enabled then (enabled on
   2026-12-13, [PSRAM on the ESP32-P4](../hardware/memory.md#psram-on-the-esp32-p4)).
+  Since 2026-12-14 every target builds with ESP-IDF v5.5.6, which needs the
+  P4 firmware built for chip revisions below 3.0
+  ([chip revision](../usage/esp32p4.md#chip-revision)).
 - **Pin and resource matrix** in [`p4devkit1_ili9341`](../hardware/profiles/p4devkit1_ili9341.md):
   ILI9341 on SPI2, analog joystick on ADC1, four buttons, ES8311 on I2C0 and
   I2S with MCLK, optional MAX98357A, UART0 for console and protocol. The

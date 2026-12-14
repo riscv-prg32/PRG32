@@ -53,10 +53,14 @@ Read the Install & Setup section in the main [README](/README.md).
 
 ### 2. QEMU Release
 
-ESP-IDF v5.4 installs Espressif QEMU `esp_develop_9.0.0_20240606`. That
-release, like every Espressif release before `esp-develop-9.2.2-20260417`,
-loses interrupts, so PRG32 stops at random on it. Use
-`esp-develop-9.2.2-20260417` or newer and point `PRG32_QEMU` at it.
+PRG32 needs Espressif QEMU `esp-develop-9.2.2-20260417` or newer: every
+earlier release loses interrupts, so PRG32 stops at random on it. ESP-IDF
+v5.5.6, the version PRG32 builds with, installs exactly that release
+(`python $IDF_PATH/tools/idf_tools.py install qemu-riscv32`), so after
+`export.sh` the `qemu-system-riscv32` on `PATH` is the right one for the
+ESP32-C3 machine. ESP-IDF v5.4 installs `esp_develop_9.0.0_20240606`, one of
+the affected releases: with it, install a newer release and point
+`PRG32_QEMU` at it, as below.
 
 Why: the ESP32-C3 interrupt matrix of the older releases sends each interrupt
 to the CPU as a single pulse (`hw/riscv/esp32c3_intmatrix.c`). An interrupt

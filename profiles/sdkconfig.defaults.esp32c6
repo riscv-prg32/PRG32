@@ -29,10 +29,10 @@ CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
 # ILI9341 driver's queued DMA strips (docs/software/display_presentation.md#asynchronous-flush)
 # only wait a little longer while flash is written.
 # FreeRTOS functions stay in IRAM: moving them to flash enlarges the newlib
-# lock code placed before prg32_cart_exec and shifts the cartridge window away
-# from 0x408023a0, the address legacy Store cartridges are linked against.
+# lock code placed before prg32_cart_exec and shifts the cartridge window, the
+# address legacy cartridges are linked against (0x408023a0 with ESP-IDF v5.4,
+# 0x40802140 in the pcb1 build with ESP-IDF v5.5.6).
 # CONFIG_SPI_MASTER_ISR_IN_IRAM is not set
-# CONFIG_HAL_SPI_MASTER_FUNC_IN_IRAM is not set
 # A 46 ms audio DMA queue (8 buffers at 22050 Hz; 23.2 ms before) (Phase F
 # increment 6): a 4 KiB sector erase of a save compaction stops the audio task
 # for about 19 ms, and with the 10 ms pause after it the 23.2 ms queue still ran

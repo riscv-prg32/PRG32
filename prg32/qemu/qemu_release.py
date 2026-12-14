@@ -12,7 +12,8 @@ protocol request 7" in about half of its runs.
 From esp-develop-9.2.2-20260417 the matrix holds each CPU line at a level until
 its source is cleared, so no interrupt is lost (docs/usage/qemu.md#2-qemu-release).
 
-ESP-IDF v5.4 installs esp_develop_9.0.0_20240606, one of the affected releases.
+ESP-IDF v5.4 installs esp_develop_9.0.0_20240606, one of the affected releases;
+ESP-IDF v5.5.6 installs esp_develop_9.2.2_20260417, the first fixed one.
 """
 from __future__ import annotations
 

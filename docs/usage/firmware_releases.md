@@ -231,7 +231,7 @@ local settings such as `profiles/sdkconfig.defaults.local` never reach a
 release. [`.github/workflows/release.yml`](../../.github/workflows/release.yml)
 runs when a `v*` tag is pushed:
 
-1. For each pin profile, in the `espressif/idf:v5.4.1` container, it builds
+1. For each pin profile, in the `espressif/idf:v5.5.6` container, it builds
    with `profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.<chip>;profiles/sdkconfig.pins.<profile>`
    (the same defaults as `python3 -m prg32 esp32c6 build -p <profile>` and
    `python3 -m prg32 esp32p4 build`): `breadboard1`, `breadboard2`, `pcb1`,

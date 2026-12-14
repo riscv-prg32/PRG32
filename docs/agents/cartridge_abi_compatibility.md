@@ -31,7 +31,10 @@
   `rv32imc_zicsr_zifencei` / `ilp32` (the SDK default). The QEMU ESP32-C3 has
   no `A` extension, so atomics stay out of portable cartridges.
 - Legacy cartridges are linked to a fixed `prg32_cart_exec` address
-  (0x408023a0 in the default ESP32-C6 `breadboard1` build). Code placed in IRAM
+  (0x408023a0 in the ESP32-C6 builds made with ESP-IDF v5.4; 0x40802140 in the
+  `pcb1` build since the move to ESP-IDF v5.5.6, which puts 608 fewer bytes
+  of its own code in IRAM before the window,
+  [record](../../evidence/esp-idf-v5.5-2026-12-14/checks.txt)). Code placed in IRAM
   before the window moves it, so after changing IRAM-placement options or
   IRAM code, check `riscv32-esp-elf-nm build-esp32c6/PRG32.elf | grep
   prg32_cart_exec` and keep the address unless the change is announced.
