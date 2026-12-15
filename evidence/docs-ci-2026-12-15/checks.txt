@@ -40,4 +40,12 @@ blackjack rules test                                                            
 shasum -a 256 --check cartridges/blackjack/SHA256SUMS                                           0
 #
 # Previous CI run on development (44b8446, before this change): run 49428062625, success, 3m3s.
-# GitHub Actions on the commit of this change: recorded below after the push.
+# GitHub Actions on 0c364b7 (this change): run 49483632004, conclusion success, 7 jobs, all success:
+#   Host smoke test                                          06:57:15-06:57:45Z
+#   ESP-IDF firmware build (ESP32-C6 breadboard1)            06:57:16-07:00:00Z
+#   ESP-IDF QEMU firmware build                              06:57:15-07:00:04Z
+#   ESP-IDF ESP32-P4 firmware build (bring-up)               06:57:15-07:05:59Z  (p4devkit1_ili9341)
+#   ESP-IDF ESP32-P4 firmware build (p4pc_olimex_hdmi)       06:57:15-07:00:13Z  (new job)
+#   ESP-IDF ESP32-P4 firmware build (p4devkit1_lt8912b)      06:57:15-07:00:10Z  (new job)
+#   Cartridge checks and packages                            06:57:15-06:59:23Z
+# The release workflow (release.yml) runs only on a v* tag or by hand; it was not run, no release was published.
