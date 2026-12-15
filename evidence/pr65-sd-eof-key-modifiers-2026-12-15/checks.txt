@@ -53,6 +53,10 @@ script -q <log> python3 -m prg32 test </dev/null                                
 python3 -m prg32 esp32c6 build -p pcb1 (full)                                              0   PRG32.bin 0x1b2d20, 15% free; prg32_cart_exec
                                                                                                  0x40802140 (unchanged)
 git checkout -- dependencies.lock                                                          0   restored after the builds
+python3 -m prg32 esp32p4 build (full, p4devkit1_ili9341; after the merge commit c6475a1)   0   PRG32.bin 0x1b4ec0, 15% free; 0 compiler
+                                                                                                 warnings; CONFIG_PRG32_SD_CARD=y (the card
+                                                                                                 implementation of prg32_sd_eof)
+git checkout -- dependencies.lock                                                          0   the P4 build rewrote the tracked lock
 #
 # --- Colophon screenshot (QEMU, the prg32 test firmware, a copy of its flash image) ------------------------------
 # qemu-system-riscv32 -M esp32c3 ... -monitor tcp:127.0.0.1:5556 -serial tcp:127.0.0.1:5555; setup opened at
@@ -61,8 +65,6 @@ git checkout -- dependencies.lock                                               
 # "GIUSEPPE COVIELLO   CORE TEAM" at the role column; every other line unchanged. QEMU stopped afterwards.
 #
 # --- Not run ----------------------------------------------------------------------------------------------------
-ESP32-P4 build                                                                             NOT RUN  not requested; CI builds the three P4
-                                                                                                    profiles on push
 prg32_sd_eof with a card; Ctrl/Alt with a USB keyboard on the ESP32-P4                     NOT RUN  no board used; no cartridge slots
                                                                                                     written or erased
 PRG32-QT and PRG32-iOS: index 191 and the key_modifiers bit                                NOT RUN  companion repositories, follow-up
