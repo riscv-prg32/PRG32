@@ -338,7 +338,7 @@ int32_t prg32_input_axis_y(void);
 int prg32_input_axes_raw(int *out_x, int *out_y);
 int prg32_input_has_analog(void);
 /* The next character typed on a keyboard, oldest first, or 0 when none is
- * waiting (ABI 1.16, feature PRG32_FEATURE_READ_KEY). Values are ASCII:
+ * waiting (ABI 1.16, feature PRG32_FEATURE_READ_KEY). The low-byte values are ASCII:
  * printable characters 32..126 with Shift and Caps Lock applied (US layout),
  * PRG32_KEY_ENTER, PRG32_KEY_BACKSPACE, PRG32_KEY_TAB, PRG32_KEY_ESCAPE, and
  * PRG32_KEY_DELETE. Values above 127 are reserved. Keys still press their
@@ -346,7 +346,11 @@ int prg32_input_has_analog(void);
  * the QEMU keyboard, and on every target text sent with the device
  * protocol's TYPE message (which presses no buttons); with none of them it
  * returns 0. Keys typed before a cartridge starts are dropped. See
- * docs/software/abi.md#typed-keys. */
+ * docs/software/abi.md#typed-keys.
+ * 
+ * When a modifier like Ctrl or Alt is pressed the high-byte indicates if and 
+ * which modifier was pressed: PRG32_KEY_MOD_CTRL, PRG32_KEY_MOD_ALT
+ */
 uint16_t prg32_read_key(void);
 #define PRG32_KEY_NONE 0u
 #define PRG32_KEY_BACKSPACE 8u
@@ -354,6 +358,10 @@ uint16_t prg32_read_key(void);
 #define PRG32_KEY_ENTER 10u
 #define PRG32_KEY_ESCAPE 27u
 #define PRG32_KEY_DELETE 127u
+// CTRL was pressed with key
+#define PRG32_KEY_MOD_CTRL 0x0100
+// ALT was pressed with key
+#define PRG32_KEY_MOD_ALT 0x0200
 /* Firmware only, not cartridge ABI: keyboard drivers add typed keys, and a
  * cartridge load clears them. prg32_key_push_all adds several keys or none
  * (the device protocol's TYPE message) and returns 1 when it added them;

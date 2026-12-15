@@ -2,6 +2,7 @@
  * prg32_hid_keyboard.h and docs/hardware/usb_keyboard_mouse.md. */
 #include "prg32_hid_keyboard.h"
 
+#include <stdint.h>
 #include <string.h>
 
 #include "prg32.h"
@@ -294,6 +295,25 @@ int prg32_hid_keyboard_typed(const prg32_hid_keyboard_layout_t *layout,
         shift = 1;
     }
 
+    uint16_t modifiers = 0;
+    /* Ctrl: Left Ctrl (0), Right Ctrl (4) */
+    if ((prg32_hid_read_field(&layout->modifiers[0], report, len, &value) && value) || 
+        (prg32_hid_read_field(&layout->modifiers[4], report, len, &value) && value)) {
+        modifiers |= PRG32_KEY_MOD_CTRL;
+    }
+
+    /* Ctrl: Left Ctrl (0), Right Ctrl (4) */
+    if ((prg32_hid_read_field(&layout->modifiers[0], report, len, &value) && value) || 
+        (prg32_hid_read_field(&layout->modifiers[4], report, len, &value) && value)) {
+        modifiers |= PRG32_KEY_MOD_CTRL;
+    }
+    
+    /* Alt: Left Alt (2), Right Alt (6) */
+    if ((prg32_hid_read_field(&layout->modifiers[2], report, len, &value) && value) || 
+        (prg32_hid_read_field(&layout->modifiers[6], report, len, &value) && value)) {
+        modifiers |= PRG32_KEY_MOD_ALT;
+    }
+    
     int typed = 0;
     for (int i = 0; i < pressed_count; ++i) {
         uint16_t usage = pressed[i];
@@ -305,7 +325,7 @@ int prg32_hid_keyboard_typed(const prg32_hid_keyboard_layout_t *layout,
         int letter = usage >= 0x04 && usage <= 0x1D;
         uint16_t key = prg32_hid_keyboard_ascii(usage, letter ? (shift ^ text->caps_lock) : shift);
         if (key != 0 && typed < max_keys) {
-            keys[typed++] = key;
+            keys[typed++] = key | modifiers;
         }
     }
     memcpy(text->down, now, sizeof(now));
