@@ -1251,3 +1251,12 @@ file reviewed; unchanged files say why.
 | `.github/workflows/release.yml`, `tools/prg32_firmware_release.py` | `p4pc_olimex_hdmi` in the matrix, description, flashing note, release notes | DOC-01 | `WorkflowProfileTests` | Supported profile published |
 | `tests/test_firmware_release.py` | `WorkflowProfileTests`: release matrix = profiles minus unreleased, each with a description; CI names every P4 profile | QA-01 | 22 tests OK | Prevents drift |
 | `docs/repository_structure.md` | Workflow descriptions list the P4 profiles | DOC-01 | Review | Structure parity |
+
+## 2026-12-15: pull request 65, `prg32_sd_eof()` and Ctrl/Alt on typed keys (ABI 1.20); Giuseppe Coviello in the core team
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/abi.md` | Current version ABI 1.20 (192 entries, hash `0x5aa3dfdd`, 16 compatible hashes); minor 20 in the version history; `prg32_sd_eof` in the file calls and its end-of-file rule; Ctrl and Alt in the typed-key high byte with `PRG32_FEATURE_KEY_MODIFIERS`; full feature-bit list | COMP-01, IN-01 | `abi check`, unit tests ([record](pr65-sd-eof-key-modifiers-2026-12-15/checks.txt)) | New ABI entry and key values; the current-version line still said 1.17 |
+| `docs/hardware/usb_keyboard_mouse.md` | Typed characters carry Ctrl and Alt since ABI 1.20; host-tested, not on a board | IN-01 | `tests/hid_keyboard_mouse_test.c` | New behaviour of the USB keyboard decoder |
+| `docs/repository_structure.md` | `prg32_sd.c` (`prg32_sd_eof`), `prg32_hid_keyboard.c` (Ctrl and Alt), the keyboard test | DOC-01 | Review | Structure parity |
+| `CONTRIBUTORS.md`, `CONTRIBUTING.md`, `README.md`, colophon (`about_menu()` in `prg32_system.c`), `assets/screenshots/prg32_menu_about.png` | Giuseppe Coviello: role "core team" (colophon `CORE TEAM`), credits with `prg32_sd_eof()` and Ctrl/Alt; `CITATION.cff` already lists him as an author | DOC-01 | Review; QEMU screenshot | The user asked to set him in the core team and the metadata rule keeps the files alike |

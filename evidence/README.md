@@ -83,6 +83,7 @@ file is committed by hand with the change it supports.
 | [`phase-b-completion-2026-12-03/`](phase-b-completion-2026-12-03/) | Phase B task-list checks: the PSRAM and Ethernet PHY probe app and its boot excerpt (no MAC), the P4 boot with Ethernet (network names removed), loader checks, display and sound by a person, the Store INSTALLED keys, P4 CI job, C6 and QEMU regressions, slots written, what stays open |
 | [`p4-display-flicker-2026-12-04/`](p4-display-flicker-2026-12-04/) | ESP32-P4 display flicker: SPI clock from the system PLL and its frame timings, the same game on both boards, the elimination tests, the backlight finding, regressions, slots written |
 | [`p4-wifi-join-2026-12-04/`](p4-wifi-join-2026-12-04/) | ESP32-P4 Wi-Fi through the companion C6: boot join of the stored network, HTTP API, Store browse and install with the INSTALLED keys, slots written (names and addresses left out) |
+| [`pr65-sd-eof-key-modifiers-2026-12-15/`](pr65-sd-eof-key-modifiers-2026-12-15/) | Pull request 65 (`prg32_sd_eof()` and Ctrl/Alt on USB keyboard typed keys): the contributor's CI failures (an ABI entry inserted mid-table, no stub without a card), the fixes as ABI 1.20, the host checks, `prg32 test` on QEMU and the ESP32-C6 `pcb1` build; boards NOT RUN |
 
 Rules:
 

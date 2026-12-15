@@ -707,6 +707,23 @@ int prg32_sd_read(int handle, void *buffer, uint32_t size) {
     return rc;
 }
 
+int prg32_sd_eof(int handle) {
+    if (!lock_sd()) {
+        return PRG32_SD_ERR_UNAVAILABLE;
+    }
+    sd_file_t *file = file_of(handle);
+    int rc;
+    if (!file) {
+        rc = PRG32_SD_ERR_HANDLE;
+    } else if (file->mode != PRG32_SD_READ) {
+        rc = PRG32_SD_ERR_INVALID;
+    } else {
+        rc = feof(file->file) ? 1 : 0;
+    }
+    unlock_sd();
+    return rc;
+}
+
 int prg32_sd_write(int handle, const void *data, uint32_t size) {
     if (!data || size > (uint32_t)INT_MAX) {
         return PRG32_SD_ERR_INVALID;
@@ -942,6 +959,11 @@ int prg32_sd_read(int handle, void *buffer, uint32_t size) {
     (void)handle;
     (void)buffer;
     (void)size;
+    return PRG32_SD_ERR_UNAVAILABLE;
+}
+
+int prg32_sd_eof(int handle) {
+    (void)handle;
     return PRG32_SD_ERR_UNAVAILABLE;
 }
 

@@ -42,6 +42,7 @@ static const prg32_any_fn_t g_prg32_cart_abi_exports[] = {
     (prg32_any_fn_t)prg32_sd_size,
     (prg32_any_fn_t)prg32_sd_delete,
     (prg32_any_fn_t)prg32_sd_list,
+    (prg32_any_fn_t)prg32_sd_eof,
     (prg32_any_fn_t)prg32_audio_set_bus_volume,
     (prg32_any_fn_t)prg32_audio_set_channel_bus,
     (prg32_any_fn_t)prg32_audio_loss_count,

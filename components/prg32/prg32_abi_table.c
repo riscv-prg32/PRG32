@@ -21,7 +21,8 @@ const prg32_abi_table_t prg32_abi_table = {
                          PRG32_FEATURE_AUDIO_MOD_EXTENDED | PRG32_FEATURE_AUDIO_MIX |
                          PRG32_FEATURE_AUDIO_HANDLES | PRG32_FEATURE_READ_KEY |
                          PRG32_FEATURE_READ_MOUSE | PRG32_FEATURE_SAVE_MIN_INTERVAL |
-                         PRG32_FEATURE_AUDIO_MOD_INVERT_LOOP | PRG32_FEATURE_SD_FILES,
+                         PRG32_FEATURE_AUDIO_MOD_INVERT_LOOP | PRG32_FEATURE_SD_FILES |
+                         PRG32_FEATURE_KEY_MODIFIERS,
     .functions = {
         [PRG32_ABI_FN_PRG32_TICKS_MS] = (const void *)prg32_ticks_ms,
         [PRG32_ABI_FN_PRG32_INPUT_READ] = (const void *)prg32_input_read,
@@ -214,5 +215,6 @@ const prg32_abi_table_t prg32_abi_table = {
         [PRG32_ABI_FN_PRG32_SD_SIZE] = (const void *)prg32_sd_size,
         [PRG32_ABI_FN_PRG32_SD_DELETE] = (const void *)prg32_sd_delete,
         [PRG32_ABI_FN_PRG32_SD_LIST] = (const void *)prg32_sd_list,
+        [PRG32_ABI_FN_PRG32_SD_EOF] = (const void *)prg32_sd_eof,
     },
 };

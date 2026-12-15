@@ -69,6 +69,12 @@ is not driven, so it starts off when the keyboard is plugged in. The
 character table is `prg32_hid_keyboard_ascii()` in
 `components/prg32/prg32_hid_keyboard.c`.
 
+Since ABI 1.20 (2026-12-15, pull request 65), Ctrl and Alt held on either
+side go in the high byte of every character typed with them
+(`PRG32_KEY_MOD_CTRL`, `PRG32_KEY_MOD_ALT`,
+[typed keys](../software/abi.md#typed-keys)); host-tested in
+`tests/hid_keyboard_mouse_test.c`, not yet checked on the board.
+
 ### Checking the Keys
 
 ```bash

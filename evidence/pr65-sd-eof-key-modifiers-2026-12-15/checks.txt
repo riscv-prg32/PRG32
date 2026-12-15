@@ -1,0 +1,68 @@
+# PR 65: prg32_sd_eof() and Ctrl/Alt modifiers on USB keyboard typed keys (Giuseppe Coviello)
+# Date: 2026-12-15. Contributor commits f83efca (prg32_sd_eof) and 4e42287 (Ctrl and Alt), cjg/PRG32 development,
+# merged into development on 970ca4a. macOS host, ESP-IDF v5.5.6 (~/esp-idf-v5.5/export.sh sourced).
+# Request (user): "Merge https://github.com/riscv-prg32/PRG32/pull/65 into development"; the user chose
+# "merge and fix", builds for QEMU and the ESP32-C6 (profile pcb1). Same change: Giuseppe Coviello set in the
+# core team (CONTRIBUTORS, CONTRIBUTING, README, colophon "CORE TEAM").
+#
+# --- CI on the contributor's commit 4e42287 (run 49588837953) ------------------------------------ result ----------
+Host smoke test                                                                            FAIL  IMPORT_NAMES 192 != 191; 1.19 SD
+                                                                                                 entries moved; header parse of
+                                                                                                 prg32_sd_available; golden cart_storage
+ESP-IDF firmware build (ESP32-C6)                                                          FAIL  no prg32_sd_eof on targets without
+ESP-IDF QEMU firmware build                                                                FAIL  CONFIG_PRG32_SD_CARD (link)
+ESP-IDF ESP32-P4 firmware builds (3 profiles)                                              PASS
+Cartridge checks and packages                                                              PASS
+#
+# --- Findings and fixes in the merge ----------------------------------------------------------------------------
+# 1. ABI order. The PR inserted prg32_sd_eof at index 185, after prg32_sd_read, moving prg32_sd_write ..
+#    prg32_sd_list (185..190) by one under the unchanged minor 19 and a new hash: every ABI 1.19 cartridge
+#    calling them would have reached the wrong function. Fix: appended at index 191 as ABI 1.20 (feature
+#    sd_files), hash 0x5aa3dfdd; 0x23d9dda4 (1.19, the unchanged 191-entry prefix) added to compatible_hashes;
+#    tests/test_prg32_abi_gen.py test_sd_eof_is_appended_as_abi_1_20 checks the prefix hash.
+# 2. Stub. prg32_sd.c had no prg32_sd_eof in the !CONFIG_PRG32_SD_CARD branch (ESP32-C6, QEMU): added,
+#    returning PRG32_SD_ERR_UNAVAILABLE like the other calls; also kept in prg32_abi_exports.c.
+# 3. Header. The PR re-formatted unrelated parts of prg32.h (clang-format); those hunks were dropped, keeping
+#    the declarations only. prg32_sd_eof's semantics are C's feof() (1 after a read returned fewer bytes than
+#    asked; cleared by prg32_sd_seek), now stated in prg32.h and docs/software/abi.md.
+# 4. Keyboard. The Ctrl block was duplicated; one kept. PRG32_KEY_MOD_CTRL 0x0100u, PRG32_KEY_MOD_ALT 0x0200u
+#    and PRG32_KEY_CHAR_MASK 0x00FFu. prg32_read_key() returned only 0..127 before ("values above 127 are
+#    reserved"), so the high byte is announced with the feature bit PRG32_FEATURE_KEY_MODIFIERS (1 << 24, no
+#    table entry). Host test: Ctrl and Alt on either side, with Shift, on Enter, alone (types nothing).
+# 5. Golden vectors: cart_storage.txt re-recorded; only the ABI hash line and the hashes of flash slots holding
+#    cartridges built with the new hash changed (golden.py --update, then 112 vectors, 0 mismatches).
+#
+# --- Host checks (merged tree) --------------------------------------------------------------- exit ----------
+git diff --check                                                                           0
+python3 -m compileall -q prg32 tests tools                                                 0
+python3 -m prg32 doctor                                                                    0
+python3 -m prg32 abi check                                                                 0   ABI 1.20, 192 entries
+python3 tests/golden/golden.py                                                             0   112 vectors, 0 mismatches
+cartridges/devicedemo/tests/check_source.sh                                                0
+cartridges/bachdemo/scripts/test.sh                                                        0
+cartridges/poing/tests/run.sh                                                              0
+cartridges/poingwall/tests/run.sh                                                          0
+cc ... blackjack test_rules.c; run                                                         0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                                      0
+#
+# --- Firmware builds and QEMU (merged tree, one after the other) -------------------------------- exit ----------
+script -q <log> python3 -m prg32 test </dev/null                                           0   unit tests passed; full QEMU (ESP32-C3) build;
+                                                                                                 smoke test: qemu-hello, upload and run of pong
+                                                                                                 in cart0 (the QEMU flash image only),
+                                                                                                 frames advance: SMOKE TEST PASSED
+python3 -m prg32 esp32c6 build -p pcb1 (full)                                              0   PRG32.bin 0x1b2d20, 15% free; prg32_cart_exec
+                                                                                                 0x40802140 (unchanged)
+git checkout -- dependencies.lock                                                          0   restored after the builds
+#
+# --- Colophon screenshot (QEMU, the prg32 test firmware, a copy of its flash image) ------------------------------
+# qemu-system-riscv32 -M esp32c3 ... -monitor tcp:127.0.0.1:5556 -serial tcp:127.0.0.1:5555; setup opened at
+# boot; python3 -m prg32 qemu key --port socket://127.0.0.1:5555 DOWN DOWN DOWN DOWN A; qemu_snapshot.py dumps
+# the panel (pmemsave 0x20000000, 320x240 RGB565) to assets/screenshots/prg32_menu_about.png:
+# "GIUSEPPE COVIELLO   CORE TEAM" at the role column; every other line unchanged. QEMU stopped afterwards.
+#
+# --- Not run ----------------------------------------------------------------------------------------------------
+ESP32-P4 build                                                                             NOT RUN  not requested; CI builds the three P4
+                                                                                                    profiles on push
+prg32_sd_eof with a card; Ctrl/Alt with a USB keyboard on the ESP32-P4                     NOT RUN  no board used; no cartridge slots
+                                                                                                    written or erased
+PRG32-QT and PRG32-iOS: index 191 and the key_modifiers bit                                NOT RUN  companion repositories, follow-up

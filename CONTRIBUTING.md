@@ -135,4 +135,4 @@ Current named contributors:
 - Simone Boscaglia - UniParthenope - BSc in Computer Science student
 - Ivan Cafiero - UniParthenope - BSc in Computer Science student
 - Dario Caramiello - UniParthenope - MSc in Computer Science student
-- Giuseppe Coviello - contributor (bounded random-number ABI and examples, `prg32_debug()` cartridge debug output)
+- Giuseppe Coviello - core team (bounded random-number ABI and examples, `prg32_debug()` cartridge debug output, `prg32_sd_eof()`, Ctrl and Alt on typed keys)

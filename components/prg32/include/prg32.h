@@ -346,7 +346,11 @@ int prg32_input_has_analog(void);
  * the QEMU keyboard, and on every target text sent with the device
  * protocol's TYPE message (which presses no buttons); with none of them it
  * returns 0. Keys typed before a cartridge starts are dropped. See
- * docs/software/abi.md#typed-keys. */
+ * docs/software/abi.md#typed-keys.
+ * Since ABI 1.20 (feature PRG32_FEATURE_KEY_MODIFIERS) the high byte holds
+ * the modifiers held when a USB keyboard typed the key: PRG32_KEY_MOD_CTRL,
+ * PRG32_KEY_MOD_ALT, or both; the low byte (PRG32_KEY_CHAR_MASK) is the
+ * character above. The QEMU keyboard and the TYPE message add none. */
 uint16_t prg32_read_key(void);
 #define PRG32_KEY_NONE 0u
 #define PRG32_KEY_BACKSPACE 8u
@@ -354,6 +358,9 @@ uint16_t prg32_read_key(void);
 #define PRG32_KEY_ENTER 10u
 #define PRG32_KEY_ESCAPE 27u
 #define PRG32_KEY_DELETE 127u
+#define PRG32_KEY_CHAR_MASK 0x00FFu /* the character of a typed key */
+#define PRG32_KEY_MOD_CTRL 0x0100u  /* Left or Right Ctrl was held */
+#define PRG32_KEY_MOD_ALT 0x0200u   /* Left or Right Alt was held */
 /* Firmware only, not cartridge ABI: keyboard drivers add typed keys, and a
  * cartridge load clears them. prg32_key_push_all adds several keys or none
  * (the device protocol's TYPE message) and returns 1 when it added them;
@@ -688,6 +695,11 @@ int prg32_sd_open(const char *name, uint32_t mode);
 /* Read up to size bytes at the file's position; return the bytes read, 0 at
  * the end of the file. */
 int prg32_sd_read(int handle, void *buffer, uint32_t size);
+/* 1 when a read of the file opened for reading stopped at its end (a read
+ * returned fewer bytes than asked, as C's feof()), 0 otherwise, or an error
+ * (PRG32_SD_ERR_INVALID for a write file). prg32_sd_seek() clears it.
+ * ABI 1.20. */
+int prg32_sd_eof(int handle);
 /* Write size bytes at the file's position; return size, or an error
  * (PRG32_SD_ERR_FULL when the card has no room for all of them). */
 int prg32_sd_write(int handle, const void *data, uint32_t size);

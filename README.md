@@ -153,7 +153,7 @@ in [Hardware Availability](docs/hardware/availability.md).
 - Contributor (student): Simone Boscaglia - UniParthenope - BSC in Computer Science student
 - Contributor (student): Ivan Cafiero - UniParthenope - BSC in Computer Science student
 - Contributor (student): Dario Caramiello - UniParthenope - MSC in Computer Science student
-- Contributor: Giuseppe Coviello - bounded random-number ABI and examples, `prg32_debug()` cartridge debug output
+- Core team: Giuseppe Coviello - bounded random-number ABI and examples, `prg32_debug()` cartridge debug output, `prg32_sd_eof()`, Ctrl and Alt on typed keys
 
 ## Install & Setup
 
@@ -372,7 +372,7 @@ The PlatformIO environment is for the physical ESP32-C6 classroom board. Keep us
 - Simone Boscaglia - UniParthenope - BSc in Computer Science student
 - Ivan Cafiero - UniParthenope - BSc in Computer Science student
 - Dario Caramiello - UniParthenope - MSc in Computer Science student
-- Giuseppe Coviello - contributor (bounded random-number ABI and examples, `prg32_debug()` cartridge debug output)
+- Giuseppe Coviello - core team (bounded random-number ABI and examples, `prg32_debug()` cartridge debug output, `prg32_sd_eof()`, Ctrl and Alt on typed keys)
 
 The same list appears in the firmware's **ABOUT PRG32** setup screen.
 

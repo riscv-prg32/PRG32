@@ -92,7 +92,7 @@ store_slot -> -1 "unsupported cartridge ABI major=9 expected=1"
 > store_slot(5, header size)
 store_slot -> -1 "invalid cartridge header size"
 > store_slot(5, ABI hash)
-store_slot -> -1 "cartridge ABI hash mismatch expected=0x23d9dda4 got=0x12345678"
+store_slot -> -1 "cartridge ABI hash mismatch expected=0x5aa3dfdd got=0x12345678"
 > store_slot(5, missing feature)
 store_slot -> -1 "cartridge requires missing feature bits 0x40000000"
 > store_slot(5, import model)
@@ -613,12 +613,12 @@ slot_info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loade
   flash find cart7 -> none
 slot_info slot=7 cart7 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=17 exec=yes
 flash cart0 fnv1a=472cf8acb0eecbb9 last_written=0
-flash cart1 fnv1a=4dc0e7d61f6cd02f last_written=164
-flash cart2 fnv1a=1f68ac52304070a2 last_written=60100
-flash cart3 fnv1a=fe4db4704fedf3af last_written=2796
+flash cart1 fnv1a=3c04ca5d0066d419 last_written=164
+flash cart2 fnv1a=f43bba1ca96cda9c last_written=60100
+flash cart3 fnv1a=ecdf45dc57a86345 last_written=2796
 flash cart4 fnv1a=5861598b3e2f20f3 last_written=200
-flash cart5 fnv1a=70c1d553b7a5bf52 last_written=1164
-flash cart6 fnv1a=4dc0e7d61f6cd02f last_written=164
+flash cart5 fnv1a=6b0df757eaebd7f4 last_written=1164
+flash cart6 fnv1a=3c04ca5d0066d419 last_written=164
 flash cart7 fnv1a=472cf8acb0eecbb9 last_written=0
 
 == application identity for saves

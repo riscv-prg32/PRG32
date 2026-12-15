@@ -1,8 +1,8 @@
 {
   "name": "prg32-cart-abi",
   "major": 1,
-  "minor": 19,
-  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7", "0x544d8242", "0x22f1daae", "0xe9738f6c", "0x202d7587", "0x61cd4735", "0xfe1f7da3", "0x09996dc8"],
+  "minor": 20,
+  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7", "0x544d8242", "0x22f1daae", "0xe9738f6c", "0x202d7587", "0x61cd4735", "0xfe1f7da3", "0x09996dc8", "0x23d9dda4"],
   "functions": [
     {
       "name": "prg32_ticks_ms",
@@ -1355,6 +1355,13 @@
       "args": ["uint32_t", "char *", "uint32_t"],
       "feature": "sd_files",
       "notes": "Copy the name of the cartridge's file number index (directory order) into name (capacity bytes) and return its size, or PRG32_SD_ERR_NOT_FOUND past the last file."
+    },
+    {
+      "name": "prg32_sd_eof",
+      "return": "int",
+      "args": ["int"],
+      "feature": "sd_files",
+      "notes": "Return 1 when a read of the file open for reading stopped at its end (as C's feof), 0 otherwise, or a negative PRG32_SD_ERR_* value; prg32_sd_seek clears it."
     }
   ]
 }

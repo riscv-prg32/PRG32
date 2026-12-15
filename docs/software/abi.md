@@ -50,11 +50,11 @@ the generated ABI hash, feature bits, and an indexed function pointer array.
 Cartridges declare the ABI hash and required features in the v2 cartridge
 header.
 
-**Current version: ABI 1.17** (`prg32-cart-abi`, major 1, minor 17), 182
-append-only entries (indices 0 to 181, the last one
-[`prg32_debug`](framework_manual.md#debug-output)), hash `0xfe1f7da3`. The
-firmware accepts the 13 historical hashes listed in
-`prg32/abi/prg32_abi.json` (`compatible_hashes`, ABI 1.0 to 1.16), so every
+**Current version: ABI 1.20** (`prg32-cart-abi`, major 1, minor 20), 192
+append-only entries (indices 0 to 191, the last one
+[`prg32_sd_eof`](#files-on-the-microsd-card)), hash `0x5aa3dfdd`. The
+firmware accepts the 16 historical hashes listed in
+`prg32/abi/prg32_abi.json` (`compatible_hashes`, ABI 1.0 to 1.19), so every
 older portable cartridge stays loadable. The same table, hash, and feature
 bits (`prg32_abi_table.c`) are built into every firmware target (ESP32-C6,
 ESP32-P4, and QEMU); a call whose hardware a target lacks answers as if
@@ -74,7 +74,8 @@ Compatibility rules:
 Feature bits currently cover audio, Wi-Fi, multiplayer, metrics, audio-plus,
 keyboard, tilemap, platformer, sprites, saves, audio-pcm16, audio-buses,
 audio-schedule, audio-voices, audio-mod, audio-long-samples,
-audio-mod-extended, and audio-mix.
+audio-mod-extended, audio-mix, audio-handles, read-key, read-mouse,
+save-min-interval, audio-mod-invert-loop, sd-files, and key-modifiers.
 
 `PRG32_FEATURE_AUDIO_PCM16` (`1 << 10`, Phase D increment 5) marks firmware
 that plays 16-bit samples from AUDIO blocks
@@ -267,6 +268,18 @@ behind them. The hash is `0x23d9dda4`; ABI 1.18 cartridges (hash `0x09996dc8`,
 the unchanged 182-entry prefix, checked in `tests/test_prg32_abi_gen.py`)
 remain loadable. PRG32-QT and PRG32-iOS live in their own repositories and
 still have to add the nine entries (they may answer `PRG32_SD_ERR_UNAVAILABLE`).
+
+ABI minor `20` (2026-12-15, pull request 65 by Giuseppe Coviello) appends index
+191, `prg32_sd_eof(int handle)` ([files on the microSD
+card](#files-on-the-microsd-card)), feature `sd_files`. The pull request put
+it after `prg32_sd_read`, which would have moved `prg32_sd_write` through
+`prg32_sd_list` and broken every ABI 1.19 cartridge; it is appended instead.
+The hash is `0x5aa3dfdd`; ABI 1.19 cartridges (hash `0x23d9dda4`, the
+unchanged 191-entry prefix, checked in `tests/test_prg32_abi_gen.py`) remain
+loadable. The same change adds the feature bit `PRG32_FEATURE_KEY_MODIFIERS`
+(`1 << 24`, no table entry): Ctrl and Alt in the high byte of
+[typed keys](#typed-keys). PRG32-QT and PRG32-iOS still have to add index 191
+and the bit.
 
 `python3 -m prg32 abi gen` and `abi check` reject a function without a note,
 and `tests/test_prg32_abi_gen.py` fails when a JSON signature differs from the
@@ -571,7 +584,24 @@ while ((key = prg32_read_key()) != PRG32_KEY_NONE) {
 | `PRG32_KEY_ESCAPE` (27) | Escape |
 | `PRG32_KEY_DELETE` (127) | Delete (forward delete) |
 
-Values above 127 are reserved. A key types once when pressed, with no repeat.
+Since ABI 1.20 (feature `PRG32_FEATURE_KEY_MODIFIERS`), a key typed on a USB
+keyboard while Ctrl or Alt (either side) is held carries them in the high
+byte: `PRG32_KEY_MOD_CTRL` (`0x0100`) and `PRG32_KEY_MOD_ALT` (`0x0200`), both
+for Ctrl+Alt. The low byte, `key & PRG32_KEY_CHAR_MASK`, is the character of
+the table above, with Shift already in it: Ctrl+Shift+C is
+`PRG32_KEY_MOD_CTRL | 'C'`. Ctrl or Alt alone types nothing. The QEMU keyboard
+and the TYPE message add no modifiers. A cartridge that compares the whole
+value, as the loop above does, ignores a key typed with Ctrl or Alt;
+one that wants it tests the bits:
+
+```c
+if (key == (PRG32_KEY_MOD_CTRL | 's')) {
+    /* Ctrl+S: save */
+}
+```
+
+Firmware older than ABI 1.20 returns the character alone. Other values above
+127 are reserved. A key types once when pressed, with no repeat.
 Keys that type nothing (arrows, function keys, the modifiers alone) are not
 returned, but every key still presses its button in `prg32_input_read()`, so
 a game can read both. Up to 32 characters wait; when a cartridge does not
@@ -663,6 +693,7 @@ than a [save](save_abi.md). The card, its folders and its limits are in
 int prg32_sd_available(void);                         /* 1: a card is mounted */
 int prg32_sd_open(const char *name, uint32_t mode);   /* handle 0..3, or error */
 int prg32_sd_read(int handle, void *buffer, uint32_t size);      /* bytes read */
+int prg32_sd_eof(int handle);                         /* 1: a read hit the end (ABI 1.20) */
 int prg32_sd_write(int handle, const void *data, uint32_t size); /* bytes written */
 int prg32_sd_seek(int handle, uint32_t offset);       /* from the file's start */
 int prg32_sd_close(int handle);                       /* flushes to the card */
@@ -687,6 +718,11 @@ int prg32_sd_list(uint32_t index, char *name, uint32_t capacity); /* file size *
   end of the file. A write either writes everything or returns an error
   (`PRG32_SD_ERR_FULL` when the card is full); part of it may be in the file
   then.
+- **End of file** (ABI 1.20, `prg32_sd_eof`): 1 once a read of a file opened
+  for reading stopped at its end, that is returned fewer bytes than asked (or
+  0), as C's `feof()`; 0 before, also when the position is at the end but no
+  read has tried past it. `prg32_sd_seek()` clears it. A file opened for
+  writing gives `PRG32_SD_ERR_INVALID`.
 - **List** copies the name of the folder's file number `index` (0, 1, ... in
   the card's directory order, which changes only when files do) into `name`
   and returns that file's size; `PRG32_SD_ERR_NOT_FOUND` past the last file,

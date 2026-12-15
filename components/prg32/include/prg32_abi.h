@@ -85,6 +85,11 @@
  * PRG32_SD_ERR_UNAVAILABLE, so a cartridge can require the bit and still
  * run there, checking prg32_sd_available() first. */
 #define PRG32_FEATURE_SD_FILES (1u << 23)
+/* Ctrl and Alt on typed keys (ABI 1.20, 2026-12-15, pull request 65):
+ * prg32_read_key() returns PRG32_KEY_MOD_CTRL and PRG32_KEY_MOD_ALT in the
+ * high byte of a key a USB keyboard typed with them held. A bit without new
+ * table entries. Older firmware returns the character alone. */
+#define PRG32_FEATURE_KEY_MODIFIERS (1u << 24)
 
 typedef struct prg32_abi_table {
     uint32_t magic;

@@ -173,8 +173,9 @@ class PortableHeaderTests(unittest.TestCase):
         for index in retired:
             self.assertIsNone(IMPORT_NAMES[index])
         self.assertEqual(IMPORT_NAMES[6], "prg32_audio_note")
-        # 182 entries up to ABI 1.18; ABI 1.19 appended the nine microSD calls.
-        self.assertEqual(len(IMPORT_NAMES), 191)
+        # 182 entries up to ABI 1.18; ABI 1.19 appended the nine microSD calls
+        # and ABI 1.20 prg32_sd_eof.
+        self.assertEqual(len(IMPORT_NAMES), 192)
         self.assertFalse(any(name and "buzzer" in name for name in IMPORT_NAMES))
         table = (ROOT / "components/prg32/prg32_abi_table.c").read_text()
         for index in retired:
@@ -199,7 +200,7 @@ class PortableHeaderTests(unittest.TestCase):
                          [0x006427C2, 0x6BE6E8D0, 0x260F6136, 0xB3845925, 0x71B93E23,
                           0x37657DE4, 0x0C8E97EA, 0xA54883E7, 0x544D8242, 0x22F1DAAE,
                           0xE9738F6C, 0x202D7587, 0x61CD4735, 0xFE1F7DA3,
-                          0x09996DC8])
+                          0x09996DC8, 0x23D9DDA4])
         payload = b"\0\0\0\0"
         for old_hash in (0xEC21EFE2, 0x5626CB8A):
             header = env_variables.CART_HEADER_V2.pack(

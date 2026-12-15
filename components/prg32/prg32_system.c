@@ -1248,7 +1248,7 @@ static void about_menu(void) {
     prg32_gfx_text8(8, 136, "DARIO CARAMIELLO", PRG32_COLOR_WHITE, 0);
     prg32_gfx_text8(152, 136, "MSC CS STUDENT", PRG32_COLOR_CYAN, 0);
     prg32_gfx_text8(8, 148, "GIUSEPPE COVIELLO", PRG32_COLOR_WHITE, 0);
-    prg32_gfx_text8(152, 148, "CONTRIBUTOR", PRG32_COLOR_CYAN, 0);
+    prg32_gfx_text8(152, 148, "CORE TEAM", PRG32_COLOR_CYAN, 0);
     prg32_gfx_text8(8, 160, "UNIVERSITY OF NAPLES PARTHENOPE",
                     PRG32_COLOR_GREEN, 0);
     prg32_gfx_text8(8, 170, "OPEN SOURCE - OPEN HARDWARE", PRG32_COLOR_GREEN,

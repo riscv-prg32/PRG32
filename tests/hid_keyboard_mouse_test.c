@@ -362,6 +362,23 @@ static void test_typed_keys(void) {
     CHECK(type_report(&layout, &text, 0x02, 0, 0, keys) == 0);
     CHECK(type_report(&layout, &text, 0x02, 0x04, 0, keys) == 1 && keys[0] == 'a');
     CHECK(type_report(&layout, &text, 0, 0x39, 0, keys) == 0 && !text.caps_lock);
+    /* Ctrl and Alt (ABI 1.20): the high byte, either side, on every key typed
+     * with them, Shift still in the character; alone they type nothing. */
+    CHECK(type_report(&layout, &text, 0, 0, 0, keys) == 0);
+    CHECK(type_report(&layout, &text, 0x01, 0, 0, keys) == 0);
+    CHECK(type_report(&layout, &text, 0x01, 0x06, 0, keys) == 1 &&
+          keys[0] == (PRG32_KEY_MOD_CTRL | 'c'));
+    CHECK(type_report(&layout, &text, 0, 0, 0, keys) == 0);
+    CHECK(type_report(&layout, &text, 0x10 | 0x02, 0x06, 0, keys) == 1 &&
+          keys[0] == (PRG32_KEY_MOD_CTRL | 'C'));
+    CHECK(type_report(&layout, &text, 0, 0, 0, keys) == 0);
+    CHECK(type_report(&layout, &text, 0x04, 0x1E, 0, keys) == 1 &&
+          keys[0] == (PRG32_KEY_MOD_ALT | '1'));
+    CHECK(type_report(&layout, &text, 0, 0, 0, keys) == 0);
+    CHECK(type_report(&layout, &text, 0x40 | 0x01, 0x28, 0, keys) == 1 &&
+          keys[0] == (PRG32_KEY_MOD_CTRL | PRG32_KEY_MOD_ALT | PRG32_KEY_ENTER));
+    CHECK((keys[0] & PRG32_KEY_CHAR_MASK) == PRG32_KEY_ENTER);
+    CHECK(type_report(&layout, &text, 0, 0, 0, keys) == 0);
     /* Rollover: nothing typed and the keys down are kept, so the key still
      * held after it types nothing. */
     CHECK(type_report(&layout, &text, 0, 0x0B, 0, keys) == 1 && keys[0] == 'h');

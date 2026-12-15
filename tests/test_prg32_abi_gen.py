@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 import unittest
 
-from prg32.abi.abi_gen import PLACEHOLDER_NOTE, abi_hash, load_abi
+from prg32.abi.abi_gen import PLACEHOLDER_NOTE, abi_hash, feature_value, load_abi
 
 
 def as_before_retirement(abi: dict) -> dict:
@@ -291,6 +291,34 @@ class AbiGeneratorTests(unittest.TestCase):
         prefix = dict(abi, minor=18, functions=abi["functions"][:182])
         self.assertEqual(abi_hash(prefix), 0x09996DC8)
         self.assertIn("0x09996dc8", abi["compatible_hashes"])
+
+    def test_sd_eof_is_appended_as_abi_1_20(self) -> None:
+        """PR #65. The pull request put prg32_sd_eof after prg32_sd_read,
+        which moved prg32_sd_write to prg32_sd_list; it is appended instead.
+        The first 191 entries with minor 19 are ABI 1.19 exactly, so its
+        cartridges (0x23d9dda4) stay loadable."""
+        abi = load_abi(ABI_JSON)
+        names = [fn["name"] for fn in abi["functions"]]
+        self.assertEqual(names[184:192], [
+            "prg32_sd_read", "prg32_sd_write", "prg32_sd_seek", "prg32_sd_close",
+            "prg32_sd_size", "prg32_sd_delete", "prg32_sd_list", "prg32_sd_eof"])
+        self.assertEqual(abi["major"], 1)
+        self.assertGreaterEqual(abi["minor"], 20)
+        entry = abi["functions"][191]
+        self.assertEqual((entry["return"], entry["args"], entry["feature"]),
+                         ("int", ["int"], "sd_files"))
+        prefix = dict(abi, minor=19, functions=abi["functions"][:191])
+        self.assertEqual(abi_hash(prefix), 0x23D9DDA4)
+        self.assertIn("0x23d9dda4", abi["compatible_hashes"])
+
+    def test_key_modifiers_is_the_next_feature_bit(self) -> None:
+        """ABI 1.20: Ctrl and Alt on typed keys, a bit without a table entry."""
+        self.assertEqual(feature_value("sd_files"), 1 << 23)
+        self.assertEqual(feature_value("key_modifiers"), 1 << 24)
+        header = (ROOT / "components/prg32/include/prg32_abi.h").read_text()
+        self.assertIn("#define PRG32_FEATURE_KEY_MODIFIERS (1u << 24)", header)
+        table = (ROOT / "components/prg32/prg32_abi_table.c").read_text()
+        self.assertIn("PRG32_FEATURE_KEY_MODIFIERS", table)
 
 
 if __name__ == "__main__":
