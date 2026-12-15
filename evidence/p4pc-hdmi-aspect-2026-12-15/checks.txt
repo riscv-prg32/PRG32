@@ -110,3 +110,92 @@ git checkout -- dependencies.lock
 # second photo, then cart31 written back again and read back identical (cmp); uploaded again for 2a-2c (run
 # with `esp32p4 run --slot cart31` after resets), and written back a third time and read back identical (cmp).
 # Flashing the firmware keeps cartridge slots and saves.
+#
+# --- 2026-12-16: Waveshare DEV-KIT (profile p4devkit1_lt8912b, named by the user) flashed with 8c88c59 -------------
+# Request (user): "The connected board is with profile p4devkit1_lt8912b. Flash the new firmware".
+python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b   (ESP-IDF v5.4 env)                        1   prg32_usb_hid.c:
+                                                                                                     usb_host_config_t has
+                                                                                                     no peripheral_map (v5.5)
+python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b   (full, ESP-IDF v5.5.6)                    0   PRG32.bin 0x1b3790,
+                                                                                                     0 compiler warnings;
+                                                                                                     MODE_800X600=y
+python3 -m prg32 esp32p4 flash --port <CH343 bridge> -p p4devkit1_lt8912b                         0   "Chip is ESP32-P4
+                                                                                                     (revision v1.3)";
+                                                                                                     hashes verified
+python3 -m prg32 esp32p4 save-list --port <CH343 bridge>   (about 6 s after the reset)              PASS 4 saves listed,
+                                                                                                     store mounted
+git checkout -- dependencies.lock
+# Flashing writes the bootloader, partition table and app only: no cartridge slot, score or save was written or
+# erased. Not checked: the HDMI picture through the Adafruit LT8912B breakout (nobody looked at the monitor in
+# this session), so the support table's "no board test recorded" for p4devkit1_lt8912b stands.
+#
+# --- 2026-12-16: monoscope on the DEV-KIT (p4devkit1_lt8912b, Adafruit LT8912B breakout, 800x600) ------------------
+# Request (user): "Perform the monoscope test". Firmware v1.9.1-34-g8c88c59 as flashed above (HELLO reports
+# "-dirty": this record was uncommitted at build time; no source file differed).
+# The 2026-12-15 test card source (monoscope.c, unchanged) rebuilt with
+#   python3 -m prg32 cartridge build monoscope.c --portable --entry-prefix monoscope --name Monoscope --out ...
+# (4532 bytes, code=4432).
+esptool read_flash 0x690000 0x20000 (cart31 backup)                                        0   "Pompeii", 65436 bytes used,
+                                                                                                 SHA-256 of the 128 KiB slot
+                                                                                                 be405e560dbb5288...7e5c9d
+python3 -m prg32 esp32p4 upload monoscope.prg32 --port <CH343 bridge> --slot cart31 --command run   0   running
+# The user's photo of a 16:9 TV:                                                                   PICTURE, STRETCHED
+#   - picture stable; colour bars and grey steps clean.
+#   - the 640x480 image fills about 80 % of the TV in both directions (1520 of 1920 px wide, 855 of 1100 px
+#     high on the photo; 640/800 = 480/600 = 0.80), so the TV stretches the whole 4:3 800x600 signal to 16:9,
+#     even with the 4:3 AVI infoframe: the same as the Olimex board in step 1 above.
+#   - a 20x20 grid cell about 97 x 71 px on the photo (1.37; 16:9 over 4:3 = 1.33); circles drawn as ellipses.
+#   - the status bands stay on screen and the card is clipped to the 320x200 viewport despite
+#     prg32_gfx_set_fullscreen(1), as on 2026-12-15 (not investigated).
+#
+# --- 2026-12-16: the same DEV-KIT in 1280x720 (trial build) -------------------------------------------------------
+# Request (user): "Try 1280x720". The profile file is unchanged (800x600); for the trial only the untracked
+# build-esp32p4/sdkconfig was switched to CONFIG_PRG32_LT8912B_MODE_1280X720=y.
+python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b -s -k   (ESP-IDF v5.5.6)                     0   PRG32.bin 0x1b3790
+                                                                                                     (SHA-256 79e4350d...),
+                                                                                                     prg32_display_lt8912b.c
+                                                                                                     recompiled
+git checkout -- dependencies.lock
+esptool write_flash @flash_args (build-esp32p4)                                                  0   hashes verified
+# Boot log (reset with RTS while DTR released, console read with prg32.usb_protocol.open_stream):
+#   "lt8912b: Detected MIPI input. H sync: 0xff 0xff, V sync: 0x02 0xee"
+#   "LT8912B measures the stream: h 0x4577, v 750 lines"
+#   "LT8912B DSI ready: 1280x720 RGB888 (3x centred 320x240, 1200 Mbit/s per lane)"
+python3 -m prg32 esp32p4 run --port <CH343 bridge> --slot cart31                                  0   monoscope running
+# The user's photo of the same 16:9 TV:                                                            PASS (proportions)
+#   - black bars left and right; the image about 1450 x 1115 px on the photo (1.30; 4:3 = 1.33).
+#   - a grid cell about 93 x 92 px; the yellow corner circles about 185 x 180 px: round.
+#   - status bands and the 320x200 viewport as in 800x600.
+# Not checked: stability over minutes (one photo); a monitor; games' frame rate at 3x.
+#
+# --- 2026-12-16: p4devkit1_lt8912b selects 1280x720 (user: "Yes, make default") ------------------------------------
+# profiles/sdkconfig.pins.p4devkit1_lt8912b: CONFIG_PRG32_LT8912B_MODE_1280X720=y; tests/test_esp32p4_profile.py:
+# test_both_hdmi_profiles_send_1280x720.
+python3 -m unittest discover -s tests -p test_esp32p4_profile.py                                0   31 tests
+python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b   (full, ESP-IDF v5.5.6)                    0   PRG32.bin 0x1b3790,
+                                                                                                     0 compiler warnings,
+                                                                                                     MODE_1280X720=y from the
+                                                                                                     profile
+git checkout -- dependencies.lock
+python3 -m prg32 esp32p4 flash --port <CH343 bridge> -p p4devkit1_lt8912b                         0   hashes verified
+# Boot: "LT8912B measures the stream: h 0x4576, v 750 lines",
+#       "LT8912B DSI ready: 1280x720 RGB888 (3x centred 320x240, 1200 Mbit/s per lane)".
+python3 -m prg32 esp32p4 run --port <CH343 bridge> --slot cart31                                  0   monoscope running
+#   User, after some minutes on the same TV: "Stable"                                               PASS
+#
+# --- Host checks (AGENTS.md Phase 4; --unit-only: a P4-only profile, QEMU firmware unaffected) ---- exit ----------
+git diff --check                                                                                     0
+python3 -m compileall -q prg32 tests tools                                                           0
+python3 -m prg32 doctor                                                                              0
+python3 -m prg32 test --unit-only                                                                    0
+python3 -m prg32 abi check                                                                           0
+cartridges/devicedemo/tests/check_source.sh                                                          0
+cartridges/bachdemo/scripts/test.sh                                                                  0
+cartridges/poing/tests/run.sh                                                                        0
+cartridges/poingwall/tests/run.sh                                                                    0
+cc ... blackjack rules test, /tmp/prg32-blackjack-rules                                              0
+sha256sum --check cartridges/blackjack/SHA256SUMS                                                    0
+#
+# --- Slots (2026-12-16) -------------------------------------------------------------------------------------------
+# Only cart31 (0x690000, 128 KiB) was written: the monoscope, then "Pompeii" written back from the backup with
+# esptool and read back identical (cmp; SHA-256 be405e560dbb5288...7e5c9d). Flashing kept every other slot and save.

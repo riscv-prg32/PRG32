@@ -46,6 +46,14 @@ class PinProfileTargetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "prg32 esp32p4 build"):
             check_pin_profile_target("p4devkit1_lt8912b", "esp32c6")
 
+    def test_both_hdmi_profiles_send_1280x720(self):
+        # A 16:9 TV stretched the 4:3 800x600 mode on both boards
+        # (evidence/p4pc-hdmi-aspect-2026-12-15/checks.txt).
+        for name in ("p4devkit1_lt8912b", "p4pc_olimex_hdmi"):
+            text = (ROOT / f"profiles/sdkconfig.pins.{name}").read_text()
+            self.assertIn("CONFIG_PRG32_LT8912B_MODE_1280X720=y\n", text, name)
+            self.assertNotIn("CONFIG_PRG32_LT8912B_MODE_800X600=y", text, name)
+
     def test_the_old_name_p4devkit1_still_works(self):
         # Renamed p4devkit1_ili9341 on 2026-12-13; the old name stays usable.
         self.assertEqual(canonical_pin_profile("p4devkit1"), "p4devkit1_ili9341")

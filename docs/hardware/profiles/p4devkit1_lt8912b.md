@@ -10,8 +10,12 @@ ILI9341 panel, no joystick, and no GPIO buttons.
 > [!IMPORTANT]
 > This profile was contributed in
 > [pull request 63](https://github.com/riscv-prg32/PRG32/pull/63). It builds
-> in CI; no board test is recorded in [`evidence/`](../../../evidence/README.md),
-> so the HDMI output is **not covered** by the
+> in CI. On 2026-12-16 a person saw its HDMI picture on a 16:9 TV, stable but
+> stretched to 16:9 by the TV in the 800x600 mode, and in proportion with the
+> [1280x720 mode](../lt8912b_hdmi.md#output-modes), which the profile has
+> selected since
+> ([record](../../../evidence/p4pc-hdmi-aspect-2026-12-15/checks.txt)); the
+> HDMI output is still **not covered** by the
 > [ESP32-P4 support status](../../usage/esp32p4.md#support-status). It builds
 > only for the ESP32-P4 (`python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b`); the
 > ESP32-C6 build refuses it.
@@ -35,7 +39,7 @@ read from the manufacturer schematic for this profile.
 
 - **Architecture Target**: ESP32-P4 (Waveshare ESP32-P4-Module DEV-KIT)
 - **Board**: Waveshare ESP32-P4-Module DEV-KIT; USB-UART bridge WCH CH343 on UART0
-- **Display**: HDMI monitor through an LT8912B MIPI-DSI to DVI bridge on the board's 2-lane MIPI-DSI connector; 800x600 60 Hz, console image doubled to 640x480 and centred ([LT8912B guide](../lt8912b_hdmi.md))
+- **Display**: HDMI monitor through an LT8912B MIPI-DSI to DVI bridge on the board's 2-lane MIPI-DSI connector, 1200 Mbit/s per lane; 1280x720 60 Hz (16:9), console image tripled to 960x720 between black bars ([LT8912B guide](../lt8912b_hdmi.md#output-modes))
 - **Input Type**: None wired (`CONFIG_PRG32_JOYSTICK_NONE=y`); a USB keyboard, mouse, or game controller on the USB-A port, or the KEY message
 - **Action Buttons**: None wired; START is not required (`CONFIG_PRG32_START_BUTTON_REQUIRED=n`)
 - **Bumper Buttons**: None (`CONFIG_PRG32_ENABLE_LR_BUTTONS=n`)
@@ -180,3 +184,8 @@ python3 -m prg32 esp32p4 flash --port PORT
   board in this repository's evidence.
 - 2026-12-13: microSD card on (`CONFIG_PRG32_SD_*`, the same settings as
   `p4devkit1_ili9341`), so every ESP32-P4 profile builds it.
+- 2026-12-16: first board run (Adafruit LT8912B breakout, a 16:9 TV): the
+  TV stretched the 800x600 picture to 16:9; HDMI at 1280x720
+  (`CONFIG_PRG32_LT8912B_MODE_1280X720`) keeps it in proportion, as on the
+  Olimex ESP32-P4-PC
+  ([record](../../../evidence/p4pc-hdmi-aspect-2026-12-15/checks.txt)).

@@ -10,9 +10,11 @@ keyboard or game controller, and no handheld parts.
 > This output was contributed in
 > [pull request 63](https://github.com/riscv-prg32/PRG32/pull/63) and builds
 > in CI. With an Adafruit breakout on the Waveshare DEV-KIT (profile
-> [`p4devkit1_lt8912b`](profiles/p4devkit1_lt8912b.md)) no board test is
-> recorded in [`evidence/`](../../evidence/README.md) yet, so that setup is
-> **not covered** by the
+> [`p4devkit1_lt8912b`](profiles/p4devkit1_lt8912b.md)) a person saw the
+> picture on a 16:9 TV on 2026-12-16: stretched to 16:9 at 800x600, in
+> proportion at 1280x720, the profile's mode since then
+> ([record](../../evidence/p4pc-hdmi-aspect-2026-12-15/checks.txt)); that
+> setup is still **not covered** by the
 > [ESP32-P4 support status](../usage/esp32p4.md#support-status). The Olimex
 > ESP32-P4-PC has the bridge on the board (profile
 > [`p4pc_olimex_hdmi`](profiles/p4pc_olimex_hdmi.md)); there a person saw the
@@ -76,8 +78,8 @@ output mode):
 
 | Mode | Kconfig | Image | AVI infoframe | DSI lanes | Profiles |
 |---|---|---|---|---|---|
-| 800x600 60 Hz, 40 MHz (default) | `PRG32_LT8912B_MODE_800X600` | 2x, 640x480, 80- and 60-pixel borders | 4:3, VIC 0 | 600 Mbit/s | `p4devkit1_lt8912b` |
-| 1280x720 60 Hz, 80 MHz | `PRG32_LT8912B_MODE_1280X720` | 3x, 960x720, 160-pixel bars left and right | 16:9, VIC 4 | 1200 Mbit/s | `p4pc_olimex_hdmi` |
+| 800x600 60 Hz, 40 MHz (Kconfig default) | `PRG32_LT8912B_MODE_800X600` | 2x, 640x480, 80- and 60-pixel borders | 4:3, VIC 0 | 600 Mbit/s | none (`p4devkit1_lt8912b` until 2026-12-16) |
+| 1280x720 60 Hz, 80 MHz | `PRG32_LT8912B_MODE_1280X720` | 3x, 960x720, 160-pixel bars left and right | 16:9, VIC 4 | 1200 Mbit/s | `p4pc_olimex_hdmi`, `p4devkit1_lt8912b` |
 
 - **Why 1280x720.** A 16:9 TV stretched the 4:3 800x600 mode to its whole
   width, whatever the AVI infoframe said (16:9, the Espressif component's
@@ -97,8 +99,14 @@ output mode):
   [record](../../evidence/p4pc-hdmi-aspect-2026-12-15/checks.txt)): with a
   test card the circles are round and the grid square; at 1000 Mbit/s per
   lane and without the lock after start the picture blacked out now and
-  then, at 1200 Mbit/s with it the user saw it stable. Not tried: a
-  computer monitor, another TV, the 1280x720 mode on the Adafruit breakout.
+  then, at 1200 Mbit/s with it the user saw it stable. On 2026-12-16 the
+  same test card on the Adafruit breakout (`p4devkit1_lt8912b`, 800x600) was
+  stretched to 16:9 the same way; a trial build in the 1280x720 mode then
+  showed round circles and a square grid between the bars on that TV (one
+  photo, then stable for some minutes with the profile build), and the
+  profile has selected 1280x720 since. Not tried: a computer monitor, another TV. To get 800x600
+  back, for a 4:3 monitor, choose it in `idf.py menuconfig` (PRG32
+  Framework > LT8912B HDMI output mode).
 
 ## Input without a joystick
 

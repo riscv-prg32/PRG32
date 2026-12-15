@@ -1270,3 +1270,10 @@ file reviewed; unchanged files say why.
 | `docs/hardware/lt8912b_hdmi.md` | New "Output modes" section (Kconfig choice, table, why 1280x720, the near-CEA timing and the APLL reason, the board run); monitor mode, frame buffer, bus, lock after start, limits | GFX-01, P4-01 | `p4pc_olimex_hdmi` build, flash, photos and the user's stability report ([record](p4pc-hdmi-aspect-2026-12-15/checks.txt)) | New mode; the Kconfig help links the section |
 | `docs/hardware/profiles/p4pc_olimex_hdmi.md`, `docs/usage/profiles.md`, `docs/hardware/README.md` | Display line, profile file, history: 1280x720 | P4-01, DOC-01 | `tests/test_esp32p4_profile.py` | The profile sets the new mode |
 | `docs/repository_structure.md` | `prg32_display_lt8912b.c` line: the two modes and the re-lock | DOC-01 | Review | Structure parity |
+
+## 2026-12-16: `p4devkit1_lt8912b` at 1280x720 after its first board picture
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `profiles/sdkconfig.pins.p4devkit1_lt8912b`, `tests/test_esp32p4_profile.py` | `CONFIG_PRG32_LT8912B_MODE_1280X720=y`; a test that both HDMI profiles send 1280x720 | GFX-01, P4-01 | Unit test; full `p4devkit1_lt8912b` build, flash, monoscope photos ([record](p4pc-hdmi-aspect-2026-12-15/checks.txt)) | A 16:9 TV stretched the 800x600 picture; the user chose 1280x720 as the default |
+| `docs/hardware/lt8912b_hdmi.md`, `docs/hardware/profiles/p4devkit1_lt8912b.md`, `docs/hardware/profiles/README.md`, `docs/usage/profiles.md`, `docs/usage/esp32p4.md`, `docs/repository_structure.md` | Status notes (picture seen, still not covered), output-mode table, display lines, history, how to choose 800x600; the Olimex row of the profile table also said 800x600 | GFX-01, P4-01, DOC-01 | Review; the record above | Documentation parity |

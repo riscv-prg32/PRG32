@@ -11,10 +11,14 @@ CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B=y
 CONFIG_PRG32_PINS_CONFIGURED=y
 CONFIG_PRG32_PIN_PROFILE_NAME="p4devkit1_lt8912b"
 
-# Display: HDMI through the LT8912B bridge (800x600 60 Hz, the console image
-# doubled to 640x480). The bridge is configured over the I2C bus it shares
-# with the ES8311 codec (GPIO7/GPIO8, I2C port 0).
+# Display: HDMI through the LT8912B bridge at 1280x720 60 Hz (16:9), the
+# console image tripled to 960x720 between black bars, so a 16:9 TV keeps it
+# in proportion (it stretched the 800x600 mode, 2026-12-16;
+# docs/hardware/lt8912b_hdmi.md#output-modes). The bridge is configured over
+# the I2C bus it shares with the ES8311 codec (GPIO7/GPIO8, I2C port 0).
 CONFIG_PRG32_DISPLAY_LT8912B=y
+CONFIG_PRG32_LT8912B_MODE_1280X720=y
+# CONFIG_PRG32_LT8912B_MODE_800X600 is not set
 CONFIG_PRG32_PIN_LT8912B_I2C_SDA=7
 CONFIG_PRG32_PIN_LT8912B_I2C_SCL=8
 
@@ -95,5 +99,5 @@ CONFIG_PRG32_SD_D3_GPIO=42
 CONFIG_PRG32_SD_LDO_CHANNEL=4
 CONFIG_PRG32_SD_POWER_GPIO=-1
 
-# PSRAM, which holds the 800x600 RGB888 frame buffer, is on for every ESP32-P4
+# PSRAM, which holds the 1280x720 RGB888 frame buffer (2.76 MB), is on for every ESP32-P4
 # build in profiles/sdkconfig.defaults.esp32p4.
