@@ -41,7 +41,10 @@ int prg32_audio_es8311_start(uint32_t sample_rate, char *error, size_t error_siz
         snprintf(error, error_size, "ES8311 I2C pins not configured");
         return -1;
     }
-    if (CONFIG_PRG32_AUDIO_ES8311_PA_GPIO >= 0) {
+    /* A preprocessor test, not an if: with no amplifier pin (-1, as on the
+     * Olimex ESP32-P4-PC's headphone jack) the shift below would be negative. */
+#if CONFIG_PRG32_AUDIO_ES8311_PA_GPIO >= 0
+    {
         gpio_config_t pa = {
             .pin_bit_mask = 1ULL << CONFIG_PRG32_AUDIO_ES8311_PA_GPIO,
             .mode = GPIO_MODE_OUTPUT,
@@ -52,6 +55,7 @@ int prg32_audio_es8311_start(uint32_t sample_rate, char *error, size_t error_siz
         gpio_config(&pa);
         amplifier_set(0);
     }
+#endif
 
     if (!g_i2c_ready) {
         /* The bus may already be up: the LT8912B HDMI bridge shares it

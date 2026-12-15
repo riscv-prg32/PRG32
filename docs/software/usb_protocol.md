@@ -21,6 +21,13 @@ Implementations:
 
 - ESP32-C6: USB Serial/JTAG CDC on the board's native USB connector. The baud
   rate is ignored by the hardware; hosts conventionally open it at 115200.
+- ESP32-P4: UART 0 through the Waveshare DEV-KIT's USB-UART bridge (profiles
+  `p4devkit1_ili9341` and `p4devkit1_lt8912b`), or the chip's own USB
+  Serial/JTAG on the Olimex ESP32-P4-PC's USB-C connector (profile
+  `p4pc_olimex_hdmi`). `CONFIG_PRG32_PROTOCOL_USB_SERIAL_JTAG` chooses USB
+  Serial/JTAG; it is on for every ESP32-C6 board build, off for QEMU, and set
+  by the pin profile on the ESP32-P4
+  ([ESP32-P4](../usage/esp32p4.md#find-the-port-and-flash)).
 - QEMU: UART 0 TCP server, commonly `socket://127.0.0.1:5555`.
 - PRG32-Qt: `socket://127.0.0.1:8081`; the listener is deliberately loopback
   only because the protocol has no authentication.
@@ -128,7 +135,9 @@ frame.
 ```
 
 `firmware`, `target`, `slots`, `max_chunk`, `max_payload` and
-`runtime.cart_abi_minor` were added in October 2026. Hosts must treat missing
+`runtime.cart_abi_minor` were added in October 2026. `slots` is 8 on ESP32-C6
+and QEMU and 32 on the ESP32-P4 since 2026-12-15
+([cartridge slots](cartridges.md#cartridge-slots)). Hosts must treat missing
 fields as unknown and fall back to 1024-byte chunks. `target` is the IDF target
 (`esp32c3` for the QEMU build). `capabilities` contains `"wifi"` only when the
 firmware was built with Wi-Fi (not on QEMU); hosts must check it before
@@ -155,7 +164,9 @@ and free; 0 and 0 without PSRAM) were added on 2026-12-13; with PSRAM,
 
 ### Upload sequence
 
-UPLOAD_BEGIN metadata contains `name`, `slot` (`cart0` to `cart7`), `size`,
+UPLOAD_BEGIN metadata contains `name`, `slot` (`cart0` up to the last slot
+HELLO's `slots` counts: `cart7` on ESP32-C6 and QEMU, `cart31` on the ESP32-P4;
+no leading zero, so `cart08` is refused), `size`,
 `crc32`, and `command`. The command is `store`, `run`, `debug`, or
 `performance`; any other value is rejected. Firmware validates the metadata
 **before** erasing anything, then:
@@ -579,6 +590,16 @@ development uses the running-device protocol and does not require network
 connectivity.
 
 ## Validation record
+
+### 2026-12-15: 32 slots on the ESP32-P4
+
+UPLOAD_BEGIN and RUN accept `cart0` to `cart31` on the ESP32-P4 (two digits,
+no leading zero) and HELLO reports `"slots":32`; ESP32-C6 and QEMU keep eight.
+On the Olimex ESP32-P4-PC over USB Serial/JTAG: HELLO gave 32, a 58,430-byte
+upload to `cart31` with `run` started the game, RUN `cart31` started it again
+after a reset, and RUN `cart08` was refused. QEMU passed `python3 -m prg32 test`
+(HELLO, upload and run in `cart0`). Only `cart31` was written
+([record](../../evidence/p4-32-slots-2026-12-15/checks.txt)).
 
 ### 2026-12-07: audio self-test with the EFx song
 

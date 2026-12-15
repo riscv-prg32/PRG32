@@ -45,16 +45,14 @@ uint8_t prg32_cart_exec[PRG32_CART_RAM_SIZE] PRG32_PORT_EXEC_SECTION __attribute
 /* Slot names shown to users and in errors. The flash behind each slot is
  * reached through prg32_storage.h; on ESP32-C6 and QEMU the partitions carry
  * the same names (prg32_storage.c). */
-static const char *const g_cart_labels[PRG32_CART_SLOT_COUNT] = {
-    "cart0",
-    "cart1",
-    "cart2",
-    "cart3",
-    "cart4",
-    "cart5",
-    "cart6",
-    "cart7",
+static const char *const g_cart_labels[PRG32_CART_SLOT_COUNT_MAX] = {
+    "cart0",  "cart1",  "cart2",  "cart3",  "cart4",  "cart5",  "cart6",  "cart7",
+    "cart8",  "cart9",  "cart10", "cart11", "cart12", "cart13", "cart14", "cart15",
+    "cart16", "cart17", "cart18", "cart19", "cart20", "cart21", "cart22", "cart23",
+    "cart24", "cart25", "cart26", "cart27", "cart28", "cart29", "cart30", "cart31",
 };
+_Static_assert(PRG32_CART_SLOT_COUNT <= PRG32_CART_SLOT_COUNT_MAX,
+               "CONFIG_PRG32_CART_SLOT_COUNT is larger than the slot names");
 static SemaphoreHandle_t g_cart_lock;
 static prg32_cart_header_t g_header;
 static uint32_t g_import_model;

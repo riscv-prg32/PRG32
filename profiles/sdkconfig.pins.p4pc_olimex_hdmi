@@ -1,0 +1,131 @@
+# PRG32 Hardware Pin Profile: p4pc_olimex_hdmi (Olimex ESP32-P4-PC, HDMI)
+#
+# Olimex ESP32-P4-PC (ESP32-P4NRW32 module, 32 MB PSRAM, 16 MB flash) driving
+# an HDMI monitor through its onboard LT8912B MIPI-DSI to HDMI bridge, with a
+# USB keyboard or game controller instead of a joystick and GPIO buttons.
+# ESP32-P4 builds only:
+#   python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi
+# Every pin below was read from the Olimex ESP32-P4-PC Rev.C schematic
+# (github.com/OLIMEX/ESP32-P4-PC, HARDWARE/ESP32-P4-PC-Rev.C). The pin list
+# with its schematic net names: docs/hardware/profiles/p4pc_olimex_hdmi.md.
+
+CONFIG_PRG32_PIN_PROFILE_P4PC_OLIMEX_HDMI=y
+CONFIG_PRG32_PINS_CONFIGURED=y
+CONFIG_PRG32_PIN_PROFILE_NAME="p4pc_olimex_hdmi"
+
+# Console and device protocol: the board's USB-C connector is the ESP32-P4's
+# own USB Serial/JTAG port (GPIO24/25); there is no USB-UART bridge. UART0
+# (GPIO37/38) only reaches the board's GPIO header. As on the ESP32-C6: the
+# console goes to UART0 and to USB Serial/JTAG, and the device protocol runs
+# on USB Serial/JTAG.
+CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
+# CONFIG_ESP_CONSOLE_SECONDARY_NONE is not set
+CONFIG_PRG32_PROTOCOL_USB_SERIAL_JTAG=y
+
+# Display: HDMI through the onboard LT8912B (U12), 800x600 60 Hz, the console
+# image doubled to 640x480. The bridge takes the board's two DSI data lanes,
+# which it shares with the external MIPI-DSI connector. Its I2C (nets
+# LT8912_SDA/LT8912_SCL) reaches GPIO7/GPIO8 through level shifters
+# FET5/FET6, the same bus as the ES8311 codec and the HDMI connector's DDC
+# lines (HSDA/HSCL). Its RESET_N has a 10k pull-up and a 100 nF capacitor,
+# no GPIO.
+CONFIG_PRG32_DISPLAY_LT8912B=y
+CONFIG_PRG32_PIN_LT8912B_I2C_SDA=7
+CONFIG_PRG32_PIN_LT8912B_I2C_SCL=8
+
+# No ILI9341 SPI panel and no backlight.
+CONFIG_PRG32_PIN_LCD_SCLK=-1
+CONFIG_PRG32_PIN_LCD_MOSI=-1
+CONFIG_PRG32_PIN_LCD_MISO=-1
+CONFIG_PRG32_PIN_LCD_CS=-1
+CONFIG_PRG32_PIN_LCD_DC=-1
+CONFIG_PRG32_PIN_LCD_RST=-1
+CONFIG_PRG32_PIN_LCD_BL=-1
+
+# No joystick: directions come from a USB keyboard or controller, or from the
+# device protocol KEY message.
+CONFIG_PRG32_JOYSTICK_NONE=y
+CONFIG_PRG32_PIN_JOYSTICK_X=-1
+CONFIG_PRG32_PIN_JOYSTICK_Y=-1
+CONFIG_PRG32_PIN_JOYSTICK_CLICK=-1
+CONFIG_PRG32_JOYSTICK_DIRECTION_THRESHOLD=40
+
+# No GPIO buttons. The BOOT button is on GPIO35, which is also the Ethernet
+# RMII TXD1, so it is not used as a game button.
+CONFIG_PRG32_START_BUTTON_REQUIRED=n
+CONFIG_PRG32_PIN_BTN_START=-1
+CONFIG_PRG32_PIN_BTN_A=-1
+CONFIG_PRG32_PIN_BTN_B=-1
+CONFIG_PRG32_PIN_BTN_C=-1
+CONFIG_PRG32_PIN_BTN_D=-1
+CONFIG_PRG32_ENABLE_LR_BUTTONS=n
+CONFIG_PRG32_PIN_SETUP=-1
+
+# USB input: all four USB-A sockets sit behind the board's FE1.1s high-speed
+# hub (U7). ESP-IDF has no transaction translator on the ESP32-P4, so the
+# host port runs at full speed: the hub then works as a full-speed hub and
+# the controllers, keyboards, and mice behind it are reached.
+CONFIG_USB_HOST_HUBS_SUPPORTED=y
+CONFIG_PRG32_USB_HOST_FULL_SPEED_ONLY=y
+# A full-speed keyboard/mouse receiver behind the hub failed its first descriptor request in about
+# half the boots with ESP-IDF's hub-port timings (30 ms after a port reset, the hub's 100 ms after
+# power-on); with these two it was found in 6 of 6 (evidence/p4pc-olimex-hdmi-2026-12-14/checks.txt).
+CONFIG_USB_HOST_EXT_PORT_RESET_RECOVERY_DELAY_MS=100
+CONFIG_USB_HOST_EXT_PORT_CUSTOM_POWER_ON_DELAY_ENABLE=y
+CONFIG_USB_HOST_EXT_PORT_CUSTOM_POWER_ON_DELAY_MS=500
+
+# Audio: onboard ES8311 codec (U8, I2C address 0x18) to the 3.5 mm headphone
+# jack, no speaker amplifier (PA -1). Its supply LDO (VR2) is on while GPIO6
+# (CODEC_PWR_DIS#) is left alone: a 4.7k resistor pulls it up.
+CONFIG_PRG32_AUDIO_ES8311_I2C_SDA_GPIO=7
+CONFIG_PRG32_AUDIO_ES8311_I2C_SCL_GPIO=8
+CONFIG_PRG32_AUDIO_ES8311_MCLK_GPIO=13
+CONFIG_PRG32_AUDIO_ES8311_BCLK_GPIO=12
+CONFIG_PRG32_AUDIO_ES8311_WS_GPIO=10
+CONFIG_PRG32_AUDIO_ES8311_DOUT_GPIO=9
+CONFIG_PRG32_AUDIO_ES8311_PA_GPIO=-1
+# The MAX98357A option has no pins on this board.
+CONFIG_PRG32_AUDIO_I2S_BCLK_GPIO=-1
+CONFIG_PRG32_AUDIO_I2S_LRCLK_GPIO=-1
+CONFIG_PRG32_AUDIO_I2S_DATA_GPIO=-1
+CONFIG_PRG32_AUDIO_I2S_SD_GPIO=-1
+
+# Optional Peripherals
+CONFIG_PRG32_PIN_BUZZER=-1
+CONFIG_PRG32_PIN_RGB_LED=-1
+CONFIG_PRG32_PIN_SHARED_RGB_LED=-1
+
+# Onboard Ethernet: IP101 PHY on the internal EMAC (RMII). MDC GPIO31, MDIO
+# GPIO52, PHY_RSTN GPIO51, PHY address 1; RMII TXD0 34, TXD1 35, TXEN 49,
+# RXD0 29, RXD1 30, RXDV 28, REF_CLK 50: the same pins as the Waveshare
+# DEV-KIT profiles.
+CONFIG_PRG32_ETHERNET_EMAC=y
+CONFIG_PRG32_ETHERNET_MDC_GPIO=31
+CONFIG_PRG32_ETHERNET_MDIO_GPIO=52
+CONFIG_PRG32_ETHERNET_PHY_RST_GPIO=51
+CONFIG_PRG32_ETHERNET_PHY_ADDR=1
+
+# Onboard microSD socket on SDMMC slot 0, 4-bit: D0-D3 39-42, CLK 43, CMD 44.
+# The card's pull-ups and the chip's VDDPST_5 pins take ESP_LDO_VO4 (on-chip
+# LDO channel 4). GPIO45 (SD1_PWR_EN) drives the gate of P-MOS FET1, which
+# switches the card's 3.3 V supply: low powers the card, and a 10k pull-down
+# keeps it on until the firmware drives the pin.
+CONFIG_PRG32_SD_CARD=y
+CONFIG_PRG32_SD_SLOT=0
+CONFIG_PRG32_SD_BUS_WIDTH=4
+CONFIG_PRG32_SD_FREQ_KHZ=20000
+CONFIG_PRG32_SD_CLK_GPIO=43
+CONFIG_PRG32_SD_CMD_GPIO=44
+CONFIG_PRG32_SD_D0_GPIO=39
+CONFIG_PRG32_SD_D1_GPIO=40
+CONFIG_PRG32_SD_D2_GPIO=41
+CONFIG_PRG32_SD_D3_GPIO=42
+CONFIG_PRG32_SD_LDO_CHANNEL=4
+CONFIG_PRG32_SD_POWER_GPIO=45
+CONFIG_PRG32_SD_POWER_ON_LEVEL=0
+
+# PSRAM, which holds the 800x600 RGB888 frame buffer, is on for every ESP32-P4
+# build in profiles/sdkconfig.defaults.esp32p4. The ESP32-P4 has no radio and
+# this board has no companion chip, so it has no Wi-Fi; the ESP-Hosted host
+# driver of every P4 build still starts at boot and finds no co-processor
+# (docs/hardware/profiles/p4pc_olimex_hdmi.md#no-wi-fi).

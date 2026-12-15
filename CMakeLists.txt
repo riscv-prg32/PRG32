@@ -74,6 +74,9 @@ if(NOT SDKCONFIG_DEFAULTS MATCHES "sdkconfig\\.pins\\." AND
             elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B=y" AND NOT PRG32_AUTOPROFILE)
                 set(PRG32_AUTOPROFILE "p4devkit1_lt8912b")
                 set(PRG32_IS_CUSTOM FALSE)
+            elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_P4PC_OLIMEX_HDMI=y" AND NOT PRG32_AUTOPROFILE)
+                set(PRG32_AUTOPROFILE "p4pc_olimex_hdmi")
+                set(PRG32_IS_CUSTOM FALSE)
             elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1=y" AND NOT PRG32_AUTOPROFILE)
                 # The name of p4devkit1_ili9341 before 2026-12-13.
                 set(PRG32_AUTOPROFILE "p4devkit1_ili9341")
@@ -132,7 +135,8 @@ endif()
 # ESP32-C6 profiles name GPIOs of another chip. Kconfig hides the P4 profile
 # from other targets, so the reverse cannot happen.
 if(IDF_TARGET STREQUAL "esp32p4" AND
-   NOT (CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_ILI9341 OR CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B OR CONFIG_PRG32_PIN_PROFILE_CUSTOM))
+   NOT (CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_ILI9341 OR CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B OR
+        CONFIG_PRG32_PIN_PROFILE_P4PC_OLIMEX_HDMI OR CONFIG_PRG32_PIN_PROFILE_CUSTOM))
     message(FATAL_ERROR
         "\n=================================================================\n"
         "ERROR: ESP32-P4 builds need an ESP32-P4 pin profile.\n"

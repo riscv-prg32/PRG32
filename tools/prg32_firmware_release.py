@@ -25,7 +25,8 @@ Why separate parts instead of one merged image: a merged image fills the gap
 between the partition table (0x8000) and the application (0x10000) with 0xFF,
 which erases the NVS partition at 0x9000 (Wi-Fi networks, joystick calibration,
 default cartridge). Writing the three parts at their own offsets leaves NVS,
-the eight cartridge slots, the scores partition, and the cartridge saves untouched.
+the cartridge slots (eight, 32 on the ESP32-P4), the scores partition, and the
+cartridge saves untouched.
 """
 
 from __future__ import annotations
@@ -78,11 +79,13 @@ PROFILE_WARNINGS = {
 }
 
 # The partitions a release never writes. Listed in the manifest so hosts can
-# tell users what is kept.
+# tell users what is kept. cart8 to cart31 exist only on the ESP32-P4
+# (profiles/partitions_prg32_p4.csv); its first eight slots, scores and saves
+# sit at the ESP32-C6 offsets, so flashing a release keeps them all.
 PRESERVED_PARTITIONS = [
     "nvs", "phy_init", "cart0", "cart1", "cart2", "cart3",
     "cart4", "cart5", "cart6", "cart7", "scores", "saves",
-]
+] + [f"cart{slot}" for slot in range(8, 32)]
 
 PART_ROLES = {
     "bootloader": "bootloader",

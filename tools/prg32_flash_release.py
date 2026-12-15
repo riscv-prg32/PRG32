@@ -19,8 +19,8 @@ given:
     python3 prg32_flash_release.py --release v1.9.0 --profile p4devkit1_ili9341 --port /dev/cu.usbmodemXXXX
 
 Only the bootloader, the partition table, and the application are written.
-Wi-Fi settings, joystick calibration, the eight cartridge slots, scores, and
-cartridge saves are kept, unless --erase-all is given.
+Wi-Fi settings, joystick calibration, the cartridge slots (eight, 32 on the
+ESP32-P4), scores, and cartridge saves are kept, unless --erase-all is given.
 
 Release format: docs/usage/firmware_releases.md. The tool reads
 prg32-firmware-1.1.json (prg32-firmware-release-1.1: every profile with its
@@ -455,7 +455,7 @@ def run(args: argparse.Namespace) -> int:
 
     commands = []
     if args.erase_all:
-        print("\n--erase-all deletes Wi-Fi settings, joystick calibration, ALL eight cartridges, scores, and saves.")
+        print("\n--erase-all deletes Wi-Fi settings, joystick calibration, ALL cartridges, scores, and saves.")
         if not args.yes and not ask_yes_no("Erase the whole flash?", default=False):
             return 1
         commands.append(erase_command(python, port, args.baud, chip))

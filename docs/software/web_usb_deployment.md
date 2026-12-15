@@ -115,6 +115,14 @@ Firmware from 2026-12-07 onward (Phase F increment 14) adds
 ignores them and needs no change; PRG32-Qt may report its own uptime and
 `UNKNOWN` (an optional follow-up in that repository).
 
+ESP32-P4 firmware from 2026-12-15 onward has 32 cartridge slots, `cart0` to
+`cart31`, and reports `"slots":32` in HELLO
+([cartridge slots](cartridges.md#cartridge-slots)); ESP32-C6 and QEMU keep
+eight. Open follow-up: the web client in PRG32-Construction-Kit and
+CartridgeStore should build its slot list from HELLO's `slots` instead of a
+fixed `cart0` to `cart7`, so that a P4 user can choose `cart8` and later. Until
+then it offers only the first eight, which work on every target.
+
 ## How it works
 
 ```text
@@ -266,7 +274,8 @@ is the Store's `docs/usb_install.md`:
 1. Show the action only when `'serial' in navigator`, `window.isSecureContext`
    and `game.variants.esp32c6` exist; otherwise explain which condition is
    missing.
-2. Let the user choose `cart0` to `cart7` and `store` or `run`, and require an
+2. Let the user choose a slot from `cart0` up to HELLO's `slots` count
+   (`cart7`; `cart31` on the ESP32-P4) and `store` or `run`, and require an
    explicit "replace what is in this slot" confirmation. Do not offer `debug`
    or `performance` in the Store.
 3. On click: request the port (step order matters, because the user gesture
@@ -361,6 +370,6 @@ Contract, shared with `tools/prg32_flash_release.py`:
 | Protocol string | `prg32-io-1.0` | HELLO response |
 | Maximum payload | 16384 bytes | HELLO `max_payload` |
 | Maximum chunk | 4096 bytes | HELLO `max_chunk` |
-| Slots | `cart0`–`cart7`, 128 KiB each | [`profiles/partitions_prg32.csv`](../../profiles/partitions_prg32.csv) |
+| Slots | `cart0`–`cart7`, 128 KiB each; `cart0`–`cart31` on the ESP32-P4 | [`profiles/partitions_prg32.csv`](../../profiles/partitions_prg32.csv), [`partitions_prg32_p4.csv`](../../profiles/partitions_prg32_p4.csv), HELLO `slots` |
 | Architecture string | `esp32c6` | [CartridgeStore consistency](../agents/cartridge_store_consistency.md) |
 | USB IDs | VID `0x303A`, PID `0x1001` | Espressif USB Serial/JTAG |

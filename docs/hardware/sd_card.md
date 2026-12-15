@@ -16,7 +16,7 @@ use it to:
 > Mounting, reading and writing a card have **not** been run on hardware.
 
 The socket's GPIOs are in the ESP32-P4 profiles, [`p4devkit1_ili9341`](profiles/p4devkit1_ili9341.md#board-resource-matrix)
-and [`p4devkit1_lt8912b`](profiles/p4devkit1_lt8912b.md#microsd-card), not here ([single source for pins](README.md)). The ESP32-C6 boards and QEMU
+[`p4devkit1_lt8912b`](profiles/p4devkit1_lt8912b.md#microsd-card), and [`p4pc_olimex_hdmi`](profiles/p4pc_olimex_hdmi.md#microsd-card), not here ([single source for pins](README.md)). The ESP32-C6 boards and QEMU
 have no card slot. On those targets the ABI calls return
 `PRG32_SD_ERR_UNAVAILABLE` and setup shows no MICROSD CARD entry.
 
@@ -65,7 +65,7 @@ It lists the cartridges of `PRG32/CARTS` with their sizes and the free space.
 | Key | Action |
 |---|---|
 | A | Run the cartridge from the card |
-| SELECT | The cartridge's menu: RUN FROM CARD, COPY TO SLOT (choose `cart0` to `cart7`), DELETE FROM CARD (asks first) |
+| SELECT | The cartridge's menu: RUN FROM CARD, COPY TO SLOT (choose `cart0` to `cart31`, the ESP32-P4's [32 slots](../software/cartridges.md#cartridge-slots)), DELETE FROM CARD (asks first) |
 | A on UNMOUNT CARD | Unmount, so that the card can be taken out |
 | B, or A on BACK | Back to the main menu |
 
@@ -81,7 +81,7 @@ pieces, with the same checks as an upload. It replaces what the slot held.
 ## The Store
 
 On builds with a card slot, the slot chooser on a Store game's page goes past
-`cart7` to `To: MICROSD CARD`. The game is downloaded into memory, checked,
+the last slot (`cart31` on the ESP32-P4) to `To: MICROSD CARD`. The game is downloaded into memory, checked,
 and only then written to `PRG32/CARTS/<game id>.prg32`. A failed download
 leaves the card as it was. After it is installed, A runs it from the card.
 
@@ -99,8 +99,9 @@ leaves the card as it was. After it is installed, A runs it from the card.
 
 `CONFIG_PRG32_SD_CARD` (menuconfig: `PRG32 Framework` -> `microSD card`)
 builds the card support. It is on in every ESP32-P4 pin profile (`p4devkit1_ili9341`
-and `p4devkit1_lt8912b`, the same socket and settings; `tests/test_sd_card.py`
-keeps them alike) and in no ESP32-C6 profile; the
+and `p4devkit1_lt8912b`, the same socket and settings, which `tests/test_sd_card.py`
+keeps alike; and `p4pc_olimex_hdmi`, whose socket's supply is switched by GPIO45,
+active low, `CONFIG_PRG32_SD_POWER_GPIO`) and in no ESP32-C6 profile; the
 slot, bus width, clock, GPIOs, LDO channel and an optional power-switch GPIO
 are options of the same menu. The ESP32-P4 profile also builds FAT with long
 file names (UTF-8) and file locking, with FAT's buffers in PSRAM.
@@ -120,6 +121,6 @@ host by `tests/test_sd_card.py`).
 
 - [microSD ABI](../software/abi.md#files-on-the-microsd-card)
 - [Web API: microSD card](../software/api.md#microsd-card)
-- [`p4devkit1_ili9341` profile](profiles/p4devkit1_ili9341.md), [`p4devkit1_lt8912b` profile](profiles/p4devkit1_lt8912b.md)
+- [`p4devkit1_ili9341` profile](profiles/p4devkit1_ili9341.md), [`p4devkit1_lt8912b` profile](profiles/p4devkit1_lt8912b.md), [`p4pc_olimex_hdmi` profile](profiles/p4pc_olimex_hdmi.md)
 - [ESP32-P4 support status](../usage/esp32p4.md#support-status)
 - [PSRAM on the ESP32-P4](memory.md#psram-on-the-esp32-p4)

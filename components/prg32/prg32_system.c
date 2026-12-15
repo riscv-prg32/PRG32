@@ -162,6 +162,18 @@ static int draw_setup_resources(int y) {
   return y;
 }
 
+/* The setup lists show at most this many rows at 14 pixels a row and
+ * scroll to follow the choice. Eight slots and their extra rows fit
+ * without scrolling, as before the ESP32-P4's 32 slots. */
+#define CART_PICKER_ROWS 9  /* eight slots and BACK */
+#define DEFAULT_PICKER_ROWS 10 /* eight slots, NO DEFAULT, and BACK */
+
+/* The first row of a window of window_rows rows that shows the choice. */
+static int list_first_row(int choice, int window_rows) {
+  int first = choice - window_rows + 1;
+  return first < 0 ? 0 : first;
+}
+
 static int stored_slots(uint8_t *slots, int max_slots) {
   int count = 0;
   for (uint8_t slot = 0; slot < PRG32_CART_SLOT_COUNT; ++slot) {
@@ -357,20 +369,24 @@ static int cartridge_picker(const char *title, bool force_choice) {
     prg32_gfx_clear(PRG32_COLOR_BLACK);
     prg32_gfx_text8(8, 8, title ? title : "SELECT CARTRIDGE", PRG32_COLOR_WHITE,
                     0);
-    /* Eight slots and BACK fit at 14 pixels per row above the status and
-     * the hint row (BACK at y=142 with eight slots, status from y=158). */
-    for (int i = 0; i < count; ++i) {
+    /* Rows are the stored slots, then BACK. CART_PICKER_ROWS of them fit
+     * at 14 pixels per row above the status and the hint row (the ninth at
+     * y=142, status from y=158); more scroll. */
+    int first = list_first_row(choice, CART_PICKER_ROWS);
+    for (int row = 0; row < CART_PICKER_ROWS && first + row <= count; ++row) {
+      int i = first + row;
+      int y = 30 + row * 14;
+      prg32_gfx_text8(8, y, i == choice ? ">" : " ", PRG32_COLOR_GREEN, 0);
+      if (i == count) {
+        prg32_gfx_text8(24, y, "BACK", PRG32_COLOR_WHITE, 0);
+        continue;
+      }
       prg32_cart_info_t info;
       prg32_cart_get_slot_info(slots[i], &info);
-      int y = 30 + i * 14;
-      prg32_gfx_text8(8, y, i == choice ? ">" : " ", PRG32_COLOR_GREEN, 0);
       prg32_gfx_text8(24, y, info.slot_name, PRG32_COLOR_CYAN, 0);
       prg32_gfx_text8(80, y, info.name[0] ? info.name : "(unnamed)",
                       PRG32_COLOR_WHITE, 0);
     }
-    prg32_gfx_text8(8, 30 + count * 14, choice == count ? ">" : " ",
-                    PRG32_COLOR_GREEN, 0);
-    prg32_gfx_text8(24, 30 + count * 14, "BACK", PRG32_COLOR_WHITE, 0);
     draw_setup_status(158);
     prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "A RUN  SELECT MENU  B BACK",
                     PRG32_COLOR_CYAN, 0);
@@ -431,26 +447,31 @@ static int default_cartridge_picker(void) {
 
     prg32_gfx_clear(PRG32_COLOR_BLACK);
     prg32_gfx_text8(8, 8, "DEFAULT CARTRIDGE", PRG32_COLOR_WHITE, 0);
-    /* Eight slots, NO DEFAULT, and BACK fit at 14 pixels per row (BACK at
-     * y=156 with eight slots, status from y=168, then the hint row). */
-    for (int i = 0; i < count; ++i) {
+    /* Rows are the stored slots, NO DEFAULT, and BACK. DEFAULT_PICKER_ROWS
+     * of them fit at 14 pixels per row (the tenth at y=156, status from
+     * y=168, then the hint row); more scroll. */
+    int first = list_first_row(choice, DEFAULT_PICKER_ROWS);
+    for (int row = 0; row < DEFAULT_PICKER_ROWS && first + row <= count + 1;
+         ++row) {
+      int i = first + row;
+      int y = 30 + row * 14;
+      prg32_gfx_text8(8, y, i == choice ? ">" : " ", PRG32_COLOR_GREEN, 0);
+      if (i == count) {
+        prg32_gfx_text8(40, y, "NO DEFAULT", PRG32_COLOR_WHITE, 0);
+        continue;
+      }
+      if (i == count + 1) {
+        prg32_gfx_text8(40, y, "BACK", PRG32_COLOR_WHITE, 0);
+        continue;
+      }
       prg32_cart_info_t info;
       prg32_cart_get_slot_info(slots[i], &info);
-      int y = 30 + i * 14;
-      prg32_gfx_text8(8, y, i == choice ? ">" : " ", PRG32_COLOR_GREEN, 0);
       prg32_gfx_text8(24, y, slots[i] == default_slot ? "*" : " ",
                       PRG32_COLOR_YELLOW, 0);
       prg32_gfx_text8(40, y, info.slot_name, PRG32_COLOR_CYAN, 0);
       prg32_gfx_text8(96, y, info.name[0] ? info.name : "(unnamed)",
                       PRG32_COLOR_WHITE, 0);
     }
-    int clear_y = 30 + count * 14;
-    prg32_gfx_text8(8, clear_y, choice == count ? ">" : " ", PRG32_COLOR_GREEN,
-                    0);
-    prg32_gfx_text8(40, clear_y, "NO DEFAULT", PRG32_COLOR_WHITE, 0);
-    prg32_gfx_text8(8, clear_y + 14, choice == count + 1 ? ">" : " ",
-                    PRG32_COLOR_GREEN, 0);
-    prg32_gfx_text8(40, clear_y + 14, "BACK", PRG32_COLOR_WHITE, 0);
     draw_setup_status(168);
     prg32_gfx_text8(8, PRG32_SETUP_HINT_Y, "SELECT/A SAVE  B BACK",
                     PRG32_COLOR_CYAN, 0);

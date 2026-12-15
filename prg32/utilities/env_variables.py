@@ -102,6 +102,9 @@ PRG32_IMPORT_MODEL_LEGACY_ABSOLUTE = 0
 PRG32_IMPORT_MODEL_ABI_TABLE = 1
 AUDIO_BLOCK_MAGIC = b"AUD0"
 DEFAULT_PARTITION_TABLE = ROOT_DIR / "profiles/partitions_prg32.csv"
+# The ESP32-P4's table: the same first eight slots, scores and saves, then
+# cart8 to cart31 (CONFIG_PRG32_CART_SLOT_COUNT=32 in sdkconfig.defaults.esp32p4).
+ESP32P4_PARTITION_TABLE = ROOT_DIR / "profiles/partitions_prg32_p4.csv"
 DEFAULT_CART_SLOT = "cart0"
 # Executable cartridge RAM window, mirroring Kconfig PRG32_CART_RAM_KIB.
 # The default firmware profile (sdkconfig.defaults and sdkconfig.defaults.qemu)

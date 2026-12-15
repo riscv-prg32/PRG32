@@ -5,11 +5,13 @@ its own directory (build-esp32p4/), from profiles/sdkconfig.defaults,
 profiles/sdkconfig.defaults.esp32p4, and an ESP32-P4 pin profile
 (p4devkit1_ili9341). See docs/usage/esp32p4.md.
 
-The board is reached through its USB-UART bridge (a WCH CH343 on the
-Waveshare ESP32-P4-Module DEV-KIT), which carries UART0: the console, the
-device protocol, and esptool. Unlike the ESP32-C6's native USB port, that
-bridge has no ID that tells a PRG32 board from any other serial device, so
-every command that talks to the board takes --port.
+The Waveshare ESP32-P4-Module DEV-KIT is reached through its USB-UART bridge
+(a WCH CH343), which carries UART0: the console, the device protocol, and
+esptool. The Olimex ESP32-P4-PC (profile p4pc_olimex_hdmi) is reached through
+the chip's own USB Serial/JTAG port on its USB-C connector, the port an
+ESP32-C6 board uses. Neither tells a PRG32 board apart from every other
+serial device (a CH343, an ESP32-C6), so every command that talks to the
+board takes --port.
 """
 
 from __future__ import annotations
@@ -35,6 +37,10 @@ from prg32.utilities.env_variables import (
 # user find the port; never used to choose one, since other boards use it too.
 WCH_USB_VID = 0x1A86
 WCH_CH343_PID = 0x55D3
+# USB IDs of the chip's own USB Serial/JTAG port, the USB-C connector of the
+# Olimex ESP32-P4-PC; an ESP32-C6 board shows the same IDs.
+ESPRESSIF_USB_VID = 0x303A
+ESPRESSIF_USB_JTAG_PID = 0x1001
 
 
 def esp32p4_sdkconfig_defaults(args: argparse.Namespace) -> str:
@@ -102,7 +108,7 @@ def flash_esp32p4(args: argparse.Namespace) -> None:
 
 
 def list_ports_esp32p4(args: argparse.Namespace) -> None:
-    """Print serial ports, marking the ones behind a WCH CH343 bridge."""
+    """Print serial ports, marking WCH CH343 bridges and USB Serial/JTAG ports."""
     try:
         from serial.tools import list_ports
     except ImportError as exc:
@@ -115,7 +121,14 @@ def list_ports_esp32p4(args: argparse.Namespace) -> None:
             print(f"  {port.device}")
     else:
         log_info("No WCH CH343 bridge found")
-    others = [port for port in ports if port not in bridges]
+    native = [port for port in ports
+              if port.vid == ESPRESSIF_USB_VID and port.pid == ESPRESSIF_USB_JTAG_PID]
+    if native:
+        log_ok(f"Espressif USB Serial/JTAG ports ({len(native)}), as on the Olimex ESP32-P4-PC"
+               " (an ESP32-C6 board shows the same):")
+        for port in native:
+            print(f"  {port.device}")
+    others = [port for port in ports if port not in bridges and port not in native]
     if others:
         print("Other serial ports:")
         for port in others:

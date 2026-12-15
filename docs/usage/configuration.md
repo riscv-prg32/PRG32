@@ -44,6 +44,7 @@ Under `Component config` -> `PRG32 Framework` -> `PRG32 Board Configuration`:
   - `prg32-pad (Soldered PRG32-pad handheld, breadboard2 ABI)`: Designates the PRG32-pad handheld PCB profile in `profiles/sdkconfig.pins.prg32-pad` (see [PRG32-pad](../hardware/profiles/prg32-pad.md)).
   - `p4devkit1_ili9341 (ESP32-P4 DEV-KIT, ILI9341 and analog joystick)`: Shown only for the ESP32-P4 target; the DEV-KIT profile in `profiles/sdkconfig.pins.p4devkit1_ili9341` (see [P4 DEV-KIT 1, ILI9341](../hardware/profiles/p4devkit1_ili9341.md)).
   - `p4devkit1_lt8912b (ESP32-P4 DEV-KIT, HDMI through an LT8912B, USB keyboard; desktop mode)`: Shown only for the ESP32-P4 target; the profile in `profiles/sdkconfig.pins.p4devkit1_lt8912b` (see [P4 DEV-KIT 1, LT8912B HDMI](../hardware/profiles/p4devkit1_lt8912b.md)).
+  - `p4pc_olimex_hdmi (Olimex ESP32-P4-PC, onboard LT8912B HDMI, USB keyboard)`: Shown only for the ESP32-P4 target; the profile in `profiles/sdkconfig.pins.p4pc_olimex_hdmi` (see [Olimex ESP32-P4-PC, HDMI](../hardware/profiles/p4pc_olimex_hdmi.md)).
   - `Custom Profile (configure pins manually in menuconfig)`: If and only if Custom profile is activated, the build uses the GPIO pin numbers configured manually in `menuconfig` and saved in `sdkconfig`. No external profile file is appended.
 
 ### L and R Bumper Buttons
@@ -63,6 +64,7 @@ remote KEY messages can still press them). Each pin profile sets it:
 | `prg32-pad` | `y` (L on GPIO21, R on GPIO22) |
 | `p4devkit1_ili9341` | `n` |
 | `p4devkit1_lt8912b` | `n` |
+| `p4pc_olimex_hdmi` | `n` |
 
 A custom board with bumpers turns the option on and sets both GPIOs, in
 menuconfig or in its profile file.

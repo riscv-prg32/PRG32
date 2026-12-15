@@ -62,10 +62,11 @@ class PinProfileTargetTests(unittest.TestCase):
         self.assertIn('"CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1=y"', cmake)
         self.assertIn('if(PRG32_AUTOPROFILE STREQUAL "p4devkit1")', cmake)
         self.assertIn('"CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B=y"', cmake)
+        self.assertIn('"CONFIG_PRG32_PIN_PROFILE_P4PC_OLIMEX_HDMI=y"', cmake)
 
     def test_each_p4_profile_has_its_name_in_kconfig(self):
         kconfig = (ROOT / "components/prg32/Kconfig").read_text()
-        for name in ("p4devkit1_ili9341", "p4devkit1_lt8912b"):
+        for name in ("p4devkit1_ili9341", "p4devkit1_lt8912b", "p4pc_olimex_hdmi"):
             symbol = "PRG32_PIN_PROFILE_" + name.upper()
             self.assertIn(f'default "{name}" if {symbol}', kconfig)
             pins = (ROOT / f"profiles/sdkconfig.pins.{name}").read_text()
@@ -193,3 +194,165 @@ class HostedWifiTests(unittest.TestCase):
         pins = (ROOT / "profiles/sdkconfig.pins.p4devkit1_ili9341").read_text()
         used = {int(value) for value in re.findall(r"^CONFIG_PRG32_\w*(?:PIN|GPIO)\w*=(\d+)$", pins, re.M)}
         self.assertFalse(used & self.HOSTED_GPIOS, sorted(used & self.HOSTED_GPIOS))
+
+
+class OlimexP4PcProfileTests(unittest.TestCase):
+    """p4pc_olimex_hdmi: the Olimex ESP32-P4-PC, pins from its Rev.C schematic
+    (docs/hardware/profiles/p4pc_olimex_hdmi.md)."""
+
+    def setUp(self):
+        self.text = (ROOT / "profiles/sdkconfig.pins.p4pc_olimex_hdmi").read_text()
+
+    def test_it_is_an_esp32p4_profile(self):
+        self.assertEqual(pin_profile_target("p4pc_olimex_hdmi"), "esp32p4")
+        with self.assertRaisesRegex(ValueError, "prg32 esp32p4 build -p p4pc_olimex_hdmi"):
+            check_pin_profile_target("p4pc_olimex_hdmi", "esp32c6")
+        entry = kconfig_entry("components/prg32/Kconfig", "PRG32_PIN_PROFILE_P4PC_OLIMEX_HDMI")
+        self.assertIn("depends on IDF_TARGET_ESP32P4", entry)
+
+    def test_schematic_wiring(self):
+        expected = {
+            "PRG32_PIN_LT8912B_I2C_SDA": 7, "PRG32_PIN_LT8912B_I2C_SCL": 8,
+            "PRG32_AUDIO_ES8311_I2C_SDA_GPIO": 7, "PRG32_AUDIO_ES8311_I2C_SCL_GPIO": 8,
+            "PRG32_AUDIO_ES8311_MCLK_GPIO": 13, "PRG32_AUDIO_ES8311_BCLK_GPIO": 12,
+            "PRG32_AUDIO_ES8311_WS_GPIO": 10, "PRG32_AUDIO_ES8311_DOUT_GPIO": 9,
+            "PRG32_AUDIO_ES8311_PA_GPIO": -1,
+            "PRG32_ETHERNET_MDC_GPIO": 31, "PRG32_ETHERNET_MDIO_GPIO": 52,
+            "PRG32_ETHERNET_PHY_RST_GPIO": 51, "PRG32_ETHERNET_PHY_ADDR": 1,
+            "PRG32_SD_CLK_GPIO": 43, "PRG32_SD_CMD_GPIO": 44,
+            "PRG32_SD_D0_GPIO": 39, "PRG32_SD_D1_GPIO": 40,
+            "PRG32_SD_D2_GPIO": 41, "PRG32_SD_D3_GPIO": 42,
+            "PRG32_SD_LDO_CHANNEL": 4, "PRG32_SD_POWER_GPIO": 45, "PRG32_SD_POWER_ON_LEVEL": 0,
+        }
+        for name, value in expected.items():
+            self.assertIn(f"CONFIG_{name}={value}\n", self.text)
+        self.assertIn("CONFIG_PRG32_DISPLAY_LT8912B=y", self.text)
+        self.assertIn("CONFIG_PRG32_JOYSTICK_NONE=y", self.text)
+        self.assertIn("CONFIG_PRG32_START_BUTTON_REQUIRED=n", self.text)
+
+    def test_the_protocol_runs_on_the_usb_c_port(self):
+        # The board's USB-C connector is the chip's USB Serial/JTAG port.
+        self.assertIn("CONFIG_PRG32_PROTOCOL_USB_SERIAL_JTAG=y", self.text)
+        self.assertIn("CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y", self.text)
+        entry = kconfig_entry("components/prg32/Kconfig", "PRG32_PROTOCOL_USB_SERIAL_JTAG")
+        self.assertIn("!PRG32_DISPLAY_QEMU_RGB", entry)
+        self.assertIn("default y if IDF_TARGET_ESP32C6", entry)
+        source = (ROOT / "components/prg32/prg32_usb_protocol.c").read_text()
+        self.assertIn("#if CONFIG_PRG32_PROTOCOL_USB_SERIAL_JTAG", source)
+        cmake = (ROOT / "components/prg32/CMakeLists.txt").read_text()
+        p4_block = cmake.split('if(IDF_TARGET STREQUAL "esp32p4")', 1)[1].split("endif()", 1)[0]
+        self.assertIn("esp_driver_usb_serial_jtag", p4_block)
+
+    def test_the_usb_host_runs_at_full_speed_behind_the_onboard_hub(self):
+        # All USB-A sockets sit behind a high-speed hub; ESP-IDF has no
+        # transaction translator on the P4 (docs/hardware/usb_gamepad.md#limits).
+        self.assertIn("CONFIG_USB_HOST_HUBS_SUPPORTED=y", self.text)
+        self.assertIn("CONFIG_PRG32_USB_HOST_FULL_SPEED_ONLY=y", self.text)
+        # A full-speed receiver behind the hub needs more time than ESP-IDF's
+        # defaults (evidence/p4pc-olimex-hdmi-2026-12-14/checks.txt).
+        self.assertIn("CONFIG_USB_HOST_EXT_PORT_RESET_RECOVERY_DELAY_MS=100", self.text)
+        self.assertIn("CONFIG_USB_HOST_EXT_PORT_CUSTOM_POWER_ON_DELAY_ENABLE=y", self.text)
+        self.assertIn("CONFIG_USB_HOST_EXT_PORT_CUSTOM_POWER_ON_DELAY_MS=500", self.text)
+        entry = kconfig_entry("components/prg32/Kconfig", "PRG32_USB_HOST_FULL_SPEED_ONLY")
+        self.assertIn("depends on PRG32_USB_HID", entry)
+        self.assertIn("default n", entry)
+        source = (ROOT / "components/prg32/prg32_usb_hid.c").read_text()
+        self.assertIn("usb_dwc_ll_hcfg_set_fsls_supp_only(&USB_DWC_HS)", source)
+        self.assertIn("usb_host_lib_set_root_port_power(true)", source)
+        for name in ("p4devkit1_ili9341", "p4devkit1_lt8912b"):
+            pins = (ROOT / f"profiles/sdkconfig.pins.{name}").read_text()
+            self.assertNotIn("PRG32_USB_HOST_FULL_SPEED_ONLY", pins)
+
+    def test_the_full_speed_port_is_an_option_off_by_default(self):
+        # The second USB-OTG controller (PHY on GPIO26/27), header EXT1 on this board.
+        entry = kconfig_entry("components/prg32/Kconfig", "PRG32_USB_HOST_FULL_SPEED_PORT")
+        self.assertIn("depends on PRG32_USB_HID", entry)
+        self.assertIn("default n", entry)
+        self.assertIn("!PRG32_USB_HOST_FULL_SPEED_PORT",
+                      kconfig_entry("components/prg32/Kconfig", "PRG32_USB_HOST_FULL_SPEED_ONLY"))
+        self.assertNotIn("PRG32_USB_HOST_FULL_SPEED_PORT", self.text)
+        source = (ROOT / "components/prg32/prg32_usb_hid.c").read_text()
+        self.assertIn(".peripheral_map = USB_HOST_FULL_SPEED_PORT ? (1u << 1) : 0u", source)
+        # An off Kconfig bool defines no macro: the C code reads 0/1 macros.
+        self.assertNotIn("CONFIG_PRG32_USB_HOST_FULL_SPEED_PORT ?", source)
+        self.assertNotIn("CONFIG_PRG32_USB_HOST_FULL_SPEED_ONLY ?", source)
+
+    def test_the_dev_kit_profiles_keep_the_protocol_on_uart0(self):
+        for name in ("p4devkit1_ili9341", "p4devkit1_lt8912b"):
+            pins = (ROOT / f"profiles/sdkconfig.pins.{name}").read_text()
+            self.assertNotIn("PRG32_PROTOCOL_USB_SERIAL_JTAG", pins)
+
+
+def partition_rows(path):
+    """(name, type, subtype, offset, size) of every row of a partition table."""
+    from prg32.utilities.partition_handler import parse_partition_size
+    rows = []
+    for raw in (ROOT / path).read_text().splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if line:
+            name, kind, subtype, offset, size = [c.strip() for c in line.split(",")[:5]]
+            rows.append((name, kind, subtype, parse_partition_size(offset), parse_partition_size(size)))
+    return rows
+
+
+class P4CartridgeSlotTests(unittest.TestCase):
+    """32 cartridge slots on the ESP32-P4 (docs/software/cartridges.md#cartridge-slots)."""
+
+    C6_TABLE = "profiles/partitions_prg32.csv"
+    P4_TABLE = "profiles/partitions_prg32_p4.csv"
+
+    def test_the_p4_table_keeps_the_c6_layout_and_adds_cart8_to_cart31(self):
+        c6 = partition_rows(self.C6_TABLE)
+        p4 = partition_rows(self.P4_TABLE)
+        self.assertEqual(p4[:len(c6)], c6)
+        extra = p4[len(c6):]
+        self.assertEqual([row[0] for row in extra], [f"cart{n}" for n in range(8, 32)])
+        self.assertTrue(all(row[1] == "data" and row[4] == 128 * 1024 for row in extra))
+
+    def test_the_p4_table_fits_16_mb_without_overlaps(self):
+        rows = sorted(partition_rows(self.P4_TABLE), key=lambda row: row[3])
+        for before, after in zip(rows, rows[1:]):
+            self.assertLessEqual(before[3] + before[4], after[3], (before[0], after[0]))
+        self.assertLessEqual(rows[-1][3] + rows[-1][4], 16 * 1024 * 1024)
+
+    def test_slot_subtypes_match_the_firmware_table_and_avoid_the_saves(self):
+        rows = {row[0]: int(row[2], 16) for row in partition_rows(self.P4_TABLE) if row[2].startswith("0x")}
+        storage = (ROOT / "components/prg32/prg32_storage.c").read_text()
+        table = re.search(r"g_partition_subtypes\[PRG32_CART_SLOT_COUNT_MAX\] = \{(.*?)\};", storage, re.S).group(1)
+        firmware = [int(value, 16) for value in re.findall(r"0x[0-9a-fA-F]+", table)]
+        self.assertEqual(firmware, [rows[f"cart{n}"] for n in range(32)])
+        self.assertNotIn(rows["saves"], firmware)
+
+    def test_only_the_p4_defaults_select_32_slots(self):
+        entry = kconfig_entry("components/prg32/Kconfig", "PRG32_CART_SLOT_COUNT")
+        self.assertIn("default 32 if IDF_TARGET_ESP32P4", entry)
+        self.assertIn("default 8", entry)
+        p4 = (ROOT / "profiles/sdkconfig.defaults.esp32p4").read_text()
+        self.assertIn('CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="profiles/partitions_prg32_p4.csv"', p4)
+        self.assertIn("CONFIG_PRG32_CART_SLOT_COUNT=32", p4)
+        for other in ("profiles/sdkconfig.defaults", "profiles/sdkconfig.defaults.qemu",
+                      "profiles/sdkconfig.defaults.esp32c6"):
+            path = ROOT / other
+            if path.exists():
+                self.assertNotIn("partitions_prg32_p4.csv", path.read_text(), other)
+                self.assertNotIn("CONFIG_PRG32_CART_SLOT_COUNT", path.read_text(), other)
+
+    def test_the_header_falls_back_to_eight_slots(self):
+        header = (ROOT / "components/prg32/include/prg32.h").read_text()
+        self.assertIn("#define CONFIG_PRG32_CART_SLOT_COUNT 8", header)
+        self.assertIn("#define PRG32_CART_SLOT_COUNT_MAX 32", header)
+
+    def test_the_protocol_accepts_two_digit_slot_names(self):
+        source = (ROOT / "components/prg32/prg32_usb_protocol.c").read_text()
+        body = re.search(r"static int slot_from_name\(const char \*name\) \{(.*?)\n\}", source, re.S).group(1)
+        self.assertIn("length > 2", body)
+        self.assertIn("slot < PRG32_CART_SLOT_COUNT", body)
+
+    def test_p4_uploads_check_slots_against_the_p4_table(self):
+        from prg32.prg32 import main
+        from prg32.utilities.partition_handler import read_partition_slot
+        with mock.patch("prg32.prg32.upload_esp32c6") as upload:
+            main(["esp32p4", "upload", "x.prg32", "--port", "/dev/null", "--slot", "cart31"])
+        args = upload.call_args[0][0]
+        self.assertTrue(args.partitions.endswith("partitions_prg32_p4.csv"))
+        self.assertEqual(read_partition_slot(Path(args.partitions), "cart31"), (0x690000, 128 * 1024))

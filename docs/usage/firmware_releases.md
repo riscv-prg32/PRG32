@@ -14,7 +14,8 @@ be flashed without ESP-IDF and without the PRG32 SDK:
 
 Flashing a release writes only the bootloader, the partition table, and the
 application. Wi-Fi settings, joystick calibration, the default cartridge, the
-eight cartridge slots, scores, and cartridge saves stay on the board.
+cartridge slots (eight; 32 on the ESP32-P4), scores, and cartridge saves stay
+on the board.
 
 ## Flash a release from a terminal
 
@@ -118,7 +119,14 @@ flash offset   partition          written by a release
 0x210000       cart0 ... cart7    no   (8 x 128 KiB cartridge slots)
 0x310000       scores             no
 0x330000       saves              no   (cartridge saves, docs/software/save_abi.md)
+0x3b0000       cart8 ... cart31   no   (ESP32-P4 only: 24 more 128 KiB slots)
 ```
+
+An ESP32-P4 release carries the 32-slot partition table
+([cartridge slots](../software/cartridges.md#cartridge-slots)). Its first rows
+are the eight-slot table's, so flashing it over an older P4 release keeps
+`cart0` to `cart7`, scores and saves; `cart8` to `cart31` start empty, unless
+the board held other firmware there (then flash once with `--erase-all`).
 
 The parts are separate on purpose. A merged single image fills the gap from
 0x9000 to 0xffff with 0xFF and so erases NVS; the
@@ -144,7 +152,7 @@ instead when a release has it.
   "chip": "esp32c6",
   "abi": { "major": 1, "minor": 17, "hash": "0xfe1f7da3" },
   "flash": { "flash_mode": "dio", "flash_size": "4MB", "flash_freq": "80m" },
-  "preserves": ["nvs", "phy_init", "cart0", "...", "cart7", "scores", "saves"],
+  "preserves": ["nvs", "phy_init", "cart0", "...", "cart7", "scores", "saves", "cart8", "...", "cart31"],
   "profiles": [
     {
       "name": "breadboard1",
@@ -190,7 +198,7 @@ profile may carry a `note`:
   "esp_idf": "v5.4.1",
   "chips": ["esp32c6", "esp32p4"],
   "abi": { "major": 1, "minor": 17, "hash": "0xfe1f7da3" },
-  "preserves": ["nvs", "phy_init", "cart0", "...", "cart7", "scores", "saves"],
+  "preserves": ["nvs", "phy_init", "cart0", "...", "cart7", "scores", "saves", "cart8", "...", "cart31"],
   "profiles": [
     {
       "name": "breadboard1",

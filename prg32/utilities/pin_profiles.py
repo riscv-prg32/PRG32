@@ -10,6 +10,7 @@ PROFILES_DIR = ROOT_DIR / "profiles"
 PIN_PROFILE_TARGETS = {
     "p4devkit1_ili9341": "esp32p4",
     "p4devkit1_lt8912b": "esp32p4",
+    "p4pc_olimex_hdmi": "esp32p4",
 }
 
 # Former profile names that still work. p4devkit1 was renamed

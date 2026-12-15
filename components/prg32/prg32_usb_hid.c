@@ -42,6 +42,22 @@
 #include "freertos/task.h"
 #include "usb/hid_host.h"
 #include "usb/usb_host.h"
+#if CONFIG_PRG32_USB_HOST_FULL_SPEED_ONLY
+#include "hal/usb_dwc_ll.h"
+#include "soc/usb_dwc_struct.h"
+#endif
+
+/* A Kconfig bool that is off defines no macro, so name both as 0 or 1. */
+#if CONFIG_PRG32_USB_HOST_FULL_SPEED_ONLY
+#define USB_HOST_FULL_SPEED_ONLY 1
+#else
+#define USB_HOST_FULL_SPEED_ONLY 0
+#endif
+#if CONFIG_PRG32_USB_HOST_FULL_SPEED_PORT
+#define USB_HOST_FULL_SPEED_PORT 1
+#else
+#define USB_HOST_FULL_SPEED_PORT 0
+#endif
 
 #include "prg32_hid_gamepad.h"
 #include "prg32_hid_keyboard.h"
@@ -181,7 +197,13 @@ static void usb_lib_task(void *arg) {
     TaskHandle_t parent = (TaskHandle_t)arg;
     const usb_host_config_t config = {
         .skip_phy_setup = false,
+        /* Full-speed-only mode must be set before the port is powered, so the
+         * library leaves the port off and it is powered below. */
+        .root_port_unpowered = USB_HOST_FULL_SPEED_ONLY ? true : false,
         .intr_flags = ESP_INTR_FLAG_LEVEL1,
+        /* 0: the default, the high-speed USB-OTG controller. Bit 1: the
+         * full-speed controller, whose PHY is on GPIO26/27. */
+        .peripheral_map = USB_HOST_FULL_SPEED_PORT ? (1u << 1) : 0u,
     };
     esp_err_t err = usb_host_install(&config);
     if (err != ESP_OK) {
@@ -190,6 +212,23 @@ static void usb_lib_task(void *arg) {
         vTaskDelete(NULL);
         return;
     }
+#if CONFIG_PRG32_USB_HOST_FULL_SPEED_ONLY
+    /* A board whose USB-A sockets sit behind an onboard high-speed hub
+     * (Olimex ESP32-P4-PC): with the high-speed core limited to full speed,
+     * the hub enumerates as a full-speed hub and needs no transaction
+     * translator for the full- and low-speed devices behind it. ESP-IDF
+     * provides the register helper but never calls it. */
+    usb_dwc_ll_hcfg_set_fsls_supp_only(&USB_DWC_HS);
+    err = usb_host_lib_set_root_port_power(true);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "USB root port power failed: %s", esp_err_to_name(err));
+    } else {
+        ESP_LOGI(TAG, "USB host port limited to full speed (onboard hub)");
+    }
+#endif
+#if CONFIG_PRG32_USB_HOST_FULL_SPEED_PORT
+    ESP_LOGI(TAG, "USB host on the full-speed USB-OTG port (GPIO26 D-, GPIO27 D+)");
+#endif
     xTaskNotify(parent, 1, eSetValueWithOverwrite);
     /* The HID driver stays installed, so the library runs for ever. */
     for (;;) {

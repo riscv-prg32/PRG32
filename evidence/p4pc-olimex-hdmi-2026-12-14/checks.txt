@@ -1,0 +1,179 @@
+# ESP32-P4 profile p4pc_olimex_hdmi: Olimex ESP32-P4-PC Rev.C, HDMI through its onboard LT8912B
+# Date: 2026-12-14. Working tree on development 461f802 (uncommitted). macOS host, ESP-IDF v5.5.6
+# (~/esp-idf-v5.5).
+# Request (user): "create a new profile p4pc_olimex_hdmi. The connected board is the Olimex ESP32-P4-PC
+# (olimex.com/Products/IoT/ESP32-P4/ESP32-P4-PC/open-source-hardware). Use HDMI for output."
+# Phase 1 answers: build yes; ESP32-P4 only (no QEMU, no ESP32-C6 build); flash and test on the board.
+#
+# --- Sources of the pins ---------------------------------------------------------------------------------------
+# Olimex ESP32-P4-PC Rev.C schematic, github.com/OLIMEX/ESP32-P4-PC HARDWARE/ESP32-P4-PC-Rev.C/ESP32-P4-PC_Rev_C.pdf
+# (read as text with pdftotext and as rendered crops), the user manual (DOCUMENTS/ESP32-P4-PC-user-manual.pdf,
+# document 3.0) and SOFTWARE/ESP-IDF/p4_board_demo/sdkconfig.defaults. Net names found:
+#   LT8912B U12: MIPIRX0/1 = DSI_DATA0/1, MIPIRX_CK = DSI_CLK (2 lanes; lanes 2-3 not connected);
+#     S_SDA/S_SCL = LT8912_SDA/SCL -> FET6/FET5 -> GPIO7\I2C_SDA / GPIO8\I2C_SCL; RESET_N: R85 10k pull-up,
+#     C105 100 nF (no GPIO); HPD to the bridge only; HDMI DDC HSDA/HSCL -> FET7/FET8 -> GPIO7/GPIO8.
+#   Module pin VFB3/VO3 = "2V5(MIPI)" (LDO channel 3, as prg32_display_lt8912b.c sets).
+#   ES8311 U8 (address 0x18): GPIO13 MCLK, GPIO12 SCLK, GPIO10 LRCK, GPIO9 DSDIN, GPIO11 ASDOUT, I2C via FET3/FET4;
+#     GPIO6\CODEC_PWR_DIS# on VR2 CE with R49 4.7k pull-up; output to the PJ-320D headphone jack, no amplifier.
+#   microSD: GPIO39-44 = SD1_D0-D3, SD1_CLK, SD1_CMD; VDDPST_5 and pull-ups = ESP_LDO_VO4; GPIO45 = SD1_PWR_EN on
+#     P-MOS FET1 gate with R3 10k pull-down (low = card powered); GPIO3\SD_DET.
+#   Ethernet IP101: GPIO31 MDC, GPIO52 MDIO, GPIO51 PHY_RSTN, GPIO50 RMII_CLK, GPIO49 RMII_TXEN, GPIO34/35 TXD0/1,
+#     GPIO29/30 RXD0/1, GPIO28 RXDV (same as the Waveshare DEV-KIT).
+#   USB: GPIO24/25 USB1P1_0 = USB Serial/JTAG on USB-C; four USB-A behind FE1.1s hub U7 (HUB_RST# GPIO21, R54
+#     pull-up) on the high-speed OTG port; UART0 GPIO37/38 to the header only. No Wi-Fi companion chip.
+#
+# --- Host checks (after the change) ---------------------------------------------------------------- exit ------
+git diff --check                                                                           0
+python3 -m compileall -q prg32 tests tools                                                 0
+python3 -m prg32 doctor                                                                    0
+python3 -m prg32 test --unit-only                                                          0   738 tests OK
+python3 -m prg32 abi check                                                                 0   ABI unchanged
+cartridges/devicedemo/tests/check_source.sh                                                0
+cartridges/bachdemo/scripts/test.sh                                                        0
+cartridges/poing/tests/run.sh                                                              0
+cartridges/poingwall/tests/run.sh                                                          0
+cc ... blackjack test_rules.c blackjack_rules.c; /tmp/prg32-blackjack-rules                0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                                      0   (sha256sum is not on macOS)
+# Pre-existing, not part of the standard list: python -m pytest tests/test_prg32_cart_loader.py fails one test
+# (test_stored_cartridges_load_through_flash_mapping_without_heap_copy) on the clean tree too (git stash).
+#
+# --- Firmware builds ----------------------------------------------------------------------------- exit ------
+python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi (full, first try)                       1   CMake: "ESP32-P4 builds need an ESP32-P4 pin
+                                                                                                 profile" (the new symbol missing from the
+                                                                                                 check in CMakeLists.txt); fixed
+python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi (full)                                  0   PRG32.bin 0x1b18f0, 15% free, 1 warning:
+                                                                                                 audio_es8311.c "left shift count is
+                                                                                                 negative" (PA_GPIO -1, first profile
+                                                                                                 without an amplifier); fixed with #if
+python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi -s -k                                   0   PRG32.bin 0x1b18f0, 15% free, 0 warnings
+  resolved sdkconfig: PIN_PROFILE_P4PC_OLIMEX_HDMI=y, PROFILE_NAME="p4pc_olimex_hdmi", DISPLAY_LT8912B=y,
+  PROTOCOL_USB_SERIAL_JTAG=y, ESP_CONSOLE_UART_DEFAULT=y, ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y,
+  SD_POWER_GPIO=45, SD_POWER_ON_LEVEL=0, AUDIO_ES8311_PA_GPIO=-1
+git checkout -- dependencies.lock                                                          0   the P4 build rewrote the tracked lock
+# No QEMU or ESP32-C6 build (not requested). The Kconfig default of CONFIG_PRG32_PROTOCOL_USB_SERIAL_JTAG keeps the
+# earlier transport on each target (C6 boards y, QEMU n, P4 n unless the profile sets it): NOT RUN on C6 and QEMU.
+#
+# --- Board test (the user: "Flash and test") --------------------------------------------------------- result --
+# Board: Olimex ESP32-P4-PC on /dev/cu.usbmodem101 (USB Serial/JTAG 303a:1001); esptool: ESP32-P4 revision v1.3,
+# 16 MB flash. It held non-PRG32 firmware (factory app at 0x20000, 0x170000). Read back first: the slot and save
+# region 0x210000-0x3AFFFF was all 0xFF (no erase needed); 0x0-0x18FFFF saved to the session scratchpad only
+# (SHA-256 67f72497ae435256403f6f1cf32a21575e940ac88f08302fe10658ef0e1110b3), not durable.
+python3 -m prg32 esp32p4 flash --port /dev/cu.usbmodem101                                  0   bootloader, partition table, app; hashes verified
+Boot after an RTS reset over USB Serial/JTAG, 25 s (boot_console.txt)                     PASS  no panic or reset loop; PSRAM 32 MB at 200 MHz;
+                                                                                                 "lt8912b: Detected MIPI input", "HDMI output
+                                                                                                 enabled", "LT8912B DSI ready: 800x600 RGB888";
+                                                                                                 "ES8311 ready: 48000 Hz"; "PRG32 runtime upload
+                                                                                                 protocol ready"; Ethernet started (PHY 1);
+                                                                                                 prg32_sd: no card; capability line
+                                                                                                 display=lt8912b audio=mono voices=32
+USB host                                                                                   -     hub 1a40:0101 (high speed) seen; "External Hubs
+                                                                                                 support disabled": no USB HID input (ESP-IDF 5.5
+                                                                                                 has no transaction translator on the P4)
+Wi-Fi                                                                                      -     no companion: ESP-Hosted SDIO init fails, PRG32's
+                                                                                                 Wi-Fi start retries about every 3.4 s; the board
+                                                                                                 keeps running
+python3 -m prg32 esp32p4 save-list --port /dev/cu.usbmodem101                              0   0 saves; the save store formatted at first mount
+python3 -m prg32 esp32p4 key START --port /dev/cu.usbmodem101                              0   pressed START
+python3 -m prg32 esp32p4 upload cartridges/moddemo/build/moddemo-esp32c6.prg32 \
+    --port /dev/cu.usbmodem101 --slot cart7 --command run                                  0   18228 bytes to cart7, MODDemo running
+Console for 10 s while MODDemo ran (no reset)                                              PASS  nothing printed: no panic, no underrun line
+python3 -m prg32 esp32p4 audio-selftest --port /dev/cu.usbmodem101                         -     answered "a cartridge is running" (board alive)
+HDMI picture and headphone sound checked by a person (MODDemo running)                     PASS  the user, asked whether there is a picture on
+                                                                                                 the HDMI monitor and sound on the headphone
+                                                                                                 jack, answered: "Both work"
+microSD card                                                                               NOT RUN  no card in the socket
+Ethernet cable                                                                             NOT RUN
+# Slots: the test wrote cart7 (MODDemo) and initialized the empty save store; no other slot was written or erased.
+#
+# --- Follow-up: "the game controller in the usb is not recognized" (the user, 2026-12-14) ---------------------
+# Before: the log shows only the hub, 1a40:0101 high speed, and "External Hubs support disabled".
+# ESP-IDF v5.5.6: docs/en/api-reference/peripherals/usb_host.rst: "No Transaction Translator layer (No FS/LS
+# Devices support when a Hub is attached to HS Host)" on the ESP32-P4; hal usb_dwc_ll.h has
+# usb_dwc_ll_hcfg_set_fsls_supp_only() (DWC2 HCFG.FSLSSupp), never called by ESP-IDF.
+# Change: CONFIG_PRG32_USB_HOST_FULL_SPEED_ONLY (new): the library installs with root_port_unpowered, the bit
+# is set on USB_DWC_HS, then the root port is powered; the profile sets it and CONFIG_USB_HOST_HUBS_SUPPORTED=y.
+python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi (full)                                  0   PRG32.bin 0x1b6690, 14% free, 0 warnings
+python3 -m prg32 esp32p4 flash --port /dev/cu.usbmodem101                                  0
+Boot log, 10 s, the A500 Mini Joypad in a USB-A socket                                     FAIL  "USB host port limited to full speed (onboard
+                                                                                                 hub)"; the hub enumerates and reports a device
+                                                                                                 on its port 2; "HCD DWC: Low-speed, extra delay
+                                                                                                 will be applied in ISR"; "USBH: Dev 0 EP 0
+                                                                                                 Error"; "ENUM: Bad transfer status 1:
+                                                                                                 CHECK_SHORT_DEV_DESC"; "EXT_PORT: [1:2] Port
+                                                                                                 disabled, reset attempts=1"
+Experiment: EXT_PORT_RESET_RECOVERY_DELAY_MS=100, CUSTOM_POWER_ON_DELAY_MS=500 (build,       FAIL  the same four lines; experiment removed from
+    flash, boot log)                                                                             the profile
+Profile without the experiment: build, flash, boot log                                     -     0 warnings; HDMI and ES8311 start; the same
+                                                                                                 low-speed failure
+git checkout -- dependencies.lock                                                          0
+A full-speed controller, keyboard, or mouse behind the hub                                 NOT RUN  none available in this session
+# Slots: these flashes wrote only the bootloader, partition table and app; cart7 (MODDemo) and the saves stay.
+# The controller (the user, 2026-12-14): the A500 Mini Joypad, 1c59:0026, which enumerated as "low speed" in the
+# DEV-KIT's direct port 1 (evidence/p4-usb-hid-2026-12-04/checks.txt).
+# Option found (built below, the user: "Yes, add it"): the P4's second USB-OTG core (full speed, its own PHY on GPIO26/27, USB1P1_1) reaches
+# the unpopulated header EXT1 (HN2x10): pin 2 +5V, pin 3 GND, pin 4 GPIO26 (D-), pin 6 GPIO27 (D+). ESP-IDF 5.5
+# installs the host on it with usb_host_config_t.peripheral_map = BIT1; no hub, so a low-speed pad needs no
+# preamble path. It needs a USB-A socket wired to EXT1.
+#
+# --- CONFIG_PRG32_USB_HOST_FULL_SPEED_PORT (new, off by default) ----------------------------------- exit ------
+# usb_host_config_t.peripheral_map = BIT1 when on. ESP-IDF v5.5.6 soc/esp32p4/usb_dwc_periph.c: the full-speed
+# controller's internal PHY is dp 27, dm 26; USB Serial/JTAG keeps its own PHY. CONFIG_PRG32_USB_HOST_FULL_SPEED_ONLY
+# now depends on !PRG32_USB_HOST_FULL_SPEED_PORT. Both options read through 0/1 macros in prg32_usb_hid.c: an off
+# Kconfig bool defines no macro, so the hub step's ?: would not have compiled with it off (caught here).
+idf.py ... SDKCONFIG_DEFAULTS=...;sdkconfig.pins.p4pc_olimex_hdmi;sdkconfig.defaults.local;<scratch file with
+    CONFIG_PRG32_USB_HOST_FULL_SPEED_PORT=y> set-target esp32p4 build                     0   PRG32.bin 0x1b6570, 14% free, 0 warnings;
+                                                                                                 FULL_SPEED_ONLY dropped (dependency)
+python3 -m prg32 esp32p4 flash --port /dev/cu.usbmodem101; boot log 10 s                 PASS  "USB host on the full-speed USB-OTG port
+                                                                                                 (GPIO26 D-, GPIO27 D+)"; no hub seen; HDMI and
+                                                                                                 ES8311 start
+python3 -m prg32 esp32p4 key START --port /dev/cu.usbmodem101                              0   USB-C protocol still works
+A controller on EXT1                                                                       NOT RUN  nothing wired to EXT1 yet
+python3 -m prg32 esp32p4 build -p p4devkit1_ili9341 (full; both options off)              0   PRG32.bin 0x1b4bc0, 15% free, 0 warnings
+python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi (full; default profile)                0   PRG32.bin 0x1b6690, 14% free, 0 warnings
+python3 -m prg32 esp32p4 flash --port /dev/cu.usbmodem101; boot log                        PASS  "USB host port limited to full speed (onboard
+                                                                                                 hub)"; the board is left on this build
+git checkout -- dependencies.lock                                                          0
+# Slots: these flashes wrote only the bootloader, partition table and app; cart7 (MODDemo) and the saves stay.
+#
+# --- Second controller (the user, 2026-12-14): a Speedlink Competition Pro Extra USB joystick, in a USB-A socket --
+Boot log, 12 s, default p4pc_olimex_hdmi build (hub at full speed)                         FAIL  "HCD DWC: Low-speed, extra delay will be applied
+                                                                                                 in ISR"; "USBH: Dev 0 EP 0 Error"; "ENUM: Bad
+                                                                                                 transfer status 1: CHECK_SHORT_DEV_DESC";
+                                                                                                 "EXT_PORT: [1:2] Port disabled"; its VID:PID is
+                                                                                                 never read
+# ESP-IDF v5.5.6 hal/esp32p4 usb_dwc_ll.h: usb_dwc_ll_hcchar_init() calls usb_dwc_ll_hcchar_set_lspddev(chan, is_ls),
+# fed from ls_via_fs_hub: the preamble path is set up; it fails on this hardware path for both low-speed pads.
+# No flash, no slot written.
+#
+# --- Keyboard and mouse ("Check for keyboard/mouse", the user, 2026-12-14): a receiver in USB-A port 2 ------------
+Boot log x3, default build (hub at full speed, ESP-IDF default hub-port timings)          FAIL  2 x "ENUM: [1:2] Unexpected (8) device response
+                                                                                                 length (expected 16)": 8 = the setup packet,
+                                                                                                 so 0 data bytes; 1 x "HUB: Connected device is
+                                                                                                 FS, transaction translator (TT) is not
+                                                                                                 supported" at [2:2] (not explained)
+Diagnostic build: scratch defaults CONFIG_LOG_MAXIMUM_LEVEL_DEBUG=y and a temporary         PASS  3 of 3: "EXT_PORT: Device speed Full"; "USB
+    esp_log_level_set(DEBUG) for HUB, EXT_HUB, EXT_PORT, ENUM, USBH (removed after the            device connected: address 2, 24ae:1006, full
+    build); flash; boot log x3                                                                   speed"; "USB mouse connected ... interface 0";
+                                                                                                 "USB keyboard connected ... interface 1 ...
+                                                                                                 boot protocol"; "... interface 2". The logging
+                                                                                                 slows each step: a timing failure
+Profile + CONFIG_USB_HOST_EXT_PORT_RESET_RECOVERY_DELAY_MS=100: build (0 warnings), flash,  PARTIAL  found in 2 of 4; the 2 failures (at ~3.19 s,
+    boot log x4                                                                                  before the found runs' ~3.26 s) "USBH: Dev 0
+                                                                                                 EP 0 Error ... CHECK_SHORT_DEV_DESC FAILED"
+Profile + CONFIG_USB_HOST_EXT_PORT_CUSTOM_POWER_ON_DELAY_ENABLE=y, _MS=500: build (0       PASS  6 of 6: "USB device connected: address 2,
+    warnings), flash, boot log x6                                                                24ae:1006, full speed" at ~3.73 s, with the
+                                                                                                 mouse and both keyboard interfaces
+git checkout -- dependencies.lock                                                          0
+Key presses and mouse movement reaching a cartridge                                        NOT RUN  needs a person at the keyboard
+# The board is left on this build. Slots: only the app was flashed; cart7 (MODDemo) and the saves stay.
+#
+# --- USB Wi-Fi adapter (the user, 2026-12-14: "I connected an usb wifi adapter"), with the receiver still in --------
+Boot log, 12 s, current build                                                              -     "USB device connected: address 2, 148f:5370,
+                                                                                                 full speed, device class 0x00"; "interface 0:
+                                                                                                 class 0xff subclass 0xff protocol 0xff"; the
+                                                                                                 receiver at address 3 still opens its mouse and
+                                                                                                 two keyboards; "prg32_wifi: ... wifi init
+                                                                                                 failed" as before
+# No driver: grep for rt5370/ralink/148f/usb wifi in components, main, docs, managed_components: none. ESP-Hosted
+# (managed_components/espressif__esp_hosted/Kconfig) offers SPI, SDIO, SPI half-duplex and UART host interfaces only.
+# No flash, no slot written.

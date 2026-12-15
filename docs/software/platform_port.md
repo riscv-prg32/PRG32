@@ -200,7 +200,7 @@ target's error code, which `prg32_storage_err_name()` turns into text.
 
 | Function | Purpose | ESP32-C6 and QEMU |
 |---|---|---|
-| `prg32_storage_slot_size(slot)` | Bytes in the slot's region; 0 when the slot has none | Partition `cartN` (subtype `0x40`+N) of [`partitions_prg32.csv`](../../profiles/partitions_prg32.csv); found partitions are remembered, a missing one is looked up again |
+| `prg32_storage_slot_size(slot)` | Bytes in the slot's region; 0 when the slot has none | Partition `cartN` (subtype `0x40`+N; from `cart16`, `0x60`+N-16) of [`partitions_prg32.csv`](../../profiles/partitions_prg32.csv), or of [`partitions_prg32_p4.csv`](../../profiles/partitions_prg32_p4.csv) on the ESP32-P4 (32 slots); found partitions are remembered, a missing one is looked up again |
 | `prg32_storage_slot_erase_unit(slot)` | Smallest erasable unit | Partition erase size (4 KiB) |
 | `prg32_storage_slot_read`, `_erase`, `_write` | NOR flash access: erase whole units, then write erased bytes | `esp_partition_read`, `_erase_range`, `_write` |
 | `prg32_storage_slot_map`, `prg32_storage_unmap` | Read-only view of a slot; the loaded cartridge keeps its view open for its AUDIO block ([memory](../hardware/memory.md)) | `esp_partition_mmap`, `_munmap` |

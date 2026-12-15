@@ -353,7 +353,7 @@ def main(argv: list[str]) -> int:
                           help="Run the audio stress test meanwhile (every voice busy; no cartridge may run)")
         load.add_argument("--cartridge", help="Run this stored cartridge meanwhile (by name, e.g. MODDemo); "
                           "selecting its slot writes none, and it keeps running afterwards")
-        load.add_argument("--slot", help="Run the stored cartridge in this slot (cart0 to cart7) meanwhile")
+        load.add_argument("--slot", help="Run the stored cartridge in this slot (cart0 to cart7; to cart31 on the ESP32-P4) meanwhile")
         p.add_argument("--out", help="Write every window and the result as JSON to this file")
         p.set_defaults(func=save_audio_cli)
         return p
@@ -504,8 +504,8 @@ def main(argv: list[str]) -> int:
     p.add_argument("--timeout", type=float, default=10.0, help="Protocol response timeout in seconds")
     p.add_argument("--chunk-size", type=int, default=1024, choices=range(256, 4097), metavar="BYTES",
         help="Upload chunk size from 256 through 4096 bytes")
-    p.add_argument("--partitions", default=str(DEFAULT_PARTITION_TABLE), help="Partition table used to validate the selected slot")
-    p.add_argument("--slot", default=DEFAULT_CART_SLOT, help="Partition slot to upload into")
+    p.add_argument("--partitions", default=str(ESP32P4_PARTITION_TABLE), help="Partition table used to validate the selected slot")
+    p.add_argument("--slot", default=DEFAULT_CART_SLOT, help="Partition slot to upload into (cart0 to cart31)")
     p.add_argument("--command", choices=["store", "run", "performance"], default="store",
         help="Action requested after a successful upload")
     p.add_argument("--cart-ram-kib", type=parse_cart_ram_kib, default=None,
@@ -516,7 +516,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("--port", required=True, help=p4_port_help)
     p.add_argument("--baud", default="115200", help="Device protocol baud rate")
     p.add_argument("--timeout", type=float, default=10.0, help="Protocol response timeout")
-    p.add_argument("--slot", default=DEFAULT_CART_SLOT, help="Partition slot to run")
+    p.add_argument("--slot", default=DEFAULT_CART_SLOT, help="Partition slot to run (cart0 to cart31)")
     p.set_defaults(func=run_esp32c6)
 
     p = esp32p4_sub.add_parser("key", help="press controller keys on a running ESP32-P4 over the device protocol")

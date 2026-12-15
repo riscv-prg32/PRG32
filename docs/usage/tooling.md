@@ -257,7 +257,9 @@ listed in [ESP32-P4](esp32p4.md).
 - `flash --port PORT`: flash bootloader, partition table, and firmware through
   the board's USB-UART bridge (`--flash-baud`, default 921600; `--monitor`).
   Cartridge slots, scores, and saves are kept.
-- `ports`: list serial ports, marking WCH CH343 bridges like the DEV-KIT's.
+- `ports`: list serial ports, marking WCH CH343 bridges like the DEV-KIT's
+  and Espressif USB Serial/JTAG ports like the Olimex ESP32-P4-PC's USB-C
+  (an ESP32-C6 shows the same IDs, so `--port` is still required).
 - `upload`, `run`, `key`, `type`, `input-trace`, `save-list`, `save-export`,
   `save-import`, `save-delete`, `save-faults`: the `esp32c6` device protocol commands, with `--port`
   required because the bridge cannot be found automatically (or `--url` for

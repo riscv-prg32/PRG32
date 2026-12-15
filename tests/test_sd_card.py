@@ -83,7 +83,11 @@ class ConfigurationTest(unittest.TestCase):
             # SDMMC slot 0: the P4's own pins (slot 1 belongs to ESP-Hosted).
             self.assertEqual(p4.get("CONFIG_PRG32_SD_SLOT"), "0", profile)
             self.assertEqual(p4.get("CONFIG_PRG32_SD_LDO_CHANNEL"), "4", profile)
-            # The DEV-KIT has one socket: every P4 profile sets it up alike.
+            # The DEV-KIT has one socket: its profiles set it up alike. Other
+            # boards (p4pc_olimex_hdmi switches the card's supply on GPIO45)
+            # differ only where their schematic does.
+            if not profile.startswith("p4devkit1_"):
+                continue
             card = {key: value for key, value in p4.items() if key.startswith("CONFIG_PRG32_SD_")}
             if reference is None:
                 reference = card

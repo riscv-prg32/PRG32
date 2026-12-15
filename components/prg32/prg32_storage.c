@@ -1,19 +1,30 @@
-/* Storage primitives for ESP32-C6 and QEMU; see prg32_storage.h.
+/* Storage primitives for ESP32-C6, ESP32-P4 and QEMU; see prg32_storage.h.
  *
- * Cartridge slots are the data partitions cart0..cart7 of
- * profiles/partitions_prg32.csv (subtypes 0x40..0x47), the save region is
- * partition "saves" (subtype 0x50). The settings store is in prg32_settings.c. */
+ * Cartridge slots are the data partitions cart0..cartN-1
+ * (N = PRG32_CART_SLOT_COUNT): cart0..cart7 of profiles/partitions_prg32.csv
+ * on ESP32-C6 and QEMU, cart0..cart31 of profiles/partitions_prg32_p4.csv on
+ * the ESP32-P4. cart0..cart15 have subtypes 0x40..0x4f, cart16..cart31
+ * 0x60..0x6f, because the save region is partition "saves" (subtype 0x50).
+ * The settings store is in prg32_settings.c. */
 #include "prg32_storage.h"
 #include "prg32.h"
 #include "esp_err.h"
 #include "esp_partition.h"
 
-static const char *const g_partition_labels[PRG32_CART_SLOT_COUNT] = {
-    "cart0", "cart1", "cart2", "cart3", "cart4", "cart5", "cart6", "cart7",
+static const char *const g_partition_labels[PRG32_CART_SLOT_COUNT_MAX] = {
+    "cart0",  "cart1",  "cart2",  "cart3",  "cart4",  "cart5",  "cart6",  "cart7",
+    "cart8",  "cart9",  "cart10", "cart11", "cart12", "cart13", "cart14", "cart15",
+    "cart16", "cart17", "cart18", "cart19", "cart20", "cart21", "cart22", "cart23",
+    "cart24", "cart25", "cart26", "cart27", "cart28", "cart29", "cart30", "cart31",
 };
-static const uint8_t g_partition_subtypes[PRG32_CART_SLOT_COUNT] = {
+static const uint8_t g_partition_subtypes[PRG32_CART_SLOT_COUNT_MAX] = {
     0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47,
+    0x48, 0x49, 0x4a, 0x4b, 0x4c, 0x4d, 0x4e, 0x4f,
+    0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67,
+    0x68, 0x69, 0x6a, 0x6b, 0x6c, 0x6d, 0x6e, 0x6f,
 };
+_Static_assert(PRG32_CART_SLOT_COUNT <= PRG32_CART_SLOT_COUNT_MAX,
+               "CONFIG_PRG32_CART_SLOT_COUNT is larger than the slot tables");
 
 /* Found partitions are remembered; a missing one is looked up again on the
  * next call. */

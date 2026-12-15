@@ -22,7 +22,8 @@
 /* ---- Cartridge slots ----
  *
  * Slot n (0..PRG32_CART_SLOT_COUNT-1) is one flash region, partition "cartN"
- * of profiles/partitions_prg32.csv on ESP32-C6 and QEMU. The region behaves
+ * of profiles/partitions_prg32.csv on ESP32-C6 and QEMU (8 slots) and of
+ * profiles/partitions_prg32_p4.csv on the ESP32-P4 (32 slots). The region behaves
  * like NOR flash: erase before write, in whole erase units. */
 
 /* Size of the slot's region in bytes, or 0 when the slot has no region

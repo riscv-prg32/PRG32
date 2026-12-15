@@ -20,11 +20,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Boards carry the protocol on the ESP32-C6's USB Serial/JTAG port. QEMU
- * builds carry it on UART0, mixed with keyboard bytes, on both the ESP32-C3
- * and the ESP32-C6 machine: Espressif QEMU's ESP32-C6 USB Serial/JTAG model
- * only transmits (docs/usage/qemu.md). */
-#if CONFIG_IDF_TARGET_ESP32C6 && !CONFIG_PRG32_DISPLAY_QEMU_RGB
+/* ESP32-C6 boards carry the protocol on the chip's USB Serial/JTAG port, and
+ * so does the Olimex ESP32-P4-PC (profile p4pc_olimex_hdmi), whose USB-C
+ * connector is that port: CONFIG_PRG32_PROTOCOL_USB_SERIAL_JTAG. The ESP32-P4
+ * DEV-KIT carries it on UART0 through its USB-UART bridge. QEMU builds carry
+ * it on UART0, mixed with keyboard bytes, on both the ESP32-C3 and the
+ * ESP32-C6 machine: Espressif QEMU's ESP32-C6 USB Serial/JTAG model only
+ * transmits (docs/usage/qemu.md), so Kconfig keeps the option off there. */
+#if CONFIG_PRG32_PROTOCOL_USB_SERIAL_JTAG
 #define PROTOCOL_ON_USB_SERIAL_JTAG 1
 #else
 #define PROTOCOL_ON_USB_SERIAL_JTAG 0
@@ -268,12 +271,25 @@ static void send_status(uint32_t request_id, bool ok, const char *message) {
   }
 }
 
+/* "cart0".."cartN-1" (N = PRG32_CART_SLOT_COUNT: 8, or 32 on the ESP32-P4)
+ * to the slot number; -1 for anything else, "cart08" included. */
 static int slot_from_name(const char *name) {
-  if (!name || strncmp(name, "cart", 4) != 0 || name[4] < '0' ||
-      name[4] > '7' || name[5] != 0) {
+  if (!name || strncmp(name, "cart", 4) != 0) {
     return -1;
   }
-  return name[4] - '0';
+  const char *digits = name + 4;
+  size_t length = strlen(digits);
+  if (length < 1 || length > 2 || (length == 2 && digits[0] == '0')) {
+    return -1;
+  }
+  int slot = 0;
+  for (size_t i = 0; i < length; ++i) {
+    if (digits[i] < '0' || digits[i] > '9') {
+      return -1;
+    }
+    slot = slot * 10 + (digits[i] - '0');
+  }
+  return slot < PRG32_CART_SLOT_COUNT ? slot : -1;
 }
 
 static bool command_is_known(const char *command) {

@@ -1,0 +1,91 @@
+# 32 cartridge slots on the ESP32-P4 (cart0-cart31); ESP32-C6 and QEMU keep eight
+# Date: 2026-12-15. Working tree on development 461f802 (uncommitted, with the 2026-12-14 Olimex profile work).
+# macOS host, ESP-IDF v5.5.6 (~/esp-idf-v5.5).
+# Request (user): "make 32 slots on the P4". Phase 1 answers: build yes; P4, QEMU and C6; C6 profile pcb1;
+# flash and test on the connected Olimex ESP32-P4-PC.
+#
+# --- Design ----------------------------------------------------------------------------------------------------
+# CONFIG_PRG32_CART_SLOT_COUNT (Kconfig, range 8-32): default 32 if IDF_TARGET_ESP32P4, else 8; set with the table in
+# profiles/sdkconfig.defaults.esp32p4. prg32.h falls back to 8 without sdkconfig (golden harness, host builds).
+# profiles/partitions_prg32_p4.csv = every row of profiles/partitions_prg32.csv (cart0-cart7, scores, saves at the
+# same offsets), then cart8-cart31 at 0x3b0000 + (n-8)*0x20000, ending at 0x6b0000 of the 16 MB flash.
+# Subtypes: cart0-cart15 0x40-0x4f, cart16-cart31 0x60-0x6f (0x50 is "saves").
+# Firmware: name/subtype tables of 32 (PRG32_CART_SLOT_COUNT_MAX, _Static_assert), protocol slot names
+# "cart0".."cart31" (two digits, no leading zero, below the count), setup pickers scroll (CART_PICKER_ROWS 9,
+# DEFAULT_PICKER_ROWS 10, so eight slots draw as before). HELLO "slots" reports the count (existing field).
+# Host: esp32p4 upload checks --slot against partitions_prg32_p4.csv; the release manifest preserves cart8-cart31.
+# Not changed: the cartridge ABI (prg32.h's count is not an ABI entry), the protocol string, the C6/QEMU table.
+#
+# --- Checks ------------------------------------------------------------------------------------- exit -- result --
+python3 -m unittest tests.test_esp32p4_profile                                                0   30 tests OK (7 new,
+                                                                                                  P4CartridgeSlotTests)
+python3 tests/golden/golden.py                                                                 0   112 vectors, 0 mismatches
+python3 -m unittest tests.test_abi_freeze tests.test_firmware_release tests.test_usb_protocol   0   31 tests OK
+python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi (full)                                       0   0 warnings; PRG32.bin
+                                                                                                  0x1b6880, 14% free;
+                                                                                                  sdkconfig SLOT_COUNT=32
+gen_esp32part.py build-esp32p4/partition_table/partition-table.bin                             0   cart0 0x210000 (64),
+                                                                                                  cart7 0x2f0000, saves
+                                                                                                  0x330000 (80), cart8
+                                                                                                  0x3b0000 (72), cart16
+                                                                                                  0x4b0000 (96), cart31
+                                                                                                  0x690000 (111)
+PRG32_QEMU=<source-built 9.2.2> script -q LOG python3 -m prg32 test </dev/null                 0   747 unit tests OK; QEMU
+                                                                                                  esp32c3 smoke: HELLO,
+                                                                                                  pong upload+run in cart0,
+                                                                                                  frames advance
+python3 -m prg32 esp32c6 build -p pcb1 (full)                                                   0   0 warnings; PRG32.bin
+                                                                                                  0x1b1250; SLOT_COUNT=8;
+                                                                                                  prg32_cart_exec still
+                                                                                                  0x40802140
+git diff --check; compileall; doctor; abi check; devicedemo, bachdemo, poing, poingwall         0   all 0
+scripts; blackjack rules test; shasum -a 256 --check cartridges/blackjack/SHA256SUMS
+# dependencies.lock was restored after each of the three builds (git checkout -- dependencies.lock).
+#
+# --- Board test (Olimex ESP32-P4-PC, USB-C = USB Serial/JTAG, /dev/cu.usbmodem2101) ---------------- PASS ---------
+# The board first did not enumerate (charge-only cable); after the user changed the cable it did.
+esptool read_flash 0x210000 0x4a0000 (backup before)                                            0   cart0 "PRG2" (the
+                                                                                                  8 Store games of
+                                                                                                  2026-12-14); cart8-cart31
+                                                                                                  area all 0xFF
+python3 -m prg32 esp32p4 flash --port /dev/cu.usbmodem2101 -p p4pc_olimex_hdmi                 0   bootloader, partition
+                                                                                                  table, app; hashes verified
+HELLO over the device protocol                                                                 -   target esp32p4,
+                                                                                                  "slots":32
+python3 -m prg32 esp32p4 upload prg32.spacebeltmadness.prg32 (Store 1.1.0) --slot cart31 \     0   58430 bytes to cart31,
+    --command run                                                                                 running
+esptool read_flash 0x210000 0x4a0000 (after); compared with the backup                         0   cart0-cart7, scores,
+                                                                                                  saves identical byte for
+                                                                                                  byte; cart8-cart30 0xFF;
+                                                                                                  cart31 = the file, then 0xFF
+python3 -m prg32 esp32p4 run --slot cart31 (after the read-back's reset)                       0   "Running cart31"
+python3 -m prg32 esp32p4 run --slot cart08                                                     1   "invalid cartridge slot"
+                                                                                                  (leading zero refused)
+# Slots: only cart31 was written (Space Belt Madness 1.1.0); it was empty before. cart0-cart7 (the 8 Store games),
+# scores and saves are unchanged. The board is left on this firmware, running cart31.
+# Not checked: the scrolling setup lists with more than nine stored cartridges were not looked at on the HDMI
+# screen (only eight slots plus cart31 are stored, which still fits without scrolling in RUN CARTRIDGE).
+#
+# --- Follow-ups --------------------------------------------------------------------------------------------------
+# Companion repositories (not edited from here): the web USB client of PRG32-Construction-Kit and CartridgeStore
+# lists cart0-cart7; it should build its list from HELLO "slots" (docs/software/web_usb_deployment.md). PRG32-Qt
+# keeps eight slots.
+#
+# --- Follow-up the same day: every slot filled from the Store (user: "fill the other 24 slots with Store games") --
+# Catalogue GET https://store.prg32.uniparthenope.it/api/games?limit=100: 38 games. Left out: the 8 already in
+# cart0-cart7, space_invaders and terraforge (legacy builds the P4 refuses), and 4 test tools (audiotest,
+# devicedemo, inputtester, performancetest): 24 games, esp32c6 variant, each SHA-256 and size equal to the catalogue.
+python3 -m prg32 esp32p4 upload <game> --port /dev/cu.usbmodem2101 --slot cartN --command store  0   24 x [OK], cart8-cart31
+#   cart8 Asteroids 1.0.0, cart9 Bach / BWV 846 1.0.0, cart10 Blackjack Casino Edition 1.0.0, cart11 Breakout 1.0.0,
+#   cart12 Debris 1.0.0, cart13 Drumfight Napoli 97 1.1.0, cart14 Entomo 1.0.0, cart15 Frogger 1.0.2,
+#   cart16 Galleria 2007 0.2.0, cart17 Galleria 2007 (English) 0.2.0, cart18 Moana and the Lemon Apocalypse 1.1.0,
+#   cart19 napRider-napoli97 2.0.0, cart20 OutBun-napoli97 1.1.0, cart21 Pac-Man 1.0.0, cart22 Platformer 1.0.0,
+#   cart23 Poing 1.0.2, cart24 Pong 1.0.0, cart25 Raycaster 1.0.0, cart26 Sensational Soccer 1.1.0,
+#   cart27 Skipass Madness After Christmas 2.1.0, cart28 Vega Assault 1.0.0, cart29 Wing Commander 1.0.2,
+#   cart30 You Have Got Pizza: Deluxe Edition 1.0.0, cart31 YouHaveGotPizza 1.0.0
+esptool read_flash 0x210000 0x4a0000 (first try lost the port mid-read, second read)            0   cart8-cart31 equal their
+                                                                                                  files; cart0-cart7, scores,
+                                                                                                  saves equal the backup
+python3 -m prg32 esp32p4 run --slot cart26                                                     0   Sensational Soccer runs
+# Slots: cart8-cart31 written; cart31 (Space Belt Madness, a copy of cart6) replaced by YouHaveGotPizza. The setup
+# lists now hold 32 stored cartridges, so RUN CARTRIDGE and DEFAULT CARTRIDGE scroll; that was not looked at on screen.

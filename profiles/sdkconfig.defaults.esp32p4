@@ -2,11 +2,16 @@
 # Applied after profiles/sdkconfig.defaults, before the pin profile:
 #   python3 -m prg32 esp32p4 build -p p4devkit1_ili9341
 #
-# The Waveshare ESP32-P4-Module DEV-KIT reports 16 MB of flash (esptool
-# flash_id, evidence/phase-b-inc1-2026-12-03/). The partition table keeps the
-# 4 MB ESP32-C6 layout, so slots and saves sit at the same offsets.
+# The Waveshare ESP32-P4-Module DEV-KIT and the Olimex ESP32-P4-PC report
+# 16 MB of flash (esptool flash_id, evidence/phase-b-inc1-2026-12-03/,
+# evidence/p4pc-olimex-hdmi-2026-12-14/). The P4 partition table starts with the
+# 4 MB ESP32-C6 layout, so cart0-cart7, scores and saves sit at the same offsets,
+# and adds cart8-cart31 after the saves: 32 cartridge slots
+# (CONFIG_PRG32_CART_SLOT_COUNT defaults to 32 on the P4; evidence/p4-32-slots-2026-12-15/).
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="profiles/partitions_prg32_p4.csv"
+CONFIG_PRG32_CART_SLOT_COUNT=32
 # Chip revision. The DEV-KIT's ESP32-P4 reports chip revision v1.3 at boot
 # (evidence/phase-b-inc1-2026-12-03/p4_boot_console.txt). ESP-IDF v5.5 builds
 # for revision v3.1 and later by default, and its bootloader refuses older

@@ -249,8 +249,9 @@ Or configure via `idf.py menuconfig`:
 ### No joystick (`CONFIG_PRG32_JOYSTICK_NONE`)
 
 A board without a joystick chooses **Joystick Type > No joystick**
-(`CONFIG_PRG32_JOYSTICK_NONE=y`), as the ESP32-P4 desktop profile
-[`p4devkit1_lt8912b`](profiles/p4devkit1_lt8912b.md) does. The firmware then reads no
+(`CONFIG_PRG32_JOYSTICK_NONE=y`), as the ESP32-P4 HDMI profiles
+[`p4devkit1_lt8912b`](profiles/p4devkit1_lt8912b.md) and
+[`p4pc_olimex_hdmi`](profiles/p4pc_olimex_hdmi.md) do. The firmware then reads no
 joystick GPIO or ADC; directions come only from a
 [USB keyboard or mouse](usb_keyboard_mouse.md), a
 [USB game controller](usb_gamepad.md), or the device protocol's KEY message.

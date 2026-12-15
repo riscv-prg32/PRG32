@@ -24,8 +24,8 @@
 #define STORE_MAX_GAMES 64
 #endif
 #define STORE_PAGE_SIZE 8
-/* The download destination after the eight slots: the microSD card
- * (CONFIG_PRG32_SD_CARD builds only, docs/hardware/sd_card.md). */
+/* The download destination after the slots (eight, or 32 on the ESP32-P4):
+ * the microSD card (CONFIG_PRG32_SD_CARD builds only, docs/hardware/sd_card.md). */
 #define STORE_DEST_SD PRG32_CART_SLOT_COUNT
 /* GET /api/games/<id>/download, as the CartridgeStore API defines it. */
 #define STORE_DOWNLOAD_URL_FORMAT "%s/api/games/%s/download?architecture=%s&version=%s"
@@ -729,13 +729,13 @@ static void draw_store_list(int selected, int page, const char *note) {
   prg32_gfx_present();
 }
 
-/* One game's page: choose a slot, or the microSD card after cart7, and
+/* One game's page: choose a slot, or the microSD card after the last one, and
  * download. Returns 1 to leave the store for the PRG32 SETUP main menu (with
  * the game loaded when the player chose RUN NOW), 0 to go back to the
  * catalog list. */
 static int run_detail(const char *base_url, int index) {
   uint8_t slot = 0;
-  /* Eight slots, and the microSD card when the firmware has one. */
+  /* Every slot, and the microSD card when the firmware has one. */
   const uint8_t dest_count =
       (uint8_t)(PRG32_CART_SLOT_COUNT + (prg32_sd_built() ? 1 : 0));
   char sd_file[PRG32_SD_CART_NAME_MAX + 1] = "";

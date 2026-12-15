@@ -1210,3 +1210,27 @@ file reviewed; unchanged files say why.
 | `README.md` | Windows installer step and both `git clone -b` lines now name ESP-IDF v5.5.6; nothing else changed | DOC-01 | Review | Edited with the user's permission (README is edited only when asked) |
 | `docs/repository_structure.md` | Unchanged | DOC-01 | Review | No file added outside `evidence/`, which it lists as a whole |
 | Dated records (`docs/roadmap/README.md` baseline and Phase B, `docs/measurement/`, `docs/software/multiplayer_protocol.md`, `docs/hardware/rgb_led.md`, `docs/cartridge_store/cartridge_store.md`, `tests/golden/harness_cart.c`, `components/prg32/prg32_bands.c`) | Unchanged | — | Review | They describe runs made with v5.4 |
+
+## 2026-12-14: profile `p4pc_olimex_hdmi`, the Olimex ESP32-P4-PC with HDMI
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/profiles/p4pc_olimex_hdmi.md` | New: the profile document in the required sections; every pin with its Rev.C schematic net; no Wi-Fi, no USB keyboard behind the hub; no figure (finished board) | P4-01 | Every GPIO matches `profiles/sdkconfig.pins.p4pc_olimex_hdmi` (review, `tests/test_esp32p4_profile.py`); [record](p4pc-olimex-hdmi-2026-12-14/checks.txt) | Every pin file has one document |
+| `docs/hardware/profiles/README.md` | `p4pc_olimex_hdmi` row; build command; menuconfig entry | DOC-01 | Review | Profile index |
+| `docs/hardware/README.md` | Profile list, index, and the LT8912B display row | DOC-01 | Review | Index |
+| `docs/usage/profiles.md`, `docs/usage/configuration.md` | `p4pc_olimex_hdmi` entries; bumper table row | DOC-01 | Review | Profile lists |
+| `docs/usage/esp32p4.md` | Support row (Yes, since the user confirmed picture and sound); the board's USB-C port in "Find the port and flash"; "the only P4 profile" corrected to "the default profile" | P4-01 | Board run; the user's "Both work" | Supported only for what ran: microSD card and Ethernet cable not tried |
+| `docs/usage/tooling.md` | `esp32p4 ports` also marks USB Serial/JTAG ports | DOC-01 | Review | CLI changed |
+| `docs/software/usb_protocol.md` | ESP32-P4 transports and `CONFIG_PRG32_PROTOCOL_USB_SERIAL_JTAG` | COMP-01 | Upload and run over USB Serial/JTAG on the board | Protocol transport changed |
+| `docs/hardware/lt8912b_hdmi.md` | The Olimex board's onboard bridge and its run | GFX-01 | Board run | Second user of the driver |
+| `docs/hardware/sd_card.md` | The Olimex socket's supply switch (GPIO45, active low) | P4-01 | Schematic | The test keeps only the DEV-KIT profiles alike |
+| `docs/hardware/usb_gamepad.md` | The Olimex board's USB-A ports behind a high-speed hub: no input | IN-01 | Board log (`External Hubs support disabled`) | Limit found on the board |
+| `docs/hardware/joystick.md` | `p4pc_olimex_hdmi` also has no joystick | DOC-01 | Review | Profile list |
+| `docs/repository_structure.md` | The new profile in the profile lines; the protocol transport line | DOC-01 | Review | New file listed |
+| `docs/hardware/where_to_buy.md` | Unchanged | DOC-01 | Review | The purchasing list covers breadboard profiles only |
+| `docs/hardware/profiles/p4pc_olimex_hdmi.md`, `docs/hardware/usb_gamepad.md`, profile lists, `docs/usage/esp32p4.md` (follow-up) | USB input through the onboard hub: hub support and `CONFIG_PRG32_USB_HOST_FULL_SPEED_ONLY`; the hub enumerates, a low-speed controller fails, full-speed devices not tried | IN-02 | Board log ([record](p4pc-olimex-hdmi-2026-12-14/checks.txt)) | The user reported the controller was not recognized |
+| `docs/hardware/profiles/p4pc_olimex_hdmi.md`, `docs/hardware/usb_gamepad.md`, `docs/repository_structure.md` (follow-up) | `CONFIG_PRG32_USB_HOST_FULL_SPEED_PORT`: the USB host on the full-speed USB-OTG port, EXT1 wiring table and build steps; GPIO26/27 in the summary | IN-02 | Boot on the board with nothing wired; [record](p4pc-olimex-hdmi-2026-12-14/checks.txt) | The user's low-speed pad cannot pass the hub |
+| `docs/hardware/profiles/p4pc_olimex_hdmi.md` (follow-up) | A second low-speed pad, the Speedlink Competition Pro Extra, fails behind the hub the same way | IN-02 | Board log ([record](p4pc-olimex-hdmi-2026-12-14/checks.txt)) | The user connected it |
+| `docs/hardware/profiles/p4pc_olimex_hdmi.md`, `docs/hardware/usb_gamepad.md`, profile lists, `docs/usage/esp32p4.md` (follow-up) | Hub-port timings raised (100 ms recovery, 500 ms power-on); a full-speed keyboard and mouse receiver is found behind the hub | IN-02 | Board logs, 6 of 6 ([record](p4pc-olimex-hdmi-2026-12-14/checks.txt)) | The user asked to check a keyboard and mouse |
+| `docs/hardware/profiles/p4pc_olimex_hdmi.md` (follow-up) | No Wi-Fi: a USB Wi-Fi adapter (`148f:5370`) enumerates behind the hub, but nothing drives it | NET-01 | Board log ([record](p4pc-olimex-hdmi-2026-12-14/checks.txt)) | The user connected one |
+| `docs/software/cartridges.md`, `docs/software/usb_protocol.md`, `docs/software/api.md`, `docs/software/platform_port.md`, `docs/software/web_usb_deployment.md`, `docs/usage/esp32p4.md`, `docs/usage/firmware_releases.md`, `docs/hardware/sd_card.md`, `docs/repository_structure.md` | 32 cartridge slots on the ESP32-P4: `CONFIG_PRG32_CART_SLOT_COUNT`, `profiles/partitions_prg32_p4.csv`, two-digit slot names, scrolling setup lists; C6 and QEMU keep eight | P4-01 | Unit tests, golden vectors, three builds, Olimex board ([record](p4-32-slots-2026-12-15/checks.txt)) | The user asked for 32 slots on the P4 |

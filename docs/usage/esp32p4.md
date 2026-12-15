@@ -38,6 +38,8 @@ and feature bits, and the whole Cartridge Store ran on it on 2026-12-07
 | Ethernet link, DHCP, and services | **Not covered yet**: the PHY and driver start, no cable test | [Ethernet](network.md#ethernet) |
 | PSRAM (32 MB) as a separate heap for transfer buffers and Wi-Fi | Yes, since 2026-12-13 | [PSRAM on the ESP32-P4](../hardware/memory.md#psram-on-the-esp32-p4), [evidence](../../evidence/psram-c6-p4-test-2026-12-13/checks.txt) |
 | HDMI monitor through an LT8912B MIPI-DSI bridge (profile `p4devkit1_lt8912b`, no joystick) | **Not covered yet**: contributed in pull request 63, builds (CI, local `p4devkit1_lt8912b` build), no board test recorded | [HDMI through the LT8912B](../hardware/lt8912b_hdmi.md), [profile](../hardware/profiles/p4devkit1_lt8912b.md), [record](../../evidence/pr63-lt8912b-2026-12-13/checks.txt) |
+| Olimex ESP32-P4-PC (profile `p4pc_olimex_hdmi`): onboard LT8912B HDMI, ES8311 on the headphone jack, device protocol on USB-C (USB Serial/JTAG); no Wi-Fi; its USB-A ports are behind a hub, run at full speed, where a full-speed keyboard and mouse receiver is found and a low-speed controller is not read | Yes, since 2026-12-14: pins from the Olimex Rev.C schematic; boots, upload and run over USB-C, and a person saw the HDMI picture and heard the headphone sound with MODDemo running. Its microSD card and Ethernet cable are not tried | [profile](../hardware/profiles/p4pc_olimex_hdmi.md), [record](../../evidence/p4pc-olimex-hdmi-2026-12-14/checks.txt) |
+| 32 cartridge slots, `cart0` to `cart31` (ESP32-C6 and QEMU: 8) | Yes, since 2026-12-15: HELLO reports 32 on the Olimex ESP32-P4-PC, a game stored in `cart31` runs, and flashing kept `cart0` to `cart7`, scores and saves byte for byte | [cartridge slots](../software/cartridges.md#cartridge-slots), [record](../../evidence/p4-32-slots-2026-12-15/checks.txt) |
 | microSD card: cartridges on the card, Store downloads to it, the ABI 1.19 file calls | **Not covered yet**: built and boots with an empty socket; not run with a card | [microSD card](../hardware/sd_card.md), [evidence](../../evidence/p4-microsd-2026-12-13/checks.txt) |
 | MIPI-DSI panel, PPA acceleration | **Not covered yet** | GFX-02 ([roadmap](../roadmap/README.md#phase-c-progress)) |
 | Updating the companion C6's ESP-Hosted firmware | **Not covered yet** | [below](#wi-fi-and-bluetooth-through-the-esp32-c6) |
@@ -64,7 +66,7 @@ What the P4 adds over the ESP32-C6, from the same source:
   [USB keyboards and mice](../hardware/usb_keyboard_mouse.md)). The ESP32-C6
   has no USB host; there the device protocol uses its USB Serial/JTAG port.
 - **ESP32-P4 DEV-KIT pin profile.** [`p4devkit1_ili9341`](../hardware/profiles/p4devkit1_ili9341.md)
-  is the only P4 profile and the default of `esp32p4 build`: ILI9341 on SPI,
+  is the default profile of `esp32p4 build`: ILI9341 on SPI,
   an analog joystick whose click reads as A, buttons A to D, the onboard
   ES8311 codec (a MAX98357A on the header as an option), and the board's
   ESP32-C6 companion for Wi-Fi. It builds only for the P4, and the P4 build
@@ -74,8 +76,10 @@ What the P4 adds over the ESP32-C6, from the same source:
   resampler ([portable audio engine](../software/firmware_architecture.md#portable-audio-engine),
   [MOD player](../software/firmware_architecture.md#mod-player)). A MOD
   module may have up to 32 channels on the P4, 8 on the C6.
-- **Memory and flash.** 16 MB of flash (the partition table stays the C6
-  one), and more internal SRAM: 143,996 to 153,884 B of heap free while a
+- **Memory and flash.** 16 MB of flash and 32 cartridge slots, `cart0` to
+  `cart31`, against the C6's eight; the P4 partition table starts with the
+  C6 one, so the first eight slots and the saves keep their offsets
+  ([cartridge slots](../software/cartridges.md#cartridge-slots)). More internal SRAM: 143,996 to 153,884 B of heap free while a
   Store game plays, against about 113 KB on the C6
   ([free heap while playing](../hardware/memory.md#free-heap-while-playing)).
 - **Networking.** Wi-Fi through the DEV-KIT's ESP32-C6 companion over SDIO
@@ -157,6 +161,12 @@ every release carries the ESP32-P4 firmware.
 The DEV-KIT's USB-UART bridge (WCH CH343) carries UART0: the console, the
 device protocol, and esptool all use it. The bridge cannot be told from other
 serial devices, so every command that talks to the board takes `--port`.
+The Olimex ESP32-P4-PC ([`p4pc_olimex_hdmi`](../hardware/profiles/p4pc_olimex_hdmi.md))
+has no bridge: its USB-C connector is the chip's own USB Serial/JTAG port, as
+on an ESP32-C6 board, and carries the console, the device protocol
+(`CONFIG_PRG32_PROTOCOL_USB_SERIAL_JTAG`), and esptool. `esp32p4 ports` lists
+it under "Espressif USB Serial/JTAG ports"; it still needs `--port`, since an
+ESP32-C6 shows the same USB IDs.
 
 ```bash
 python3 -m prg32 esp32p4 ports
@@ -222,6 +232,9 @@ state.
   QEMU 8 ([voices and reserves](../software/audio_engine.md#voices-and-reserves)).
 - **Wi-Fi through a companion chip**: the radio is the DEV-KIT's ESP32-C6,
   reached over SDIO ([below](#wi-fi-and-bluetooth-through-the-esp32-c6)).
+- **Cartridge slots**: 32 (`cart0` to `cart31`, `profiles/partitions_prg32_p4.csv`)
+  instead of 8; `esp32p4 upload --slot` checks the name against that table
+  ([cartridge slots](../software/cartridges.md#cartridge-slots)).
 - **Cores**: two, with the cartridge on core 0 and the audio on core 1
   ([firmware architecture](../software/firmware_architecture.md#tasks-and-core-allocation)).
 

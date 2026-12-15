@@ -162,7 +162,20 @@ board ([hotplug](usb_keyboard_mouse.md#hotplug)).
   the controller yet.
 - **Port 1 only, no hubs.** ESP-IDF's hub support
   (`CONFIG_USB_HOST_HUBS_SUPPORTED`) is left off, so the CH334 ports (2 to 4)
-  and external hubs are not used.
+  and external hubs are not used. On the Olimex ESP32-P4-PC
+  ([`p4pc_olimex_hdmi`](profiles/p4pc_olimex_hdmi.md#usb-input-through-the-onboard-hub))
+  every USB-A socket is behind a high-speed hub, and ESP-IDF 5.5 has no
+  transaction translator on the ESP32-P4. That profile turns hub support on
+  and limits the host port to full speed
+  (`CONFIG_PRG32_USB_HOST_FULL_SPEED_ONLY`), so the hub works as a full-speed
+  hub, with longer hub-port delays; there a full-speed keyboard and mouse
+  receiver is found, but a low-speed controller still fails at its first
+  transfer (2026-12-14). For low-speed
+  pads, `CONFIG_PRG32_USB_HOST_FULL_SPEED_PORT` moves the host to the P4's
+  second, full-speed USB-OTG port (GPIO26 D-, GPIO27 D+), with no hub; on
+  that board it is the unpopulated header EXT1
+  ([wiring](profiles/p4pc_olimex_hdmi.md#usb-a-socket-on-header-ext1-low-speed-devices)).
+  ESP-IDF drives one port at a time.
 - **HID only.** Xbox controllers and other XInput pads use a vendor class,
   not HID, and are not read. Many third-party pads have a switch or a button
   combination for a DirectInput (HID) mode.

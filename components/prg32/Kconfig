@@ -9,7 +9,8 @@ choice PRG32_DISPLAY_BACKEND
         the ESP32-P4 profile p4devkit1_ili9341. The QEMU RGB backend is for
         desktop screen testing with Espressif's ESP32-C3 RISC-V QEMU target
         and idf.py qemu --graphics. The LT8912B backend drives an HDMI
-        monitor from the ESP32-P4 (profile p4devkit1_lt8912b).
+        monitor from the ESP32-P4 (profiles p4devkit1_lt8912b and
+        p4pc_olimex_hdmi).
 
 config PRG32_DISPLAY_ILI9341
     bool "ILI9341 SPI TFT"
@@ -62,6 +63,19 @@ config PRG32_QEMU_FAIL_ON_REAL_HW
         during display initialization instead of silently losing graphics.
         On the ESP32-C6 there is no register that tells QEMU from a chip:
         a real ESP32-C6 stops there with a load access fault either way.
+
+config PRG32_PROTOCOL_USB_SERIAL_JTAG
+    bool "Device protocol on the chip's USB Serial/JTAG port"
+    depends on (IDF_TARGET_ESP32C6 || IDF_TARGET_ESP32P4) && !PRG32_DISPLAY_QEMU_RGB
+    default y if IDF_TARGET_ESP32C6
+    default n
+    help
+        Carry the device protocol (upload, run, KEY, saves) on the chip's
+        own USB Serial/JTAG port, as every ESP32-C6 board does. Off, it runs
+        on UART0, as on QEMU and on the ESP32-P4 DEV-KIT, whose USB-UART
+        bridge carries UART0. The ESP32-P4 profile p4pc_olimex_hdmi turns it
+        on: the Olimex ESP32-P4-PC's USB-C connector is the USB Serial/JTAG
+        port. See docs/software/usb_protocol.md.
 
 config PRG32_QEMU_UART_INPUT
     bool "Enable QEMU keyboard input through the UART console"
@@ -261,6 +275,19 @@ config PRG32_CART_MAX_KIB
         every cartridge partition. The default 128 KiB RAM profile uses a
         matching 128 KiB image limit.
 
+config PRG32_CART_SLOT_COUNT
+    int "Number of cartridge slots"
+    default 32 if IDF_TARGET_ESP32P4
+    default 8
+    range 8 32
+    help
+        Cartridge slots cart0..cartN-1, one 128 KiB data partition each. The
+        partition table must have that many: profiles/partitions_prg32.csv
+        (ESP32-C6 and QEMU, 4 MB flash) has eight, and
+        profiles/partitions_prg32_p4.csv (ESP32-P4, 16 MB flash) has 32, with
+        cart0-cart7 and the saves at the same offsets. A slot whose partition is
+        missing reports "cartN partition not found" when it is used.
+
 menu "Performance metrics"
 
 config PRG32_METRICS_ENABLE
@@ -380,6 +407,8 @@ choice PRG32_PIN_PROFILE_CHOICE
         2026-12-13 (the old name still works).
         "p4devkit1_lt8912b": the same DEV-KIT with an HDMI monitor through
         an LT8912B bridge, profiles/sdkconfig.pins.p4devkit1_lt8912b.
+        "p4pc_olimex_hdmi": Olimex ESP32-P4-PC with its onboard LT8912B
+        HDMI output, profiles/sdkconfig.pins.p4pc_olimex_hdmi.
         "prg32-pad": soldered PRG32-pad handheld, profiles/sdkconfig.pins.prg32-pad.
         "Custom": configure GPIO pins manually below in menuconfig.
 
@@ -433,6 +462,17 @@ config PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B
         ESP32-P4 builds (python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b);
         docs/hardware/profiles/p4devkit1_lt8912b.md.
 
+config PRG32_PIN_PROFILE_P4PC_OLIMEX_HDMI
+    bool "p4pc_olimex_hdmi (Olimex ESP32-P4-PC, onboard LT8912B HDMI, USB keyboard)"
+    depends on IDF_TARGET_ESP32P4
+    help
+        Olimex ESP32-P4-PC: an HDMI monitor through the board's onboard
+        LT8912B bridge, the ES8311 codec on the headphone jack, input from a
+        USB keyboard or game controller, and the device protocol on the
+        USB-C (USB Serial/JTAG) port. No Wi-Fi. Only for ESP32-P4 builds
+        (python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi);
+        docs/hardware/profiles/p4pc_olimex_hdmi.md.
+
 config PRG32_PIN_PROFILE_PRG32_PAD
     bool "prg32-pad (Soldered PRG32-pad handheld, breadboard2 ABI)"
     help
@@ -463,6 +503,7 @@ config PRG32_DEFAULT_PIN_PROFILE
     default "pcb1" if PRG32_PIN_PROFILE_PCB1
     default "p4devkit1_ili9341" if PRG32_PIN_PROFILE_P4DEVKIT1_ILI9341
     default "p4devkit1_lt8912b" if PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B
+    default "p4pc_olimex_hdmi" if PRG32_PIN_PROFILE_P4PC_OLIMEX_HDMI
     default "prg32-pad" if PRG32_PIN_PROFILE_PRG32_PAD
     default PRG32_PIN_PROFILE_CUSTOM_NAME if PRG32_PIN_PROFILE_CUSTOM
     default ""
@@ -632,6 +673,36 @@ config PRG32_USB_HID
         (Xbox) controllers are not read. ESP32-P4 only: the ESP32-C6 has no
         USB host. See docs/hardware/usb_gamepad.md and
         docs/hardware/usb_keyboard_mouse.md.
+
+config PRG32_USB_HOST_FULL_SPEED_PORT
+    bool "Use the second, full-speed USB-OTG port (GPIO26 D-, GPIO27 D+)"
+    depends on PRG32_USB_HID
+    default n
+    help
+        Runs the USB host on the ESP32-P4's second USB-OTG controller, the
+        full-speed one, whose own PHY is on GPIO26 (D-) and GPIO27 (D+),
+        instead of the high-speed port. ESP-IDF drives one of the two, so
+        the board's high-speed USB-A sockets are then not used. A low-speed
+        controller needs no hub there, as on the DEV-KIT's port 1. On the
+        Olimex ESP32-P4-PC (profile p4pc_olimex_hdmi) the two pins reach
+        header EXT1 (pin 4 GPIO26, pin 6 GPIO27, pin 2 +5V, pin 3 GND); a
+        USB-A socket must be wired there. GPIO27 is the MAX98357A word
+        select of the DEV-KIT profiles: do not turn this on with that
+        option. See docs/hardware/usb_gamepad.md#limits.
+
+config PRG32_USB_HOST_FULL_SPEED_ONLY
+    bool "Run the USB host port at full speed (for a board's onboard hub)"
+    depends on PRG32_USB_HID && !PRG32_USB_HOST_FULL_SPEED_PORT
+    default n
+    help
+        Puts the ESP32-P4's high-speed USB-OTG core in full-speed-only mode
+        (the DWC2 HCFG.FSLSSupp bit) before the port is powered. A hub then
+        works as a full-speed hub, so the full- and low-speed controllers,
+        keyboards, and mice behind it are reached without the transaction
+        translator ESP-IDF lacks on the ESP32-P4. Set by the profile
+        p4pc_olimex_hdmi, whose USB-A sockets all sit behind an FE1.1s hub,
+        together with CONFIG_USB_HOST_HUBS_SUPPORTED. High-speed devices
+        then run at full speed. See docs/hardware/usb_gamepad.md#limits.
 
 config PRG32_PIN_BTN_UP
     int "Joystick UP GPIO"

@@ -152,7 +152,16 @@ extern "C" {
 #endif
 #define PRG32_CART_RAM_SIZE ((uint32_t)CONFIG_PRG32_CART_RAM_KIB * 1024u)
 #define PRG32_CART_NAME_LEN 32
-#define PRG32_CART_SLOT_COUNT 8
+/* Cartridge slots cart0..cartN-1: 8 on ESP32-C6 and QEMU, 32 on the ESP32-P4
+ * (CONFIG_PRG32_CART_SLOT_COUNT, profiles/partitions_prg32_p4.csv). Not part
+ * of the cartridge ABI; hosts read the count from HELLO's "slots" field
+ * (docs/software/usb_protocol.md). */
+#ifndef CONFIG_PRG32_CART_SLOT_COUNT
+#define CONFIG_PRG32_CART_SLOT_COUNT 8
+#endif
+#define PRG32_CART_SLOT_COUNT CONFIG_PRG32_CART_SLOT_COUNT
+/* The most slots any build has: the slot-name tables are this long. */
+#define PRG32_CART_SLOT_COUNT_MAX 32
 #ifndef PRG32_FIRMWARE_VERSION
 #define PRG32_FIRMWARE_VERSION "dev"
 #endif

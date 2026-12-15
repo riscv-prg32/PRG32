@@ -360,7 +360,7 @@ Parameters:
 
 | Parameter | Required | Meaning |
 |---|---:|---|
-| `slot` | no | Cartridge slot name from `cart0` through `cart7`; defaults to `cart0` |
+| `slot` | no | Cartridge slot name from `cart0` through `cart7` (`cart31` on the ESP32-P4, [cartridge slots](cartridges.md#cartridge-slots)); defaults to `cart0` |
 
 Example with the host tool:
 

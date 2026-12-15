@@ -1,0 +1,198 @@
+# Olimex ESP32-P4-PC, profile p4pc_olimex_hdmi: console after an RTS reset through USB Serial/JTAG, 25 s
+# (2026-12-14, firmware v1.9.1-23-g461f802-dirty). Repeated ESP-Hosted SDIO retry lines are cut after the
+# first four of each kind; nothing else was removed.
+ESP-ROM:esp32p4-eco2-20240710
+Build:Jul 10 2024
+rst:0x17 (CHIP_USB_UART_RESET),boot:0x30f (SPI_FAST_FLASH_BOOT)
+Core0 Saved PC:0x4ff04cf4
+Core1 Saved PC:0x4ff04cf4
+SPI mode:DIO, clock div:1
+load:0x4ff33ce0,len:0x14d0
+load:0x4ff29ed0,len:0xdf8
+load:0x4ff2cbd0,len:0x3524
+entry 0x4ff29eda
+I (27) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (28) boot: compile time Dec 14 2026 21:40:40
+I (29) boot: chip revision: v1.3
+I (30) boot.esp32p4: SPI Speed      : 80MHz
+I (31) boot.esp32p4: SPI Mode       : DIO
+I (35) boot.esp32p4: SPI Flash Size : 16MB
+I (39) boot: Partition Table:
+I (42) boot: ## Label            Usage          Type ST Offset   Length
+I (48) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (55) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (61) boot:  2 factory          factory app      00 00 00010000 00200000
+I (68) boot:  3 cart0            Unknown data     01 40 00210000 00020000
+I (74) boot:  4 cart1            Unknown data     01 41 00230000 00020000
+I (81) boot:  5 cart2            Unknown data     01 42 00250000 00020000
+I (87) boot:  6 cart3            Unknown data     01 43 00270000 00020000
+I (94) boot:  7 cart4            Unknown data     01 44 00290000 00020000
+I (100) boot:  8 cart5            Unknown data     01 45 002b0000 00020000
+I (107) boot:  9 cart6            Unknown data     01 46 002d0000 00020000
+I (113) boot: 10 cart7            Unknown data     01 47 002f0000 00020000
+I (120) boot: 11 scores           WiFi data        01 02 00310000 00020000
+I (127) boot: 12 saves            Unknown data     01 50 00330000 00080000
+I (134) esp_image: segment 0: paddr=00010020 vaddr=40110020 size=8f1b0h (586160) map
+I (223) esp_image: segment 1: paddr=0009f1d8 vaddr=30100000 size=00098h (   152) load
+I (225) esp_image: segment 2: paddr=0009f278 vaddr=4ff00000 size=00da0h (  3488) load
+I (228) esp_image: segment 3: paddr=000a0020 vaddr=40000020 size=10a890h (1091728) map
+I (387) esp_image: segment 4: paddr=001aa8b8 vaddr=4ff00da0 size=1379ch ( 79772) load
+I (402) esp_image: segment 5: paddr=001be05c vaddr=4ff14580 size=03864h ( 14436) load
+I (410) boot: Loaded app from partition at offset 0x10000
+I (419) hex_psram: vendor id    : 0x0d (AP)
+I (419) hex_psram: Latency      : 0x01 (Fixed)
+I (420) hex_psram: DriveStr.    : 0x00 (25 Ohm)
+I (420) hex_psram: dev id       : 0x03 (generation 4)
+I (425) hex_psram: density      : 0x07 (256 Mbit)
+I (429) hex_psram: good-die     : 0x06 (Pass)
+I (433) hex_psram: SRF          : 0x02 (Slow Refresh)
+I (438) hex_psram: BurstType    : 0x00 ( Wrap)
+I (442) hex_psram: BurstLen     : 0x03 (2048 Byte)
+I (446) hex_psram: BitMode      : 0x01 (X16 Mode)
+I (451) hex_psram: Readlatency  : 0x04 (14 cycles@Fixed)
+I (456) hex_psram: DriveStrength: 0x00 (1/1)
+I (460) MSPI Timing: Enter psram timing tuning
+I (638) esp_psram: Found 32MB PSRAM device
+I (638) esp_psram: Speed: 200MHz
+I (641) hex_psram: psram CS IO is dedicated
+I (642) cpu_start: Multicore app
+I (652) cpu_start: GPIO 38 and 37 are used as console UART I/O pins
+I (652) cpu_start: Pro cpu start user code
+I (653) cpu_start: cpu freq: 360000000 Hz
+I (654) app_init: Application information:
+I (658) app_init: Project name:     PRG32
+I (662) app_init: App version:      v1.9.1-23-g461f802-dirty
+I (667) app_init: Compile time:     Dec 14 2026 21:40:35
+I (672) app_init: ELF file SHA256:  e756deb38...
+I (676) app_init: ESP-IDF:          v5.5.6
+I (680) efuse_init: Min chip rev:     v0.1
+I (684) efuse_init: Max chip rev:     v1.99
+I (688) efuse_init: Chip rev:         v1.3
+I (692) heap_init: Initializing. RAM available for dynamic allocation:
+I (698) heap_init: At 4FF19410 len 00021BB0 (134 KiB): RETENT_RAM
+I (704) heap_init: At 4FF3AFC0 len 00004BF0 (18 KiB): RAM
+I (709) heap_init: At 4FF78F60 len 000270A0 (156 KiB): RAM
+I (715) heap_init: At 50108080 len 00007F80 (31 KiB): RTCRAM
+I (720) heap_init: At 30100098 len 00001F68 (7 KiB): SPM
+I (725) esp_psram: Adding pool of 32768K of PSRAM memory to heap allocator
+I (732) spi_flash: detected chip: generic
+I (735) spi_flash: flash io: dio
+W (738) i2c: This driver is an old driver, please migrate your application code to adapt `driver/i2c_master.h`
+W (765) os_wrapper_esp: CONFIG_FREERTOS_HZ is 100, ESP-Hosted recommended 1000, to avoid bus level jitters
+I (776) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (780) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (787) H_SDIO_DRV: sdio_data_to_rx_buf_task started
+I (787) main_task: Started on CPU0
+I (797) main_task: Calling app_main()
+PRG32 ROM: app_main entered
+PRG32 boot: app_main entered
+I (807) prg32_main: starting PRG32 runtime
+prg32_init()
+prg32_init => prg32_display_init()
+I (807) prg32_gfx: indexed framebuffer=64000 palette=512 bytes
+I (817) prg32_display_lt8912b: Powering up MIPI D-PHY LDO
+I (827) prg32_i2c_bus: I2C port 0 ready: SDA 7 SCL 8, 100000 Hz
+I (897) lt8912b: Detected MIPI input. H sync: 0xff 0xff, V sync: 0x02 0x74
+I (927) lt8912b: LT8912 LVDS output disabled!
+I (927) lt8912b: LT8912 HDMI output enabled!
+I (947) prg32_display_lt8912b: LT8912B DSI ready: 800x600 RGB888 (2x centred 320x240)
+prg32_init => prg32_rgb_led_init()
+prg32_init => prg32_buzzer_init()
+--- MEMORY STATS ---
+Static BSS: 5640 B
+Static DATA: 14436 B
+Heap Total: 353772 B
+Heap Free: 257364 B
+Heap Alloc: 96408 B
+Heap Largest Free: 155648 B
+prg32_init => prg32_audio_load_global_settings()
+prg32_init => detect_audio_output()
+prg32_init => prg32_splash_show_default()
+W (977) prg32_gfx: fullscreen requested; drawing stays in the 320x200 game area
+I (1107) ES8311: ES8311 in Slave mode and I2S format
+I (1117) prg32_es8311: ES8311 ready: 48000 Hz, MCLK 12288000 Hz, volume 70%
+prg32_init => prg32_input_init()
+I (2117) prg32_input: prg32_input_init START
+I (2147) prg32_usb_hid: USB host ready for HID game controllers, keyboards, and mice
+I (2147) prg32_input: prg32_input_init END
+prg32_init => prg32_abi_exports_keep()
+prg32_init => prg32_cart_init()
+I (2147) prg32_port: target=esp32p4 cores=2 display=lt8912b game=320x200 exec=0x4ff40000+131072 slots=8 audio=mono voices=32 rate=48000 engine=22050
+I (2167) prg32_port: psram=33554432 free=32110896 (heap_caps only)
+I (2167) prg32_port: last reset: USB
+prg32_init => prg32_sd_init()
+W (2197) ldo: The voltage value 0 is out of the recommended range [500, 2700]
+I (2197) sdmmc_periph: sdmmc_host_init: SDMMC host already initialized, skipping init flow
+E (2217) sdmmc_common: sdmmc_init_ocr: send_op_cond (1) returned 0x107
+E (2217) vfs_fat_sdmmc: sdmmc_card_init failed (0x107).
+I (2217) prg32_sd: no card (ESP_ERR_TIMEOUT, 26 ms)
+prg32_init => prg32_usb_protocol_start()
+I (2227) prg32_usb: PRG32 runtime upload protocol ready
+prg32_init => prg32_ethernet_start()
+I (2297) prg32_eth: Ethernet started (PHY address 1); waiting for a cable
+prg32_init => prg32_band_load_config()
+prg32_init => prg32_cart_stored_count()
+prg32_init: stored cartridges=0
+prg32_init => prg32_wifi_setup_requested()
+prg32_init => prg32_cart_default_slot()
+prg32_init => autoload_cartridge()
+I (2307) prg32_display_lt8912b: heap before cartridge load: free=175940 largest=86016 minimum=175924
+W (2317) prg32_gfx: fullscreen requested; drawing stays in the 320x200 game area
+prg32_init => wifi_scores_init()
+I (2327) transport: Attempt connection with slave: retry[0]
+W (2337) H_SDIO_DRV: Reset slave using GPIO[54]
+I (2337) os_wrapper_esp: GPIO [54] configured
+W (2527) HUB: External Hubs support disabled, Hub device was not initialized
+W (2527) hid-host: No HID device at USB port 1
+I (2527) prg32_usb_hid: USB device connected: address 1, 1a40:0101, high speed, device class 0x09
+I (2537) prg32_usb_hid:   interface 0: class 0x09 subclass 0x00 protocol 0x00
+I (3867) sdio_wrapper: SDIO master: Slot 1, Data-Lines: 4-bit Freq(KHz)[40000 KHz]
+I (3867) sdio_wrapper: GPIOs: CLK[18] CMD[19] D0[14] D1[15] D2[16] D3[17] Slave_Reset[54]
+I (3867) sdio_wrapper: Queues: Tx[5] Rx[5] SDIO-Rx-Mode[1]
+E (3897) sdmmc_common: sdmmc_init_ocr: send_op_cond (1) returned 0x107
+E (3897) sdio_wrapper: sdmmc_card_init failed
+E (4017) sdmmc_common: sdmmc_init_ocr: send_op_cond (1) returned 0x107
+E (5677) H_SDIO_DRV: card init failed
+E (5677) transport: ensure_slave_bus_ready failed
+ESP_ERROR_CHECK_WITHOUT_ABORT failed: esp_err_t 0xffffffff (ESP_FAIL) at 0x4000e47a
+file: "./managed_components/espressif__esp_hosted/host/api/src/esp_hosted_api.c" line 184
+func: esp_hosted_reconfigure
+expression: transport_drv_reconfigure()
+E (5687) H_API: ESP-Hosted link not yet up
+E (5697) prg32_wifi: wifi_stack_init_locked(342): wifi init failed
+I (5697) transport: Attempt connection with slave: retry[0]
+W (5707) H_SDIO_DRV: Reset slave using GPIO[54]
+I (5707) os_wrapper_esp: GPIO [54] configured
+I (7237) sdio_wrapper: SDIO master: Slot 1, Data-Lines: 4-bit Freq(KHz)[40000 KHz]
+I (7237) sdio_wrapper: GPIOs: CLK[18] CMD[19] D0[14] D1[15] D2[16] D3[17] Slave_Reset[54]
+I (7237) sdio_wrapper: Queues: Tx[5] Rx[5] SDIO-Rx-Mode[1]
+E (9047) H_SDIO_DRV: card init failed
+E (9047) transport: ensure_slave_bus_ready failed
+ESP_ERROR_CHECK_WITHOUT_ABORT failed: esp_err_t 0xffffffff (ESP_FAIL) at 0x4000e47a
+file: "./managed_components/espressif__esp_hosted/host/api/src/esp_hosted_api.c" line 184
+func: esp_hosted_reconfigure
+expression: transport_drv_reconfigure()
+E (9057) H_API: ESP-Hosted link not yet up
+E (9067) prg32_wifi: wifi_stack_init_locked(342): wifi init failed
+W (9067) prg32_wifi: stored SSID refresh scan failed for PRG32: WIFI INIT FAILED
+I (9077) transport: Attempt connection with slave: retry[0]
+W (9087) H_SDIO_DRV: Reset slave using GPIO[54]
+I (9087) os_wrapper_esp: GPIO [54] configured
+I (10607) sdio_wrapper: SDIO master: Slot 1, Data-Lines: 4-bit Freq(KHz)[40000 KHz]
+I (10607) sdio_wrapper: GPIOs: CLK[18] CMD[19] D0[14] D1[15] D2[16] D3[17] Slave_Reset[54]
+I (10607) sdio_wrapper: Queues: Tx[5] Rx[5] SDIO-Rx-Mode[1]
+E (12417) H_SDIO_DRV: card init failed
+E (12417) transport: ensure_slave_bus_ready failed
+ESP_ERROR_CHECK_WITHOUT_ABORT failed: esp_err_t 0xffffffff (ESP_FAIL) at 0x4000e47a
+file: "./managed_components/espressif__esp_hosted/host/api/src/esp_hosted_api.c" line 184
+func: esp_hosted_reconfigure
+expression: transport_drv_reconfigure()
+E (12427) H_API: ESP-Hosted link not yet up
+E (12437) prg32_wifi: wifi_stack_init_locked(342): wifi init failed
+W (22687) prg32_wifi: STA boot connect timed out, retrying SSID-only
+I (22687) transport: Attempt connection with slave: retry[0]
+W (22687) H_SDIO_DRV: Reset slave using GPIO[54]
+I (22687) os_wrapper_esp: GPIO [54] configured
+I (24207) sdio_wrapper: SDIO master: Slot 1, Data-Lines: 4-bit Freq(KHz)[40000 KHz]
+I (24207) sdio_wrapper: GPIOs: CLK[18] CMD[19] D0[14] D1[15] D2[16] D3[17] Slave_Reset[54]
+I (24207) sdio_wrapper: Queues: Tx[5] Rx[5] SDIO-Rx-Mode[1]

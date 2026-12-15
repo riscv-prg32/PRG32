@@ -9,10 +9,16 @@ keyboard or game controller, and no handheld parts.
 > [!IMPORTANT]
 > This output was contributed in
 > [pull request 63](https://github.com/riscv-prg32/PRG32/pull/63) and builds
-> in CI. No board test is recorded in [`evidence/`](../../evidence/README.md)
-> yet, so it is **not covered** by the
-> [ESP32-P4 support status](../usage/esp32p4.md#support-status). The pins are
-> in the [`p4devkit1_lt8912b`](profiles/p4devkit1_lt8912b.md) profile document.
+> in CI. With an Adafruit breakout on the Waveshare DEV-KIT (profile
+> [`p4devkit1_lt8912b`](profiles/p4devkit1_lt8912b.md)) no board test is
+> recorded in [`evidence/`](../../evidence/README.md) yet, so that setup is
+> **not covered** by the
+> [ESP32-P4 support status](../usage/esp32p4.md#support-status). The Olimex
+> ESP32-P4-PC has the bridge on the board (profile
+> [`p4pc_olimex_hdmi`](profiles/p4pc_olimex_hdmi.md)); there a person saw the
+> HDMI picture on 2026-12-14
+> ([record](../../evidence/p4pc-olimex-hdmi-2026-12-14/checks.txt)), and the
+> support status covers this driver on that board.
 
 ## How it works
 

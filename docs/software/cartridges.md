@@ -45,7 +45,8 @@ icon without making the cartridge itself more expensive to start.
 
 ### Flash Layout & Slots
 
-`profiles/partitions_prg32.csv` is used by both hardware and QEMU builds:
+<a id="cartridge-slots"></a>
+`profiles/partitions_prg32.csv` is used by the ESP32-C6 and QEMU builds:
 
 ```text
 factory: resident PRG32 firmware
@@ -61,7 +62,29 @@ scores:  persistent local scoreboard storage
 ```
 
 The checked-in classroom firmware supports eight persistent slots (`cart0` to
-`cart7`). Each 128 KiB partition stores a `.prg32` package up to the configured
+`cart7`) on the ESP32-C6 and QEMU, whose flash is 4 MB.
+
+The ESP32-P4 has 16 MB of flash and 32 slots, `cart0` to `cart31`
+(2026-12-15, [evidence](../../evidence/p4-32-slots-2026-12-15/checks.txt)).
+Its table, `profiles/partitions_prg32_p4.csv`, starts with every row of the
+ESP32-C6 table, so `cart0` to `cart7`, `scores` and `saves` keep their
+offsets and flashing the new firmware keeps their contents. `cart8` to
+`cart31` follow the saves, from 0x3b0000 to 0x6b0000:
+
+| Slots | Partition subtypes | Offsets |
+|---|---|---|
+| `cart0`–`cart7` | 0x40–0x47 | 0x210000–0x2f0000, as on the ESP32-C6 |
+| `cart8`–`cart15` | 0x48–0x4f | 0x3b0000–0x490000 |
+| `cart16`–`cart31` | 0x60–0x6f (0x50 is `saves`) | 0x4b0000–0x690000 |
+
+The count is the Kconfig option `CONFIG_PRG32_CART_SLOT_COUNT` (8 by default,
+32 when the target is the ESP32-P4, set in `profiles/sdkconfig.defaults.esp32p4`
+with the table). Hosts read it from the `slots` field of
+[HELLO](usb_protocol.md#hello-response); `python3 -m prg32 esp32p4 upload` checks a
+`--slot` against the P4 table. The setup lists of stored cartridges scroll
+when they have more rows than fit on the screen.
+
+Each 128 KiB partition stores a `.prg32` package up to the configured
 128 KiB default. Only one cartridge is loaded into executable RAM at a time, so
 additional slots cost flash space, not runtime RAM. Starting a stored
 cartridge copies its code/data straight from flash into executable RAM, with
@@ -611,5 +634,8 @@ This is intentionally a classroom loader, not a general dynamic linker.
 - When changing the default `PRG32_CART_RAM_PROFILE` in Kconfig or the
   `sdkconfig.defaults*` files, update `DEFAULT_CART_RAM_KIB` in
   `prg32/utilities/env_variables.py` so host-side checks match the firmware.
-- Keep `profiles/partitions_prg32.csv`, `sdkconfig.defaults`, and `sdkconfig.defaults.qemu`
-  in sync when changing cartridge slots.
+- Keep `profiles/partitions_prg32.csv`, `profiles/partitions_prg32_p4.csv`,
+  `CONFIG_PRG32_CART_SLOT_COUNT`, `sdkconfig.defaults`, `sdkconfig.defaults.qemu`,
+  and `sdkconfig.defaults.esp32p4` in sync when changing cartridge slots, and
+  extend the name and subtype tables in `prg32_storage.c` and `prg32_cart.c`
+  (`PRG32_CART_SLOT_COUNT_MAX`) past 32.
