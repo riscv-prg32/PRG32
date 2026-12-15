@@ -68,3 +68,15 @@ git checkout -- dependencies.lock                                               
 prg32_sd_eof with a card; Ctrl/Alt with a USB keyboard on the ESP32-P4                     NOT RUN  no board used; no cartridge slots
                                                                                                     written or erased
 PRG32-QT and PRG32-iOS: index 191 and the key_modifiers bit                                NOT RUN  companion repositories, follow-up
+#
+# --- Olimex ESP32-P4-PC flashed (request: "Update the firmware on the connected P4", board named by the user) ------
+python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi (full, on 7e180c3)                     0   PRG32.bin 0x1b69a0, 14% free; 0 compiler
+                                                                                                 warnings; dependencies.lock restored
+python3 -m prg32 esp32p4 flash --port <USB Serial/JTAG> -p p4pc_olimex_hdmi                 0   "Chip is ESP32-P4 (revision v1.3)";
+                                                                                                 bootloader, app, partition table written,
+                                                                                                 hashes verified; hard reset
+HELLO over the device protocol (about 26 s after the reset)                                 PASS firmware v1.9.1-32-g7e180c3, target
+                                                                                                 esp32p4, 32 slots, PSRAM 32 MiB,
+                                                                                                 reset_reason USB
+# Flashing writes the bootloader, partition table and app only: no cartridge slot, score or save was written or
+# erased. prg32_sd_eof with a card and Ctrl/Alt with a USB keyboard on this board: NOT RUN.
