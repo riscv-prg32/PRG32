@@ -2,7 +2,7 @@
 
 ABI_MAJOR = 1
 ABI_MINOR = 19
-ABI_HASH = 0x23d9dda4
+ABI_HASH = 0x2609e0bd
 COMPATIBLE_ABI_HASHES = [6563778, 1810294992, 638542134, 3011795237, 1907965475, 929398244, 210671594, 2772992999, 1414365762, 586275502, 3916664684, 539850119, 1640843061, 4263476643, 161050056]
 IMPORT_NAMES = [
     'prg32_ticks_ms',
@@ -190,6 +190,7 @@ IMPORT_NAMES = [
     'prg32_sd_available',
     'prg32_sd_open',
     'prg32_sd_read',
+    'prg32_sd_eof',
     'prg32_sd_write',
     'prg32_sd_seek',
     'prg32_sd_close',

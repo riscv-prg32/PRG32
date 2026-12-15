@@ -1315,6 +1315,13 @@
       "notes": "Read up to size bytes of an open file at its position into buffer; return the bytes read (0 at the end) or a negative PRG32_SD_ERR_* value."
     },
     {
+      "name": "prg32_sd_eof",
+      "return": "int",
+      "args": ["int"],
+      "feature": "sd_files",
+      "notes": "Checks if a file open for reading has reached the end-of-file, return 1 for end-of-file, 0, or a negative PRG32_SD_ERR_* value."
+    },
+    {
       "name": "prg32_sd_write",
       "return": "int",
       "args": ["int", "const void *", "uint32_t"],

@@ -208,6 +208,7 @@ const prg32_abi_table_t prg32_abi_table = {
         [PRG32_ABI_FN_PRG32_SD_AVAILABLE] = (const void *)prg32_sd_available,
         [PRG32_ABI_FN_PRG32_SD_OPEN] = (const void *)prg32_sd_open,
         [PRG32_ABI_FN_PRG32_SD_READ] = (const void *)prg32_sd_read,
+        [PRG32_ABI_FN_PRG32_SD_EOF] = (const void *)prg32_sd_eof,
         [PRG32_ABI_FN_PRG32_SD_WRITE] = (const void *)prg32_sd_write,
         [PRG32_ABI_FN_PRG32_SD_SEEK] = (const void *)prg32_sd_seek,
         [PRG32_ABI_FN_PRG32_SD_CLOSE] = (const void *)prg32_sd_close,

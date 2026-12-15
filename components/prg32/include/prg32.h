@@ -364,19 +364,19 @@ void prg32_key_clear(void);
 /* Mouse movement and buttons (ABI 1.16, feature PRG32_FEATURE_READ_MOUSE).
  * dx and dy are the counts the mouse moved since the last call (+x right, +y
  * toward you, i.e. down the screen), wheel the wheel counts (+ away from
- * you, scrolling up; one per notch on most mice, several on some); movement beyond the int16_t or int8_t range
- * is kept for the next call, so none is lost between frames. buttons is the
- * PRG32_MOUSE_* mask of the buttons down now. Returns 1 while a mouse is
- * connected and 0 otherwise, with *mouse zeroed. A NULL mouse only tests
- * for a mouse and takes no movement. The mouse still moves the axes and
- * presses its buttons in prg32_input_read(). Source: a USB mouse on the
- * ESP32-P4; the ESP32-C6 and QEMU have none and return 0. Movement before a
- * cartridge starts is dropped. See docs/software/abi.md#mouse. */
+ * you, scrolling up; one per notch on most mice, several on some); movement
+ * beyond the int16_t or int8_t range is kept for the next call, so none is lost
+ * between frames. buttons is the PRG32_MOUSE_* mask of the buttons down now.
+ * Returns 1 while a mouse is connected and 0 otherwise, with *mouse zeroed. A
+ * NULL mouse only tests for a mouse and takes no movement. The mouse still
+ * moves the axes and presses its buttons in prg32_input_read(). Source: a USB
+ * mouse on the ESP32-P4; the ESP32-C6 and QEMU have none and return 0. Movement
+ * before a cartridge starts is dropped. See docs/software/abi.md#mouse. */
 typedef struct {
-    int16_t dx;
-    int16_t dy;
-    int8_t wheel;
-    uint8_t buttons;
+  int16_t dx;
+  int16_t dy;
+  int8_t wheel;
+  uint8_t buttons;
 } prg32_mouse_t;
 int prg32_read_mouse(prg32_mouse_t *mouse);
 #define PRG32_MOUSE_LEFT 0x01u
@@ -400,9 +400,10 @@ void prg32_controller_remote_release(uint32_t mask);
 uint32_t prg32_controller_remote_active(void);
 /* USB HID game controllers on the ESP32-P4's USB host port
  * (docs/hardware/usb_gamepad.md). Firmware only, not cartridge ABI: the
- * controller joins prg32_input_read() and the axes of prg32_input_axis_x()/_y().
- * Without CONFIG_PRG32_USB_HID (every target but the ESP32-P4) they read 0.
- * get_axes returns 1 while a controller with an X and a Y axis is connected. */
+ * controller joins prg32_input_read() and the axes of
+ * prg32_input_axis_x()/_y(). Without CONFIG_PRG32_USB_HID (every target but the
+ * ESP32-P4) they read 0. get_axes returns 1 while a controller with an X and a
+ * Y axis is connected. */
 void prg32_usb_hid_init(void);
 uint32_t prg32_usb_hid_read(void);
 int prg32_usb_hid_get_axes(int *out_x, int *out_y);
@@ -434,7 +435,8 @@ typedef struct {
   int max_y;
 } prg32_joystick_calibration_t;
 int prg32_joystick_analog_calibration_get(prg32_joystick_calibration_t *out);
-int prg32_joystick_analog_calibration_save(const prg32_joystick_calibration_t *cal);
+int prg32_joystick_analog_calibration_save(
+    const prg32_joystick_calibration_t *cal);
 void prg32_diag_set_input_state(uint32_t input_state);
 void prg32_diag_increment_frame(void);
 uint32_t prg32_diag_input_state(void);
@@ -626,23 +628,24 @@ int prg32_cart_app_id(char *out, size_t out_size);
 #define PRG32_SAVE_MIN_INTERVAL_MS 1000u
 
 typedef struct {
-  uint32_t size;       /* payload bytes */
-  uint32_t schema;     /* the cartridge's own data version, as written */
-  uint32_t sequence;   /* increases with every write on this console */
-  uint32_t timestamp;  /* Unix seconds, 0 when the target has no clock */
+  uint32_t size;      /* payload bytes */
+  uint32_t schema;    /* the cartridge's own data version, as written */
+  uint32_t sequence;  /* increases with every write on this console */
+  uint32_t timestamp; /* Unix seconds, 0 when the target has no clock */
 } prg32_save_info_t;
 
 typedef struct {
-  uint32_t slot_count;  /* PRG32_SAVE_SLOT_COUNT */
-  uint32_t max_size;    /* largest payload of one save */
-  uint32_t app_quota;   /* stored bytes allowed for this application */
-  uint32_t app_used;    /* stored bytes this application uses now */
-  uint32_t free_bytes;  /* stored bytes still free for all applications */
+  uint32_t slot_count; /* PRG32_SAVE_SLOT_COUNT */
+  uint32_t max_size;   /* largest payload of one save */
+  uint32_t app_quota;  /* stored bytes allowed for this application */
+  uint32_t app_used;   /* stored bytes this application uses now */
+  uint32_t free_bytes; /* stored bytes still free for all applications */
 } prg32_save_caps_t;
 
 /* Firmware service, not in the ABI table: call once at boot. */
 void prg32_save_init(void);
-int prg32_save_write(uint32_t slot, uint32_t schema, const void *data, uint32_t size);
+int prg32_save_write(uint32_t slot, uint32_t schema, const void *data,
+                     uint32_t size);
 int prg32_save_read(uint32_t slot, void *buffer, uint32_t capacity);
 int prg32_save_exists(uint32_t slot);
 int prg32_save_size(uint32_t slot);
@@ -666,19 +669,22 @@ int prg32_save_caps(prg32_save_caps_t *caps);
  * and write in init or between levels, not every frame.
  * docs/software/abi.md#files-on-the-microsd-card.
  * @{ */
-#define PRG32_SD_NAME_MAX 32u        /* bytes of a name buffer, with the NUL */
-#define PRG32_SD_MAX_OPEN 4u         /* files a cartridge may have open */
-#define PRG32_SD_READ 0u             /* open an existing file to read */
-#define PRG32_SD_WRITE 1u            /* create, or empty an existing file, to write */
-#define PRG32_SD_APPEND 2u           /* create, or write after the end */
-#define PRG32_SD_ERR_UNAVAILABLE (-1) /* no card, or no card slot on this target */
-#define PRG32_SD_ERR_NAME (-2)        /* a name outside the rules above */
-#define PRG32_SD_ERR_NOT_FOUND (-3)   /* no such file (or past the last, for list) */
-#define PRG32_SD_ERR_HANDLE (-4)      /* not an open file of this cartridge */
-#define PRG32_SD_ERR_TOO_MANY (-5)    /* PRG32_SD_MAX_OPEN files already open */
-#define PRG32_SD_ERR_IO (-6)          /* the card failed, or was taken out */
-#define PRG32_SD_ERR_FULL (-7)        /* the card is full */
-#define PRG32_SD_ERR_INVALID (-8)     /* a NULL buffer, an unknown mode, a read on a write file */
+#define PRG32_SD_NAME_MAX 32u /* bytes of a name buffer, with the NUL */
+#define PRG32_SD_MAX_OPEN 4u  /* files a cartridge may have open */
+#define PRG32_SD_READ 0u      /* open an existing file to read */
+#define PRG32_SD_WRITE 1u     /* create, or empty an existing file, to write */
+#define PRG32_SD_APPEND 2u    /* create, or write after the end */
+#define PRG32_SD_ERR_UNAVAILABLE                                               \
+  (-1)                         /* no card, or no card slot on this target */
+#define PRG32_SD_ERR_NAME (-2) /* a name outside the rules above */
+#define PRG32_SD_ERR_NOT_FOUND                                                 \
+  (-3)                           /* no such file (or past the last, for list) */
+#define PRG32_SD_ERR_HANDLE (-4) /* not an open file of this cartridge */
+#define PRG32_SD_ERR_TOO_MANY (-5) /* PRG32_SD_MAX_OPEN files already open */
+#define PRG32_SD_ERR_IO (-6)       /* the card failed, or was taken out */
+#define PRG32_SD_ERR_FULL (-7)     /* the card is full */
+#define PRG32_SD_ERR_INVALID                                                   \
+  (-8) /* a NULL buffer, an unknown mode, a read on a write file */
 
 /* 1 when a card is mounted and the calls below can work, 0 otherwise. */
 int prg32_sd_available(void);
@@ -688,6 +694,9 @@ int prg32_sd_open(const char *name, uint32_t mode);
 /* Read up to size bytes at the file's position; return the bytes read, 0 at
  * the end of the file. */
 int prg32_sd_read(int handle, void *buffer, uint32_t size);
+/* Check if a file open for reading reached the end of the file,
+ * it returns 1 at the end of the file, a negative error code, otherwise 0 */
+int prg32_sd_eof(int handle);
 /* Write size bytes at the file's position; return size, or an error
  * (PRG32_SD_ERR_FULL when the card has no room for all of them). */
 int prg32_sd_write(int handle, const void *data, uint32_t size);
