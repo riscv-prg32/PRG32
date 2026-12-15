@@ -34,6 +34,7 @@ jobs:
           - { target: esp32c6, profile: pcb1 }
           - { target: esp32c6, profile: prg32-pad }
           - { target: esp32p4, profile: p4devkit1_ili9341 }
+          - { target: esp32p4, profile: p4pc_olimex_hdmi }
 
     steps:
       - name: Check out repository with tags
@@ -136,11 +137,12 @@ jobs:
             --title "PRG32 firmware ${GITHUB_REF_NAME}" \
             --notes "Resident PRG32 firmware ${GITHUB_REF_NAME} for the ESP32-C6 and the ESP32-P4, built by GitHub Actions with ESP-IDF ${ESP_IDF_VERSION} from ${GITHUB_SHA}.
 
-          Pin profiles: ESP32-C6 breadboard1, breadboard2, pcb1, prg32-pad; ESP32-P4 p4devkit1_ili9341 (Waveshare ESP32-P4-Module DEV-KIT). Each profile has three flash parts (bootloader, partition table, application); Wi-Fi settings, cartridges, scores, and saves on the board are kept.
+          Pin profiles: ESP32-C6 breadboard1, breadboard2, pcb1, prg32-pad; ESP32-P4 p4devkit1_ili9341 (Waveshare ESP32-P4-Module DEV-KIT), p4pc_olimex_hdmi (Olimex ESP32-P4-PC, HDMI). The ESP32-P4 has 32 cartridge slots. Each profile has three flash parts (bootloader, partition table, application); Wi-Fi settings, cartridges, scores, and saves on the board are kept.
 
           Flash it without ESP-IDF or the PRG32 SDK:
 
               python3 prg32_flash_release.py --release ${GITHUB_REF_NAME}
               python3 prg32_flash_release.py --release ${GITHUB_REF_NAME} --profile p4devkit1_ili9341 --port <USB-UART port>
+              python3 prg32_flash_release.py --release ${GITHUB_REF_NAME} --profile p4pc_olimex_hdmi --port <USB-C port>
 
           (tools/prg32_flash_release.py in this repository). prg32-firmware-1.1.json lists every profile; prg32-firmware.json lists the ESP32-C6 profiles in format 1.0 for older flashers. Format and checksums: docs/usage/firmware_releases.md, SHA256SUMS."

@@ -27,7 +27,8 @@ PRG32 firmware
 |-- cart4 flash partition
 |-- cart5 flash partition
 |-- cart6 flash partition
-`-- cart7 flash partition
+|-- cart7 flash partition
+`-- cart8 ... cart31 flash partitions (ESP32-P4 only)
 
 game.prg32
 |-- PRG2 cartridge header
@@ -59,6 +60,10 @@ cart5:   uploaded cartridge slot 5
 cart6:   uploaded cartridge slot 6
 cart7:   uploaded cartridge slot 7
 scores:  persistent local scoreboard storage
+saves:   cartridge saves (docs/software/save_abi.md)
+
+ESP32-P4 only (profiles/partitions_prg32_p4.csv), after the rows above:
+cart8 ... cart31: 24 more uploaded cartridge slots
 ```
 
 The checked-in classroom firmware supports eight persistent slots (`cart0` to

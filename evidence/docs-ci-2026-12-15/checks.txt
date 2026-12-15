@@ -1,0 +1,43 @@
+# Documentation, figures, supported hardware list, README, and CI for the Olimex ESP32-P4-PC profile and 32 P4 slots
+# Date: 2026-12-15. Working tree on development 44b8446. macOS host, ESP-IDF v5.5.6 (~/esp-idf-v5.5).
+# Request (user): update all affected documentation, schemas, diagrams and figures, the supported hardware list
+# and related profiles, the main README.md, the CD/CI; check the CD/CI; commit and push to development.
+#
+# --- Changes ---------------------------------------------------------------------------------------------------
+# README.md: ESP32-P4 profile table, 32 slots, Olimex board; "not covered" list follows docs/usage/esp32p4.md.
+# docs/hardware/availability.md: ESP32-P4 in the specification; Waveshare DEV-KIT and Olimex ESP32-P4-PC rows.
+# docs/images/prg32-ecosystem.svg: Consoles box lists ESP32-C6 (8 slots), ESP32-P4 HDMI (32 slots), QEMU;
+#   rendered with qlmanage and viewed, text inside the box.
+# docs/usage/esp32p4.md, docs/hardware/profiles/p4pc_olimex_hdmi.md: first-boot erase now 0x210000-0x6B0000
+#   (erase_region 0x210000 0x4A0000), was 0x210000-0x3B0000, which left cart8-cart31 unerased.
+# docs/usage/network.md: all three P4 profiles turn on Ethernet (checked in profiles/sdkconfig.pins.p4*).
+# .github/workflows/ci.yml: new job esp-idf-p4-profiles (matrix p4pc_olimex_hdmi, p4devkit1_lt8912b); the
+#   esp-idf-p4-build job keeps its name for required status checks.
+# .github/workflows/release.yml + tools/prg32_firmware_release.py: p4pc_olimex_hdmi released, with description
+#   and note. p4devkit1_lt8912b stays out of releases (no board test).
+# tests/test_firmware_release.py: WorkflowProfileTests (3 tests).
+# No firmware source, Kconfig, profile or sdkconfig changed: no local firmware build was run.
+#
+# --- Checks ------------------------------------------------------------------------------------- exit -- result --
+python3 -m unittest discover -s tests -p test_firmware_release.py (before the workflow edits)   1   2 failures, as
+                                                                                                  intended: release
+                                                                                                  matrix and CI lacked
+                                                                                                  the Olimex profile
+python3 -m unittest discover -s tests -p test_firmware_release.py (after)                       0   22 tests OK
+python3 -c yaml.safe_load(ci.yml, release.yml)                                                  0   both parse
+git diff --check                                                                                0
+python3 -m compileall prg32 tests tools                                                         0
+python3 -m prg32 doctor                                                                         0
+python3 -m prg32 test --unit-only                                                               0   unit tests passed
+<idf python> -m unittest discover -s tests                                                      0   750 tests OK
+                                                                                                  (skipped=2)
+python3 -m prg32 abi check                                                                      0
+cartridges/devicedemo/tests/check_source.sh                                                     0
+cartridges/bachdemo/scripts/test.sh                                                             0
+cartridges/poing/tests/run.sh                                                                   0
+cartridges/poingwall/tests/run.sh                                                               0
+blackjack rules test                                                                            0
+shasum -a 256 --check cartridges/blackjack/SHA256SUMS                                           0
+#
+# Previous CI run on development (44b8446, before this change): run 49428062625, success, 3m3s.
+# GitHub Actions on the commit of this change: recorded below after the push.

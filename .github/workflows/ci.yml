@@ -97,6 +97,35 @@ jobs:
           python3 -m pip install "idf-component-manager>=2.4,<3"
           python3 -m prg32 esp32p4 build -p p4devkit1_ili9341
 
+  # The other ESP32-P4 pin profiles (docs/hardware/profiles/README.md), one
+  # job each so they build in parallel with the DEV-KIT job above. They share
+  # its source and partition table and differ in display, input and console.
+  # tests/test_firmware_release.py checks that every ESP32-P4 profile is here.
+  esp-idf-p4-profiles:
+    name: ESP-IDF ESP32-P4 firmware build (${{ matrix.profile }})
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.5.6
+    strategy:
+      fail-fast: false
+      matrix:
+        profile:
+          - p4pc_olimex_hdmi
+          - p4devkit1_lt8912b
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Configure Git workspace
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Build ESP32-P4 firmware (${{ matrix.profile }})
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          python3 -m pip install "idf-component-manager>=2.4,<3"
+          python3 -m prg32 esp32p4 build -p "${{ matrix.profile }}"
+
   cartridge-build:
     name: Cartridge checks and packages
     runs-on: ubuntu-latest

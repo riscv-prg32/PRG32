@@ -324,7 +324,7 @@ The board takes 5 V from the USB-C connector, from the POEv3 add-on through
 the `POE_PWR1` header, or from a 3.7 V Li-Po on `BAT1` through step-up U14
 (Olimex manual). The LT8912B runs from its own 1.8 V LDO (VR1) and the
 ES8311 from its own 3.3 V LDO (VR2). Before the first PRG32 boot, check the
-slot and save region (0x210000 to 0x3B0000) is blank or erase it once
+slot and save region (0x210000 to 0x6B0000, 32 slots) is blank or erase it once
 ([Find the port and flash](../../usage/esp32p4.md#find-the-port-and-flash)).
 
 ## Profile File

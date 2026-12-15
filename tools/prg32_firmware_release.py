@@ -55,6 +55,7 @@ PROFILE_DESCRIPTIONS = {
     "pcb1": "Soldered PRG32 PCB 0.1: 5-way digital joystick, buttons A and B",
     "prg32-pad": "Soldered PRG32-pad handheld: analog thumbstick, A, B, C, D, L, R, stereo, RGB LED",
     "p4devkit1_ili9341": "ESP32-P4: Waveshare ESP32-P4-Module DEV-KIT, ILI9341, analog joystick, A, B, C, D, ES8311 codec",
+    "p4pc_olimex_hdmi": "ESP32-P4: Olimex ESP32-P4-PC, HDMI monitor, USB keyboard and mouse, ES8311 on the headphone jack, no Wi-Fi",
 }
 
 # Shown before flashing without asking for confirmation (format 1.1 only).
@@ -63,6 +64,12 @@ PROFILE_NOTES = {
         "Connect the DEV-KIT's USB-UART port and give it with --port. A board that "
         "ran other firmware before may hold anything in the cartridge and save region: "
         "flash it once with --erase-all (docs/usage/esp32p4.md#find-the-port-and-flash)."
+    ),
+    "p4pc_olimex_hdmi": (
+        "Connect the board's USB-C port (the ESP32-P4's USB Serial/JTAG) and give it "
+        "with --port. A board that ran other firmware before may hold anything in the "
+        "cartridge and save region: flash it once with --erase-all "
+        "(docs/usage/esp32p4.md#find-the-port-and-flash)."
     ),
 }
 

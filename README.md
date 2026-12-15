@@ -13,7 +13,7 @@ it. The same protocol serves the SDK command line, QEMU, PRG32-QT, and web
 applications such as the PRG32-Construction-Kit through the browser's Web
 Serial API.
 
-PRG32 is **not** a CPU instruction emulator. Code runs natively on ESP32-C6 hardware, or on Espressif QEMU firmware target ESP32-C3 for desktop graphics/testing.
+PRG32 is **not** a CPU instruction emulator. Code runs natively on ESP32-C6 and ESP32-P4 hardware, or on Espressif QEMU firmware target ESP32-C3 for desktop graphics/testing.
 
 > [!TIP]
 > **Ready to go, nothing to install:** open the hosted
@@ -83,12 +83,19 @@ ABI.
 > with ABI 1.17: the cartridge on core 0 and audio on core 1, sound at 48 kHz
 > through the onboard ES8311 codec, USB game controllers, keyboards, and mice
 > on its USB host port, saves, and Wi-Fi, the Store, scores, and multiplayer
-> through the kit's ESP32-C6 companion. Firmware release `v1.9.0` and later
+> through the kit's ESP32-C6 companion. The Olimex ESP32-P4-PC
+> ([`p4pc_olimex_hdmi`](docs/hardware/profiles/p4pc_olimex_hdmi.md), supported
+> since 2026-12-14) runs the same firmware on an HDMI monitor, with sound on its
+> headphone jack and the device protocol on its USB-C port; it has no Wi-Fi.
+> The ESP32-P4 keeps 32 cartridge slots (`cart0` to `cart31`, since
+> 2026-12-15) against the eight of the ESP32-C6 and QEMU, and uses its 32 MB
+> PSRAM as a separate heap. Firmware release `v1.9.0` and later
 > carry the ESP32-P4 firmware with the ESP32-C6 profiles
 > ([firmware releases](docs/usage/firmware_releases.md#esp32-p4-dev-kit)).
-> Not covered yet: USB hubs, Ethernet, the MIPI-DSI panel, PPA, microSD,
-> PSRAM, and updating the companion's firmware; Bluetooth is not used, and
-> there is no QEMU ESP32-P4. The
+> Not covered yet: USB hubs on the DEV-KIT and low-speed devices behind the
+> Olimex hub, Ethernet, the MIPI-DSI panel, PPA, microSD, the
+> `p4devkit1_lt8912b` HDMI profile on a board, and updating the companion's
+> firmware; Bluetooth is not used, and there is no QEMU ESP32-P4. The
 > [ESP32-P4 support status](docs/usage/esp32p4.md#support-status) lists each
 > area with its evidence. See the [roadmap](docs/roadmap/README.md) for the
 > current status and the
@@ -105,7 +112,15 @@ The platform is designed around the **Espressif ESP32-C6** microcontroller and u
 
 The firmware is built for one pin profile: the breadboards [`breadboard1`](docs/hardware/profiles/breadboard1.md) and [`breadboard2`](docs/hardware/profiles/breadboard2.md), the soldered [`pcb1`](docs/hardware/profiles/pcb1.md), or the [`prg32-pad`](docs/hardware/profiles/prg32-pad.md) handheld PCB (the `breadboard2` pins with a 3.2" display, stereo audio, and an RGB LED). See [Pin Profiles](docs/hardware/profiles/README.md).
 
-The ESP32-P4 runs on the Waveshare ESP32-P4-Module DEV-KIT with an ILI9341 display, an analog joystick, and buttons ([`p4devkit1_ili9341`](docs/hardware/profiles/p4devkit1_ili9341.md)); see [ESP32-P4](docs/usage/esp32p4.md).
+The ESP32-P4 firmware is built for one of three pin profiles; see [ESP32-P4](docs/usage/esp32p4.md):
+
+| Profile | Board | Display | Input | Audio | Status |
+|---|---|---|---|---|---|
+| [`p4devkit1_ili9341`](docs/hardware/profiles/p4devkit1_ili9341.md) | Waveshare ESP32-P4-Module DEV-KIT | ILI9341 SPI | Analog joystick, A, B, C, D; USB controllers, keyboards, mice | Onboard ES8311 codec | Supported since 2026-12-07 |
+| [`p4pc_olimex_hdmi`](docs/hardware/profiles/p4pc_olimex_hdmi.md) | Olimex ESP32-P4-PC | HDMI (onboard LT8912B), 800x600 | USB keyboard and mouse behind the onboard hub; device protocol KEY | ES8311 on the headphone jack | Supported since 2026-12-14 |
+| [`p4devkit1_lt8912b`](docs/hardware/profiles/p4devkit1_lt8912b.md) | DEV-KIT with an LT8912B HDMI bridge | HDMI, 800x600 | USB keyboard or controller | Onboard ES8311 codec | Contributed; builds, no board test recorded |
+
+Every ESP32-P4 profile has 32 cartridge slots (`cart0` to `cart31`); the ESP32-C6 and QEMU have eight ([cartridge slots](docs/software/cartridges.md#cartridge-slots)).
 
 Please refer to the [Hardware & Pinouts](docs/hardware/hardware.md) guide for further information about breadboard wiring diagrams, PCB references and the full bill of materials.
 
@@ -116,7 +131,9 @@ You can build a PRG32 console from the
 [PCB reference design](docs/hardware/pcb/README.md). Some third-party boards may
 also fit the PRG32 specification, for example the
 [MAYPAD](https://madaboutyou.it/maker32/maypad/) ESP32-C6 board sold by Mad About
-You - MAY SRL. The list, what each seller states, and what has been verified are
+You - MAY SRL, and two ESP32-P4 boards have their own profiles: the Waveshare
+ESP32-P4-Module DEV-KIT and the
+[Olimex ESP32-P4-PC](https://www.olimex.com/Products/IoT/ESP32-P4/ESP32-P4-PC/open-source-hardware). The list, what each seller states, and what has been verified are
 in [Hardware Availability](docs/hardware/availability.md).
 
 > [!IMPORTANT]
@@ -327,7 +344,7 @@ The PlatformIO environment is for the physical ESP32-C6 classroom board. Keep us
 - [Hardware Availability](docs/hardware/availability.md): Building a console and third-party boards that may fit, with the no-affiliation notice.
 - [The PRG32 Ecosystem](docs/ecosystem.md): Companion repositories and the protocols between them.
 - [Roadmap](docs/roadmap/README.md): The unified five-target platform plan (ESP32-P4, portable audio, USB input, saves) and its status.
-- [ESP32-P4](docs/usage/esp32p4.md): Building, flashing, the support status, and the features of the supported ESP32-P4 DEV-KIT target.
+- [ESP32-P4](docs/usage/esp32p4.md): Building, flashing, the support status, and the features of the supported ESP32-P4 targets (Waveshare DEV-KIT and Olimex ESP32-P4-PC).
 - [Firmware Architecture](docs/software/firmware_architecture.md): The RISC-V cores of each target and which core runs which firmware task.
 
 **Learning Materials:**

@@ -1234,3 +1234,20 @@ file reviewed; unchanged files say why.
 | `docs/hardware/profiles/p4pc_olimex_hdmi.md`, `docs/hardware/usb_gamepad.md`, profile lists, `docs/usage/esp32p4.md` (follow-up) | Hub-port timings raised (100 ms recovery, 500 ms power-on); a full-speed keyboard and mouse receiver is found behind the hub | IN-02 | Board logs, 6 of 6 ([record](p4pc-olimex-hdmi-2026-12-14/checks.txt)) | The user asked to check a keyboard and mouse |
 | `docs/hardware/profiles/p4pc_olimex_hdmi.md` (follow-up) | No Wi-Fi: a USB Wi-Fi adapter (`148f:5370`) enumerates behind the hub, but nothing drives it | NET-01 | Board log ([record](p4pc-olimex-hdmi-2026-12-14/checks.txt)) | The user connected one |
 | `docs/software/cartridges.md`, `docs/software/usb_protocol.md`, `docs/software/api.md`, `docs/software/platform_port.md`, `docs/software/web_usb_deployment.md`, `docs/usage/esp32p4.md`, `docs/usage/firmware_releases.md`, `docs/hardware/sd_card.md`, `docs/repository_structure.md` | 32 cartridge slots on the ESP32-P4: `CONFIG_PRG32_CART_SLOT_COUNT`, `profiles/partitions_prg32_p4.csv`, two-digit slot names, scrolling setup lists; C6 and QEMU keep eight | P4-01 | Unit tests, golden vectors, three builds, Olimex board ([record](p4-32-slots-2026-12-15/checks.txt)) | The user asked for 32 slots on the P4 |
+
+## 2026-12-15: hardware list, README, figures, and CI for the Olimex profile and 32 slots
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `README.md` | ESP32-P4 profile table (`p4devkit1_ili9341`, `p4pc_olimex_hdmi`, `p4devkit1_lt8912b`), 32 slots, Olimex in the support note and availability paragraph; "not covered" list follows the support status (PSRAM removed, hubs narrowed, `p4devkit1_lt8912b` board test added) | DOC-01 | Relative-link check ([record](docs-ci-2026-12-15/checks.txt)) | The user asked to update the README |
+| `docs/hardware/availability.md` | Specification table covers the ESP32-P4; Waveshare DEV-KIT and Olimex ESP32-P4-PC rows with their profile and tested status | DOC-01 | Relative-link check | Supported hardware list |
+| `docs/hardware/profiles/README.md` | Slot count per chip | DOC-01 | Relative-link check | Profiles do not change the count |
+| `docs/hardware/profiles/p4pc_olimex_hdmi.md`, `docs/usage/esp32p4.md` | First-boot erase covers the 32-slot region (0x210000 to 0x6B0000); CI and release profiles | P4-01, DOC-01 | Offsets from `profiles/partitions_prg32_p4.csv` | The old range left `cart8`-`cart31` unerased |
+| `docs/usage/firmware_releases.md` | Olimex section, `--profile` list, partition-table text no longer says both chips share one table | DOC-01 | `tests/test_firmware_release.py` | Release now carries the Olimex profile |
+| `docs/usage/network.md`, `docs/software/firmware_architecture.md` | Every ESP32-P4 profile turns on Ethernet; Olimex has no companion and no Wi-Fi | NET-01, DOC-01 | Profile files | Text said only the DEV-KIT |
+| `docs/software/cartridges.md` | Format and slot diagrams list `cart8`-`cart31` and `saves` | DOC-01 | Partition tables | Diagrams showed eight slots only |
+| `docs/images/prg32-ecosystem.svg` | Consoles box: ESP32-C6 (8 slots), ESP32-P4 with HDMI (32 slots), QEMU | DOC-01 | Rendered and viewed | Figure showed the C6 only |
+| `.github/workflows/ci.yml` | New `esp-idf-p4-profiles` job builds `p4pc_olimex_hdmi` and `p4devkit1_lt8912b` in parallel; `esp-idf-p4-build` kept by name | QA-01 | GitHub Actions run ([record](docs-ci-2026-12-15/checks.txt)) | Every P4 profile builds in CI |
+| `.github/workflows/release.yml`, `tools/prg32_firmware_release.py` | `p4pc_olimex_hdmi` in the matrix, description, flashing note, release notes | DOC-01 | `WorkflowProfileTests` | Supported profile published |
+| `tests/test_firmware_release.py` | `WorkflowProfileTests`: release matrix = profiles minus unreleased, each with a description; CI names every P4 profile | QA-01 | 22 tests OK | Prevents drift |
+| `docs/repository_structure.md` | Workflow descriptions list the P4 profiles | DOC-01 | Review | Structure parity |

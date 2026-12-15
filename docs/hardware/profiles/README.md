@@ -16,6 +16,11 @@ This directory contains detailed wiring diagrams, schematics, and pinout tables 
 | [`pcb1`](pcb1.md) | Soldered PCB, no L/R bumpers | ILI9341 SPI (DC: GPIO8, RST: GPIO9) | 5-way digital navigation joystick (discrete GPIO switches on GPIO3, 13, 18, 19, 20) + buttons A (21), B (22) | MAX98357A I2S (BCLK: 4, LRCLK: 11, DIN: 23) |
 | [`prg32-pad`](prg32-pad.md) | PRG32-pad handheld PCB (breadboard2 ABI) | ILI9341 3.2" SPI, no touch (CS: GPIO9, DC: GPIO10, RST: ESP32-C6 EN pin); microSD CS on GPIO16 (reserved) | 2-axis analog thumbstick (ADC1 one-shot mode on GPIO0, GPIO1) + buttons A (18), B (19), C (11), D (3), L (21), R (22), START/SELECT (20); `CONFIG_PRG32_ENABLE_LR_BUTTONS=y`; RGB LED on GPIO8 | Two MAX98357A, stereo (BCLK: 4, LRCLK: 15, DIN: 23) |
 
+The chip, not the profile, sets the number of cartridge slots: every ESP32-C6
+profile has eight (`cart0` to `cart7`) and every ESP32-P4 profile has 32
+(`cart0` to `cart31`), with the first eight at the same flash offsets
+([cartridge slots](../../software/cartridges.md#cartridge-slots)).
+
 Only profiles with wired bumpers turn on `CONFIG_PRG32_ENABLE_LR_BUTTONS`
 (off by default; see [configuration](../../usage/configuration.md#l-and-r-bumper-buttons)).
 

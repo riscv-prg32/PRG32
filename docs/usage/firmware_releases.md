@@ -56,16 +56,30 @@ python3 prg32_flash_release.py --release v1.9.0 --profile p4devkit1_ili9341 --po
 ```
 
 esptool resets the board into its ROM bootloader through the bridge by itself.
-The partition table is the ESP32-C6 one, so cartridge slots and saves sit at
-the same offsets and are kept. A board that ran other firmware before may hold
-anything there: flash it the first time with `--erase-all`, which erases the
-whole 16 MB.
+The ESP32-P4 partition table starts with the ESP32-C6 rows and adds 24 slots
+after them, so `cart0` to `cart7`, scores and saves sit at the same offsets and
+are kept. A board that ran other firmware before may hold anything there: flash
+it the first time with `--erase-all`, which erases the whole 16 MB.
+
+### Olimex ESP32-P4-PC
+
+The Olimex ESP32-P4-PC (`p4pc_olimex_hdmi`, in releases after `v1.9.x`) is
+flashed through its USB-C connector, which is the ESP32-P4's own USB
+Serial/JTAG port; esptool resets it into the ROM bootloader through that port.
+Give the port, as for the DEV-KIT
+([profile](../hardware/profiles/p4pc_olimex_hdmi.md)):
+
+```bash
+python3 prg32_flash_release.py --release <tag> --profile p4pc_olimex_hdmi --port /dev/cu.usbmodemXXXX
+```
+
+It uses the same ESP32-P4 partition table and flash settings as the DEV-KIT.
 
 | Option | Effect |
 |---|---|
 | `--list` | List the firmware releases, their ABI, and their profiles |
 | `--release TAG` | Flash this release; `latest` is the newest non-pre-release |
-| `--profile NAME` | `breadboard1`, `breadboard2`, `pcb1`, `prg32-pad` (ESP32-C6), or `p4devkit1_ili9341` (ESP32-P4) |
+| `--profile NAME` | `breadboard1`, `breadboard2`, `pcb1`, `prg32-pad` (ESP32-C6), or `p4devkit1_ili9341`, `p4pc_olimex_hdmi` (ESP32-P4) |
 | `--port PORT` | Serial port: needed when several ESP32-C6 boards are connected, and always for the ESP32-P4 |
 | `--manifest FILE_OR_URL` | Use a `prg32-firmware-1.1.json` or `prg32-firmware.json` from a folder or a mirror instead of GitHub (offline classrooms) |
 | `--download-only` | Download and verify, do not flash |
@@ -102,11 +116,11 @@ SHA256SUMS                                                  checksums of every f
 
 with `<chip>-<profile>` one of `esp32c6-breadboard1`, `esp32c6-breadboard2`,
 `esp32c6-pcb1`, `esp32c6-prg32-pad`, and `esp32p4-p4devkit1` (`esp32p4-p4devkit1_ili9341`
-in releases after `v1.9.x`). Releases up to
+in releases after `v1.9.x`, together with `esp32p4-p4pc_olimex_hdmi`). Releases up to
 `v1.8.1` have only `prg32-firmware.json` and the ESP32-C6 parts of
 `breadboard1`, `breadboard2`, and `pcb1`.
 
-Both chips use the same partition table. Only the bootloader offset differs:
+The ESP32-P4 partition table is the ESP32-C6 one with 24 more slots at the end; the bootloader offset also differs:
 
 ```text
 flash offset   partition          written by a release
@@ -243,7 +257,8 @@ runs when a `v*` tag is pushed:
    with `profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.<chip>;profiles/sdkconfig.pins.<profile>`
    (the same defaults as `python3 -m prg32 esp32c6 build -p <profile>` and
    `python3 -m prg32 esp32p4 build`): `breadboard1`, `breadboard2`, `pcb1`,
-   and `prg32-pad` for the `esp32c6`, `p4devkit1_ili9341` for the `esp32p4`.
+   and `prg32-pad` for the `esp32c6`, `p4devkit1_ili9341` and `p4pc_olimex_hdmi`
+   for the `esp32p4`.
 2. [`tools/prg32_firmware_release.py`](../../tools/prg32_firmware_release.py) `package`
    copies the three parts and fails if the firmware does not report exactly
    the tag as its version: a `-dirty` suffix means the build changed a tracked
@@ -313,3 +328,8 @@ the format 1.1 change, is tracked in
   `prg32-pad` builds were run as the workflow runs them in a clean worktree
   ([evidence](../../evidence/release-p4-2026-12-07/checks.txt)). No release
   was published and no board was flashed.
+- 2026-12-15: the release workflow builds `p4pc_olimex_hdmi` too, with its
+  description and flashing note in `tools/prg32_firmware_release.py`, and CI
+  builds it in the ESP32-P4 job. `tests/test_firmware_release.py` checks that
+  every profile of the release matrix has a description and that the matrix
+  lists every supported profile. No release was published.

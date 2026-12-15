@@ -9,8 +9,8 @@ This document outlines the high-level layout of the PRG32 repository.
 
 ```text
 .
-|-- .github/workflows/ci.yml        ESP32-C6, QEMU, and ESP32-P4 (build only) firmware builds, host checks, and store-ready cartridge CI/CD artifacts
-|-- .github/workflows/release.yml   On a v* tag: builds the ESP32-C6 (breadboard1, breadboard2, pcb1, prg32-pad) and ESP32-P4 (p4devkit1_ili9341) firmware and publishes a GitHub release (prg32-firmware-1.1.json for every profile, prg32-firmware.json for the ESP32-C6 profiles, flash parts, SHA256SUMS, the flasher)
+|-- .github/workflows/ci.yml        ESP32-C6, QEMU, and ESP32-P4 (build only: p4devkit1_ili9341, p4pc_olimex_hdmi, p4devkit1_lt8912b) firmware builds, host checks, and store-ready cartridge CI/CD artifacts
+|-- .github/workflows/release.yml   On a v* tag: builds the ESP32-C6 (breadboard1, breadboard2, pcb1, prg32-pad) and ESP32-P4 (p4devkit1_ili9341, p4pc_olimex_hdmi) firmware and publishes a GitHub release (prg32-firmware-1.1.json for every profile, prg32-firmware.json for the ESP32-C6 profiles, flash parts, SHA256SUMS, the flasher)
 |-- cartridges/                     In-tree portable cartridges and store-ready bundles
 |   |-- audiotest/                  Source-only audio pan diagnostic cartridge
 |   |-- bachdemo/                   Eight-voice procedural Bach audio showcase

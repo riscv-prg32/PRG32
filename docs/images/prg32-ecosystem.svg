@@ -43,10 +43,11 @@
 
   <!-- Hardware and hosts -->
   <rect class="box" x="200" y="400" width="250" height="110" fill="#fbe9e7" stroke="#d84315"/>
-  <text class="title" x="325" y="428" text-anchor="middle">Consoles</text>
-  <text class="text" x="325" y="450" text-anchor="middle">ESP32-C6 board (RV32IMAC)</text>
-  <text class="text" x="325" y="468" text-anchor="middle">QEMU ESP32-C3 virtual screen</text>
-  <text class="small" x="325" y="492" text-anchor="middle">resident PRG32 firmware</text>
+  <text class="title" x="325" y="424" text-anchor="middle">Consoles</text>
+  <text class="text" x="325" y="444" text-anchor="middle">ESP32-C6 board (8 slots)</text>
+  <text class="text" x="325" y="461" text-anchor="middle">ESP32-P4 board, HDMI (32 slots)</text>
+  <text class="text" x="325" y="478" text-anchor="middle">QEMU ESP32-C3 virtual screen</text>
+  <text class="small" x="325" y="499" text-anchor="middle">resident PRG32 firmware</text>
 
   <rect class="box" x="30" y="400" width="140" height="110" fill="#eceff1" stroke="#546e7a"/>
   <text class="title" x="100" y="428" text-anchor="middle">PRG32-QT</text>

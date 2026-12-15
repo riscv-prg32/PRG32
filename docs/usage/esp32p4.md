@@ -127,6 +127,12 @@ names GPIOs of one chip, so `esp32p4 build -p pcb1` and
 `esp32c6 build -p p4devkit1_ili9341` are refused, and a refused build leaves
 `build-esp32p4/` as it was.
 
+CI builds every ESP32-P4 profile on each push and pull request: the
+`esp-idf-p4-build` job builds `p4devkit1_ili9341`, and the
+`esp-idf-p4-profiles` job builds `p4pc_olimex_hdmi` and `p4devkit1_lt8912b`
+in parallel. The release workflow publishes `p4devkit1_ili9341` and
+`p4pc_olimex_hdmi` ([firmware releases](firmware_releases.md#olimex-esp32-p4-pc)).
+
 ### Chip revision
 
 The bring-up DEV-KIT's ESP32-P4 reports chip revision v1.3 at boot
@@ -156,7 +162,8 @@ below 3.0. Upgrade it in ESP-IDF's environment, as the CI job does:
 To flash a published release instead of a build of your own, use the
 stand-alone flasher with `--profile p4devkit1_ili9341 --port PORT`
 ([firmware releases](firmware_releases.md#esp32-p4-dev-kit)); from `v1.9.0`
-every release carries the ESP32-P4 firmware.
+every release carries the ESP32-P4 firmware, and releases after `v1.9.x` also
+carry `p4pc_olimex_hdmi` ([Olimex ESP32-P4-PC](firmware_releases.md#olimex-esp32-p4-pc)).
 
 The DEV-KIT's USB-UART bridge (WCH CH343) carries UART0: the console, the
 device protocol, and esptool all use it. The bridge cannot be told from other
@@ -178,10 +185,12 @@ resets the board into download mode by itself. Cartridge slots, scores, and
 saves are kept. `--monitor` opens `idf.py monitor` afterwards (needs a
 terminal).
 
-The partition table is the ESP32-C6 one, so slots and saves sit at the same
-offsets. A board that ran other firmware before may hold anything there:
-erase the slot and save region once (`esptool.py --chip esp32p4 -p PORT
-erase_region 0x210000 0x1A0000`) before the first PRG32 boot.
+The partition table (`profiles/partitions_prg32_p4.csv`) starts with the
+ESP32-C6 rows, so `cart0` to `cart7`, scores and saves sit at the same
+offsets, and adds `cart8` to `cart31` after them. A board that ran other
+firmware before may hold anything there: erase the slot and save region once
+(`esptool.py --chip esp32p4 -p PORT erase_region 0x210000 0x4A0000`, which
+ends at 0x6B0000) before the first PRG32 boot.
 
 ## Upload, Run, and Control
 

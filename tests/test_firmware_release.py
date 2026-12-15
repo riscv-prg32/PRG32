@@ -253,5 +253,49 @@ class FirmwareReleaseTests(unittest.TestCase):
             flasher.select_release(releases, "v0.0.1")
 
 
+
+# Pin profiles the release does not carry yet: p4devkit1_lt8912b is contributed
+# and has no board test (docs/usage/esp32p4.md#support-status). CI still builds it.
+UNRELEASED_PROFILES = {"p4devkit1_lt8912b"}
+
+
+class WorkflowProfileTests(unittest.TestCase):
+    """The release matrix and CI follow the pin profiles in profiles/."""
+
+    def setUp(self):
+        self.profiles = sorted(path.name.removeprefix("sdkconfig.pins.")
+                               for path in (ROOT / "profiles").glob("sdkconfig.pins.*"))
+        workflows = ROOT / ".github" / "workflows"
+        self.release_yml = (workflows / "release.yml").read_text()
+        self.ci_yml = (workflows / "ci.yml").read_text()
+
+    def release_matrix(self):
+        import re
+        return re.findall(r"\{ target: (\w+), profile: ([\w-]+) \}", self.release_yml)
+
+    def test_release_matrix_lists_every_released_profile_once_for_its_chip(self):
+        sys.path.insert(0, str(ROOT))
+        from prg32.utilities.pin_profiles import pin_profile_target
+        matrix = self.release_matrix()
+        names = [profile for _, profile in matrix]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertEqual(sorted(names), sorted(set(self.profiles) - UNRELEASED_PROFILES))
+        for target, profile in matrix:
+            self.assertEqual(target, pin_profile_target(profile), profile)
+
+    def test_every_released_profile_has_a_description(self):
+        for _, profile in self.release_matrix():
+            self.assertIn(profile, release.PROFILE_DESCRIPTIONS)
+            if profile.startswith("p4"):
+                self.assertIn(profile, release.PROFILE_NOTES)
+
+    def test_ci_builds_every_esp32p4_profile(self):
+        sys.path.insert(0, str(ROOT))
+        from prg32.utilities.pin_profiles import pin_profile_target
+        for profile in self.profiles:
+            if pin_profile_target(profile) == "esp32p4":
+                self.assertIn(profile, self.ci_yml)
+
+
 if __name__ == "__main__":
     unittest.main()

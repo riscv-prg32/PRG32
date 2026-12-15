@@ -1,6 +1,6 @@
 # Hardware Availability
 
-Reviewed: **2026-11-07**.
+Reviewed: **2026-11-07**; ESP32-P4 boards added **2026-12-15**.
 
 > [!IMPORTANT]
 > **No agreement, no affiliation.** PRG32 is a public, open-source,
@@ -22,13 +22,13 @@ profile for it:
 
 | Part | Requirement | Reference |
 |---|---|---|
-| Microcontroller | Espressif ESP32-C6 (RV32IMAC), at least 4 MB flash, native USB exposed on GPIO12/GPIO13 | [Memory](memory.md) |
-| Display | ILI9341 SPI TFT, 320x240 landscape (PRG32 draws a 320x200 game area) | [ILI9341](ili9341.md) |
-| Input | Digital 5-way joystick or analog thumbstick, plus A/B (and optionally C, D, L, R) buttons on GPIO | [Joystick](joystick.md) |
-| Audio | One or two MAX98357A I2S amplifiers (mono or stereo) | [Audio](audio.md) |
+| Microcontroller | Espressif ESP32-C6 (RV32IMAC), at least 4 MB flash, native USB exposed on GPIO12/GPIO13; or Espressif ESP32-P4, chip revision below 3.0, 16 MB flash ([ESP32-P4](../usage/esp32p4.md#support-status)) | [Memory](memory.md) |
+| Display | ILI9341 SPI TFT, 320x240 landscape (PRG32 draws a 320x200 game area); on the ESP32-P4 also HDMI through an LT8912B bridge | [ILI9341](ili9341.md), [LT8912B HDMI](lt8912b_hdmi.md) |
+| Input | Digital 5-way joystick or analog thumbstick, plus A/B (and optionally C, D, L, R) buttons on GPIO; on the ESP32-P4 also USB controllers, keyboards, and mice | [Joystick](joystick.md), [USB controllers](usb_gamepad.md) |
+| Audio | One or two MAX98357A I2S amplifiers (mono or stereo); on the ESP32-P4 an ES8311 codec | [Audio](audio.md) |
 
 Other ESP32 chips (ESP32-C3, ESP32-S3, classic ESP32) are not substitutes for
-the physical ESP32-C6 configuration.
+the physical ESP32-C6 or ESP32-P4 configurations.
 
 ## Build it yourself
 
@@ -43,6 +43,8 @@ The canonical route is a breadboard build from the
 | Product | Seller | What the seller's page states | Status for PRG32 |
 |---|---|---|---|
 | [MAYPAD](https://madaboutyou.it/maker32/maypad/) (also "MAYPAD + LCD" and "MAYPAD FULL") | Mad About You - MAY SRL, Naples, Italy | ESP32-C6 board with the PRG32 connections on board; describes the PRG32 hardware requirements | Not tested by the PRG32 maintainers; pin mapping to a PRG32 profile not verified |
+| [ESP32-P4-Module DEV-KIT](https://docs.waveshare.com/ESP32-P4-Module-DEV-KIT/FAQ) | Waveshare | ESP32-P4 development kit with an ESP32-C6 companion for Wi-Fi, an ES8311 codec, and USB host ports | Profile [`p4devkit1_ili9341`](profiles/p4devkit1_ili9341.md), with an ILI9341, joystick and buttons wired by hand; supported since 2026-12-07 ([ESP32-P4 support status](../usage/esp32p4.md#support-status)) |
+| [ESP32-P4-PC](https://www.olimex.com/Products/IoT/ESP32-P4/ESP32-P4-PC/open-source-hardware) | Olimex | Open-source-hardware ESP32-P4 board with HDMI output, an audio codec, and USB host ports | Profile [`p4pc_olimex_hdmi`](profiles/p4pc_olimex_hdmi.md): HDMI picture, headphone sound, and the device protocol on USB-C confirmed on the board on 2026-12-14 (pins from the Rev.C schematic); no Wi-Fi; low-speed USB controllers behind its hub are not read ([profile](profiles/p4pc_olimex_hdmi.md)) |
 
 The table records what the seller's page said on the review date. Prices,
 stock, and product contents are the seller's and can change; this page is not
