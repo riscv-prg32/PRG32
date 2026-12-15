@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use PRG32 in coursework, reports, or teaching material, please cite it."
+message: "If you use PRG32 in a paper, an article, or a thesis, please cite the paper below (preferred-citation). To cite the software itself, for example a release used in coursework or a report, use the metadata of this file."
 title: "PRG32"
 type: software
 authors:
@@ -25,3 +25,32 @@ keywords:
   - assembly
 abstract: "Educational ESP32-C6 / RISC-V assembly gaming platform with PRG32 runtime and QEMU workflow."
 license: "MIT"
+preferred-citation:
+  type: conference-paper
+  title: "PRG32: A Retro-Gaming Platform for Teaching RISC-V Programming in Higher Education"
+  authors:
+    - family-names: "Montella"
+      given-names: "Raffaele"
+    - family-names: "Boscaglia"
+      given-names: "Simone"
+    - family-names: "Cafiero"
+      given-names: "Ivan"
+    - family-names: "Caramiello"
+      given-names: "Dario"
+    - family-names: "Barra"
+      given-names: "Paola"
+    - family-names: "Colonnelli"
+      given-names: "Iacopo"
+    - family-names: "Lapegna"
+      given-names: "Marco"
+  collection-title: "2026 IEEE International Conference on eScience (eScience)"
+  collection-type: proceedings
+  conference:
+    name: "2026 IEEE International Conference on eScience (eScience)"
+  publisher:
+    name: "IEEE"
+  year: 2026
+  start: 148
+  end: 155
+  doi: "10.1109/eScience70237.2026.00025"
+  url: "https://doi.org/10.1109/eScience70237.2026.00025"
