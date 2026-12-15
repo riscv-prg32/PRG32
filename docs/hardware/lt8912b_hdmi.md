@@ -29,19 +29,30 @@ keyboard or game controller, and no handheld parts.
   (`prg32_panel_init`, `prg32_panel_flush`, `prg32_display_log_memory`), so
   the [common framebuffer](../software/display_presentation.md) and every
   cartridge work unchanged.
-- **Monitor mode.** The bridge sends 800x600 at 60 Hz, a mode most monitors
-  and the LT8912B accept. The 320x240 console image is doubled to 640x480 and
-  centred; the 80-pixel and 60-pixel borders stay black.
-- **Frame buffer.** The DSI panel driver keeps one 800x600 RGB888 frame
-  (1.44 MB) in [PSRAM](memory.md#psram-on-the-esp32-p4), which every ESP32-P4
+- **Monitor mode.** One of two [output modes](#output-modes), chosen by
+  the pin profile: 800x600 (4:3) or 1280x720 (16:9). The 320x240 console
+  image is scaled by a whole number and centred; the border stays black.
+- **Frame buffer.** The DSI panel driver keeps one RGB888 frame in
+  [PSRAM](memory.md#psram-on-the-esp32-p4) (1.44 MB at 800x600, 2.76 MB at
+  1280x720), which every ESP32-P4
   build turns on, at 200 MHz since pull request 64: its author reports the
-  frame did not display properly with the PSRAM at 20 MHz. A flush converts the changed rows from RGB565 to RGB888,
-  writes each pixel as a 2x2 block, and writes the cache back
-  (`esp_cache_msync`) so the DSI DMA sees the new rows.
+  frame did not display properly with the PSRAM at 20 MHz. A flush converts
+  the changed rows from RGB565 to RGB888, writes each pixel the scale
+  factor times across, copies that panel row to the rows below it (2x2 or
+  3x3 blocks), and writes the cache back (`esp_cache_msync`) so the DSI DMA
+  sees the new rows.
 - **Bus.** The ESP32-P4 powers its MIPI D-PHY from internal LDO channel 3 at
-  2.5 V. The DSI bus uses two lanes at 600 Mbit/s each: the 1000 Mbit/s
-  default of the Espressif component was too fast for the breakout's ribbon
-  cable, and 800x600 needs at least about 480 Mbit/s per lane.
+  2.5 V. The DSI bus uses two lanes, about 25 % faster than the mode needs:
+  600 Mbit/s each at 800x600 (480 needed; the 1000 Mbit/s default of the
+  Espressif component was too fast for the breakout's ribbon cable), 1200 at
+  1280x720 (960 needed).
+- **Lock after start.** The component configures the bridge and resets its
+  MIPI receiver before the DPI panel starts sending, and the bridge has no
+  reset line here, so it keeps its state across a chip reset: the
+  component's boot line `Detected MIPI input ... V sync` shows the previous
+  boot's stream. Once the stream runs, the driver resets the MIPI receiver
+  and the DDS again and logs what the bridge measures
+  (`LT8912B measures the stream: ... v 750 lines` at 1280x720).
 - **Control.** The bridge is configured over I2C (addresses 0x48, 0x49,
   0x4A) on I2C port 0, which it shares with the ES8311 codec. ESP-IDF's
   legacy I2C driver installs once per port (a second install answers
@@ -58,6 +69,37 @@ keyboard or game controller, and no handheld parts.
   component (`^0.2.1`), which the component manifest fetches for ESP32-P4
   builds only.
 
+## Output modes
+
+Kconfig `PRG32_LT8912B_MODE` (menuconfig: PRG32 Framework > LT8912B HDMI
+output mode):
+
+| Mode | Kconfig | Image | AVI infoframe | DSI lanes | Profiles |
+|---|---|---|---|---|---|
+| 800x600 60 Hz, 40 MHz (default) | `PRG32_LT8912B_MODE_800X600` | 2x, 640x480, 80- and 60-pixel borders | 4:3, VIC 0 | 600 Mbit/s | `p4devkit1_lt8912b` |
+| 1280x720 60 Hz, 80 MHz | `PRG32_LT8912B_MODE_1280X720` | 3x, 960x720, 160-pixel bars left and right | 16:9, VIC 4 | 1200 Mbit/s | `p4pc_olimex_hdmi` |
+
+- **Why 1280x720.** A 16:9 TV stretched the 4:3 800x600 mode to its whole
+  width, whatever the AVI infoframe said (16:9, the Espressif component's
+  value, or 4:3, set since 2026-12-15). In a 16:9 mode the TV has nothing to
+  stretch, and the 4:3 image keeps its proportions between the bars. Set a
+  TV that still stretches 800x600 to 4:3 or "original".
+- **Timing.** CEA-861 720p (VIC 4) is 1650x750 at 74.25 MHz. The DPI clock
+  is 160 or 240 MHz divided by a whole number; only the APLL could give
+  74.25 MHz, and the ES8311 audio already uses it for its exact 12.288 MHz
+  MCLK. The driver therefore runs 80 MHz with CEA's vertical timing
+  (750 lines: front porch 5, sync 5, back porch 20), sync widths, positive
+  polarities, horizontal sync 40 and back porch 220, and a horizontal front
+  porch of 238 instead of 110: 1778 x 750 at 80 MHz is 45.0 kHz and
+  59.99 Hz. The Espressif component's own 1280x720 timing (1800x741, VIC 0)
+  showed no picture on that TV.
+- **Board run** (2026-12-15, Olimex ESP32-P4-PC on a 16:9 TV,
+  [record](../../evidence/p4pc-hdmi-aspect-2026-12-15/checks.txt)): with a
+  test card the circles are round and the grid square; at 1000 Mbit/s per
+  lane and without the lock after start the picture blacked out now and
+  then, at 1200 Mbit/s with it the user saw it stable. Not tried: a
+  computer monitor, another TV, the 1280x720 mode on the Adafruit breakout.
+
 ## Input without a joystick
 
 The `p4devkit1_lt8912b` profile has no joystick and no GPIO buttons
@@ -69,9 +111,10 @@ the device protocol's KEY message
 
 ## Limits
 
-- One mode (800x600 60 Hz) and one scale (2x); no
+- Two modes, each with one whole-number scale (2x, 3x); no
   [presentation layer](../software/display_presentation.md) scaling yet.
-- The flush runs on the CPU (RGB565 to RGB888 and the 2x copy); the P4's
+- The flush runs on the CPU (RGB565 to RGB888 and the 2x or 3x copy; 3x
+  writes 2.25 times the bytes of 2x, not measured); the P4's
   2D-DMA and PPA are not used.
 - The bridge's reset line is not driven (`LT8912B_RST_GPIO -1`), and hot
   plugging of the monitor is not handled.

@@ -3,8 +3,12 @@
 // (CONFIG_PRG32_DISPLAY_LT8912B, profile p4devkit1_lt8912b,
 // docs/hardware/lt8912b_hdmi.md).
 //
-// The monitor runs at 800x600 60 Hz. The 320x240 console image is doubled
-// to 640x480 and centred; the border stays black.
+// Two output modes (Kconfig PRG32_LT8912B_MODE):
+// - 800x600 60 Hz (default): the 320x240 console image is doubled to 640x480
+//   and centred; the HDMI AVI infoframe announces a 4:3 picture.
+// - 1280x720 60 Hz: the image is tripled to 960x720 between two 160-pixel
+//   black bars; the infoframe announces 16:9, so a 16:9 TV does not stretch it.
+// The border stays black.
 //
 
 #include "prg32.h"
@@ -18,6 +22,7 @@
 #include "esp_err.h"
 #include "esp_heap_caps.h"
 #include "esp_lcd_io_i2c.h"
+#include "esp_lcd_panel_io.h"
 #include "esp_lcd_lt8912b.h"
 #include "esp_lcd_mipi_dsi.h"
 #include "esp_lcd_panel_ops.h"
@@ -25,6 +30,8 @@
 #include "esp_ldo_regulator.h"
 #include "esp_log.h"
 #include "esp_system.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include <string.h>
 
 #define DSI_I2C_PORT I2C_NUM_0
@@ -36,9 +43,82 @@
 #define MIPI_DPHY_LDO_CHAN 3
 #define MIPI_DPHY_LDO_MV 2500
 
+#if CONFIG_PRG32_LT8912B_MODE_1280X720
+#define PANEL_W 1280
+#define PANEL_H 720
+#define SCALE_F 3
+/* 80 MHz x 24 bits over 2 lanes = 960 Mbit/s per lane; 1200 leaves the same
+ * 25 % margin as 600 for 800x600's 480 (the ESP32-P4 D-PHY goes to 1500). */
+#define DSI_LANE_MBPS 1200
+/* 720p as close to CEA-861 (VIC 4: 1650x750 at 74.25 MHz) as an 80 MHz pixel
+ * clock allows. Without the APLL, which the ES8311 audio clock already uses,
+ * the DPI clock is 160 or 240 MHz divided by a whole number. The vertical
+ * timing, the sync widths and polarities, the back porch, and the 45 kHz line
+ * rate are CEA's; the longer horizontal front porch takes up the faster
+ * clock: 80 MHz / (1778 x 750) = 59.99 Hz. The Espressif component's own
+ * 1280x720 timing (1800x741, VIC 0) was not recognized by a TV
+ * (evidence/p4pc-hdmi-aspect-2026-12-15/checks.txt). */
+#define T720_PCLK_MHZ 80
+#define T720_HS 40
+#define T720_HBP 220
+#define T720_HFP 238
+#define T720_VS 5
+#define T720_VBP 20
+#define T720_VFP 5
+#define T720_VIC 4
+#define LT8912B_DPI_CONFIG()                                                   \
+  {                                                                            \
+      .dpi_clk_src = MIPI_DSI_DPI_CLK_SRC_PLL_F160M,                           \
+      .dpi_clock_freq_mhz = T720_PCLK_MHZ,                                     \
+      .virtual_channel = 0,                                                    \
+      .in_color_format = LCD_COLOR_FMT_RGB888,                                 \
+      .num_fbs = 1,                                                            \
+      .video_timing =                                                          \
+          {                                                                    \
+              .h_size = PANEL_W,                                               \
+              .v_size = PANEL_H,                                               \
+              .hsync_back_porch = T720_HBP,                                    \
+              .hsync_pulse_width = T720_HS,                                    \
+              .hsync_front_porch = T720_HFP,                                   \
+              .vsync_back_porch = T720_VBP,                                    \
+              .vsync_pulse_width = T720_VS,                                    \
+              .vsync_front_porch = T720_VFP,                                   \
+          },                                                                   \
+      .flags.disable_lp = true,                                                \
+  }
+#define LT8912B_VIDEO_TIMING()                                                 \
+  {                                                                            \
+      .hfp = T720_HFP,                                                         \
+      .hs = T720_HS,                                                           \
+      .hbp = T720_HBP,                                                         \
+      .hact = PANEL_W,                                                         \
+      .htotal = PANEL_W + T720_HFP + T720_HS + T720_HBP,                       \
+      .vfp = T720_VFP,                                                         \
+      .vs = T720_VS,                                                           \
+      .vbp = T720_VBP,                                                         \
+      .vact = PANEL_H,                                                         \
+      .vtotal = PANEL_H + T720_VFP + T720_VS + T720_VBP,                       \
+      .h_polarity = 1,                                                         \
+      .v_polarity = 1,                                                         \
+      .vic = T720_VIC,                                                         \
+      .aspect_ratio = LT8912B_ASPECT_RATION_16_9,                              \
+      .pclk_mhz = T720_PCLK_MHZ,                                               \
+  }
+#define LT8912B_ASPECT LT8912B_ASPECT_RATION_16_9
+#else
 #define PANEL_W 800
 #define PANEL_H 600
 #define SCALE_F 2
+/* 40 MHz x 24 bits over 2 lanes = 480 Mbit/s per lane. The component's
+ * default of 1000 was too fast for the Adafruit breakout's ribbon cable. */
+#define DSI_LANE_MBPS 600
+#define LT8912B_DPI_CONFIG() LT8912B_800x600_PANEL_60HZ_DPI_CONFIG()
+#define LT8912B_VIDEO_TIMING() ESP_LCD_LT8912B_VIDEO_TIMING_800x600_60Hz()
+/* The component's 800x600 timing announces 16:9; 800x600 is 4:3. A 16:9 TV
+ * may stretch the picture anyway
+ * (evidence/p4pc-hdmi-aspect-2026-12-15/checks.txt). */
+#define LT8912B_ASPECT LT8912B_ASPECT_RATION_4_3
+#endif
 #define DST_OFF_X ((PANEL_W - PRG32_LCD_W * SCALE_F) / 2)
 #define DST_OFF_Y ((PANEL_H - PRG32_LCD_H * SCALE_F) / 2)
 
@@ -57,6 +137,31 @@ static inline void rgb565_to_rgb888(uint16_t c, uint8_t *dst) {
   dst[0] = (uint8_t)((b5 << 3) | (b5 >> 2));
   dst[1] = (uint8_t)((g6 << 2) | (g6 >> 4));
   dst[2] = (uint8_t)((r5 << 3) | (r5 >> 2));
+}
+
+// The component configures the bridge, resets its MIPI receiver, and reads
+// the line count it measures before the DPI panel starts sending; the bridge
+// has no reset line here (LT8912B_RST_GPIO -1) and keeps its state across a
+// chip reset, so that reading belongs to the previous boot. Once the stream
+// runs, reset the receiver and the DDS again (the component's sequence) so the
+// bridge locks on the real stream, then log what it measures.
+static void lt8912b_relock(esp_lcd_panel_io_handle_t io_main) {
+  static const uint8_t seq[][2] = {
+      {0x03, 0x7f}, {0x03, 0xff}, /* MIPI RX logic reset */
+      {0x05, 0xfb}, {0x05, 0xff}, /* DDS reset */
+  };
+  vTaskDelay(pdMS_TO_TICKS(50));
+  for (size_t i = 0; i < sizeof(seq) / sizeof(seq[0]); ++i) {
+    esp_lcd_panel_io_tx_param(io_main, seq[i][0], &seq[i][1], 1);
+    vTaskDelay(pdMS_TO_TICKS(10));
+  }
+  vTaskDelay(pdMS_TO_TICKS(100));
+  uint8_t r[4] = {0};
+  for (int i = 0; i < 4; ++i) {
+    esp_lcd_panel_io_rx_param(io_main, 0x9c + i, &r[i], 1);
+  }
+  ESP_LOGI(TAG, "LT8912B measures the stream: h 0x%02x%02x, v %u lines",
+           r[1], r[0], (unsigned)((r[3] << 8) | r[2]));
 }
 
 int prg32_panel_init(void) {
@@ -108,19 +213,17 @@ int prg32_panel_init(void) {
   // create 2-lane MIPI-DSI bus
   esp_lcd_dsi_bus_handle_t dsi_bus = NULL;
   esp_lcd_dsi_bus_config_t bus_cfg = LT8912B_PANEL_BUS_DSI_2CH_CONFIG();
-  // the default 1000 is a bit too much for the adafruit ribbon, we need at
-  // least 480, let's stay at 600?
-  bus_cfg.lane_bit_rate_mbps = 600;
+  bus_cfg.lane_bit_rate_mbps = DSI_LANE_MBPS;
   err = esp_lcd_new_dsi_bus(&bus_cfg, &dsi_bus);
   if (err != ESP_OK) {
     ESP_LOGE(TAG, "esp_lcd_new_dsi_bus failed: %s", esp_err_to_name(err));
     return 0;
   }
 
-  // Create LT8912B bridge with the 800x600 RGB888 DPI panel
-  esp_lcd_dpi_panel_config_t dpi_cfg = LT8912B_800x600_PANEL_60HZ_DPI_CONFIG();
+  // Create LT8912B bridge with the RGB888 DPI panel of the chosen mode
+  esp_lcd_dpi_panel_config_t dpi_cfg = LT8912B_DPI_CONFIG();
   lt8912b_vendor_config_t vendor_cfg = {
-      .video_timing = ESP_LCD_LT8912B_VIDEO_TIMING_800x600_60Hz(),
+      .video_timing = LT8912B_VIDEO_TIMING(),
       .mipi_config =
           {
               .dsi_bus = dsi_bus,
@@ -128,6 +231,8 @@ int prg32_panel_init(void) {
               .lane_num = 2,
           },
   };
+  // the picture aspect announced in the HDMI AVI infoframe
+  vendor_cfg.video_timing.aspect_ratio = LT8912B_ASPECT;
   esp_lcd_panel_dev_config_t dev_cfg = {
       .bits_per_pixel = 24,
       .rgb_ele_order = LCD_RGB_ELEMENT_ORDER_RGB,
@@ -171,8 +276,10 @@ int prg32_panel_init(void) {
                       ESP_CACHE_MSYNC_FLAG_TYPE_DATA |
                       ESP_CACHE_MSYNC_FLAG_UNALIGNED);
 
-  ESP_LOGI(TAG, "LT8912B DSI ready: %dx%d RGB888 (2x centred 320x240)", PANEL_W,
-           PANEL_H);
+  lt8912b_relock(lt_io.main);
+
+  ESP_LOGI(TAG, "LT8912B DSI ready: %dx%d RGB888 (%dx centred 320x240, %d Mbit/s per lane)",
+           PANEL_W, PANEL_H, SCALE_F, DSI_LANE_MBPS);
   return 1;
 }
 
@@ -205,19 +312,24 @@ void prg32_panel_flush(int x0, int y0, int x1, int y1) {
     int py = DST_OFF_Y + y * SCALE_F;
     uint8_t *row0 = g_dpi_fb + (size_t)py * stride +
                     (size_t)(DST_OFF_X + x0 * SCALE_F) * 3u;
-    uint8_t *row1 = row0 + stride;
 
+    // the first panel row: each source pixel SCALE_F times
+    uint8_t *dst = row0;
     for (int i = 0; i < width; ++i) {
-      uint16_t c = g_row_rgb565[i];
-
       uint8_t px[3];
-      rgb565_to_rgb888(c, px);
+      rgb565_to_rgb888(g_row_rgb565[i], px);
+      for (int k = 0; k < SCALE_F; ++k) {
+        dst[0] = px[0];
+        dst[1] = px[1];
+        dst[2] = px[2];
+        dst += 3;
+      }
+    }
 
-      uint8_t *p0 = row0 + (size_t)(i * 2) * 3u;
-      uint8_t *p1 = row1 + (size_t)(i * 2) * 3u;
-      p0[0] = p0[3] = p1[0] = p1[3] = px[0];
-      p0[1] = p0[4] = p1[1] = p1[4] = px[1];
-      p0[2] = p0[5] = p1[2] = p1[5] = px[2];
+    // the other SCALE_F - 1 panel rows are copies of the first
+    const size_t row_bytes = (size_t)width * SCALE_F * 3u;
+    for (int k = 1; k < SCALE_F; ++k) {
+      memcpy(row0 + (size_t)k * stride, row0, row_bytes);
     }
   }
 

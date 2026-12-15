@@ -1,0 +1,112 @@
+# Olimex ESP32-P4-PC (profile p4pc_olimex_hdmi): HDMI picture stretched to 16:9 on a TV. Step 1, the AVI infoframe
+# set to 4:3: FAIL (still stretched). Step 2, a 1280x720 (16:9) mode with the image tripled between bars: PASS on
+# that TV after the timing and lane-rate fixes below.
+# Date: 2026-12-15. Base commit 2274dae (development). macOS host, ESP-IDF v5.5.6 (~/esp-idf-v5.5/export.sh).
+# Request (user): "On p4pc_olimex_hdmi profile, apparently the aspect ratio is not correct. May you flash an
+# application showing the tv monoscope so I can shot a picture and check?", then "Yes, fix it"; builds agreed
+# for the ESP32-P4 only, flash and re-test agreed; then "Try 1280x720".
+#
+# --- Test card ------------------------------------------------------------------------------------------------
+# A scratch cartridge (not committed) drew a 20x20-pixel grid, circles of radius 20, 40 and 110, a centre cross,
+# colour bars and a 1-pixel white frame on the 320x240 screen. Built with
+#   python3 -m prg32 cartridge build monoscope.c --portable --entry-prefix monoscope --name Monoscope
+# (4532 bytes, ABI hash 0x5aa3dfdd). It called prg32_gfx_set_fullscreen(1), but the status bands stayed on
+# screen and the cartridge saw the 320x200 viewport (not investigated here).
+#
+# --- Before: firmware 2274dae (v1.9.1-32-g7e180c3), the user's photo of a 16:9 TV ------------------------------
+# Measured on the photo: a 20x20 grid cell about 98 px wide and 75 px high, i.e. width/height of a square
+# cell = 1.31 (16:9 over 4:3 = 1.33); circles drawn as ellipses wider than high. The black border
+# around the 640x480 image is in the firmware's proportions (about 12 % left and right, 11 % top and bottom;
+# 80/640 and 60/480 expected), so the 800x600 frame is right and the TV stretches the whole 4:3 signal.
+#
+# --- Cause -----------------------------------------------------------------------------------------------------
+# managed_components/espressif__esp_lcd_lt8912b (^0.2.1), include/esp_lcd_lt8912b.h:
+#   ESP_LCD_LT8912B_VIDEO_TIMING_800x600_60Hz() sets .aspect_ratio = LT8912B_ASPECT_RATION_16_9.
+# The bridge runs in HDMI mode (register 0xB2 = 0x01) and panel_lt8912b_init() sends the AVI infoframe with
+# that aspect (PB2 = aspect << 4 | 0x08), so a TV on automatic picture size shows 16:9.
+# Fix: components/prg32/prg32_display_lt8912b.c sets vendor_cfg.video_timing.aspect_ratio =
+# LT8912B_ASPECT_RATION_4_3 after the macro (the managed component is unchanged; it also drives
+# p4devkit1_lt8912b).
+#
+# --- Build and flash ---------------------------------------------------------------------------- exit ----------
+python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi -s -k   (ESP-IDF v5.4 env)                        1   project configured
+                                                                                                     with the v5.5 env
+python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi -s -k   (ESP-IDF v5.5.6)                          0   PRG32.bin 0x1b69a0,
+                                                                                                     14 % free
+python3 -m prg32 esp32p4 flash --port /dev/cu.usbmodem101 -p p4pc_olimex_hdmi                        0   hashes verified
+python3 -m prg32 esp32p4 upload monoscope.prg32 --port /dev/cu.usbmodem101 --slot cart31 --command run 0  running
+#
+# --- Host checks (AGENTS.md Phase 4; --unit-only: the LT8912B driver is not compiled for QEMU) ---- exit ----------
+git diff --check                                                                                     0
+python3 -m compileall -q prg32 tests tools                                                           0
+python3 -m prg32 doctor                                                                              0
+python3 -m prg32 test --unit-only                                                                    0
+python3 -m prg32 abi check                                                                           0
+cartridges/devicedemo/tests/check_source.sh                                                          0
+cartridges/bachdemo/scripts/test.sh                                                                  0
+cartridges/poing/tests/run.sh                                                                        0
+cartridges/poingwall/tests/run.sh                                                                    0
+cc ... blackjack rules test, /tmp/prg32-blackjack-rules                                              0
+sha256sum --check cartridges/blackjack/SHA256SUMS                                                    0
+# NOT RUN: ESP32-C6 and QEMU builds (the changed file is compiled only for CONFIG_PRG32_DISPLAY_LT8912B).
+#
+# --- Step 1 result: the user's photo, same TV, same settings --------------------------------------- FAIL ------
+# A 20x20 grid cell about 93 px wide and 70 px high (width/height 1.33); circles still wider than high; the
+# whole 800x600 frame still fills the TV's width. This TV ignores the AVI aspect for this 800x600 signal
+# (VIC 0, not a CEA mode) and stretches it to 16:9 either way. The 4:3 infoframe is kept: it is what the
+# signal is. Not tried: a 16:9 output mode (the component has a 1280x720 timing), the TV set to 4:3.
+#
+# --- Step 2: 1280x720 mode (Kconfig PRG32_LT8912B_MODE, default 800x600; p4pc_olimex_hdmi sets 1280x720) -------
+# prg32_display_lt8912b.c: per-mode panel size, scale (2 or 3), DSI lane rate, DPI and bridge timing, infoframe
+# aspect; the flush fills one panel row (each pixel SCALE_F times) and memcpy's it to the SCALE_F-1 rows below.
+python3 -m unittest discover -s tests -p test_esp32p4_profile.py                                    0   30 tests
+#
+# 2a. The Espressif component's 1280x720 timing (1800x741, 80 MHz, VIC 0, v polarity negative), lanes 1000 Mbit/s
+python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi   (full: profile changed)                         0   PRG32.bin 0x1b69c0
+git checkout -- dependencies.lock   (the full build rewrote it)
+python3 -m prg32 esp32p4 flash --port /dev/cu.usbmodem101 -p p4pc_olimex_hdmi                        0
+#   boot: "LT8912B DSI ready: 1280x720 RGB888 (3x centred 320x240, 1000 Mbit/s per lane)", "HDMI output enabled"
+#   User: "The tv don't recognize the ESP32-P4-PC" (no picture)                                         FAIL
+#
+# 2b. 720p close to CEA-861 VIC 4. 74.25 MHz needs the APLL, which the ES8311 I2S already uses for its exact
+#   12.288 MHz MCLK (audio_i2s.c); the other DPI sources are 160 and 240 MHz with a whole divider, so 80 MHz with
+#   CEA vertical timing (vfp 5, vs 5, vbp 20, 750 lines), hs 40, hbp 220, hfp 238 (CEA 110), both polarities
+#   positive, VIC 4, 16:9: 1778 x 750 at 80 MHz = 45.0 kHz, 59.99 Hz.
+python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi -s -k                                             0
+python3 -m prg32 esp32p4 flash --port /dev/cu.usbmodem101 -p p4pc_olimex_hdmi                        0
+#   boot 1: "Detected MIPI input ... V sync: 0x02 0xe5" (741); boot 2 (reset only): "V sync: 0x02 0xee" (750).
+#   The component reads that register before the DPI panel starts and the bridge has no reset line, so each
+#   boot shows the previous boot's stream (also the 0x274 = 628 of the 2026-12-14 record).
+#   User's photo: picture, 20x20 grid cell about 86 x 86 px, circles round, bars left and right       PASS
+#   User: "sometimes disappear (become all black) and the reappears"                                  FAIL
+#   Console, 40 s with the test card running (scratch listen.py, no reset): no "underrun" line from
+#   esp_lcd_panel_dpi.c, only the empty microSD socket's retries: the DPI is fed; the dropouts are on the link.
+#
+# 2c. Lanes 1200 Mbit/s (960 needed; same 25 % margin as 600 for 480 at 800x600; D-PHY max 1500), and once the
+#   stream runs the driver repeats the component's MIPI RX logic reset (0x03 7f/ff) and DDS reset (0x05 fb/ff)
+#   and logs what the bridge measures.
+python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi -s -k                                             2   missing
+                                                                                                     esp_lcd_panel_io.h
+python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi -s -k                                             0
+python3 -m prg32 esp32p4 flash --port /dev/cu.usbmodem101 -p p4pc_olimex_hdmi                        0
+#   boot: "LT8912B measures the stream: h 0x4577, v 750 lines",
+#         "LT8912B DSI ready: 1280x720 RGB888 (3x centred 320x240, 1200 Mbit/s per lane)"
+#   User, after watching for some minutes: "Stable now"                                               PASS
+#
+# Not checked: the flush time at 3x (2.25 times the bytes of 2x) and the frame rate of games; a computer monitor
+# or another TV at 1280x720; 1280x720 on the Adafruit breakout (p4devkit1_lt8912b keeps 800x600); a cold power-up
+# of the bridge with this firmware.
+#
+# --- Final checks (after step 2c, docs written) -------------------------------------------------- exit ----------
+# The same eleven host checks as above, run again on the final tree                                 0 (each)
+python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b   (full; 800x600 branch, MODE_800X600=y)       0   PRG32.bin 0x1b3790
+git checkout -- dependencies.lock
+# build-esp32p4/ now holds the p4devkit1_lt8912b build; the board keeps the 2c p4pc_olimex_hdmi firmware.
+#
+# --- Slots -------------------------------------------------------------------------------------------------------
+# Only cart31 (0x690000, 128 KiB) was written. Its content (YouHaveGotPizza 1.0.0, SHA-256
+# 10800956f996f87b11fb61f8a08d0e9931f24c240598312b7cafeec0813d32d5) was read with esptool before the first
+# upload, written back after the first photo and read back identical (cmp); the monoscope uploaded again for the
+# second photo, then cart31 written back again and read back identical (cmp); uploaded again for 2a-2c (run
+# with `esp32p4 run --slot cart31` after resets), and written back a third time and read back identical (cmp).
+# Flashing the firmware keeps cartridge slots and saves.

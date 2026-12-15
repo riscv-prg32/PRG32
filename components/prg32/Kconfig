@@ -40,6 +40,31 @@ config PRG32_DISPLAY_LT8912B
 
 endchoice
 
+choice PRG32_LT8912B_MODE
+    prompt "LT8912B HDMI output mode"
+    depends on PRG32_DISPLAY_LT8912B
+    default PRG32_LT8912B_MODE_800X600
+    help
+        The video mode the LT8912B bridge sends to the monitor or TV.
+        See docs/hardware/lt8912b_hdmi.md#output-modes.
+
+config PRG32_LT8912B_MODE_800X600
+    bool "800x600 60 Hz, 4:3 (image doubled to 640x480)"
+    help
+        800x600 at 60 Hz with the 320x240 image doubled to 640x480 and
+        centred. The DSI lanes run at 600 Mbit/s. A 16:9 TV may stretch this
+        4:3 mode to its whole width.
+
+config PRG32_LT8912B_MODE_1280X720
+    bool "1280x720 60 Hz, 16:9 (image tripled to 960x720)"
+    help
+        1280x720 at 60 Hz with the 320x240 image tripled to 960x720 and
+        centred between two 160-pixel black bars, so a 16:9 TV keeps the
+        4:3 image in proportion. The DSI lanes run at 1200 Mbit/s and the
+        RGB888 frame buffer takes 2.7 MB of PSRAM.
+
+endchoice
+
 config PRG32_DISPLAY_ASYNC_FLUSH
     bool "Send each frame to the panel while the next one is computed"
     depends on PRG32_DISPLAY_ILI9341

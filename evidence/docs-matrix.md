@@ -1260,3 +1260,13 @@ file reviewed; unchanged files say why.
 | `docs/hardware/usb_keyboard_mouse.md` | Typed characters carry Ctrl and Alt since ABI 1.20; host-tested, not on a board | IN-01 | `tests/hid_keyboard_mouse_test.c` | New behaviour of the USB keyboard decoder |
 | `docs/repository_structure.md` | `prg32_sd.c` (`prg32_sd_eof`), `prg32_hid_keyboard.c` (Ctrl and Alt), the keyboard test | DOC-01 | Review | Structure parity |
 | `CONTRIBUTORS.md`, `CONTRIBUTING.md`, `README.md`, colophon (`about_menu()` in `prg32_system.c`), `assets/screenshots/prg32_menu_about.png` | Giuseppe Coviello: role "core team" (colophon `CORE TEAM`), credits with `prg32_sd_eof()` and Ctrl/Alt; `CITATION.cff` already lists him as an author | DOC-01 | Review; QEMU screenshot | The user asked to set him in the core team and the metadata rule keeps the files alike |
+
+## 2026-12-15: HDMI AVI infoframe announces 4:3; 1280x720 output mode (`p4pc_olimex_hdmi`, `p4devkit1_lt8912b`)
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/lt8912b_hdmi.md` | Monitor mode: the AVI infoframe announces 4:3; the component's 16:9 default; a 16:9 TV stretched the picture with either value: set the TV to 4:3 | GFX-01, P4-01 | `p4pc_olimex_hdmi` build and flash; photos of a test card ([record](p4pc-hdmi-aspect-2026-12-15/checks.txt)) | A user saw a stretched picture |
+| `docs/hardware/profiles/p4pc_olimex_hdmi.md` | History line | P4-01 | Review | Profile history |
+| `docs/hardware/lt8912b_hdmi.md` | New "Output modes" section (Kconfig choice, table, why 1280x720, the near-CEA timing and the APLL reason, the board run); monitor mode, frame buffer, bus, lock after start, limits | GFX-01, P4-01 | `p4pc_olimex_hdmi` build, flash, photos and the user's stability report ([record](p4pc-hdmi-aspect-2026-12-15/checks.txt)) | New mode; the Kconfig help links the section |
+| `docs/hardware/profiles/p4pc_olimex_hdmi.md`, `docs/usage/profiles.md`, `docs/hardware/README.md` | Display line, profile file, history: 1280x720 | P4-01, DOC-01 | `tests/test_esp32p4_profile.py` | The profile sets the new mode |
+| `docs/repository_structure.md` | `prg32_display_lt8912b.c` line: the two modes and the re-lock | DOC-01 | Review | Structure parity |

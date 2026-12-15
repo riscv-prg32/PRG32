@@ -29,7 +29,7 @@ PRG32 hardware documentation is organized into modular guides covering each subs
 | Subsystem | Documentation Guide | Description |
 |---|---|---|
 | **Display** | [**ILI9341 SPI TFT Guide**](ili9341.md) | 2.8" SPI TFT (320x240 landscape), 3.3V logic, high-speed SPI wiring, and active-high backlight control. |
-| **Display (ESP32-P4)** | [**HDMI through the LT8912B**](lt8912b_hdmi.md) | MIPI-DSI to DVI bridge for an HDMI monitor (800x600, console doubled); profiles `p4devkit1_lt8912b` and `p4pc_olimex_hdmi` (the Olimex ESP32-P4-PC's onboard bridge); not covered by the support status yet. |
+| **Display (ESP32-P4)** | [**HDMI through the LT8912B**](lt8912b_hdmi.md) | MIPI-DSI to DVI bridge for an HDMI monitor (800x600 with the console doubled, or 1280x720 with it tripled between bars); profiles `p4devkit1_lt8912b` and `p4pc_olimex_hdmi` (the Olimex ESP32-P4-PC's onboard bridge); not covered by the support status yet. |
 | **Audio** | [**Audio Hardware Guide**](audio.md) | MAX98357A I2S DAC/Amp, mono and stereo channel modes, SD/MODE 390 kΩ resistor divider, and speaker safety. |
 | **Joysticks & Controls** | [**Joystick & Input Guide**](joystick.md) | 5-way digital navigation joystick (`breadboard1`), KY-023 2-axis analog thumbstick read by ADC one-shot conversions (`breadboard2`), buttons A/B (plus C/D on `breadboard1` and `breadboard2`, and L/R bumpers on `breadboard2` only), and hardware shortcuts. |
 | **RGB LED** | [**Onboard RGB LED Guide**](rgb_led.md) | WS2812 addressable LED driver API, pin allocation considerations, and status/visualizer integration. |

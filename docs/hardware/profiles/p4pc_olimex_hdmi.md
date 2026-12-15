@@ -51,7 +51,7 @@ and the board's user manual. Another board revision may differ.
 
 - **Architecture Target**: ESP32-P4 (ESP32-P4NRW32 module, chip revision v1.3, 16 MB flash, 32 MB PSRAM)
 - **Board**: Olimex ESP32-P4-PC Rev.C
-- **Display**: HDMI through the onboard LT8912B MIPI-DSI to HDMI bridge (U12), 2 DSI lanes; 800x600 60 Hz, console image doubled to 640x480 and centred ([LT8912B guide](../lt8912b_hdmi.md))
+- **Display**: HDMI through the onboard LT8912B MIPI-DSI to HDMI bridge (U12), 2 DSI lanes at 1200 Mbit/s; 1280x720 60 Hz (16:9), console image tripled to 960x720 between black bars ([LT8912B guide](../lt8912b_hdmi.md#output-modes))
 - **Input Type**: None wired (`CONFIG_PRG32_JOYSTICK_NONE=y`); the device protocol KEY message over USB-C; USB HID through the onboard hub for full-speed devices only ([USB input through the onboard hub](#usb-input-through-the-onboard-hub))
 - **Action Buttons**: None wired; START is not required (`CONFIG_PRG32_START_BUTTON_REQUIRED=n`)
 - **Bumper Buttons**: None (`CONFIG_PRG32_ENABLE_LR_BUTTONS=n`)
@@ -330,7 +330,8 @@ slot and save region (0x210000 to 0x6B0000, 32 slots) is blank or erase it once
 ## Profile File
 
 `profiles/sdkconfig.pins.p4pc_olimex_hdmi` sets every pin in the tables
-above, the LT8912B display (`CONFIG_PRG32_DISPLAY_LT8912B=y`), no joystick and
+above, the LT8912B display at 1280x720 (`CONFIG_PRG32_DISPLAY_LT8912B=y`,
+`CONFIG_PRG32_LT8912B_MODE_1280X720=y`), no joystick and
 no START requirement, Ethernet, and the microSD card. It also sets the console
 and the protocol port:
 
@@ -399,6 +400,11 @@ open the port without toggling DTR and RTS one at a time, which would reset it.
   in every boot.
 - 2026-12-14: a USB Wi-Fi adapter (`148f:5370`) is found behind the hub but
   not used: no driver ([No Wi-Fi](#no-wi-fi)).
+- 2026-12-15: HDMI at 1280x720 (`CONFIG_PRG32_LT8912B_MODE_1280X720`), the
+  console image tripled between black bars: a 16:9 TV stretched the 4:3
+  800x600 picture to its whole width, also with a 4:3 AVI infoframe; see
+  [output modes](../lt8912b_hdmi.md#output-modes)
+  ([record](../../../evidence/p4pc-hdmi-aspect-2026-12-15/checks.txt)).
 
 ## Related Documentation
 
