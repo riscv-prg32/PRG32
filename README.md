@@ -382,6 +382,49 @@ The same list appears in the firmware's **ABOUT PRG32** setup screen.
 
 See [CONTRIBUTORS.md](CONTRIBUTORS.md) for contributor metadata suitable for academic submissions.
 
-## Citation
+## How to cite PRG32 in academic papers, articles, and theses
 
-For reports, theses, or coursework submissions, use the citation metadata in [CITATION.cff](CITATION.cff).
+If you use PRG32 in a paper, an article, or a thesis, please cite the main paper:
+
+> R. Montella, S. Boscaglia, I. Cafiero, D. Caramiello, P. Barra, I. Colonnelli, and M. Lapegna, "PRG32: A Retro-Gaming Platform for Teaching RISC-V Programming in Higher Education," in *2026 IEEE International Conference on eScience (eScience)*, IEEE, 2026, pp. 148–155. [doi:10.1109/eScience70237.2026.00025](https://doi.org/10.1109/eScience70237.2026.00025)
+
+```bibtex
+@inproceedings{montella2026prg32,
+  title={PRG32: A Retro-Gaming Platform for Teaching RISC-V Programming in Higher Education},
+  author={Montella, Raffaele and Boscaglia, Simone and Cafiero, Ivan and Caramiello, Dario and Barra, Paola and Colonnelli, Iacopo and Lapegna, Marco},
+  booktitle={2026 IEEE International Conference on eScience (eScience)},
+  pages={148--155},
+  year={2026},
+  organization={IEEE},
+  doi={10.1109/eScience70237.2026.00025}
+}
+```
+
+Depending on your topic, please also cite:
+
+- **Using PRG32 in computer architecture courses:** S. Boscaglia, I. Cafiero, and R. Montella, "Level Up Computer Architecture Courses: Native RISC-V Coding with PRG32," in *2026 IEEE International Conference on eScience (eScience)*, IEEE Computer Society, 2026, pp. 774–775. [doi:10.1109/eScience70237.2026.00114](https://doi.org/10.1109/eScience70237.2026.00114)
+- **Gamification and the PRG32 ecosystem:** R. Montella, S. Boscaglia, and R. Queirós, "A Participatory Gamification Observatory for Programming Education with the PRG32 Ecosystem," in *2026 IEEE International Conference on eScience (eScience)*, IEEE, 2026, pp. 1096–1103. [doi:10.1109/eScience70237.2026.00181](https://doi.org/10.1109/eScience70237.2026.00181)
+
+```bibtex
+@inproceedings{boscaglia2026level,
+  title={Level Up Computer Architecture Courses: Native RISC-V Coding with PRG32},
+  author={Boscaglia, Simone and Cafiero, Ivan and Montella, Raffaele},
+  booktitle={2026 IEEE International Conference on eScience (eScience)},
+  pages={774--775},
+  year={2026},
+  organization={IEEE Computer Society},
+  doi={10.1109/eScience70237.2026.00114}
+}
+
+@inproceedings{montella2026participatory,
+  title={A Participatory Gamification Observatory for Programming Education with the PRG32 Ecosystem},
+  author={Montella, Raffaele and Boscaglia, Simone and Queir{\'o}s, Ricardo},
+  booktitle={2026 IEEE International Conference on eScience (eScience)},
+  pages={1096--1103},
+  year={2026},
+  organization={IEEE},
+  doi={10.1109/eScience70237.2026.00181}
+}
+```
+
+To cite the software itself (a specific release, for example in coursework or a report), use the metadata in [CITATION.cff](CITATION.cff); GitHub's **Cite this repository** button reads the same file.
