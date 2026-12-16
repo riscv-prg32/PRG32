@@ -19,7 +19,7 @@ PRG32 program
 |-- sample, note, and track API calls
 |-- AUDIO cartridge block descriptors and optional PCM assets
 |-- signed 16-bit mono/stereo mixer
-`-- ESP-IDF I2S output to MAX98357A amplifier boards
+`-- ESP-IDF I2S output to MAX98357A amplifier boards (or a UDA1334A DAC)
 ```
 
 The runtime mixes unsigned 8-bit or signed 16-bit mono samples (see
@@ -36,6 +36,7 @@ documented as PRG32 Audio Plus.
 |---|---|---|---:|
 | Mono | one MAX98357A and one 4-8 ohm speaker | duplicated mono I2S frames | 6 |
 | Stereo | two MAX98357A boards and two speakers | interleaved left/right I2S | 6-8 |
+| Stereo (line out) | one UDA1334A DAC and an amplifier, powered speakers, or headphones ([UDA1334A stereo DAC](../hardware/audio.md#uda1334a-stereo-dac)) | interleaved left/right I2S | 6-8 |
 
 Mono programs run unchanged on stereo hardware. Stereo programs should call
 `prg32_audio_get_mode()` before depending on pan behavior. In mono mode, pan

@@ -43,7 +43,7 @@ read from the manufacturer schematic for this profile.
 - **Input Type**: None wired (`CONFIG_PRG32_JOYSTICK_NONE=y`); a USB keyboard, mouse, or game controller on the USB-A port, or the KEY message
 - **Action Buttons**: None wired; START is not required (`CONFIG_PRG32_START_BUTTON_REQUIRED=n`)
 - **Bumper Buttons**: None (`CONFIG_PRG32_ENABLE_LR_BUTTONS=n`)
-- **Audio**: Onboard ES8311 codec and speaker amplifier (default); external MAX98357A on the header as an option
+- **Audio**: Onboard ES8311 codec and speaker amplifier (default); external MAX98357A on the header as an option; an external UDA1334A stereo DAC on the same I2S pins is a build option (`--audio uda1334`)
 - **RGB LED**: None (`CONFIG_PRG32_PIN_RGB_LED=-1`, `CONFIG_PRG32_PIN_SHARED_RGB_LED=-1`)
 - **Storage**: onboard microSD socket (`CONFIG_PRG32_SD_CARD=y`, [microSD card](../sd_card.md))
 - **Memory**: PSRAM on (from `profiles/sdkconfig.defaults.esp32p4`); it holds the 1.44 MB frame
@@ -102,6 +102,33 @@ Choosing **PRG32 Audio > Audio output device > MAX98357A**
 | GPIO32 | DIN | I2S data (shared with the I3C connector) |
 | Not wired (-1) | SD / MODE | Strap for the channel; not driven by a GPIO |
 
+### Audio: External UDA1334A Stereo DAC (option)
+
+Building with `--audio uda1334` adds `profiles/sdkconfig.audio.uda1334`
+(`CONFIG_PRG32_AUDIO_UDA1334=y`, `CONFIG_PRG32_AUDIO_MODE_STEREO=y`), which
+sends stereo I2S on this profile's I2S pins to a UDA1334A breakout such as the
+Adafruit I2S Stereo Decoder, instead of the onboard ES8311 codec. No MCLK is sent and no codec is set
+up: the DAC's PLL follows WS, from 16 to 50 kHz, which covers this build's
+rate ([UDA1334A stereo DAC](../audio.md#uda1334a-stereo-dac)).
+
+```bash
+python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b --audio uda1334
+```
+
+| ESP32-P4 GPIO | UDA1334A Pin | Description |
+|---|---|---|
+| 3V3 or 5V (header) | VIN | Supply; the breakout's regulator makes its 3.3 V |
+| GND | GND | Common ground |
+| GPIO20 | BCLK | I2S bit clock |
+| GPIO27 | WSEL | I2S word select |
+| GPIO32 | DIN | I2S data |
+| Not wired (`CONFIG_PRG32_AUDIO_UDA1334_MUTE_GPIO=-1`) | MUTE | Tie to GND; or wire a GPIO and set it in the fragment or `profiles/sdkconfig.defaults.local` (high mutes) |
+| Not wired | SCLK, PLL, SF0, SF1, DEEM | Leave at the breakout's defaults: audio mode (clock from WS), I2S format, no de-emphasis |
+| — | Left / right outputs, 3.5 mm jack | Line level: to an amplifier, powered speakers, or headphones; never to a passive speaker |
+
+These are the header pins of the MAX98357A option; GPIO32 is shared with the I3C connector.
+
+
 ### Ethernet (onboard)
 
 | ESP32-P4 GPIO | Signal |
@@ -152,11 +179,11 @@ tried with a card.
 | GPIO10 | ES8311 I2S WS |
 | GPIO12 | ES8311 I2S BCLK |
 | GPIO13 | ES8311 MCLK |
-| GPIO20 | MAX98357A BCLK (option) |
-| GPIO27 | MAX98357A WS (option) |
+| GPIO20 | MAX98357A or UDA1334A BCLK (option) |
+| GPIO27 | MAX98357A or UDA1334A WS (option) |
 | GPIO28, 29, 30 | Ethernet RMII RXDV, RXD0, RXD1 |
 | GPIO31 | Ethernet MDC |
-| GPIO32 | MAX98357A DIN (option); I3C connector |
+| GPIO32 | MAX98357A or UDA1334A DIN (option); I3C connector |
 | GPIO34, 35 | Ethernet RMII TXD0, TXD1 |
 | GPIO37 | UART0 TX (console, device protocol, esptool) |
 | GPIO38 | UART0 RX |

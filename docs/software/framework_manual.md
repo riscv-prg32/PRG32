@@ -809,7 +809,9 @@ run silently.
 - `prg32_audio_note_on(channel, instrument, note, volume)`: start a PCM or procedural instrument note.
 
 The I2S audio runtime lives in the `prg32_audio` component and targets
-MAX98357A DAC/amplifier boards:
+MAX98357A DAC/amplifier boards (the ESP32-P4 uses its ES8311 codec, and any
+profile with I2S header pins can use a UDA1334A stereo DAC instead, see
+[UDA1334A](../hardware/audio.md#uda1334a-stereo-dac)):
 
 - mono mode: one MAX98357A, default, 22050 Hz, 8 voices (32 on the ESP32-P4)
 - stereo mode: two MAX98357A boards, optional PRG32 Audio Plus, panned voices

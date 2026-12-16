@@ -5,6 +5,7 @@ import argparse
 from prg32.utilities.logging import *
 from prg32.utilities.pin_profiles import resolve_pin_profile, list_pin_profiles, check_pin_profile_target
 from prg32.utilities.local_config import erase_sdkconfigs, apply_local_config_to_sdkconfig
+from prg32.utilities.audio_devices import audio_device_fragment
 from prg32.utilities.env_variables import (
     ESP32C6_BUILD_DIR,
     ESP32C6_SDKCONFIG,
@@ -91,6 +92,7 @@ def get_esp32c6_sdkconfig_defaults(args: argparse.Namespace) -> str:
                 "Or configure a pin profile (or Custom Profile) in 'idf.py menuconfig'."
             )
 
+    profile_path = None
     if pin_profile:
         try:
             check_pin_profile_target(pin_profile, "esp32c6")
@@ -102,6 +104,15 @@ def get_esp32c6_sdkconfig_defaults(args: argparse.Namespace) -> str:
                 defaults += f";{profile_path}"
         except ValueError as e:
             die(str(e))
+
+    # An external audio device on the profile's I2S pins (--audio uda1334),
+    # after the pin profile so that its output choice wins.
+    try:
+        fragment = audio_device_fragment(getattr(args, 'audio', None), profile_path)
+    except ValueError as e:
+        die(str(e))
+    if fragment:
+        defaults += f";{fragment}"
 
     if getattr(args, 'debug', False):
         defaults += ";profiles/sdkconfig.defaults.debug"

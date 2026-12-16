@@ -107,7 +107,7 @@ ABI.
 
 The platform is designed around the **Espressif ESP32-C6** microcontroller and uses accessible, low-cost components for easy classroom assembly. The standard hardware setup includes:
 - **Display**: A 2.8" SPI ILI9341 TFT display. PRG32 uses the classic retro-game resolution of 320x200 with a 256-entry RGB565 palette.
-- **Audio**: One or two MAX98357A I2S amplifiers for mono or stereo sound.
+- **Audio**: One or two MAX98357A I2S amplifiers for mono or stereo sound, or an external [UDA1334A stereo DAC](docs/hardware/audio.md#uda1334a-stereo-dac) with a line output (`--audio uda1334` at build time).
 - **Input**: A simple digital joystick and action buttons wired directly to GPIO pins. GPIO12 and GPIO13 stay free for the native USB connector used for offline cartridge uploads.
 
 The firmware is built for one pin profile: the breadboards [`breadboard1`](docs/hardware/profiles/breadboard1.md) and [`breadboard2`](docs/hardware/profiles/breadboard2.md), the soldered [`pcb1`](docs/hardware/profiles/pcb1.md), or the [`prg32-pad`](docs/hardware/profiles/prg32-pad.md) handheld PCB (the `breadboard2` pins with a 3.2" display, stereo audio, and an RGB LED). See [Pin Profiles](docs/hardware/profiles/README.md).
@@ -116,9 +116,9 @@ The ESP32-P4 firmware is built for one of three pin profiles; see [ESP32-P4](doc
 
 | Profile | Board | Display | Input | Audio | Status |
 |---|---|---|---|---|---|
-| [`p4devkit1_ili9341`](docs/hardware/profiles/p4devkit1_ili9341.md) | Waveshare ESP32-P4-Module DEV-KIT | ILI9341 SPI | Analog joystick, A, B, C, D; USB controllers, keyboards, mice | Onboard ES8311 codec | Supported since 2026-12-07 |
+| [`p4devkit1_ili9341`](docs/hardware/profiles/p4devkit1_ili9341.md) | Waveshare ESP32-P4-Module DEV-KIT | ILI9341 SPI | Analog joystick, A, B, C, D; USB controllers, keyboards, mice | Onboard ES8311 codec; UDA1334A DAC option | Supported since 2026-12-07 |
 | [`p4pc_olimex_hdmi`](docs/hardware/profiles/p4pc_olimex_hdmi.md) | Olimex ESP32-P4-PC | HDMI (onboard LT8912B), 800x600 | USB keyboard and mouse behind the onboard hub; device protocol KEY | ES8311 on the headphone jack | Supported since 2026-12-14 |
-| [`p4devkit1_lt8912b`](docs/hardware/profiles/p4devkit1_lt8912b.md) | DEV-KIT with an LT8912B HDMI bridge | HDMI, 800x600 | USB keyboard or controller | Onboard ES8311 codec | Contributed; builds, no board test recorded |
+| [`p4devkit1_lt8912b`](docs/hardware/profiles/p4devkit1_lt8912b.md) | DEV-KIT with an LT8912B HDMI bridge | HDMI, 800x600 | USB keyboard or controller | Onboard ES8311 codec; UDA1334A DAC option | Contributed; builds, no board test recorded |
 
 Every ESP32-P4 profile has 32 cartridge slots (`cart0` to `cart31`); the ESP32-C6 and QEMU have eight ([cartridge slots](docs/software/cartridges.md#cartridge-slots)).
 

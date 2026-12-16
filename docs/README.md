@@ -38,7 +38,7 @@ Welcome to the documentation for PRG32! To make it easier to find what you need,
 
 - [Hardware Overview & Guide](hardware/README.md)
 - [Display (ILI9341 SPI TFT)](hardware/ili9341.md)
-- [Audio (MAX98357A I2S; ES8311 codec on the ESP32-P4)](hardware/audio.md)
+- [Audio (MAX98357A I2S; ES8311 codec on the ESP32-P4; optional UDA1334A stereo DAC)](hardware/audio.md)
 - [Joysticks & Controller Inputs](hardware/joystick.md)
 - [Hardware Pin Profiles](hardware/profiles/README.md)
 - [Bill of Materials and Where to Buy](hardware/where_to_buy.md)

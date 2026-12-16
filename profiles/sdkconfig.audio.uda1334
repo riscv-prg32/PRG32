@@ -1,0 +1,19 @@
+# Audio device fragment: external UDA1334A I2S stereo DAC (line output).
+#
+# Added after the pin profile by `--audio uda1334` on
+# `python3 -m prg32 esp32c6 build|flash|reset` and
+# `python3 -m prg32 esp32p4 build|flash`. It works with every pin profile that
+# defines the I2S header pins (CONFIG_PRG32_AUDIO_I2S_BCLK_GPIO,
+# CONFIG_PRG32_AUDIO_I2S_LRCLK_GPIO, CONFIG_PRG32_AUDIO_I2S_DATA_GPIO): the
+# DAC takes the place of the MAX98357A, or of the ESP32-P4 DEV-KIT's ES8311.
+# The pins stay in the pin profile; wiring per profile is in
+# docs/hardware/profiles/ and the DAC in docs/hardware/audio.md.
+#
+# No MCLK: the DAC's PLL follows WS from 16 to 50 kHz, which covers the
+# ESP32-C6's 22050 Hz and the ESP32-P4's 48000 Hz.
+CONFIG_PRG32_AUDIO_UDA1334=y
+# One stereo DAC plays the engine's left and right channels.
+CONFIG_PRG32_AUDIO_MODE_STEREO=y
+# MUTE tied to GND; set a GPIO here or in profiles/sdkconfig.defaults.local
+# to let the firmware mute the DAC while audio is stopped.
+CONFIG_PRG32_AUDIO_UDA1334_MUTE_GPIO=-1

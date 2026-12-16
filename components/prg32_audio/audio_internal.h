@@ -459,6 +459,18 @@ int prg32_audio_es8311_start(uint32_t sample_rate, char *error, size_t error_siz
 void prg32_audio_es8311_stop(void);
 #endif
 
+#if CONFIG_PRG32_AUDIO_UDA1334
+/* External UDA1334A stereo DAC (audio_uda1334.c). Its PLL regenerates the
+ * system clock from WS for 16 to 50 kHz (UDA1334ATS data sheet, table 1).
+ * audio_i2s.c checks the rate before the I2S channel, starts the DAC (unmutes
+ * it) after the channel, and stops it (mutes it) before the channel. */
+#define PRG32_AUDIO_UDA1334_MIN_RATE 16000u
+#define PRG32_AUDIO_UDA1334_MAX_RATE 50000u
+int prg32_audio_uda1334_check_rate(uint32_t sample_rate, char *error, size_t error_size);
+int prg32_audio_uda1334_start(uint32_t sample_rate, char *error, size_t error_size);
+void prg32_audio_uda1334_stop(void);
+#endif
+
 int prg32_audio_i2s_start(const prg32_audio_config_t *config);
 void prg32_audio_i2s_stop(void);
 int prg32_audio_i2s_write(const int16_t *samples,

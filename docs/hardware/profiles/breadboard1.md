@@ -22,7 +22,7 @@ This document specifies the pinout and wiring for the **`breadboard1`** hardware
 - **Input Type**: Digital 5-way navigation joystick (discrete GPIO switches with pull-ups)
 - **Action Buttons**: Separate pushbuttons for A, B, C, and D; the joystick center press is START/SELECT
 - **Bumper Buttons**: None (`CONFIG_PRG32_ENABLE_LR_BUTTONS=n`)
-- **Audio**: MAX98357A I2S DAC / amplifier (Mono or Stereo) with LRC/WS on GPIO15
+- **Audio**: MAX98357A I2S DAC / amplifier (Mono or Stereo) with LRC/WS on GPIO15; an external UDA1334A stereo DAC on the same I2S pins is a build option (`--audio uda1334`)
 - **RGB LED**: Off (`CONFIG_PRG32_PIN_RGB_LED=-1`, `CONFIG_PRG32_PIN_SHARED_RGB_LED=-1`); GPIO8 is free, so the DevKitC-1 onboard WS2812 can be enabled
 - **Configuration Profile**: `profiles/sdkconfig.pins.breadboard1`
 
@@ -112,6 +112,33 @@ The firmware enables internal pull-ups on every input. Direction and button pres
 | GPIO23 | DIN | DIN | Shared I2S Data |
 | Same as VIN (> 1.4V) | SD / MODE | - | Left channel select |
 | 0.77V to 1.4V (390 kΩ to VIN) | - | SD / MODE | Right channel select |
+
+### Audio: External UDA1334A Stereo DAC (option)
+
+Building with `--audio uda1334` adds `profiles/sdkconfig.audio.uda1334`
+(`CONFIG_PRG32_AUDIO_UDA1334=y`, `CONFIG_PRG32_AUDIO_MODE_STEREO=y`), which
+sends stereo I2S on this profile's I2S pins to a UDA1334A breakout such as the
+Adafruit I2S Stereo Decoder, instead of the MAX98357A amplifiers. No MCLK is sent and no codec is set
+up: the DAC's PLL follows WS, from 16 to 50 kHz, which covers this build's
+rate ([UDA1334A stereo DAC](../audio.md#uda1334a-stereo-dac)).
+
+```bash
+python3 -m prg32 esp32c6 build -p breadboard1 --audio uda1334
+```
+
+| ESP32-C6 GPIO | UDA1334A Pin | Description |
+|---|---|---|
+| 3V3 or 5V | VIN | Supply; the breakout's regulator makes its 3.3 V |
+| GND | GND | Common ground |
+| GPIO4 | BCLK | I2S bit clock |
+| GPIO15 | WSEL | I2S word select |
+| GPIO23 | DIN | I2S data |
+| Not wired (`CONFIG_PRG32_AUDIO_UDA1334_MUTE_GPIO=-1`) | MUTE | Tie to GND; or wire a GPIO and set it in the fragment or `profiles/sdkconfig.defaults.local` (high mutes) |
+| Not wired | SCLK, PLL, SF0, SF1, DEEM | Leave at the breakout's defaults: audio mode (clock from WS), I2S format, no de-emphasis |
+| — | Left / right outputs, 3.5 mm jack | Line level: to an amplifier, powered speakers, or headphones; never to a passive speaker |
+
+The DAC can stand in the place of the MAX98357A on the breadboard; a MAX98357A left on the same three lines plays the same stream.
+
 
 ### Onboard RGB LED
 

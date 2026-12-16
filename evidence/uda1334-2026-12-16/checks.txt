@@ -1,0 +1,50 @@
+# External UDA1334A I2S stereo DAC on the ESP32-C6 and ESP32-P4 profiles
+# Date: 2026-12-16. Base commit 660b315 (development), changes uncommitted at the time of these runs.
+# ESP-IDF v5.5.6 (~/esp-idf-v5.5). Request: "Add the support for UDA1334 I2S Stereo DAC to C6 and P4 profiles";
+# the user chose to have the edits validated by builds for ESP32-C6 (pin profile pcb1) and QEMU.
+#
+# Hardware facts used, from the NXP UDA1334ATS data sheet (product specification, 2000 Jul 31):
+#   audio mode (PLL0 low): clock regenerated from WS, fs 16-50 kHz with SYSCLK/PLL1 low (table 1);
+#   SFOR1/SFOR0 low = I2S-bus input (table 4); BCK at most 64 fs (8.6.1, 14.2); MUTE high = mute on
+#   (table 6); 2.4-3.6 V supply; line output, load >= 3 kOhm.
+# From the Adafruit learn guide of the I2S Stereo Decoder (product 3678): VIN 3-5 V with a 3.3 V
+#   regulator; MCLK not required; PLL, SF0, SF1 pulled low by default (audio mode, I2S); line-level
+#   stereo output and 3.5 mm jack, not a speaker amplifier.
+#
+# command                                                                  exit  result
+git diff --check                                                            0
+python3 -m compileall -q prg32 tests tools                                  0
+python3 -m prg32 doctor                                                     0
+python3 -m unittest discover -s tests -p test_audio_uda1334.py              0     new tests: Kconfig choice, fragment,
+                                                                                  build composition, refusal of
+                                                                                  p4pc_olimex_hdmi, driver order
+script -q <log> python3 -m prg32 test </dev/null                            0     Ran 769 tests, OK; full QEMU (esp32c3)
+                                                                                  build; smoke test PASSED (hello,
+                                                                                  upload-run pong in cart0, frames)
+python3 -m prg32 abi check                                                  0
+cartridges/devicedemo/tests/check_source.sh                                 0
+cartridges/bachdemo/scripts/test.sh                                         0
+cartridges/poing/tests/run.sh                                               0
+cartridges/poingwall/tests/run.sh                                           0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules                 0
+sha256sum --check cartridges/blackjack/SHA256SUMS                           0
+python3 -m prg32 esp32c6 build -p pcb1                                      0     default device unchanged:
+                                                                                  MAX98357A=y, MODE_MONO=y, UDA1334 not set
+idf.py --ccache -B <scratch>/build-c6-uda set-target esp32c6 build          0     SDKCONFIG_DEFAULTS as composed by
+  (defaults of `esp32c6 build -p pcb1 --audio uda1334`)                           --audio uda1334: UDA1334=y, MODE_STEREO=y,
+                                                                                  I2S 4/11/23, 22050 Hz, MUTE -1;
+                                                                                  prg32_audio_uda1334_{check_rate,start,stop}
+                                                                                  linked
+python3 -m prg32 esp32p4 build   (p4devkit1_ili9341)                        0     default device unchanged: ES8311=y,
+                                                                                  MODE_MONO=y, UDA1334 not set
+idf.py --ccache -B <scratch>/build-p4-uda set-target esp32p4 build          0     defaults of `esp32p4 build --audio uda1334`
+  plus a scratch-only fragment CONFIG_PRG32_AUDIO_UDA1334_MUTE_GPIO=26            plus MUTE GPIO 26 (compiles the mute-pin
+                                                                                  path): UDA1334=y, MODE_STEREO=y, I2S
+                                                                                  20/27/32, 48000 Hz; UDA1334 symbols linked,
+                                                                                  no ES8311 start; no warnings in audio files
+git checkout -- dependencies.lock   (after the QEMU and P4 builds)          0     lock restored
+#
+# NOT RUN: no board with a UDA1334A was attached; nothing was flashed and no cartridge slot was
+# written or erased. Sound, PLL lock, and the mute timing are unverified on hardware.
+# The scratch build directories were outside the repository; build-esp32c6/ and build-esp32p4/
+# hold the default pcb1 and p4devkit1_ili9341 firmware.

@@ -5,7 +5,7 @@
 > Please see the [**PRG32 Hardware Documentation Guide (`README.md`)**](README.md) for the central index, breadboard assembly instructions, and component references:
 >
 > - [**Display (ILI9341 SPI TFT)**](ili9341.md)
-> - [**Audio Hardware (MAX98357A I2S)**](audio.md)
+> - [**Audio Hardware (MAX98357A I2S, ES8311, UDA1334A)**](audio.md)
 > - [**Joysticks & Controller Inputs**](joystick.md)
 > - [**Onboard RGB LED**](rgb_led.md)
 > - [**Memory Architecture**](memory.md)

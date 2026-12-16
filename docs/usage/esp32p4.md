@@ -121,8 +121,10 @@ python3 -m prg32 esp32p4 build -s -k        # incremental: keep target and sdkco
 ```
 
 `esp32p4 build` takes the same options as `esp32c6 build` (`-s`, `-k`,
-`-d`, `-p`). It uses `profiles/sdkconfig.defaults`,
-`profiles/sdkconfig.defaults.esp32p4`, and the pin profile. A pin profile
+`-d`, `-p`, `--audio`). It uses `profiles/sdkconfig.defaults`,
+`profiles/sdkconfig.defaults.esp32p4`, and the pin profile, then
+`profiles/sdkconfig.audio.uda1334` with `--audio uda1334`
+([UDA1334A stereo DAC](../hardware/audio.md#uda1334a-stereo-dac)). A pin profile
 names GPIOs of one chip, so `esp32p4 build -p pcb1` and
 `esp32c6 build -p p4devkit1_ili9341` are refused, and a refused build leaves
 `build-esp32p4/` as it was.
@@ -237,7 +239,9 @@ state.
 - **Audio**: ES8311 codec at 48 kHz by default (16 kHz before Phase D increment 11), clocked from the audio PLL,
   fed by the engine's 22050 Hz output resampled to 48 kHz ([output stage](../software/audio_engine.md#output-stage));
   the audio task runs on core 1 ([audio task core](../software/audio_engine.md#audio-task-core)); the MAX98357A on the header is
-  a menuconfig option ([profile](../hardware/profiles/p4devkit1_ili9341.md)). The P4 build mixes 32 voices, the C6 and
+  a menuconfig option ([profile](../hardware/profiles/p4devkit1_ili9341.md)), and an external UDA1334A stereo DAC on the same
+  header pins a build option (`--audio uda1334`, built but not yet heard on a board;
+  [UDA1334A stereo DAC](../hardware/audio.md#uda1334a-stereo-dac)). The P4 build mixes 32 voices, the C6 and
   QEMU 8 ([voices and reserves](../software/audio_engine.md#voices-and-reserves)).
 - **Wi-Fi through a companion chip**: the radio is the DEV-KIT's ESP32-C6,
   reached over SDIO ([below](#wi-fi-and-bluetooth-through-the-esp32-c6)).

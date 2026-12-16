@@ -25,7 +25,7 @@ profile for it:
 | Microcontroller | Espressif ESP32-C6 (RV32IMAC), at least 4 MB flash, native USB exposed on GPIO12/GPIO13; or Espressif ESP32-P4, chip revision below 3.0, 16 MB flash ([ESP32-P4](../usage/esp32p4.md#support-status)) | [Memory](memory.md) |
 | Display | ILI9341 SPI TFT, 320x240 landscape (PRG32 draws a 320x200 game area); on the ESP32-P4 also HDMI through an LT8912B bridge | [ILI9341](ili9341.md), [LT8912B HDMI](lt8912b_hdmi.md) |
 | Input | Digital 5-way joystick or analog thumbstick, plus A/B (and optionally C, D, L, R) buttons on GPIO; on the ESP32-P4 also USB controllers, keyboards, and mice | [Joystick](joystick.md), [USB controllers](usb_gamepad.md) |
-| Audio | One or two MAX98357A I2S amplifiers (mono or stereo); on the ESP32-P4 an ES8311 codec | [Audio](audio.md) |
+| Audio | One or two MAX98357A I2S amplifiers (mono or stereo); on the ESP32-P4 an ES8311 codec; optionally a UDA1334A stereo DAC with a line output ([UDA1334A](audio.md#uda1334a-stereo-dac)) | [Audio](audio.md) |
 
 Other ESP32 chips (ESP32-C3, ESP32-S3, classic ESP32) are not substitutes for
 the physical ESP32-C6 or ESP32-P4 configurations.

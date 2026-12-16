@@ -38,7 +38,7 @@ Fritzing project in the repository has since moved to the `breadboard1` pins
 - **Input Type**: Digital 5-way navigation joystick (discrete GPIO switches with pull-ups), DOWN on GPIO13
 - **Action Buttons**: Separate pushbuttons for A and B; the joystick center press is START/SELECT
 - **Bumper Buttons**: None (`CONFIG_PRG32_ENABLE_LR_BUTTONS=n`)
-- **Audio**: MAX98357A I2S DAC / amplifier with LRC/WS on GPIO11; the board has positions for stereo, the firmware defaults to mono
+- **Audio**: MAX98357A I2S DAC / amplifier with LRC/WS on GPIO11; the board has positions for stereo, the firmware defaults to mono; an external UDA1334A stereo DAC on the same I2S pins is a build option (`--audio uda1334`)
 - **RGB LED**: DevKitC-1 onboard WS2812 shared with LCD D/C on GPIO8, boot indication only (`CONFIG_PRG32_PIN_SHARED_RGB_LED=8`, `CONFIG_PRG32_PIN_RGB_LED=-1`)
 - **Configuration Profile**: `profiles/sdkconfig.pins.pcb1`
 
@@ -124,6 +124,33 @@ matches a board with one amplifier fitted. A board with both amplifiers needs
 `CONFIG_PRG32_AUDIO_MODE_STEREO=y` before the firmware is built. Each
 MAX98357A drives one 4-8 Ω speaker between its `+` and `-` outputs; never
 connect an output to ground, headphones, or a line input.
+
+### Audio: External UDA1334A Stereo DAC (option)
+
+Building with `--audio uda1334` adds `profiles/sdkconfig.audio.uda1334`
+(`CONFIG_PRG32_AUDIO_UDA1334=y`, `CONFIG_PRG32_AUDIO_MODE_STEREO=y`), which
+sends stereo I2S on this profile's I2S pins to a UDA1334A breakout such as the
+Adafruit I2S Stereo Decoder, instead of the MAX98357A amplifiers. No MCLK is sent and no codec is set
+up: the DAC's PLL follows WS, from 16 to 50 kHz, which covers this build's
+rate ([UDA1334A stereo DAC](../audio.md#uda1334a-stereo-dac)).
+
+```bash
+python3 -m prg32 esp32c6 build -p pcb1 --audio uda1334
+```
+
+| ESP32-C6 GPIO | UDA1334A Pin | Description |
+|---|---|---|
+| 3V3 or 5V | VIN | Supply; the breakout's regulator makes its 3.3 V |
+| GND | GND | Common ground |
+| GPIO4 | BCLK | I2S bit clock |
+| GPIO11 | WSEL | I2S word select |
+| GPIO23 | DIN | I2S data |
+| Not wired (`CONFIG_PRG32_AUDIO_UDA1334_MUTE_GPIO=-1`) | MUTE | Tie to GND; or wire a GPIO and set it in the fragment or `profiles/sdkconfig.defaults.local` (high mutes) |
+| Not wired | SCLK, PLL, SF0, SF1, DEEM | Leave at the breakout's defaults: audio mode (clock from WS), I2S format, no de-emphasis |
+| — | Left / right outputs, 3.5 mm jack | Line level: to an amplifier, powered speakers, or headphones; never to a passive speaker |
+
+The board has no position for a UDA1334A: connect the breakout with wires to the GPIO4, GPIO11, and GPIO23 nets. A fitted MAX98357A stays on those lines and plays the same stream.
+
 
 ### Onboard RGB LED
 

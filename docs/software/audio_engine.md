@@ -45,8 +45,8 @@ platform part: the audio task, the lock, and the output (I2S, or QEMU's UART);
 | Target | Engine rate | Output rate | Voices | Output frames per buffer | Buffer time | Output |
 |---|---:|---:|---:|---:|---:|---|
 | ESP32-C3 QEMU (reference) | 22050 Hz | 22050 Hz | 8 | 441 | 20 ms | UART to the host player |
-| ESP32-C6, every profile | 22050 Hz | 22050 Hz | 8 | 128 | 5.805 ms | I2S to MAX98357A |
-| ESP32-P4 | 22050 Hz | 48000 Hz (resampled) | 32 | 128 | 2.667 ms | I2S to the ES8311 codec |
+| ESP32-C6, every profile | 22050 Hz | 22050 Hz | 8 | 128 | 5.805 ms | I2S to MAX98357A (or a UDA1334A DAC with `--audio uda1334`) |
+| ESP32-P4 | 22050 Hz | 48000 Hz (resampled) | 32 | 128 | 2.667 ms | I2S to the ES8311 codec (or a UDA1334A DAC with `--audio uda1334`) |
 
 The engine rate is `PRG32_AUDIO_ENGINE_RATE` (22050 Hz, in
 `include/prg32_audio_stats.h`), the same on every target. The output rate is

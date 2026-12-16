@@ -28,13 +28,15 @@ choice PRG32_AUDIO_MODE
 config PRG32_AUDIO_MODE_MONO
     bool "Mono audio"
     help
-        Default PRG32 audio mode. Use one MAX98357A I2S DAC/amplifier.
+        Default PRG32 audio mode. Use one MAX98357A I2S DAC/amplifier. The
+        same sample goes to the left and the right I2S slot.
 
 config PRG32_AUDIO_MODE_STEREO
     bool "Stereo audio (PRG32 Audio Plus)"
     help
         Optional PRG32 Audio Plus mode. Use two MAX98357A boards on the same
-        I2S bus, with one board selecting left and the other selecting right.
+        I2S bus, with one board selecting left and the other selecting right,
+        or one UDA1334A stereo DAC (PRG32_AUDIO_UDA1334).
 
 endchoice
 
@@ -45,14 +47,29 @@ choice PRG32_AUDIO_OUTPUT
     default PRG32_AUDIO_MAX98357A
     help
         Where the I2S audio goes. Every ESP32-C6 profile uses an external
-        MAX98357A; the ESP32-P4 DEV-KIT defaults to its onboard ES8311 codec
-        and speaker amplifier.
+        MAX98357A by default; the ESP32-P4 DEV-KIT defaults to its onboard
+        ES8311 codec and speaker amplifier. An external UDA1334A stereo DAC
+        can replace either on the profile's I2S header pins
+        (profiles/sdkconfig.audio.uda1334, docs/hardware/audio.md).
 
 config PRG32_AUDIO_MAX98357A
     bool "External MAX98357A I2S amplifier"
     help
         Send I2S to an external MAX98357A on the I2S BCLK, LRCLK/WS, and DATA
         GPIOs of the pin profile. No codec is configured.
+
+config PRG32_AUDIO_UDA1334
+    bool "External UDA1334A I2S stereo DAC (line output)"
+    help
+        Send I2S to an external NXP UDA1334A stereo DAC (for example the
+        Adafruit I2S Stereo Decoder breakout) on the I2S BCLK, LRCLK/WS, and
+        DATA GPIOs of the pin profile, the same pins as the MAX98357A. No
+        codec is configured and no MCLK is sent: in its audio mode the DAC
+        regenerates its clock from WS, for sample rates from 16 to 50 kHz
+        (UDA1334ATS data sheet, table 1), so the output rate must stay in
+        that range. The output is line level for an amplifier or
+        headphones, not for a speaker. The SD/shutdown GPIO is not used;
+        the DAC's mute line is PRG32_AUDIO_UDA1334_MUTE_GPIO.
 
 config PRG32_AUDIO_ES8311
     bool "Onboard ES8311 codec (ESP32-P4 DEV-KIT)"
@@ -63,6 +80,16 @@ config PRG32_AUDIO_ES8311
         not the MAX98357A ones.
 
 endchoice
+
+config PRG32_AUDIO_UDA1334_MUTE_GPIO
+    int "UDA1334A MUTE GPIO"
+    depends on PRG32_AUDIO_UDA1334
+    default -1
+    help
+        GPIO wired to the DAC's MUTE input, which mutes the output when it is
+        high (UDA1334ATS data sheet, table 6). The firmware holds it high
+        until the I2S clocks run, drives it low while audio plays, and high
+        again before audio stops. -1 when MUTE is tied to GND.
 
 config PRG32_AUDIO_ES8311_I2C_SDA_GPIO
     int "ES8311 I2C SDA GPIO"

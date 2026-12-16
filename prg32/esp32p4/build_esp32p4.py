@@ -24,6 +24,7 @@ import subprocess
 from prg32.utilities.logging import *
 from prg32.utilities.pin_profiles import check_pin_profile_target, resolve_pin_profile
 from prg32.utilities.local_config import erase_sdkconfigs, apply_local_config_to_sdkconfig
+from prg32.utilities.audio_devices import audio_device_fragment
 from prg32.utilities.env_variables import (
     ESP32P4_BUILD_DIR,
     ESP32P4_DEFAULT_PIN_PROFILE,
@@ -50,12 +51,17 @@ def esp32p4_sdkconfig_defaults(args: argparse.Namespace) -> str:
     try:
         check_pin_profile_target(pin_profile, "esp32p4")
         profile_path = resolve_pin_profile(pin_profile)
+        # An external audio device on the profile's I2S header pins
+        # (--audio uda1334) instead of the ES8311, after the pin profile.
+        fragment = audio_device_fragment(getattr(args, "audio", None), profile_path)
     except ValueError as exc:
         die(str(exc))
     try:
         defaults += f";{profile_path.relative_to(ROOT_DIR)}"
     except ValueError:
         defaults += f";{profile_path}"
+    if fragment:
+        defaults += f";{fragment}"
     if getattr(args, "debug", False):
         defaults += ";profiles/sdkconfig.defaults.debug"
     if (ROOT_DIR / "profiles" / "sdkconfig.defaults.local").is_file():

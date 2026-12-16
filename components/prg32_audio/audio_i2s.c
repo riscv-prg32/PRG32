@@ -180,6 +180,13 @@ int prg32_audio_i2s_start(const prg32_audio_config_t *config) {
         config->gpio_data < 0) {
         return audio_i2s_fail("I2S pins not configured");
     }
+#if CONFIG_PRG32_AUDIO_UDA1334
+    /* Refuse a rate the DAC's PLL cannot follow before taking any pin. */
+    if (prg32_audio_uda1334_check_rate(config->sample_rate, g_i2s_error,
+                                       sizeof(g_i2s_error)) != 0) {
+        return -1;
+    }
+#endif
 
     if (config->gpio_sd >= 0) {
         gpio_config_t sd = {
@@ -233,7 +240,8 @@ int prg32_audio_i2s_start(const prg32_audio_config_t *config) {
     }
 
 #if CONFIG_PRG32_AUDIO_ES8311
-    /* The ES8311 needs a master clock; MAX98357A boards do not. */
+    /* The ES8311 needs a master clock; MAX98357A and UDA1334A boards do
+     * not (the UDA1334A regenerates its clock from WS). */
     const int gpio_mclk = CONFIG_PRG32_AUDIO_ES8311_MCLK_GPIO;
 #else
     const int gpio_mclk = I2S_GPIO_UNUSED;
@@ -283,6 +291,16 @@ int prg32_audio_i2s_start(const prg32_audio_config_t *config) {
         return -1;
     }
 #endif
+#if CONFIG_PRG32_AUDIO_UDA1334
+    /* BCLK and WS now run, so the DAC's PLL can lock; unmute it. */
+    if (prg32_audio_uda1334_start(config->sample_rate, g_i2s_error,
+                                  sizeof(g_i2s_error)) != 0) {
+        i2s_channel_disable(g_i2s_tx);
+        i2s_del_channel(g_i2s_tx);
+        g_i2s_tx = NULL;
+        return -1;
+    }
+#endif
     snprintf(g_i2s_error, sizeof(g_i2s_error), "OK");
     return 0;
 #endif
@@ -295,6 +313,10 @@ void prg32_audio_i2s_stop(void) {
     if (g_i2s_tx) {
 #if CONFIG_PRG32_AUDIO_ES8311
         prg32_audio_es8311_stop();
+#endif
+#if CONFIG_PRG32_AUDIO_UDA1334
+        /* Mute while the clocks still run: a soft mute, not a lost clock. */
+        prg32_audio_uda1334_stop();
 #endif
         i2s_channel_disable(g_i2s_tx);
         i2s_del_channel(g_i2s_tx);

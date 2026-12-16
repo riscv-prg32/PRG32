@@ -308,6 +308,15 @@ static prg32_audio_config_t default_config(void) {
       .gpio_lrclk = CONFIG_PRG32_AUDIO_ES8311_WS_GPIO,
       .gpio_data = CONFIG_PRG32_AUDIO_ES8311_DOUT_GPIO,
       .gpio_sd = -1,
+#elif CONFIG_PRG32_AUDIO_UDA1334
+      /* External UDA1334A on the profile's I2S pins. The SD pin is the
+       * MAX98357A's active-high enable; driven high it would be the
+       * UDA1334A's active-high MUTE, so it is not used: audio_uda1334.c
+       * drives the mute line (CONFIG_PRG32_AUDIO_UDA1334_MUTE_GPIO). */
+      .gpio_bclk = CONFIG_PRG32_AUDIO_I2S_BCLK_GPIO,
+      .gpio_lrclk = CONFIG_PRG32_AUDIO_I2S_LRCLK_GPIO,
+      .gpio_data = CONFIG_PRG32_AUDIO_I2S_DATA_GPIO,
+      .gpio_sd = -1,
 #else
       .gpio_bclk = CONFIG_PRG32_AUDIO_I2S_BCLK_GPIO,
       .gpio_lrclk = CONFIG_PRG32_AUDIO_I2S_LRCLK_GPIO,

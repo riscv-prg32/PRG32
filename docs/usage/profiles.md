@@ -122,6 +122,8 @@ Builds attempting to compile physical firmware without a pin profile are blocked
 - **`p4pc_olimex_hdmi` (`profiles/sdkconfig.pins.p4pc_olimex_hdmi`)**: ESP32-P4, built only with `python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi`: the Olimex ESP32-P4-PC, an HDMI monitor or TV through its onboard LT8912B bridge at 1280x720 (`CONFIG_PRG32_DISPLAY_LT8912B`, `CONFIG_PRG32_LT8912B_MODE_1280X720`), the ES8311 codec on the headphone jack, Ethernet, the microSD socket, and the device protocol on its USB-C (USB Serial/JTAG) port (`CONFIG_PRG32_PROTOCOL_USB_SERIAL_JTAG`); no joystick, no GPIO buttons, no Wi-Fi. Pins read from the Olimex Rev.C schematic; in the ESP32-P4 support status since 2026-12-14 (HDMI picture and headphone sound confirmed on the board). Full pinout in [Olimex ESP32-P4-PC, HDMI](../hardware/profiles/p4pc_olimex_hdmi.md).
 - **`qemu`**: QEMU desktop builds configure virtual RGB panel and UART console input automatically via `profiles/sdkconfig.defaults.qemu`.
 
+The audio output device is chosen apart from the pin profile: `--audio uda1334` on `esp32c6 build` or `esp32p4 build` replaces the profile's default output with a [UDA1334A stereo DAC](../hardware/audio.md#uda1334a-stereo-dac) on the same I2S pins (refused for `p4pc_olimex_hdmi`, which has none).
+
 ### Selecting a Pin Profile
 
 There are two primary ways to select a pin configuration:

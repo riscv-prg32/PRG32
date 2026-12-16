@@ -200,6 +200,14 @@ protocol on USB-C still answered. A controller on EXT1 has **not** been tried
 The MAX98357A option of the other P4 profiles has no pins on this board
 (`CONFIG_PRG32_AUDIO_I2S_*=-1`). Behaviour: [audio](../audio.md#esp32-p4-es8311-codec).
 
+### Audio: External UDA1334A Stereo DAC (not available)
+
+This profile sets no I2S header pins (`CONFIG_PRG32_AUDIO_I2S_BCLK_GPIO`,
+`CONFIG_PRG32_AUDIO_I2S_LRCLK_GPIO`, and `CONFIG_PRG32_AUDIO_I2S_DATA_GPIO`
+are `-1`), so `python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi --audio uda1334`
+is refused. Sound comes from the ES8311 on the headphone jack
+([UDA1334A stereo DAC](../audio.md#uda1334a-stereo-dac)).
+
 ### Ethernet (onboard)
 
 | ESP32-P4 GPIO | Signal (schematic net) |

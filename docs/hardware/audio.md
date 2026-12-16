@@ -1,6 +1,6 @@
 # PRG32 Audio Hardware & Configuration
 
-PRG32 uses native ESP-IDF I2S digital audio output connected to external MAX98357A Class-D digital-to-analog converter (DAC) and amplifier breakouts to produce sound.
+PRG32 uses native ESP-IDF I2S digital audio output connected to external MAX98357A Class-D digital-to-analog converter (DAC) and amplifier breakouts to produce sound. An external [UDA1334A stereo DAC](#uda1334a-stereo-dac) with a line output can take their place on the same I2S pins of any ESP32-C6 or ESP32-P4 profile that defines them.
 
 > [!IMPORTANT]
 > **Single Source of Truth for Pin Setups**:
@@ -77,6 +77,70 @@ To set the right amplifier module to Right Channel Only when powered from 5V:
 
 ---
 
+## UDA1334A Stereo DAC
+
+The NXP UDA1334A is a two-channel I2S DAC with a line-level output, sold on
+breakouts such as the Adafruit I2S Stereo Decoder (product 3678), which adds a
+3.3 V regulator and a 3.5 mm stereo jack. One board plays both stereo
+channels. It is not an amplifier: drive powered speakers, an amplifier input,
+or headphones from it, never a passive speaker.
+
+**Selecting it.** The DAC is an **Audio output device** choice
+(`CONFIG_PRG32_AUDIO_UDA1334`, in `PRG32 Audio`), offered on every target. The
+build option `--audio uda1334` adds the fragment
+[`profiles/sdkconfig.audio.uda1334`](../../profiles/sdkconfig.audio.uda1334)
+after the pin profile, which selects the DAC and stereo mode:
+
+```bash
+python3 -m prg32 esp32c6 build -p breadboard1 --audio uda1334
+python3 -m prg32 esp32p4 build -p p4devkit1_ili9341 --audio uda1334
+```
+
+Pass the same `--audio` to `flash` (and `reset` on the ESP32-C6). Changing the
+device changes the sdkconfig, so build in full, without `-s -k`. The build
+refuses a pin profile that leaves an I2S header pin at `-1`
+(`p4pc_olimex_hdmi`). The GPIOs of each profile are in its
+[profile page](profiles/README.md).
+
+**Signals.** The firmware sends the same 16-bit Philips I2S stream as to a
+MAX98357A, on the profile's `CONFIG_PRG32_AUDIO_I2S_BCLK_GPIO`,
+`CONFIG_PRG32_AUDIO_I2S_LRCLK_GPIO`, and `CONFIG_PRG32_AUDIO_I2S_DATA_GPIO`:
+
+| Breakout pin | Connection |
+|---|---|
+| `VIN`, `GND` | 3.3 V or 5 V and ground; the breakout's regulator makes 3.3 V, and its logic inputs accept 3.3 V |
+| `BCLK`, `WSEL`, `DIN` | The profile's I2S bit clock, word select, and data GPIOs |
+| `MUTE` | High mutes (UDA1334ATS data sheet, table 6). Tie it to GND, or wire a GPIO and set `CONFIG_PRG32_AUDIO_UDA1334_MUTE_GPIO` |
+| `SCLK` | Unconnected: PRG32 sends no MCLK |
+| `PLL`, `SF0`, `SF1`, `DEEM` | Unconnected, at the breakout's defaults: audio mode, I2S format, de-emphasis off |
+| Left/right outputs, jack | Line level, for a load of 3 kΩ or more (data sheet, DC characteristics); headphones play but may distort |
+
+The SD/shutdown GPIO (`CONFIG_PRG32_AUDIO_I2S_SD_GPIO`) is the MAX98357A's
+active-high enable; driven high it would mute a UDA1334A, so the firmware does
+not drive it with this device.
+
+**Clock and sample rate.** In audio mode the DAC's PLL regenerates its system
+clock from WS, for sample rates of 16 to 50 kHz (data sheet, table 1), so no
+MCLK is needed. That covers the ESP32-C6's 22050 Hz and the ESP32-P4's
+48000 Hz; the firmware refuses to start the I2S output at a rate outside that
+range and reports `UDA1334A needs 16000-50000 Hz` as the audio error. The bit
+clock is 32 x the rate (two 16-bit slots), within the DAC's limit of 64 x.
+
+**Mute line.** With `CONFIG_PRG32_AUDIO_UDA1334_MUTE_GPIO` set, the firmware
+holds MUTE high while it sets the I2S channel up, drives it low once BCLK and
+WS run so the PLL can lock, and drives it high again before it stops the
+clocks, so the DAC soft-mutes instead of losing its clock in mid-sound
+(`components/prg32_audio/audio_uda1334.c`).
+
+**Mono and stereo.** The fragment selects `CONFIG_PRG32_AUDIO_MODE_STEREO`,
+so the engine's pan reaches the two outputs. A mono build plays the same
+sample on both.
+
+**Status.** Built for both chips on 2026-12-16; not yet heard on a board
+([evidence](../../evidence/uda1334-2026-12-16/checks.txt)).
+
+---
+
 ## Passive Buzzer
 
 The firmware contains legacy support for a passive square-wave buzzer. In all modern PRG32 hardware configurations, buzzer support is disabled (`CONFIG_PRG32_PIN_BUZZER = -1`). All synthesized notes, sound effects, and musical tracker events are routed exclusively through the I2S DAC pipeline.
@@ -140,6 +204,10 @@ I2S goes:
   amplifier, so no MAX98357A is needed.
 - `CONFIG_PRG32_AUDIO_MAX98357A` (default everywhere else): plain I2S to a
   MAX98357A, as on the ESP32-C6; on the P4 it skips the codec setup.
+- `CONFIG_PRG32_AUDIO_UDA1334`: plain I2S to an external
+  [UDA1334A stereo DAC](#uda1334a-stereo-dac) on the header pins of the
+  MAX98357A option, chosen with `--audio uda1334`; it also skips the codec
+  setup.
 
 The P4's codec runs at 48 kHz (`CONFIG_PRG32_AUDIO_SAMPLE_RATE=48000` in
 `profiles/sdkconfig.defaults.esp32p4`, since Phase D increment 11; 16 kHz
@@ -174,4 +242,4 @@ In QEMU emulator builds (`profiles/sdkconfig.defaults.qemu`):
 - [Hardware Pin Profiles](profiles/README.md): Authoritative pin assignments for `breadboard1`, `breadboard2`, and custom builds.
 - [PRG32 Audio Engine Guide](../tools/audio.md): Sound design, SID oscillator mechanics, and tracker JSON conversion.
 - [Hardware Documentation Overview](README.md): Central hardware directory and master breadboard layout.
-- [Bill of Materials & Where to Buy](where_to_buy.md): Sourcing MAX98357A breakouts, speakers, and resistors.
+- [Bill of Materials & Where to Buy](where_to_buy.md): Sourcing MAX98357A breakouts, the optional UDA1334A DAC, speakers, and resistors.

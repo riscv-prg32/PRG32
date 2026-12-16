@@ -40,7 +40,7 @@ bodies are simplified stand-in models.*
 - **Input Type**: 2-axis analog thumbstick (ADC1 one-shot on GPIO0/GPIO1) with push switch as START
 - **Action Buttons**: A, B, C, D (GPIO18, GPIO19, GPIO11, GPIO3)
 - **Bumper Buttons**: L (GPIO21) and R (GPIO22), `CONFIG_PRG32_ENABLE_LR_BUTTONS=y`
-- **Audio**: two MAX98357A (TQFN) on one I2S bus, stereo, LRCLK on GPIO15
+- **Audio**: two MAX98357A (TQFN) on one I2S bus, stereo, LRCLK on GPIO15; an external UDA1334A stereo DAC on the same I2S pins is a build option (`--audio uda1334`)
 - **RGB LED**: WS2812B on GPIO8 (rear side), `CONFIG_PRG32_PIN_RGB_LED=8`
 - **Power**: USB-C, BQ24074 Li-ion charger with power path, 5 V boost, 3.3 V LDO, POWER slide switch
 - **Configuration Profile**: `profiles/sdkconfig.pins.prg32-pad`
@@ -137,6 +137,33 @@ the left amplifier only; the right amplifier is silent.
 
 GAIN_SLOT is grounded (12 dB). Speakers (4 Ω, 3 W) plug into JST-PH
 connectors: pin 1 SPK+, pin 2 SPK-.
+
+### Audio: External UDA1334A Stereo DAC (option)
+
+Building with `--audio uda1334` adds `profiles/sdkconfig.audio.uda1334`
+(`CONFIG_PRG32_AUDIO_UDA1334=y`, `CONFIG_PRG32_AUDIO_MODE_STEREO=y`), which
+sends stereo I2S on this profile's I2S pins to a UDA1334A breakout such as the
+Adafruit I2S Stereo Decoder, instead of the MAX98357A amplifiers. No MCLK is sent and no codec is set
+up: the DAC's PLL follows WS, from 16 to 50 kHz, which covers this build's
+rate ([UDA1334A stereo DAC](../audio.md#uda1334a-stereo-dac)).
+
+```bash
+python3 -m prg32 esp32c6 build -p prg32-pad --audio uda1334
+```
+
+| ESP32-C6 GPIO | UDA1334A Pin | Description |
+|---|---|---|
+| 3V3 or 5V | VIN | Supply; the breakout's regulator makes its 3.3 V |
+| GND | GND | Common ground |
+| GPIO4 | BCLK | I2S bit clock |
+| GPIO15 | WSEL | I2S word select |
+| GPIO23 | DIN | I2S data |
+| Not wired (`CONFIG_PRG32_AUDIO_UDA1334_MUTE_GPIO=-1`) | MUTE | Tie to GND; or wire a GPIO and set it in the fragment or `profiles/sdkconfig.defaults.local` (high mutes) |
+| Not wired | SCLK, PLL, SF0, SF1, DEEM | Leave at the breakout's defaults: audio mode (clock from WS), I2S format, no de-emphasis |
+| — | Left / right outputs, 3.5 mm jack | Line level: to an amplifier, powered speakers, or headphones; never to a passive speaker |
+
+The PRG32-pad has no position for a UDA1334A: connect the breakout with wires to the GPIO4, GPIO15, and GPIO23 nets. The soldered MAX98357A stay on those lines and play the same stream.
+
 
 ### RGB LED
 

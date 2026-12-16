@@ -152,8 +152,8 @@ on the same sample on every target and at every buffer size
 | Target | Engine | Output | Voices | Output device | Audio task |
 |---|---:|---:|---:|---|---|
 | ESP32-C3 QEMU | 22050 Hz | 22050 Hz | 8 | UART to the host player | the one core |
-| ESP32-C6 | 22050 Hz | 22050 Hz | 8 | I2S to a MAX98357A | the one core |
-| ESP32-P4 | 22050 Hz | 48000 Hz, resampled with an anti-aliasing filter | 32 | I2S to the DEV-KIT's ES8311 codec (MCLK from the audio PLL) | core 1 |
+| ESP32-C6 | 22050 Hz | 22050 Hz | 8 | I2S to a MAX98357A, or a UDA1334A DAC with `--audio uda1334` | the one core |
+| ESP32-P4 | 22050 Hz | 48000 Hz, resampled with an anti-aliasing filter | 32 | I2S to the DEV-KIT's ES8311 codec (MCLK from the audio PLL), or a UDA1334A DAC with `--audio uda1334` | core 1 |
 
 **What a cartridge gets** (each a feature bit, so a cartridge can require
 it and older firmware refuses it cleanly; see [ABI](abi.md)):

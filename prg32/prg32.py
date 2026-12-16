@@ -35,6 +35,7 @@ from prg32.esp32c6.audio_stress_esp32c6 import audio_stress_cli
 from prg32.esp32c6.soak_esp32c6 import DEFAULT_CARTRIDGE, DEFAULT_KEYS, soak_cli
 from prg32.esp32c6.find_port import list_ports_esp32c6
 from prg32.esp32p4.build_esp32p4 import build_esp32p4, flash_esp32p4, list_ports_esp32p4
+from prg32.utilities.audio_devices import audio_device_names
 from prg32.esp32p4.input_latency import (DEFAULT_MIN_INTERFACES, DEFAULT_SECONDS,
                                          input_latency_cli)
 from prg32.esp32p4.input_hotplug import add_input_hotplug_command
@@ -97,6 +98,15 @@ def add_qemu_chip_argument(parser) -> None:
         help="QEMU machine: esp32c3 (default) or esp32c6, which needs the patched QEMU in $PRG32_QEMU (docs/usage/qemu.md)")
 
 
+
+def add_audio_argument(parser: argparse.ArgumentParser) -> None:
+    """--audio: an external audio device on the pin profile's I2S pins."""
+    parser.add_argument("--audio", default="default", choices=["default", *audio_device_names()],
+        help="Audio output device: 'default' keeps the pin profile's (MAX98357A on the ESP32-C6, "
+             "ES8311 on the ESP32-P4 DEV-KIT); 'uda1334' is an external UDA1334A stereo DAC on the "
+             "profile's I2S pins (profiles/sdkconfig.audio.uda1334, docs/hardware/audio.md). "
+             "Changing it needs a full build, without -s -k.")
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True, action=AbbrevSubParsersAction)
@@ -119,12 +129,14 @@ def main(argv: list[str]) -> int:
     p.add_argument("-e", "--enable-heap-tracking", action="store_true", help="Enable heap task tracking (CONFIG_HEAP_TASK_TRACKING)")
     p.add_argument("-k", "--keep-sdkconfig", "--no-erase-sdkconfig", dest="no_erase_sdkconfig", action="store_true",
         help="Do not erase sdkconfig files before building (preserves manual menuconfig adjustments)")
+    add_audio_argument(p)
     p.set_defaults(func=build_esp32c6)
 
     p = esp32c6_sub.add_parser("flash", help="flash the ESP32C6 image. Does not do anything when a cartridge is running!")
     p.add_argument("-d", "--debug", action="store_true", help="Enable the debug profile")
     p.add_argument("-p", "--pin-profile", "--pins", dest="pin_profile", default=DEFAULT_PIN_PROFILE,
         help="Hardware pin configuration profile to use (e.g. 'breadboard1'). See available pin setup possibilities with 'python3 -m prg32 esp32c6 pins'.")
+    add_audio_argument(p)
     p.set_defaults(func=flash_esp32c6)
 
     p = esp32c6_sub.add_parser("pins", help="list available pin setup possibilities (e.g. 'breadboard1')")
@@ -142,6 +154,7 @@ def main(argv: list[str]) -> int:
         help="Hardware pin configuration profile to use (e.g. 'breadboard1'). See available pin setup possibilities with 'python3 -m prg32 esp32c6 pins'.")
     p.add_argument("-k", "--keep-sdkconfig", "--no-erase-sdkconfig", dest="no_erase_sdkconfig", action="store_true",
         help="Do not erase sdkconfig files before resetting")
+    add_audio_argument(p)
     p.set_defaults(func=reset_esp32c6)
 
     p = esp32c6_sub.add_parser("upload",
@@ -482,6 +495,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("-d", "--debug", action="store_true", help="Enable the debug profile")
     p.add_argument("-k", "--keep-sdkconfig", "--no-erase-sdkconfig", dest="no_erase_sdkconfig", action="store_true",
         help="Do not erase build-esp32p4/sdkconfig before building")
+    add_audio_argument(p)
     p.set_defaults(func=build_esp32p4)
 
     p = esp32p4_sub.add_parser("flash", help="flash the ESP32-P4 firmware (cartridge slots and saves are kept)")
@@ -491,6 +505,7 @@ def main(argv: list[str]) -> int:
         help=f"ESP32-P4 pin profile (default: {ESP32P4_DEFAULT_PIN_PROFILE})")
     p.add_argument("-d", "--debug", action="store_true", help="Enable the debug profile")
     p.add_argument("--monitor", action="store_true", help="Open idf.py monitor after flashing (needs a terminal)")
+    add_audio_argument(p)
     p.set_defaults(func=flash_esp32p4)
 
     p = esp32p4_sub.add_parser("ports", help="list serial ports, marking WCH CH343 bridges like the DEV-KIT's")
