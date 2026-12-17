@@ -104,15 +104,17 @@ SAVE_SOURCES = ("prg32_storage.c",)
 
 # Pin profiles whose input path harness_controller.c records, with the
 # defaults files the firmware build applies to each (prg32/utilities/env_variables.py).
+# The vectors keep the former profile names (input_pcb1_controller.txt); the
+# files are those of the profile IDs of 2026-12-17.
 # The user's untracked sdkconfig.defaults.local is left out on purpose.
 INPUT_PROFILES = {
     "qemu": ("esp32c3", ("sdkconfig.defaults", "sdkconfig.defaults.qemu")),
     "breadboard1": ("esp32c6", ("sdkconfig.defaults", "sdkconfig.defaults.esp32c6",
-                                "sdkconfig.pins.breadboard1")),
+                                "sdkconfig.pins.prg32_breadboard1_esp32c6devkit_ili9341_max98357a")),
     "breadboard2": ("esp32c6", ("sdkconfig.defaults", "sdkconfig.defaults.esp32c6",
-                                "sdkconfig.pins.breadboard2")),
+                                "sdkconfig.pins.prg32_breadboard2_esp32c6devkit_ili9341_max98357a")),
     "pcb1": ("esp32c6", ("sdkconfig.defaults", "sdkconfig.defaults.esp32c6",
-                         "sdkconfig.pins.pcb1")),
+                         "sdkconfig.pins.prg32_pcb1_esp32c6devkit_ili9341_max98357a")),
 }
 
 # The Kconfig symbols the input path reads; profile_sdkconfig() resolves only these.

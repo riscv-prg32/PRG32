@@ -52,7 +52,9 @@ def upload_esp32c6_usb(args: argparse.Namespace, data: bytes) -> None:
         log_info(
             f"Device: {device.get('protocol', 'unknown protocol')}, "
             f"firmware {device.get('firmware', 'unknown')}, "
-            f"target {device.get('target', 'unknown')}"
+            f"target {device.get('target', 'unknown')}, "
+            # HELLO `profile` since 2026-12-17; older firmware leaves it out.
+            f"profile {device.get('profile', 'unknown')}"
         )
         # Refuse unsupported operations before the device erases the slot.
         if command == "debug" and not device.get("debug_supported", False):

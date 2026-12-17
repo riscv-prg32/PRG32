@@ -4,6 +4,8 @@ import re
 import unittest
 from pathlib import Path
 
+from prg32.utilities.pin_profiles import resolve_pin_profile
+
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -18,7 +20,8 @@ def kconfig_entry(name):
 
 
 def profile(name):
-    return (ROOT / f"profiles/sdkconfig.pins.{name}").read_text()
+    """The text of a pin profile, by its ID or former name."""
+    return resolve_pin_profile(name).read_text()
 
 
 class LrButtonsOptionTests(unittest.TestCase):
@@ -28,7 +31,7 @@ class LrButtonsOptionTests(unittest.TestCase):
             self.assertIn("depends on PRG32_ENABLE_LR_BUTTONS", kconfig_entry(pin))
 
     def test_only_bumper_boards_enable_the_bumpers(self):
-        for name in ("breadboard2", "prg32-pad"):
+        for name in ("breadboard2", "prg32-pad", "may_maypad32_esp32c6devkit_ili9341_max98357a"):
             text = profile(name)
             self.assertIn("CONFIG_PRG32_ENABLE_LR_BUTTONS=y", text)
             self.assertIn("CONFIG_PRG32_PIN_BTN_L=21", text)

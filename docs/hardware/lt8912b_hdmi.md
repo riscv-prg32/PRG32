@@ -10,14 +10,16 @@ keyboard or game controller, and no handheld parts.
 > This output was contributed in
 > [pull request 63](https://github.com/riscv-prg32/PRG32/pull/63) and builds
 > in CI. With an Adafruit breakout on the Waveshare DEV-KIT (profile
-> [`p4devkit1_lt8912b`](profiles/p4devkit1_lt8912b.md)) a person saw the
+> [`waveshare_none_esp32p4devkit_lt8912b_es8311`](profiles/p4devkit1_lt8912b.md),
+> formerly `p4devkit1_lt8912b`) a person saw the
 > picture on a 16:9 TV on 2026-12-16: stretched to 16:9 at 800x600, in
 > proportion at 1280x720, the profile's mode since then
 > ([record](../../evidence/p4pc-hdmi-aspect-2026-12-15/checks.txt)); that
 > setup is still **not covered** by the
 > [ESP32-P4 support status](../usage/esp32p4.md#support-status). The Olimex
 > ESP32-P4-PC has the bridge on the board (profile
-> [`p4pc_olimex_hdmi`](profiles/p4pc_olimex_hdmi.md)); there a person saw the
+> [`olimex_none_esp32p4pc_lt8912b_es8311`](profiles/p4pc_olimex_hdmi.md),
+> formerly `p4pc_olimex_hdmi`); there a person saw the
 > HDMI picture on 2026-12-14
 > ([record](../../evidence/p4pc-olimex-hdmi-2026-12-14/checks.txt)), and the
 > support status covers this driver on that board.
@@ -78,8 +80,8 @@ output mode):
 
 | Mode | Kconfig | Image | AVI infoframe | DSI lanes | Profiles |
 |---|---|---|---|---|---|
-| 800x600 60 Hz, 40 MHz (Kconfig default) | `PRG32_LT8912B_MODE_800X600` | 2x, 640x480, 80- and 60-pixel borders | 4:3, VIC 0 | 600 Mbit/s | none (`p4devkit1_lt8912b` until 2026-12-16) |
-| 1280x720 60 Hz, 80 MHz | `PRG32_LT8912B_MODE_1280X720` | 3x, 960x720, 160-pixel bars left and right | 16:9, VIC 4 | 1200 Mbit/s | `p4pc_olimex_hdmi`, `p4devkit1_lt8912b` |
+| 800x600 60 Hz, 40 MHz (Kconfig default) | `PRG32_LT8912B_MODE_800X600` | 2x, 640x480, 80- and 60-pixel borders | 4:3, VIC 0 | 600 Mbit/s | none (`waveshare_none_esp32p4devkit_lt8912b_es8311`, then named `p4devkit1_lt8912b`, until 2026-12-16) |
+| 1280x720 60 Hz, 80 MHz | `PRG32_LT8912B_MODE_1280X720` | 3x, 960x720, 160-pixel bars left and right | 16:9, VIC 4 | 1200 Mbit/s | `olimex_none_esp32p4pc_lt8912b_es8311`, `waveshare_none_esp32p4devkit_lt8912b_es8311` and its `_uda1334a` variant |
 
 - **Why 1280x720.** A 16:9 TV stretched the 4:3 800x600 mode to its whole
   width, whatever the AVI infoframe said (16:9, the Espressif component's
@@ -110,7 +112,8 @@ output mode):
 
 ## Input without a joystick
 
-The `p4devkit1_lt8912b` profile has no joystick and no GPIO buttons
+The `waveshare_none_esp32p4devkit_lt8912b_es8311` profile (and its
+`_uda1334a` variant) has no joystick and no GPIO buttons
 (`CONFIG_PRG32_JOYSTICK_NONE`). Directions and buttons come from a
 [USB keyboard or mouse](usb_keyboard_mouse.md) or a
 [USB game controller](usb_gamepad.md) on the DEV-KIT's USB-A port, and from

@@ -40,10 +40,10 @@ if(IDF_TARGET STREQUAL "esp32p4")
     # CONFIG_PRG32_SD_CARD); ESP-Hosted already uses the SDMMC host's slot 1.
     # esp_lcd and espressif__esp_lcd_lt8912b: the MIPI-DSI bus and the
     # LT8912B DSI-to-HDMI bridge (prg32_display_lt8912b.c,
-    # CONFIG_PRG32_DISPLAY_LT8912B, profiles p4devkit1_lt8912b and
-    # p4pc_olimex_hdmi). esp_driver_usb_serial_jtag: the device protocol on
+    # CONFIG_PRG32_DISPLAY_LT8912B, profiles waveshare_none_esp32p4devkit_lt8912b_es8311 and
+    # olimex_none_esp32p4pc_lt8912b_es8311). esp_driver_usb_serial_jtag: the device protocol on
     # the chip's USB Serial/JTAG port (CONFIG_PRG32_PROTOCOL_USB_SERIAL_JTAG,
-    # profile p4pc_olimex_hdmi). Requirements cannot depend on Kconfig, so
+    # profile olimex_none_esp32p4pc_lt8912b_es8311). Requirements cannot depend on Kconfig, so
     # every ESP32-P4 build lists them.
     list(APPEND PRG32_PRIV_REQUIRES esp_mm esp_eth esp_websocket_client lwip mdns
          usb espressif__usb_host_hid fatfs sdmmc esp_driver_sdmmc

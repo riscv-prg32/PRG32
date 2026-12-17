@@ -28,14 +28,25 @@ The possible answers should include:
 
 If the user's request already says to build or test on QEMU and/or ESP32-C6, that is the answer to both questions; do not ask again.
 
-If the user asks for ESP32-P4, check the [roadmap status](docs/roadmap/README.md). The tree has a P4 build (`python3 -m prg32 esp32p4 build`, pin profile `p4devkit1_ili9341`, see [ESP32-P4](docs/usage/esp32p4.md)); build it in addition to the targets they chose. There is no QEMU P4 build: record a QEMU P4 request as BLOCKED in [`evidence/`](evidence/README.md).
+If the user asks for ESP32-P4, check the [roadmap status](docs/roadmap/README.md). The tree has a P4 build (`python3 -m prg32 esp32p4 build`, pin profile `waveshare_none_esp32p4devkit_ili9341_es8311`, formerly `p4devkit1_ili9341`, see [ESP32-P4](docs/usage/esp32p4.md)); build it in addition to the targets they chose. There is no QEMU P4 build: record a QEMU P4 request as BLOCKED in [`evidence/`](evidence/README.md).
 
 4. IF AND ONLY IF the answer is yes AND the user is building for ESP32C6, you should then ask:
 "What pin configuration are you targeting?"
 The possible answers should include:
-- pcb1
-- breadboard1
-- breadboard2
+- `prg32_pcb1_esp32c6devkit_ili9341_max98357a` (pcb1)
+- `prg32_breadboard1_esp32c6devkit_ili9341_max98357a` (breadboard1)
+- `prg32_breadboard2_esp32c6devkit_ili9341_max98357a` (breadboard2)
+
+Every pin profile is named by its
+[profile ID](docs/usage/profiles.md#profile-ids),
+`<brand>_<carrier>_<board>_<video>_<audio>`, and each ID is one firmware.
+The other ESP32-C6 IDs are `prg32_pad_esp32c6devkit_ili9341_max98357a`
+(prg32-pad), `may_maypad32_esp32c6devkit_ili9341_max98357a` (MAYpad32, pins
+not checked on a board), and a `_uda1334a` variant of each PRG32 profile.
+`python3 -m prg32 esp32c6 pins` lists every ID. The CLI still accepts the
+former names in brackets, and `-p pcb1 --audio uda1334` builds
+`prg32_pcb1_esp32c6devkit_ili9341_uda1334a`. Write the ID, not the former
+name, in commands, docs, and evidence.
 
 If the user's request already specifies the chosen pin profile, do not ask again.
 
@@ -77,7 +88,13 @@ When modifying code, you are bound by these rules:
 ## [PHASE 4: VALIDATION]
 Before reporting task completion, you MUST run the following checks. 
 
-**Pre-requisite:** Source the ESP-IDF environment. Run `source $HOME/esp-idf/export.sh`. If it is not found, STOP and ask the user for the ESP-IDF path.
+**Pre-requisite:** Source the ESP-IDF **v5.5** environment (v5.5.6 or a newer
+v5.5 release, as in the [README](README.md) and CI). Run `source
+$HOME/esp-idf/export.sh`, or the `export.sh` of the folder where v5.5 is
+installed (for example `$HOME/esp-idf-v5.5/export.sh`), then check the version
+with `idf.py --version`. Do not validate with v5.4: the ESP32-P4 profiles do
+not build with it (`usb_host_config_t` has no `peripheral_map`). If no v5.5
+install is found, STOP and ask the user for its path.
 `export.sh` can leave the shell in another directory: `cd` back to the
 repository root before running the commands below.
 
@@ -144,7 +161,8 @@ The PRG32 CLI turns on ccache for every `idf.py` it starts when `ccache` is
 installed (see [ESP-IDF build speed](docs/usage/tooling.md#esp-idf-build-speed)).
 
 If you are working on ESP32c6, Build the physical firmware with the pin profile
-chosen in Phase 1. If the edits since the last successful build changed
+chosen in Phase 1 (`<profile>` below is its profile ID; the build also accepts
+the former name). If the edits since the last successful build changed
 `Kconfig`, `profiles/*` or any `sdkconfig*` file, or if `build-esp32c6/` does
 not exist yet or was built with another profile, run the full build:
 ```bash
@@ -161,7 +179,11 @@ python3 -m prg32 esp32c6 build -p <profile> -s -k
 terminal. From a non-interactive agent shell, flash with
 `idf.py --ccache -B build-esp32c6 -D SDKCONFIG=build-esp32c6/sdkconfig -D "SDKCONFIG_DEFAULTS=profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32c6;profiles/sdkconfig.pins.<profile>" -p <port> flash`.
 Keep `--ccache`: an `idf.py` call without it switches ccache off in the build
-directory and recompiles the whole firmware.
+directory and recompiles the whole firmware. Here `<profile>` must be the
+profile ID, since the file is `profiles/sdkconfig.pins.<id>`. Before flashing,
+compare the `profile` field of the board's
+[HELLO](docs/software/usb_protocol.md#hello-response) with that ID, and do
+not flash a firmware built for another board without the user's agreement.
 Flashing the application does not erase cartridge slots.
 
 If you are working on QEMU and did not run `python3 -m prg32 test`, build the QEMU
@@ -176,7 +198,7 @@ If you are working on the ESP32-P4, build it after the other
 targets, never at the same time. Without `Kconfig`, `profiles/*` or `sdkconfig*`
 changes and with an existing `build-esp32p4/`, add `-s -k`:
 ```bash
-python3 -m prg32 esp32p4 build        # full, p4devkit1_ili9341 by default
+python3 -m prg32 esp32p4 build        # full, waveshare_none_esp32p4devkit_ili9341_es8311 by default
 python3 -m prg32 esp32p4 build -s -k  # incremental
 ```
 Flash and talk to the board through its USB-UART bridge with `--port`

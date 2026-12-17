@@ -100,11 +100,12 @@ def add_qemu_chip_argument(parser) -> None:
 
 
 def add_audio_argument(parser: argparse.ArgumentParser) -> None:
-    """--audio: an external audio device on the pin profile's I2S pins."""
+    """--audio: pick the profile variant with another audio device."""
     parser.add_argument("--audio", default="default", choices=["default", *audio_device_names()],
-        help="Audio output device: 'default' keeps the pin profile's (MAX98357A on the ESP32-C6, "
-             "ES8311 on the ESP32-P4 DEV-KIT); 'uda1334' is an external UDA1334A stereo DAC on the "
-             "profile's I2S pins (profiles/sdkconfig.audio.uda1334, docs/hardware/audio.md). "
+        help="Audio output device: 'default' keeps the pin profile's (the last field of its ID); "
+             "'uda1334' builds the profile's ..._uda1334a variant, an external UDA1334A stereo DAC "
+             "on its I2S pins (-p pcb1 --audio uda1334 is "
+             "prg32_pcb1_esp32c6devkit_ili9341_uda1334a; docs/hardware/audio.md). "
              "Changing it needs a full build, without -s -k.")
 
 def main(argv: list[str]) -> int:
@@ -124,7 +125,7 @@ def main(argv: list[str]) -> int:
         help="Skip setting target to ESP32C6 (it takes more time to build and it is useless if you have set the target before)"
     )
     p.add_argument("-p", "--pin-profile", "--pins", dest="pin_profile", default=DEFAULT_PIN_PROFILE,
-        help="Hardware pin configuration profile to use (e.g. 'breadboard1'). See available pin setup possibilities with 'python3 -m prg32 esp32c6 pins'.")
+        help="Pin profile ID, brand_carrier_board_video_audio (e.g. 'prg32_breadboard1_esp32c6devkit_ili9341_max98357a'), or a former name such as 'breadboard1'. List them with 'python3 -m prg32 esp32c6 pins'.")
     p.add_argument("-d", "--debug", action="store_true", help="Enable the debug profile")
     p.add_argument("-e", "--enable-heap-tracking", action="store_true", help="Enable heap task tracking (CONFIG_HEAP_TASK_TRACKING)")
     p.add_argument("-k", "--keep-sdkconfig", "--no-erase-sdkconfig", dest="no_erase_sdkconfig", action="store_true",
@@ -135,11 +136,11 @@ def main(argv: list[str]) -> int:
     p = esp32c6_sub.add_parser("flash", help="flash the ESP32C6 image. Does not do anything when a cartridge is running!")
     p.add_argument("-d", "--debug", action="store_true", help="Enable the debug profile")
     p.add_argument("-p", "--pin-profile", "--pins", dest="pin_profile", default=DEFAULT_PIN_PROFILE,
-        help="Hardware pin configuration profile to use (e.g. 'breadboard1'). See available pin setup possibilities with 'python3 -m prg32 esp32c6 pins'.")
+        help="Pin profile ID, brand_carrier_board_video_audio (e.g. 'prg32_breadboard1_esp32c6devkit_ili9341_max98357a'), or a former name such as 'breadboard1'. List them with 'python3 -m prg32 esp32c6 pins'.")
     add_audio_argument(p)
     p.set_defaults(func=flash_esp32c6)
 
-    p = esp32c6_sub.add_parser("pins", help="list available pin setup possibilities (e.g. 'breadboard1')")
+    p = esp32c6_sub.add_parser("pins", help="list the pin profile IDs and their former names")
     p.set_defaults(func=list_pins_esp32c6)
 
     p = esp32c6_sub.add_parser("ports", help="list connected ESP32-C6 boards and the other serial ports")
@@ -151,7 +152,7 @@ def main(argv: list[str]) -> int:
     p = esp32c6_sub.add_parser("reset", help=f"erase flash and re-flash {ESP32C6_IMAGE} to ESP32C6 over USB")
     p.add_argument("-d", "--debug", action="store_true", help="Enable the debug profile")
     p.add_argument("-p", "--pin-profile", "--pins", dest="pin_profile", default=DEFAULT_PIN_PROFILE,
-        help="Hardware pin configuration profile to use (e.g. 'breadboard1'). See available pin setup possibilities with 'python3 -m prg32 esp32c6 pins'.")
+        help="Pin profile ID, brand_carrier_board_video_audio (e.g. 'prg32_breadboard1_esp32c6devkit_ili9341_max98357a'), or a former name such as 'breadboard1'. List them with 'python3 -m prg32 esp32c6 pins'.")
     p.add_argument("-k", "--keep-sdkconfig", "--no-erase-sdkconfig", dest="no_erase_sdkconfig", action="store_true",
         help="Do not erase sdkconfig files before resetting")
     add_audio_argument(p)
@@ -847,7 +848,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("--speed", type=float, choices=SUPPORTED_SPEEDS, help="Playback multiplier for the speed command")
     p.set_defaults(func=debug_cli)
 
-    p = sub.add_parser("pins", help="list available pin setup possibilities (e.g. 'breadboard1')")
+    p = sub.add_parser("pins", help="list the pin profile IDs and their former names")
     p.set_defaults(func=list_pins_esp32c6)
 
     args = parser.parse_args(argv)

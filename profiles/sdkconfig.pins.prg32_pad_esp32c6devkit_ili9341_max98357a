@@ -1,7 +1,12 @@
-# PRG32 Hardware Pin Profile: PRG32-pad (soldered handheld PCB, breadboard2 ABI)
-CONFIG_PRG32_PIN_PROFILE_PRG32_PAD=y
+# PRG32 pin profile prg32_pad_esp32c6devkit_ili9341_max98357a
+# Fields (docs/usage/profiles.md#profile-ids): brand prg32, carrier pad,
+# board esp32c6devkit, video ili9341, audio max98357a.
+# Hardware document: docs/hardware/profiles/prg32-pad.md
+# Former name: prg32-pad, still accepted by the PRG32 CLI.
+# PRG32-pad (soldered handheld PCB, breadboard2 ABI)
+CONFIG_PRG32_PIN_PROFILE_PRG32_PAD_ESP32C6DEVKIT_ILI9341_MAX98357A=y
 CONFIG_PRG32_PINS_CONFIGURED=y
-CONFIG_PRG32_PIN_PROFILE_NAME="prg32-pad"
+CONFIG_PRG32_PIN_PROFILE_NAME="prg32_pad_esp32c6devkit_ili9341_max98357a"
 
 # Display (ILI9341 3.2-inch SPI TFT, no touch)
 CONFIG_PRG32_PIN_LCD_MOSI=7

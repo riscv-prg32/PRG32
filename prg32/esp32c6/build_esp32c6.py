@@ -3,9 +3,14 @@
 import subprocess
 import argparse
 from prg32.utilities.logging import *
-from prg32.utilities.pin_profiles import resolve_pin_profile, list_pin_profiles, check_pin_profile_target
+from prg32.utilities.pin_profiles import (
+    canonical_pin_profile,
+    former_names,
+    list_pin_profiles,
+    pin_profile_target,
+)
 from prg32.utilities.local_config import erase_sdkconfigs, apply_local_config_to_sdkconfig
-from prg32.utilities.audio_devices import audio_device_fragment
+from prg32.utilities.audio_devices import select_build_profile
 from prg32.utilities.env_variables import (
     ESP32C6_BUILD_DIR,
     ESP32C6_SDKCONFIG,
@@ -17,9 +22,20 @@ from prg32.utilities.env_variables import (
 
 def list_pins_esp32c6(args: argparse.Namespace | None = None) -> None:
     profiles = list_pin_profiles()
-    print("Available PRG32 hardware pin profiles:")
+    print("Available PRG32 hardware pin profiles (brand_carrier_board_video_audio):")
     for name, path in sorted(profiles.items()):
-        print(f"  - {name} ({path.name})")
+        former = former_names(name)
+        aliases = f" (former name: {', '.join(former)})" if former else ""
+        print(f"  - {name} [{pin_profile_target(name)}]{aliases}")
+
+# Choice symbols of the profile names used before the IDs (2026-12-17), as an
+# older sdkconfig records them, and the profile each one builds now.
+LEGACY_CHOICE_SYMBOLS = {
+    "BREADBOARD1": canonical_pin_profile("breadboard1"),
+    "BREADBOARD2": canonical_pin_profile("breadboard2"),
+    "PCB1": canonical_pin_profile("pcb1"),
+    "PRG32_PAD": canonical_pin_profile("prg32-pad"),
+}
 
 def get_sdkconfig_pin_profile() -> tuple[str, bool]:
     """
@@ -50,20 +66,15 @@ def get_sdkconfig_pin_profile() -> tuple[str, bool]:
             elif line.startswith("CONFIG_PRG32_DEFAULT_PIN_PROFILE="):
                 val = line.split("=", 1)[1].strip().strip('"')
                 if val and val.lower() != "none":
-                    profile_name = val
+                    profile_name = canonical_pin_profile(val)
                     is_custom = False
-            elif line == "CONFIG_PRG32_PIN_PROFILE_BREADBOARD1=y" and not profile_name:
-                profile_name = "breadboard1"
-                is_custom = False
-            elif line == "CONFIG_PRG32_PIN_PROFILE_BREADBOARD2=y" and not profile_name:
-                profile_name = "breadboard2"
-                is_custom = False
-            elif line == "CONFIG_PRG32_PIN_PROFILE_PCB1=y" and not profile_name:
-                profile_name = "pcb1"
-                is_custom = False
-            elif line == "CONFIG_PRG32_PIN_PROFILE_PRG32_PAD=y" and not profile_name:
-                profile_name = "prg32-pad"
-                is_custom = False
+            elif line.startswith("CONFIG_PRG32_PIN_PROFILE_") and line.endswith("=y") and not profile_name:
+                # An sdkconfig written before 2026-12-17 may name an old
+                # profile only by its choice symbol (CONFIG_PRG32_PIN_PROFILE_PCB1=y).
+                symbol = line[len("CONFIG_PRG32_PIN_PROFILE_"):-len("=y")]
+                if symbol in LEGACY_CHOICE_SYMBOLS:
+                    profile_name = LEGACY_CHOICE_SYMBOLS[symbol]
+                    is_custom = False
 
     if is_custom:
         return ("custom", True)
@@ -86,31 +97,23 @@ def get_esp32c6_sdkconfig_defaults(args: argparse.Namespace) -> str:
                 "No PRG32 hardware pin profile configured!\n"
                 "Pins are no longer defaulted in Kconfig.\n"
                 "Specify a pin profile when building, e.g.:\n"
-                "  python3 -m prg32 esp32c6 build --pin-profile breadboard1\n"
+                "  python3 -m prg32 esp32c6 build --pin-profile prg32_breadboard1_esp32c6devkit_ili9341_max98357a\n"
                 "See available pin setup possibilities with:\n"
                 "  python3 -m prg32 esp32c6 pins\n"
                 "Or configure a pin profile (or Custom Profile) in 'idf.py menuconfig'."
             )
 
-    profile_path = None
-    if pin_profile:
-        try:
-            check_pin_profile_target(pin_profile, "esp32c6")
-            profile_path = resolve_pin_profile(pin_profile)
-            try:
-                rel_path = profile_path.relative_to(ROOT_DIR)
-                defaults += f";{rel_path}"
-            except ValueError:
-                defaults += f";{profile_path}"
-        except ValueError as e:
-            die(str(e))
-
-    # An external audio device on the profile's I2S pins (--audio uda1334),
-    # after the pin profile so that its output choice wins.
+    # The pin profile file, and an audio fragment only for a profile that is
+    # not an ID (-p pcb1 --audio uda1334 builds the ..._uda1334a profile).
     try:
-        fragment = audio_device_fragment(getattr(args, 'audio', None), profile_path)
+        profile_path, fragment = select_build_profile(pin_profile, getattr(args, 'audio', None), "esp32c6")
     except ValueError as e:
         die(str(e))
+    if profile_path is not None:
+        try:
+            defaults += f";{profile_path.relative_to(ROOT_DIR)}"
+        except ValueError:
+            defaults += f";{profile_path}"
     if fragment:
         defaults += f";{fragment}"
 

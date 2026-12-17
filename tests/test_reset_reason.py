@@ -84,10 +84,11 @@ class FirmwareTests(unittest.TestCase):
         keys = int(re.search(r"char keys\[(\d+)\]", hello).group(1)) - 1
         # The four %s, in order: the keys list (its buffer), the firmware
         # version (`git describe --tags --dirty`: 64 is generous), the IDF
-        # target, and the reset name.
+        # target, and the reset name; the profile ID is cut at 63 (%.63s).
         self.assertEqual(4, fmt.count("%s"))
-        strings = keys + 64 + 16 + max(len(n) for n in NAMES)
-        self.assertLess(widest(fmt.replace("%s", ""), 0) + strings, size)
+        self.assertEqual(1, fmt.count("%.63s"))
+        strings = keys + 64 + 16 + max(len(n) for n in NAMES) + 63
+        self.assertLess(widest(fmt.replace("%s", "").replace("%.63s", ""), 0) + strings, size)
 
 
 class FakeSaves:

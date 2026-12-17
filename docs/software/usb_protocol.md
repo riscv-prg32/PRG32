@@ -125,7 +125,8 @@ frame.
  "capabilities":["upload","run","performance","keys","saves"],
  "keys":["LEFT","RIGHT","UP","DOWN","A","B","START","C","D","L","R"],
  "debug_supported":false,
- "firmware":"5202077","target":"esp32c6","slots":8,
+ "firmware":"5202077","target":"esp32c6",
+ "profile":"prg32_breadboard1_esp32c6devkit_ili9341_max98357a","slots":8,
  "max_chunk":4096,"max_payload":16384,
  "runtime":{"cart_ram_size":131072,"cart_max_size":131072,
             "cart_abi_major":1,"cart_abi_minor":1,
@@ -161,6 +162,14 @@ the time of the reply) were added on 2026-10-29 for memory measurements; see
 and free; 0 and 0 without PSRAM) were added on 2026-12-13; with PSRAM,
 `heap_free` and `heap_largest` still count internal SRAM only
 ([external RAM](platform_port.md#external-ram-psram)).
+`profile` (2026-12-17) is the [profile ID](../usage/profiles.md#profile-ids)
+the firmware was built for, such as
+`waveshare_none_esp32p4devkit_ili9341_es8311`, and `qemu` for the QEMU
+builds; a firmware built with a profile of the user's own reports its
+`CONFIG_PRG32_DEFAULT_PIN_PROFILE`, and a menuconfig Custom profile `custom`.
+A host can compare it with the profile it is about to flash, so that a
+firmware goes to the board it was built for. Firmware built before
+2026-12-17 does not send it.
 
 ### Upload sequence
 
@@ -626,6 +635,17 @@ identity, a chunk past the length, CRC). Checked on Espressif QEMU (ESP32-C3
 machine, QEMU 9.2.2 built from source, `PRG32_QEMU`) and on the ESP32-P4 over its
 UART port; the ESP32-C6 `pcb1` over HTTP. Evidence:
 [`evidence/phase-f-inc15-2026-12-07/`](../../evidence/phase-f-inc15-2026-12-07/checks.txt).
+
+### 2026-12-17: profile in HELLO
+
+`profile` was added to HELLO with the
+[profile IDs](../usage/profiles.md#profile-ids); the change is additive and
+keeps `prg32-io-1.0`. The reply buffer grew from 768 to 832 bytes for the
+63-character field, and `tests/test_reset_reason.py` checks that the widest
+reply fits it. The QEMU smoke test's HELLO answered `"profile":"qemu"`, and
+every one of the 14 board IDs built with its ID in the firmware image; no
+board was flashed, so no board's HELLO was read. Evidence:
+[`evidence/profile-ids-2026-12-17/`](../../evidence/profile-ids-2026-12-17/checks.txt).
 
 ### 2026-12-13: PSRAM in HELLO
 

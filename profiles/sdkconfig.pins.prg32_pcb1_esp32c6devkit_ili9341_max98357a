@@ -1,7 +1,12 @@
-# PRG32 Hardware Pin Profile: PCB 1 (original breadboard1 pinout, P1 DOWN on GPIO13)
-CONFIG_PRG32_PIN_PROFILE_PCB1=y
+# PRG32 pin profile prg32_pcb1_esp32c6devkit_ili9341_max98357a
+# Fields (docs/usage/profiles.md#profile-ids): brand prg32, carrier pcb1,
+# board esp32c6devkit, video ili9341, audio max98357a.
+# Hardware document: docs/hardware/profiles/pcb1.md
+# Former name: pcb1, still accepted by the PRG32 CLI.
+# PCB 1 (original breadboard1 pinout, P1 DOWN on GPIO13)
+CONFIG_PRG32_PIN_PROFILE_PRG32_PCB1_ESP32C6DEVKIT_ILI9341_MAX98357A=y
 CONFIG_PRG32_PINS_CONFIGURED=y
-CONFIG_PRG32_PIN_PROFILE_NAME="pcb1"
+CONFIG_PRG32_PIN_PROFILE_NAME="prg32_pcb1_esp32c6devkit_ili9341_max98357a"
 
 # Display (ILI9341 SPI TFT)
 CONFIG_PRG32_PIN_LCD_MOSI=7

@@ -1,0 +1,54 @@
+# Pin profile IDs <brand>_<carrier>_<board>_<video>_<audio>, one firmware per file, HELLO `profile`
+# Date: 2026-12-17. Base commit 9f79293 (development), changes uncommitted at the time of these runs;
+# the tree also held other uncommitted work (see git status at commit time).
+# ESP-IDF v5.5.6 (~/esp-idf-v5.5, IDF_TOOLS_PATH=~/.espressif). Request: rename every pin profile to
+# [brand]_[pcb]_[board]_[video]_[audio], one sdkconfig file per board x video x audio combination as a
+# firmware ID; validated by building QEMU and every combination for the ESP32-C6 and ESP32-P4.
+# A first run with ~/esp-idf (v5.4) built the nine ESP32-C6 IDs and failed every ESP32-P4 ID in
+# prg32_usb_hid.c ('usb_host_config_t' has no member 'peripheral_map', a v5.5 field): toolchain, not
+# this change. Everything below is the v5.5.6 run.
+# No board was flashed; no cartridge slot was written or erased.
+#
+# command                                                                  exit  result
+git diff --check                                                            0
+python3 -m compileall -q prg32 tests tools                                  0
+python3 -m prg32 doctor                                                     0
+python3 -m unittest discover -s tests -p test_profile_ids.py                0     15 tests: IDs, Kconfig, audio
+                                                                                  variants alike, documents,
+                                                                                  former names, HELLO field
+python3 -m prg32 test (PRG32_QEMU = source-built QEMU 9.2.2)                0     787 unit tests OK; full QEMU
+                                                                                  build; smoke: "qemu-hello
+                                                                                  (target esp32c3, ..., profile
+                                                                                  qemu)", smoke-test-complete
+python3 -m prg32 abi check                                                  0
+cartridges/devicedemo/tests/check_source.sh                                 0
+cartridges/bachdemo/scripts/test.sh                                         0
+cartridges/poing/tests/run.sh                                               0
+cartridges/poingwall/tests/run.sh                                           0
+blackjack rules test (cc -std=c11 -Wall -Wextra -Werror)                    0
+sha256sum --check cartridges/blackjack/SHA256SUMS                           0
+python3 tests/golden/golden.py                                              0     112 vectors, 0 mismatches
+#
+# Full builds, one after the other (python3 -m prg32 <chip> build -p <id>). NAME and DEFAULT are
+# CONFIG_PRG32_PIN_PROFILE_NAME and CONFIG_PRG32_DEFAULT_PIN_PROFILE from build-<chip>/sdkconfig;
+# uda1334 counts CONFIG_PRG32_AUDIO_UDA1334=y; id_in_bin counts the ID string in PRG32.bin (HELLO).
+esp32c6 prg32_breadboard1_esp32c6devkit_ili9341_max98357a rc=0 22s NAME="prg32_breadboard1_esp32c6devkit_ili9341_max98357a" DEFAULT="prg32_breadboard1_esp32c6devkit_ili9341_max98357a" uda1334=0 id_in_bin=1 bin_bytes=1774064
+esp32c6 prg32_breadboard1_esp32c6devkit_ili9341_uda1334a rc=0 21s NAME="prg32_breadboard1_esp32c6devkit_ili9341_uda1334a" DEFAULT="prg32_breadboard1_esp32c6devkit_ili9341_uda1334a" uda1334=1 id_in_bin=1 bin_bytes=1774448
+esp32c6 prg32_breadboard2_esp32c6devkit_ili9341_max98357a rc=0 21s NAME="prg32_breadboard2_esp32c6devkit_ili9341_max98357a" DEFAULT="prg32_breadboard2_esp32c6devkit_ili9341_max98357a" uda1334=0 id_in_bin=1 bin_bytes=1785904
+esp32c6 prg32_breadboard2_esp32c6devkit_ili9341_uda1334a rc=0 21s NAME="prg32_breadboard2_esp32c6devkit_ili9341_uda1334a" DEFAULT="prg32_breadboard2_esp32c6devkit_ili9341_uda1334a" uda1334=1 id_in_bin=1 bin_bytes=1786288
+esp32c6 prg32_pcb1_esp32c6devkit_ili9341_max98357a rc=0 21s NAME="prg32_pcb1_esp32c6devkit_ili9341_max98357a" DEFAULT="prg32_pcb1_esp32c6devkit_ili9341_max98357a" uda1334=0 id_in_bin=1 bin_bytes=1774272
+esp32c6 prg32_pcb1_esp32c6devkit_ili9341_uda1334a rc=0 21s NAME="prg32_pcb1_esp32c6devkit_ili9341_uda1334a" DEFAULT="prg32_pcb1_esp32c6devkit_ili9341_uda1334a" uda1334=1 id_in_bin=1 bin_bytes=1774656
+esp32c6 prg32_pad_esp32c6devkit_ili9341_max98357a rc=0 21s NAME="prg32_pad_esp32c6devkit_ili9341_max98357a" DEFAULT="prg32_pad_esp32c6devkit_ili9341_max98357a" uda1334=0 id_in_bin=1 bin_bytes=1785904
+esp32c6 prg32_pad_esp32c6devkit_ili9341_uda1334a rc=0 21s NAME="prg32_pad_esp32c6devkit_ili9341_uda1334a" DEFAULT="prg32_pad_esp32c6devkit_ili9341_uda1334a" uda1334=1 id_in_bin=1 bin_bytes=1786288
+esp32c6 may_maypad32_esp32c6devkit_ili9341_max98357a rc=0 21s NAME="may_maypad32_esp32c6devkit_ili9341_max98357a" DEFAULT="may_maypad32_esp32c6devkit_ili9341_max98357a" uda1334=0 id_in_bin=1 bin_bytes=1785904
+esp32p4 waveshare_none_esp32p4devkit_ili9341_es8311 rc=0 23s NAME="waveshare_none_esp32p4devkit_ili9341_es8311" DEFAULT="waveshare_none_esp32p4devkit_ili9341_es8311" uda1334=0 id_in_bin=1 bin_bytes=1789712
+esp32p4 waveshare_none_esp32p4devkit_ili9341_uda1334a rc=0 19s NAME="waveshare_none_esp32p4devkit_ili9341_uda1334a" DEFAULT="waveshare_none_esp32p4devkit_ili9341_uda1334a" uda1334=1 id_in_bin=1 bin_bytes=1771792
+esp32p4 waveshare_none_esp32p4devkit_lt8912b_es8311 rc=0 19s NAME="waveshare_none_esp32p4devkit_lt8912b_es8311" DEFAULT="waveshare_none_esp32p4devkit_lt8912b_es8311" uda1334=0 id_in_bin=1 bin_bytes=1783760
+esp32p4 waveshare_none_esp32p4devkit_lt8912b_uda1334a rc=0 19s NAME="waveshare_none_esp32p4devkit_lt8912b_uda1334a" DEFAULT="waveshare_none_esp32p4devkit_lt8912b_uda1334a" uda1334=1 id_in_bin=1 bin_bytes=1777808
+esp32p4 olimex_none_esp32p4pc_lt8912b_es8311 rc=0 18s NAME="olimex_none_esp32p4pc_lt8912b_es8311" DEFAULT="olimex_none_esp32p4pc_lt8912b_es8311" uda1334=0 id_in_bin=1 bin_bytes=1796880
+esp32c6 breadboard1 rc=0 17s NAME="prg32_breadboard1_esp32c6devkit_ili9341_max98357a" DEFAULT="prg32_breadboard1_esp32c6devkit_ili9341_max98357a" uda1334=0 id_in_bin=1 bin_bytes=1774064
+esp32c6 pcb1 --audio uda1334 rc=0 NAME="prg32_pcb1_esp32c6devkit_ili9341_uda1334a"
+esp32c6 olimex refused rc=1
+dependencies.lock restored:        0 changes left
+# The refusal: [ERROR] pin profile 'olimex_none_esp32p4pc_lt8912b_es8311' is for the esp32p4, not the esp32c6; build it with: python3 -m prg32 esp32p4 build -p olimex_none_esp32p4pc_lt8912b_es8311
+# dependencies.lock restored with git checkout after the QEMU and ESP32-P4 builds.

@@ -29,7 +29,7 @@ builds.
 
 ```bash
 idf.py -B build-esp32c6-64k \
-  -D SDKCONFIG_DEFAULTS="profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32c6;profiles/sdkconfig.defaults.cart_64k;profiles/sdkconfig.pins.breadboard1" \
+  -D SDKCONFIG_DEFAULTS="profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32c6;profiles/sdkconfig.defaults.cart_64k;profiles/sdkconfig.pins.prg32_breadboard1_esp32c6devkit_ili9341_max98357a" \
   set-target esp32c6
 idf.py -B build-esp32c6-64k build
 ```
@@ -103,7 +103,7 @@ a flash image with no `sdkconfig` next to it.
 PRG32 completely decouples GPIO pin assignments from Kconfig defaults to avoid duplication:
 - **No Pin Duplication in Kconfig**: Pin numbers are not hardcoded or defaulted in `components/prg32/Kconfig`. All GPIO options in Kconfig default to `-1`.
 - **Single Source of Truth**: All physical hardware pin assignments are defined exclusively in profile fragment files under `profiles/sdkconfig.pins.*`.
-- **Automatic Merging**: When a named profile (like `breadboard1`) is selected, the build system automatically merges its profile file into the build configuration via `SDKCONFIG_DEFAULTS`, overriding the `-1` placeholders.
+- **Automatic Merging**: When a named profile (like `prg32_breadboard1_esp32c6devkit_ili9341_max98357a`) is selected, the build system automatically merges its profile file into the build configuration via `SDKCONFIG_DEFAULTS`, overriding the `-1` placeholders.
 - **Custom Mode**: If and only if the `Custom Profile` mode is activated in `menuconfig`, the GPIO numbers configured manually by the user in `menuconfig` and saved in `sdkconfig` are used directly without loading an external profile file.
 
 Builds attempting to compile physical firmware without a pin profile are blocked at three levels:
@@ -111,18 +111,65 @@ Builds attempting to compile physical firmware without a pin profile are blocked
 2. **C Preprocessor**: Emits `#error` in `main/prg32_config.h` if compiled without a pin profile.
 3. **C Runtime**: Halts firmware execution in `prg32_init()` if pins are unconfigured.
 
+### Profile IDs
+
+Each pin profile is one firmware: the file `profiles/sdkconfig.pins.<id>`
+holds every setting that build needs, and its ID names the hardware the
+image is for, so a firmware can always be matched with its board. An ID
+has five fields, joined by underscores (since 2026-12-17):
+
+```text
+<brand>_<carrier>_<board>_<video>_<audio>
+prg32_pcb1_esp32c6devkit_ili9341_max98357a
+```
+
+| Field | Meaning | Values |
+|---|---|---|
+| `brand` | Who makes or designed the hardware | `prg32`, `may` (MAY, Mad About You), `waveshare`, `olimex` |
+| `carrier` | The board the controller sits on: a PRG32 PCB or breadboard, a ready-made board, or `none` when the controller board is used alone | `pcb1`, `breadboard1`, `breadboard2`, `pad` (PRG32-pad), `maypad32`, `none` |
+| `board` | The controller board, which also gives the chip | `esp32c6devkit`, `esp32p4devkit`, `esp32p4pc` (Olimex ESP32-P4-PC) |
+| `video` | The display | `ili9341` (SPI panel), `lt8912b` (HDMI through the bridge) |
+| `audio` | The audio output device | `max98357a` (I2S amplifier), `uda1334a` (I2S stereo DAC), `es8311` (codec on the ESP32-P4 boards) |
+
+The firmware reports its ID as `profile` in the device protocol's
+[HELLO](../software/usb_protocol.md#hello-response) (`qemu` for the QEMU
+builds), and `python3 -m prg32 esp32c6 upload` prints it. Profiles of
+the same brand, carrier, board, and display differ only in their audio
+lines; `tests/test_profile_ids.py` checks that, and that every file,
+Kconfig entry, and former name agree.
+
 ### Built-in Pin Profiles
 
-- **`breadboard1` (`profiles/sdkconfig.pins.breadboard1`)**: The first breadboard pinout using the ILI9341 SPI TFT display (CS: GPIO9, DC: GPIO10, RST wired to the ESP32-C6 EN pin), 5-way digital navigation joystick (discrete GPIO switches), buttons A, B, C, and D, no L/R bumpers, and MAX98357A I2S mono/stereo audio (LRCLK: GPIO15) as documented in [Breadboard 1](../hardware/profiles/breadboard1.md).
-- **`breadboard2` (`profiles/sdkconfig.pins.breadboard2`)**: The second breadboard pinout using a 2-axis analog thumbstick (read via ADC1 one-shot conversions on GPIO0 and GPIO1), updated display harness (CS: GPIO9, DC: GPIO10, RST wired to the ESP32-C6 EN pin), buttons A (GPIO18), B (GPIO19), C (GPIO11), D (GPIO3), L bumper (GPIO21), R bumper (GPIO22), and MAX98357A I2S audio (LRCLK: GPIO15) as documented in [Breadboard 2](../hardware/profiles/breadboard2.md).
-- **`pcb1` (`profiles/sdkconfig.pins.pcb1`)**: The soldered PCB pinout: the earlier `breadboard1` display, control, and audio pins (LCD D/C on GPIO8), with P1 DOWN on GPIO13 (the native USB D+ line) and no L/R bumpers. It uses the GPIO8 RGB LED shared with LCD D/C only for the boot indication. Full pinout and schematic in [PCB 1](../hardware/profiles/pcb1.md).
-- **`prg32-pad` (`profiles/sdkconfig.pins.prg32-pad`)**: The PRG32-pad handheld PCB. It keeps the `breadboard2` pins (analog thumbstick, A/B/C/D, L/R bumpers, display) and adds stereo MAX98357A audio, the RGB LED on GPIO8, and a microSD socket whose CS (GPIO16) is reserved for future firmware support. Full pinout, schematic, and power distribution in [PRG32-pad](../hardware/profiles/prg32-pad.md).
-- **`p4devkit1_ili9341` (`profiles/sdkconfig.pins.p4devkit1_ili9341`)**: ESP32-P4 board (Waveshare ESP32-P4-Module DEV-KIT), built only with `python3 -m prg32 esp32p4 build`: ILI9341 at 27 MHz SPI, analog joystick whose click reads as A, buttons A to D, no START button (`CONFIG_PRG32_START_BUTTON_REQUIRED=n`), and the onboard ES8311 codec. Full pinout in [P4 DEV-KIT 1, ILI9341](../hardware/profiles/p4devkit1_ili9341.md); usage in [ESP32-P4](esp32p4.md).
-- **`p4devkit1_lt8912b` (`profiles/sdkconfig.pins.p4devkit1_lt8912b`)**: ESP32-P4 desktop mode, built only with `python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b`: an HDMI monitor or TV through an LT8912B MIPI-DSI bridge at 1280x720 (`CONFIG_PRG32_DISPLAY_LT8912B`, `CONFIG_PRG32_LT8912B_MODE_1280X720` since 2026-12-16), no joystick (`CONFIG_PRG32_JOYSTICK_NONE`) or GPIO buttons (a USB keyboard or controller instead), and the onboard ES8311 codec. Contributed and not covered by the ESP32-P4 support status yet. Full pinout in [P4 DEV-KIT 1, LT8912B HDMI](../hardware/profiles/p4devkit1_lt8912b.md); the display in [HDMI through the LT8912B](../hardware/lt8912b_hdmi.md).
-- **`p4pc_olimex_hdmi` (`profiles/sdkconfig.pins.p4pc_olimex_hdmi`)**: ESP32-P4, built only with `python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi`: the Olimex ESP32-P4-PC, an HDMI monitor or TV through its onboard LT8912B bridge at 1280x720 (`CONFIG_PRG32_DISPLAY_LT8912B`, `CONFIG_PRG32_LT8912B_MODE_1280X720`), the ES8311 codec on the headphone jack, Ethernet, the microSD socket, and the device protocol on its USB-C (USB Serial/JTAG) port (`CONFIG_PRG32_PROTOCOL_USB_SERIAL_JTAG`); no joystick, no GPIO buttons, no Wi-Fi. Pins read from the Olimex Rev.C schematic; in the ESP32-P4 support status since 2026-12-14 (HDMI picture and headphone sound confirmed on the board). Full pinout in [Olimex ESP32-P4-PC, HDMI](../hardware/profiles/p4pc_olimex_hdmi.md).
-- **`qemu`**: QEMU desktop builds configure virtual RGB panel and UART console input automatically via `profiles/sdkconfig.defaults.qemu`.
+| Profile ID | Former name | Hardware |
+|---|---|---|
+| `prg32_breadboard1_esp32c6devkit_ili9341_max98357a` | `breadboard1` | [Breadboard 1](../hardware/profiles/breadboard1.md): ILI9341 (CS GPIO9, DC GPIO10, RST on EN), 5-way digital joystick, A, B, C, D, no L/R, MAX98357A (LRCLK GPIO15) |
+| `prg32_breadboard1_esp32c6devkit_ili9341_uda1334a` | `breadboard1 --audio uda1334` | Breadboard 1 with a [UDA1334A stereo DAC](../hardware/audio.md#uda1334a-stereo-dac) on the same I2S pins |
+| `prg32_breadboard2_esp32c6devkit_ili9341_max98357a` | `breadboard2` | [Breadboard 2](../hardware/profiles/breadboard2.md): analog thumbstick (ADC1 on GPIO0, GPIO1), A (18), B (19), C (11), D (3), L (21), R (22), MAX98357A |
+| `prg32_breadboard2_esp32c6devkit_ili9341_uda1334a` | `breadboard2 --audio uda1334` | Breadboard 2 with a UDA1334A |
+| `prg32_pcb1_esp32c6devkit_ili9341_max98357a` | `pcb1` | [PCB 1](../hardware/profiles/pcb1.md): the earlier breadboard pins (LCD D/C on GPIO8), DOWN on GPIO13 (native USB D+), no L/R, MAX98357A, the GPIO8 RGB LED for the boot indication only |
+| `prg32_pcb1_esp32c6devkit_ili9341_uda1334a` | `pcb1 --audio uda1334` | PCB 1 with a UDA1334A |
+| `prg32_pad_esp32c6devkit_ili9341_max98357a` | `prg32-pad` | [PRG32-pad](../hardware/profiles/prg32-pad.md) (work in progress): the `breadboard2` pins, two MAX98357A in stereo, RGB LED on GPIO8, microSD CS (GPIO16) reserved |
+| `prg32_pad_esp32c6devkit_ili9341_uda1334a` | `prg32-pad --audio uda1334` | PRG32-pad with a UDA1334A |
+| `may_maypad32_esp32c6devkit_ili9341_max98357a` | (new) | [MAYpad32](../hardware/profiles/maypad32.md) by MAY: the `breadboard2` pins as stated on 2026-12-17, not checked on a MAYpad32 |
+| `waveshare_none_esp32p4devkit_ili9341_es8311` | `p4devkit1_ili9341`, `p4devkit1` | [Waveshare ESP32-P4-Module DEV-KIT, ILI9341](../hardware/profiles/p4devkit1_ili9341.md): ILI9341 at 27 MHz, analog joystick whose click reads as A, A to D, no START, onboard ES8311; the default of `esp32p4 build` ([ESP32-P4](esp32p4.md)) |
+| `waveshare_none_esp32p4devkit_ili9341_uda1334a` | `p4devkit1_ili9341 --audio uda1334` | The same DEV-KIT with a UDA1334A on the header's I2S pins instead of the ES8311 |
+| `waveshare_none_esp32p4devkit_lt8912b_es8311` | `p4devkit1_lt8912b` | [DEV-KIT desktop mode](../hardware/profiles/p4devkit1_lt8912b.md): HDMI through an LT8912B at 1280x720, USB keyboard or controller, onboard ES8311; contributed, not covered by the [ESP32-P4 support status](esp32p4.md#support-status) |
+| `waveshare_none_esp32p4devkit_lt8912b_uda1334a` | `p4devkit1_lt8912b --audio uda1334` | The desktop mode with a UDA1334A |
+| `olimex_none_esp32p4pc_lt8912b_es8311` | `p4pc_olimex_hdmi` | [Olimex ESP32-P4-PC](../hardware/profiles/p4pc_olimex_hdmi.md): onboard LT8912B HDMI at 1280x720, ES8311 on the headphone jack, device protocol on USB-C (USB Serial/JTAG), no Wi-Fi; no I2S header pins, so no UDA1334A |
 
-The audio output device is chosen apart from the pin profile: `--audio uda1334` on `esp32c6 build` or `esp32p4 build` replaces the profile's default output with a [UDA1334A stereo DAC](../hardware/audio.md#uda1334a-stereo-dac) on the same I2S pins (refused for `p4pc_olimex_hdmi`, which has none).
+`qemu` is the name QEMU desktop builds report; they take no pin profile and
+configure the virtual RGB panel and UART input through
+`profiles/sdkconfig.defaults.qemu`.
+
+The former names still work wherever a profile is given (`-p`, the
+`sdkconfig` of an existing build directory, the release flasher), and
+`--audio uda1334` still works: it builds the profile's `_uda1334a` ID, so
+`-p pcb1 --audio uda1334` and `-p prg32_pcb1_esp32c6devkit_ili9341_uda1334a`
+are the same firmware. A profile without such a variant refuses it. Only a
+profile of your own whose name is not an ID gets the device as the
+`profiles/sdkconfig.audio.uda1334` fragment. The hardware documents keep
+their former names: one document describes the wiring of every ID of that
+hardware.
 
 ### Selecting a Pin Profile
 
@@ -133,47 +180,55 @@ You can set a persistent pin configuration default in your `sdkconfig` via `menu
 1. Run `idf.py menuconfig`.
 2. Navigate to `Component config` -> `PRG32 Framework` -> `PRG32 Board Configuration` -> `Hardware Pin Profile`.
 3. Choose your pin profile from the dropdown:
-   - **`None (no default - build halts)`**: The default setting. Pin configuration is omitted; any physical build will crash/halt at build time if unconfigured.
-   - **`breadboard1 (First Breadboard)`**: Designates the reference breadboard pin profile. Pin numbers are defined in `profiles/sdkconfig.pins.breadboard1` and merged into the build, overriding the `-1` menuconfig defaults.
-   - **`breadboard2 (Second Breadboard with Analog Joystick)`**: Designates the second breadboard pin profile with the ADC analog joystick and updated harness. Pin numbers are defined in `profiles/sdkconfig.pins.breadboard2`.
-   - **`pcb1 (Soldered PCB, DOWN on GPIO13)`**: Designates the soldered PCB pin profile. Pin numbers are defined in `profiles/sdkconfig.pins.pcb1`.
-   - **`prg32-pad (Soldered PRG32-pad handheld, breadboard2 ABI)`**: Designates the PRG32-pad handheld PCB profile. Pin numbers are defined in `profiles/sdkconfig.pins.prg32-pad`.
+   - **`None (no default - build halts)`**: The default setting. Pin configuration is omitted; any physical build will halt at build time if unconfigured.
+   - **One entry per profile ID**, such as `prg32_breadboard1_esp32c6devkit_ili9341_max98357a (First breadboard, digital joystick, MAX98357A; formerly breadboard1)`. The pin numbers are in `profiles/sdkconfig.pins.<id>` and are merged into the build, overriding the `-1` menuconfig defaults. The ESP32-P4 IDs are shown only for the ESP32-P4 target.
    - **`Custom Profile (configure pins manually in menuconfig)`**: If and only if Custom profile is activated, the build uses the pin values set manually in `menuconfig` and saved in `sdkconfig`. No external profile file is appended.
 
 #### 2. Via PRG32 Tooling (`--pin-profile`)
-Pass the `--pin-profile` (or `--pins`) flag when building. If no pin profile is supplied and no Custom Profile is configured in `sdkconfig`, the build command fails fast with a helpful error.
+Pass the `--pin-profile` (or `--pins`, or `-p`) flag when building. If no pin profile is supplied and no Custom Profile is configured in `sdkconfig`, the build command fails fast with a helpful error.
 
 ```bash
-# List available pin setup possibilities
+# List the profile IDs, their chip, and their former names
 python3 -m prg32 esp32c6 pins
 
 # Build with breadboard 1 pins
-python3 -m prg32 esp32c6 build --pin-profile breadboard1
+python3 -m prg32 esp32c6 build --pin-profile prg32_breadboard1_esp32c6devkit_ili9341_max98357a
 
 # Build with breadboard 2 pins (analog joystick)
+python3 -m prg32 esp32c6 build --pin-profile prg32_breadboard2_esp32c6devkit_ili9341_max98357a
+
+# The former name builds the same firmware
 python3 -m prg32 esp32c6 build --pin-profile breadboard2
 
 # Build and flash directly
-python3 -m prg32 esp32c6 build --pin-profile breadboard2 && python3 -m prg32 esp32c6 flash
+python3 -m prg32 esp32c6 build --pin-profile prg32_breadboard2_esp32c6devkit_ili9341_max98357a && python3 -m prg32 esp32c6 flash
 ```
 
 For direct `idf.py` builds, add the profile to `SDKCONFIG_DEFAULTS`:
 
 ```bash
 idf.py -B build-esp32c6 \
-  -D SDKCONFIG_DEFAULTS="profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32c6;profiles/sdkconfig.pins.breadboard2" \
+  -D SDKCONFIG_DEFAULTS="profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32c6;profiles/sdkconfig.pins.prg32_breadboard2_esp32c6devkit_ili9341_max98357a" \
   build
 ```
 
+An existing build directory whose `sdkconfig` was written before the IDs
+(2026-12-17) still names a former profile; `python3 -m prg32 esp32c6
+build` without `-p`, and a direct `idf.py build`, map it to its ID. Change
+profiles with a full build (without `-s -k`), so that the new ID is the one
+the firmware reports.
+
 ### Adding a New Pin Profile
 
-Adding a new pin layout (such as a custom PCB or alternative display harness) requires no Python code modifications:
+A new pin layout (such as a custom PCB or alternative display harness) needs
+no Python code:
 
-1. Create a new file in `profiles/` named `profiles/sdkconfig.pins.<name>` (e.g. `profiles/sdkconfig.pins.myboard`).
+1. Create `profiles/sdkconfig.pins.<name>` (e.g. `profiles/sdkconfig.pins.myboard`).
 2. Set `CONFIG_PRG32_PINS_CONFIGURED=y` and define the relevant pins:
    ```ini
    CONFIG_PRG32_PINS_CONFIGURED=y
-   CONFIG_PRG32_PIN_PROFILE_NAME="myboard"
+   # The name the firmware reports in HELLO
+   CONFIG_PRG32_DEFAULT_PIN_PROFILE="myboard"
    CONFIG_PRG32_PIN_LCD_MOSI=7
    CONFIG_PRG32_PIN_LCD_MISO=2
    CONFIG_PRG32_PIN_LCD_SCLK=6
@@ -201,4 +256,9 @@ Adding a new pin layout (such as a custom PCB or alternative display harness) re
    ```
 
 > [!NOTE]
-> Adding a new profile requires **zero modifications to `Kconfig` or C code**. Pin assignments are completely decoupled and reside solely within their respective profile files in `profiles/`. Once created, your profile is immediately recognized by `python3 -m prg32 esp32c6 pins` and can be built directly with `--pin-profile <name>`.
+> A profile of your own needs **no change to `Kconfig` or C code**: it is
+> recognized by `python3 -m prg32 esp32c6 pins` and built with
+> `--pin-profile <name>`, and its firmware reports the
+> `CONFIG_PRG32_DEFAULT_PIN_PROFILE` it sets. A profile added to the
+> repository gets an ID and its own Kconfig entry instead
+> ([adding a profile](../hardware/profiles/README.md#adding-a-profile)).

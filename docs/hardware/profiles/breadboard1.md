@@ -1,6 +1,15 @@
 # PRG32 Hardware Pin Profile: Breadboard 1
 
-This document specifies the pinout and wiring for the **`breadboard1`** hardware profile (`profiles/sdkconfig.pins.breadboard1`): a breadboard build with a digital 5-way navigation joystick, four action buttons (A, B, C, D), no L and R bumpers, and MAX98357A I2S audio.
+> **Profile IDs** ([profile IDs](../../usage/profiles.md#profile-ids)),
+> formerly `breadboard1`:
+> - `prg32_breadboard1_esp32c6devkit_ili9341_max98357a`: MAX98357A I2S audio
+> - `prg32_breadboard1_esp32c6devkit_ili9341_uda1334a`: the same hardware with a
+>   [UDA1334A stereo DAC](../audio.md#uda1334a-stereo-dac) on the I2S pins
+>   (former build: `-p breadboard1 --audio uda1334`)
+>
+> `python3 -m prg32 esp32c6 build -p breadboard1` still builds `prg32_breadboard1_esp32c6devkit_ili9341_max98357a`.
+
+This document specifies the pinout and wiring for the **`breadboard1`** hardware profile (`profiles/sdkconfig.pins.prg32_breadboard1_esp32c6devkit_ili9341_max98357a`): a breadboard build with a digital 5-way navigation joystick, four action buttons (A, B, C, D), no L and R bumpers, and MAX98357A I2S audio.
 
 ![PRG32 breadboard prototype with the ESP32-C6 centered across the breadboard, display above it, digital joystick and buttons at the front, and stereo audio components at the sides](../images/prg32-breadboard-prototype.svg)
 
@@ -22,9 +31,9 @@ This document specifies the pinout and wiring for the **`breadboard1`** hardware
 - **Input Type**: Digital 5-way navigation joystick (discrete GPIO switches with pull-ups)
 - **Action Buttons**: Separate pushbuttons for A, B, C, and D; the joystick center press is START/SELECT
 - **Bumper Buttons**: None (`CONFIG_PRG32_ENABLE_LR_BUTTONS=n`)
-- **Audio**: MAX98357A I2S DAC / amplifier (Mono or Stereo) with LRC/WS on GPIO15; an external UDA1334A stereo DAC on the same I2S pins is a build option (`--audio uda1334`)
+- **Audio**: MAX98357A I2S DAC / amplifier (Mono or Stereo) with LRC/WS on GPIO15; an external UDA1334A stereo DAC on the same I2S pins is the profile `prg32_breadboard1_esp32c6devkit_ili9341_uda1334a`
 - **RGB LED**: Off (`CONFIG_PRG32_PIN_RGB_LED=-1`, `CONFIG_PRG32_PIN_SHARED_RGB_LED=-1`); GPIO8 is free, so the DevKitC-1 onboard WS2812 can be enabled
-- **Configuration Profile**: `profiles/sdkconfig.pins.breadboard1`
+- **Configuration Profile**: `profiles/sdkconfig.pins.prg32_breadboard1_esp32c6devkit_ili9341_max98357a`
 
 ## Pinout and Wiring
 
@@ -115,15 +124,15 @@ The firmware enables internal pull-ups on every input. Direction and button pres
 
 ### Audio: External UDA1334A Stereo DAC (option)
 
-Building with `--audio uda1334` adds `profiles/sdkconfig.audio.uda1334`
-(`CONFIG_PRG32_AUDIO_UDA1334=y`, `CONFIG_PRG32_AUDIO_MODE_STEREO=y`), which
+The profile `prg32_breadboard1_esp32c6devkit_ili9341_uda1334a` (former build: `--audio uda1334`)
+sets `CONFIG_PRG32_AUDIO_UDA1334=y` and `CONFIG_PRG32_AUDIO_MODE_STEREO=y`, which
 sends stereo I2S on this profile's I2S pins to a UDA1334A breakout such as the
 Adafruit I2S Stereo Decoder, instead of the MAX98357A amplifiers. No MCLK is sent and no codec is set
 up: the DAC's PLL follows WS, from 16 to 50 kHz, which covers this build's
 rate ([UDA1334A stereo DAC](../audio.md#uda1334a-stereo-dac)).
 
 ```bash
-python3 -m prg32 esp32c6 build -p breadboard1 --audio uda1334
+python3 -m prg32 esp32c6 build -p prg32_breadboard1_esp32c6devkit_ili9341_uda1334a
 ```
 
 | ESP32-C6 GPIO | UDA1334A Pin | Description |
@@ -189,7 +198,7 @@ Use the power buses on the solderless breadboard as follows. Do not interchange 
 
 ## Profile File
 
-`profiles/sdkconfig.pins.breadboard1` sets:
+`profiles/sdkconfig.pins.prg32_breadboard1_esp32c6devkit_ili9341_max98357a` sets:
 
 ```text
 CONFIG_PRG32_PIN_PROFILE_BREADBOARD1=y
@@ -237,17 +246,17 @@ To compile physical firmware using this profile:
 
 ```bash
 # PRG32 CLI
-python3 -m prg32 esp32c6 build --pin-profile breadboard1
+python3 -m prg32 esp32c6 build --pin-profile prg32_breadboard1_esp32c6devkit_ili9341_max98357a
 
 # Flash directly
-python3 -m prg32 esp32c6 build --pin-profile breadboard1 && python3 -m prg32 esp32c6 flash
+python3 -m prg32 esp32c6 build --pin-profile prg32_breadboard1_esp32c6devkit_ili9341_max98357a && python3 -m prg32 esp32c6 flash
 
 # Direct ESP-IDF build
-idf.py -D SDKCONFIG_DEFAULTS="profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32c6;profiles/sdkconfig.pins.breadboard1" build
+idf.py -D SDKCONFIG_DEFAULTS="profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32c6;profiles/sdkconfig.pins.prg32_breadboard1_esp32c6devkit_ili9341_max98357a" build
 ```
 
 You can also select `breadboard1` interactively in `idf.py menuconfig`:
-`Component config` -> `PRG32 Framework` -> `PRG32 Board Configuration` -> `Hardware Pin Profile` -> `breadboard1 (First Breadboard)`.
+`Component config` -> `PRG32 Framework` -> `PRG32 Board Configuration` -> `Hardware Pin Profile` -> `prg32_breadboard1_esp32c6devkit_ili9341_max98357a (First breadboard, digital joystick, MAX98357A; formerly breadboard1)` or `prg32_breadboard1_esp32c6devkit_ili9341_uda1334a (First breadboard, digital joystick, UDA1334A DAC)`.
 
 ## History
 

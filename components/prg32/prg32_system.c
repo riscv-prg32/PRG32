@@ -485,7 +485,7 @@ static int default_cartridge_picker(void) {
  *
  * The cartridges of the card's PRG32/CARTS folder: A runs one from the card,
  * SELECT opens its menu (run, copy to a slot, delete). Built in only with
- * CONFIG_PRG32_SD_CARD (the ESP32-P4 p4devkit1_ili9341 profile). */
+ * CONFIG_PRG32_SD_CARD (the ESP32-P4 waveshare_none_esp32p4devkit_ili9341_es8311 profile). */
 
 /* "A YES  B NO" for a step that cannot be undone. Returns true for A. */
 static bool setup_confirm(const char *title, const char *line) {
@@ -1641,7 +1641,7 @@ static bool prg32_pins_validate(void) {
   return false;
 #else
 #if defined(CONFIG_PRG32_DISPLAY_LT8912B) && CONFIG_PRG32_DISPLAY_LT8912B
-  /* HDMI through the LT8912B (p4devkit1_lt8912b): no SPI panel and no GPIO buttons;
+  /* HDMI through the LT8912B (waveshare_none_esp32p4devkit_lt8912b_es8311): no SPI panel and no GPIO buttons;
    * input comes from a USB keyboard or controller. */
   if (CONFIG_PRG32_PIN_LT8912B_I2C_SDA < 0 ||
       CONFIG_PRG32_PIN_LT8912B_I2C_SCL < 0) {
@@ -1654,7 +1654,7 @@ static bool prg32_pins_validate(void) {
     return false;
   }
 #endif
-  /* Kconfig default y; a profile without START (p4devkit1_ili9341) turns it off. */
+  /* Kconfig default y; a profile without START (waveshare_none_esp32p4devkit_ili9341_es8311) turns it off. */
 #if defined(CONFIG_PRG32_START_BUTTON_REQUIRED) && CONFIG_PRG32_START_BUTTON_REQUIRED
   if (PRG32_PIN_BTN_START < 0) {
     return false;

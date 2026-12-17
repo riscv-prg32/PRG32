@@ -1,11 +1,16 @@
-# PRG32 Hardware Pin Profile: p4devkit1_ili9341 (ESP32-P4 bring-up, Phase B)
+# PRG32 pin profile waveshare_none_esp32p4devkit_ili9341_es8311
+# Fields (docs/usage/profiles.md#profile-ids): brand waveshare, carrier none,
+# board esp32p4devkit, video ili9341, audio es8311.
+# Hardware document: docs/hardware/profiles/p4devkit1_ili9341.md
+# Former name: p4devkit1_ili9341, still accepted by the PRG32 CLI.
+# p4devkit1_ili9341 (ESP32-P4 bring-up, Phase B)
 # Waveshare ESP32-P4-Module DEV-KIT, GPIO labels of its 40-pin header.
 # Wiring supplied by the user on 2026-12-03 and recorded in
 # docs/hardware/profiles/p4devkit1_ili9341.md. ESP32-P4 builds only:
-#   python3 -m prg32 esp32p4 build -p p4devkit1_ili9341
-CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_ILI9341=y
+#   python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_ili9341_es8311
+CONFIG_PRG32_PIN_PROFILE_WAVESHARE_NONE_ESP32P4DEVKIT_ILI9341_ES8311=y
 CONFIG_PRG32_PINS_CONFIGURED=y
-CONFIG_PRG32_PIN_PROFILE_NAME="p4devkit1_ili9341"
+CONFIG_PRG32_PIN_PROFILE_NAME="waveshare_none_esp32p4devkit_ili9341_es8311"
 
 # Display (ILI9341 SPI TFT). The panel's MISO is not wired.
 CONFIG_PRG32_PIN_LCD_SCLK=4

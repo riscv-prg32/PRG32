@@ -1,7 +1,16 @@
 # PRG32 Hardware Pin Profile: P4 DEV-KIT 1, ILI9341
 
+> **Profile IDs** ([profile IDs](../../usage/profiles.md#profile-ids)),
+> formerly `p4devkit1_ili9341`:
+> - `waveshare_none_esp32p4devkit_ili9341_es8311`: the onboard ES8311 codec
+> - `waveshare_none_esp32p4devkit_ili9341_uda1334a`: the same hardware with a
+>   [UDA1334A stereo DAC](../audio.md#uda1334a-stereo-dac) on the I2S pins
+>   (former build: `-p p4devkit1_ili9341 --audio uda1334`)
+>
+> `python3 -m prg32 esp32p4 build -p p4devkit1_ili9341` still builds `waveshare_none_esp32p4devkit_ili9341_es8311`.
+
 This document specifies the pinout and wiring for the **`p4devkit1_ili9341`**
-hardware profile (`profiles/sdkconfig.pins.p4devkit1_ili9341`; named `p4devkit1`
+hardware profile (`profiles/sdkconfig.pins.waveshare_none_esp32p4devkit_ili9341_es8311`; named `p4devkit1`
 before 2026-12-13, a name the PRG32 CLI and the release flasher still accept), the supported
 ESP32-P4 board ([ESP32-P4](../../usage/esp32p4.md)), first brought up in
 [Phase B](../../roadmap/README.md#phase-b-progress): a Waveshare
@@ -47,9 +56,9 @@ confirm.
 - **Input Type**: Analog 2-axis joystick on ADC1 (GPIO21 = channel 5, GPIO22 = channel 6); its push switch (GPIO23) reads as A
 - **Action Buttons**: A, B, C, D, normally open to GND with internal pull-ups; no START/SELECT button
 - **Bumper Buttons**: None (`CONFIG_PRG32_ENABLE_LR_BUTTONS=n`)
-- **Audio**: Onboard ES8311 codec and speaker amplifier (default); external MAX98357A on the header as an option; 48 kHz (16 kHz before Phase D increment 11), 16-bit Philips I2S, mono duplicated into both slots; the engine mixes at 22050 Hz and resamples to 48 kHz ([output stage](../../software/audio_engine.md#output-stage)); the audio task runs on core 1 ([audio task core](../../software/audio_engine.md#audio-task-core)); an external UDA1334A stereo DAC on the same I2S pins is a build option (`--audio uda1334`)
+- **Audio**: Onboard ES8311 codec and speaker amplifier (default); external MAX98357A on the header as an option; 48 kHz (16 kHz before Phase D increment 11), 16-bit Philips I2S, mono duplicated into both slots; the engine mixes at 22050 Hz and resamples to 48 kHz ([output stage](../../software/audio_engine.md#output-stage)); the audio task runs on core 1 ([audio task core](../../software/audio_engine.md#audio-task-core)); an external UDA1334A stereo DAC on the same I2S pins is the profile `waveshare_none_esp32p4devkit_ili9341_uda1334a`
 - **RGB LED**: None (`CONFIG_PRG32_PIN_RGB_LED=-1`, `CONFIG_PRG32_PIN_SHARED_RGB_LED=-1`)
-- **Configuration Profile**: `profiles/sdkconfig.pins.p4devkit1_ili9341`, with `profiles/sdkconfig.defaults.esp32p4`
+- **Configuration Profile**: `profiles/sdkconfig.pins.waveshare_none_esp32p4devkit_ili9341_es8311`, with `profiles/sdkconfig.defaults.esp32p4`
 
 ## Pinout and Wiring
 
@@ -151,15 +160,15 @@ Mono only: the mixer duplicates the mono stream into both I2S slots.
 
 ### Audio: External UDA1334A Stereo DAC (option)
 
-Building with `--audio uda1334` adds `profiles/sdkconfig.audio.uda1334`
-(`CONFIG_PRG32_AUDIO_UDA1334=y`, `CONFIG_PRG32_AUDIO_MODE_STEREO=y`), which
+The profile `waveshare_none_esp32p4devkit_ili9341_uda1334a` (former build: `--audio uda1334`)
+sets `CONFIG_PRG32_AUDIO_UDA1334=y` and `CONFIG_PRG32_AUDIO_MODE_STEREO=y`, which
 sends stereo I2S on this profile's I2S pins to a UDA1334A breakout such as the
 Adafruit I2S Stereo Decoder, instead of the onboard ES8311 codec. No MCLK is sent and no codec is set
 up: the DAC's PLL follows WS, from 16 to 50 kHz, which covers this build's
 rate ([UDA1334A stereo DAC](../audio.md#uda1334a-stereo-dac)).
 
 ```bash
-python3 -m prg32 esp32p4 build -p p4devkit1_ili9341 --audio uda1334
+python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_ili9341_uda1334a
 ```
 
 | ESP32-P4 GPIO | UDA1334A Pin | Description |
@@ -275,7 +284,7 @@ display pin, and that nothing is plugged into the I3C connector.
 
 ## Profile File
 
-`profiles/sdkconfig.pins.p4devkit1_ili9341` sets the pins above and:
+`profiles/sdkconfig.pins.waveshare_none_esp32p4devkit_ili9341_es8311` sets the pins above and:
 
 ```text
 CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_ILI9341=y
@@ -316,7 +325,7 @@ Kconfig default on the ESP32-P4 (`components/prg32_audio/Kconfig`).
 ## Software & Build Selection
 
 ```bash
-python3 -m prg32 esp32p4 build -p p4devkit1_ili9341
+python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_ili9341_es8311
 python3 -m prg32 esp32p4 flash --port /dev/cu.usbmodemXXXX
 ```
 
@@ -324,13 +333,14 @@ The direct ESP-IDF command:
 
 ```bash
 idf.py --ccache -B build-esp32p4 -D SDKCONFIG=build-esp32p4/sdkconfig \
-  -D "SDKCONFIG_DEFAULTS=profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32p4;profiles/sdkconfig.pins.p4devkit1_ili9341" \
+  -D "SDKCONFIG_DEFAULTS=profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32p4;profiles/sdkconfig.pins.waveshare_none_esp32p4devkit_ili9341_es8311" \
   set-target esp32p4 build
 ```
 
 In menuconfig (ESP32-P4 target only): `Component config` -> `PRG32 Framework`
 -> `PRG32 Board Configuration` -> `Hardware Pin Profile` ->
-`p4devkit1_ili9341 (ESP32-P4 DEV-KIT, ILI9341 and analog joystick)`.
+`waveshare_none_esp32p4devkit_ili9341_es8311 (ESP32-P4 DEV-KIT, ILI9341, analog joystick, ES8311; formerly p4devkit1_ili9341)`
+or `waveshare_none_esp32p4devkit_ili9341_uda1334a (ESP32-P4 DEV-KIT, ILI9341, analog joystick, UDA1334A DAC)`.
 
 ## History
 

@@ -1,0 +1,108 @@
+# PRG32 pin profile waveshare_none_esp32p4devkit_lt8912b_es8311
+# Fields (docs/usage/profiles.md#profile-ids): brand waveshare, carrier none,
+# board esp32p4devkit, video lt8912b, audio es8311.
+# Hardware document: docs/hardware/profiles/p4devkit1_lt8912b.md
+# Former name: p4devkit1_lt8912b, still accepted by the PRG32 CLI.
+# p4devkit1_lt8912b (ESP32-P4 desktop mode)
+#
+# Waveshare ESP32-P4-Module DEV-KIT driving an HDMI monitor through an
+# Adafruit LT8912B MIPI-DSI to DVI bridge on the board's 2-lane MIPI-DSI
+# connector, with a USB keyboard or game controller instead of a joystick and
+# GPIO buttons. ESP32-P4 builds only:
+#   python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_lt8912b_es8311
+# Document: docs/hardware/profiles/p4devkit1_lt8912b.md
+
+CONFIG_PRG32_PIN_PROFILE_WAVESHARE_NONE_ESP32P4DEVKIT_LT8912B_ES8311=y
+CONFIG_PRG32_PINS_CONFIGURED=y
+CONFIG_PRG32_PIN_PROFILE_NAME="waveshare_none_esp32p4devkit_lt8912b_es8311"
+
+# Display: HDMI through the LT8912B bridge at 1280x720 60 Hz (16:9), the
+# console image tripled to 960x720 between black bars, so a 16:9 TV keeps it
+# in proportion (it stretched the 800x600 mode, 2026-12-16;
+# docs/hardware/lt8912b_hdmi.md#output-modes). The bridge is configured over
+# the I2C bus it shares with the ES8311 codec (GPIO7/GPIO8, I2C port 0).
+CONFIG_PRG32_DISPLAY_LT8912B=y
+CONFIG_PRG32_LT8912B_MODE_1280X720=y
+# CONFIG_PRG32_LT8912B_MODE_800X600 is not set
+CONFIG_PRG32_PIN_LT8912B_I2C_SDA=7
+CONFIG_PRG32_PIN_LT8912B_I2C_SCL=8
+
+# No ILI9341 SPI panel and no backlight.
+CONFIG_PRG32_PIN_LCD_SCLK=-1
+CONFIG_PRG32_PIN_LCD_MOSI=-1
+CONFIG_PRG32_PIN_LCD_MISO=-1
+CONFIG_PRG32_PIN_LCD_CS=-1
+CONFIG_PRG32_PIN_LCD_DC=-1
+CONFIG_PRG32_PIN_LCD_RST=-1
+CONFIG_PRG32_PIN_LCD_BL=-1
+
+# No joystick: directions come from a USB keyboard or controller.
+CONFIG_PRG32_JOYSTICK_NONE=y
+CONFIG_PRG32_PIN_JOYSTICK_X=-1
+CONFIG_PRG32_PIN_JOYSTICK_Y=-1
+CONFIG_PRG32_PIN_JOYSTICK_CLICK=-1
+CONFIG_PRG32_JOYSTICK_DIRECTION_THRESHOLD=40
+
+# No GPIO buttons: a USB keyboard or controller gives A, B, C, D, and START.
+CONFIG_PRG32_START_BUTTON_REQUIRED=n
+CONFIG_PRG32_PIN_BTN_START=-1
+CONFIG_PRG32_PIN_BTN_A=-1
+CONFIG_PRG32_PIN_BTN_B=-1
+CONFIG_PRG32_PIN_BTN_C=-1
+CONFIG_PRG32_PIN_BTN_D=-1
+CONFIG_PRG32_ENABLE_LR_BUTTONS=n
+CONFIG_PRG32_PIN_SETUP=-1
+
+# Audio: onboard ES8311 codec by default (CONFIG_PRG32_AUDIO_ES8311).
+CONFIG_PRG32_AUDIO_ES8311_I2C_SDA_GPIO=7
+CONFIG_PRG32_AUDIO_ES8311_I2C_SCL_GPIO=8
+CONFIG_PRG32_AUDIO_ES8311_MCLK_GPIO=13
+CONFIG_PRG32_AUDIO_ES8311_BCLK_GPIO=12
+CONFIG_PRG32_AUDIO_ES8311_WS_GPIO=10
+CONFIG_PRG32_AUDIO_ES8311_DOUT_GPIO=9
+CONFIG_PRG32_AUDIO_ES8311_PA_GPIO=53
+# External MAX98357A on the header, used when CONFIG_PRG32_AUDIO_MAX98357A is
+# chosen in menuconfig (PRG32 Audio > Audio output device).
+CONFIG_PRG32_AUDIO_I2S_BCLK_GPIO=20
+CONFIG_PRG32_AUDIO_I2S_LRCLK_GPIO=27
+CONFIG_PRG32_AUDIO_I2S_DATA_GPIO=32
+CONFIG_PRG32_AUDIO_I2S_SD_GPIO=-1
+
+# Optional Peripherals
+CONFIG_PRG32_PIN_BUZZER=-1
+CONFIG_PRG32_PIN_RGB_LED=-1
+CONFIG_PRG32_PIN_SHARED_RGB_LED=-1
+
+# Onboard Ethernet: IP101 PHY on the internal EMAC (RMII), the same pins as
+# p4devkit1_ili9341 (MDC 31, MDIO 52, PHY_RST 51, PHY address 1).
+CONFIG_PRG32_ETHERNET_EMAC=y
+CONFIG_PRG32_ETHERNET_MDC_GPIO=31
+CONFIG_PRG32_ETHERNET_MDIO_GPIO=52
+CONFIG_PRG32_ETHERNET_PHY_RST_GPIO=51
+CONFIG_PRG32_ETHERNET_PHY_ADDR=1
+
+# Onboard microSD slot (TF card) on SDMMC slot 0, 4-bit: the chip's fixed slot 0
+# pins, from Waveshare's GPIO allocation table for the DEV-KIT (D0-D3 39-42,
+# CLK 43, CMD 44) and its ESP32-P4 SD example (09_sdmmc), which also powers the
+# pins' I/O from on-chip LDO channel 4. The table also names GPIO45 for the
+# card's power; Waveshare's example leaves it alone, and so does this profile
+# (CONFIG_PRG32_SD_POWER_GPIO stays -1) until a board shows it is needed.
+# Slot 1 is ESP-Hosted's SDIO link to the C6 (GPIO14-19): one SDMMC host, two
+# slots. The same socket and settings as p4devkit1_ili9341. Its LDO channel 4
+# is not the MIPI D-PHY's channel 3 (prg32_display_lt8912b.c). Not yet tried
+# with a card (docs/hardware/sd_card.md).
+CONFIG_PRG32_SD_CARD=y
+CONFIG_PRG32_SD_SLOT=0
+CONFIG_PRG32_SD_BUS_WIDTH=4
+CONFIG_PRG32_SD_FREQ_KHZ=20000
+CONFIG_PRG32_SD_CLK_GPIO=43
+CONFIG_PRG32_SD_CMD_GPIO=44
+CONFIG_PRG32_SD_D0_GPIO=39
+CONFIG_PRG32_SD_D1_GPIO=40
+CONFIG_PRG32_SD_D2_GPIO=41
+CONFIG_PRG32_SD_D3_GPIO=42
+CONFIG_PRG32_SD_LDO_CHANNEL=4
+CONFIG_PRG32_SD_POWER_GPIO=-1
+
+# PSRAM, which holds the 1280x720 RGB888 frame buffer (2.76 MB), is on for every ESP32-P4
+# build in profiles/sdkconfig.defaults.esp32p4.

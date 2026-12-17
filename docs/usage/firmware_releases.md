@@ -43,16 +43,37 @@ Without questions:
 python3 prg32_flash_release.py --release v1.9.0 --profile breadboard1 --yes
 ```
 
+### Profile names
+
+Releases made after 2026-12-17 name each profile by its
+[profile ID](profiles.md#profile-ids), such as `prg32_breadboard1_esp32c6devkit_ili9341_max98357a`, and
+earlier releases by its former name, such as `breadboard1`. The flasher
+accepts either name with either release: `--profile pcb1` finds
+`prg32_pcb1_esp32c6devkit_ili9341_max98357a` in a new release, and the ID finds
+`pcb1` in an old one (`PROFILE_NAME_GROUPS` in
+[`tools/prg32_flash_release.py`](../../tools/prg32_flash_release.py)). A
+flasher from a release before the IDs knows only the former names; use the
+flasher of the release you flash.
+
+Releases carry the ESP32-C6 profiles `prg32_breadboard1_esp32c6devkit_ili9341_max98357a`,
+`prg32_breadboard2_esp32c6devkit_ili9341_max98357a`,
+`prg32_pcb1_esp32c6devkit_ili9341_max98357a`, and
+`prg32_pad_esp32c6devkit_ili9341_max98357a`, and the ESP32-P4 profiles
+`waveshare_none_esp32p4devkit_ili9341_es8311` and `olimex_none_esp32p4pc_lt8912b_es8311`. The other
+IDs (the `_uda1334a` profiles, the DEV-KIT's LT8912B profiles, and the
+MAYpad32) are built by CI or by hand but not released until they are tried on
+a board (`UNRELEASED_PROFILES` in `tests/test_firmware_release.py`).
+
 ### ESP32-P4 DEV-KIT
 
-The ESP32-P4 (`p4devkit1_ili9341`, named `p4devkit1` in releases up to
-`v1.9.x`; the flasher accepts either name) is flashed through the DEV-KIT's USB-UART bridge
+The ESP32-P4 (`waveshare_none_esp32p4devkit_ili9341_es8311`, named `p4devkit1` in releases up to
+`v1.9.x` and `p4devkit1_ili9341` up to 2026-12-17; the flasher accepts any of them) is flashed through the DEV-KIT's USB-UART bridge
 (WCH CH343), not a native USB port. The bridge cannot be told from other
 serial devices, so give its port
 ([finding it](esp32p4.md#find-the-port-and-flash)):
 
 ```bash
-python3 prg32_flash_release.py --release v1.9.0 --profile p4devkit1_ili9341 --port /dev/cu.usbmodemXXXX
+python3 prg32_flash_release.py --release v1.9.0 --profile waveshare_none_esp32p4devkit_ili9341_es8311 --port /dev/cu.usbmodemXXXX
 ```
 
 esptool resets the board into its ROM bootloader through the bridge by itself.
@@ -63,14 +84,14 @@ it the first time with `--erase-all`, which erases the whole 16 MB.
 
 ### Olimex ESP32-P4-PC
 
-The Olimex ESP32-P4-PC (`p4pc_olimex_hdmi`, in releases after `v1.9.x`) is
+The Olimex ESP32-P4-PC (`olimex_none_esp32p4pc_lt8912b_es8311`, formerly `p4pc_olimex_hdmi`, in releases after `v1.9.x`) is
 flashed through its USB-C connector, which is the ESP32-P4's own USB
 Serial/JTAG port; esptool resets it into the ROM bootloader through that port.
 Give the port, as for the DEV-KIT
 ([profile](../hardware/profiles/p4pc_olimex_hdmi.md)):
 
 ```bash
-python3 prg32_flash_release.py --release <tag> --profile p4pc_olimex_hdmi --port /dev/cu.usbmodemXXXX
+python3 prg32_flash_release.py --release <tag> --profile olimex_none_esp32p4pc_lt8912b_es8311 --port /dev/cu.usbmodemXXXX
 ```
 
 It uses the same ESP32-P4 partition table and flash settings as the DEV-KIT.
@@ -79,7 +100,7 @@ It uses the same ESP32-P4 partition table and flash settings as the DEV-KIT.
 |---|---|
 | `--list` | List the firmware releases, their ABI, and their profiles |
 | `--release TAG` | Flash this release; `latest` is the newest non-pre-release |
-| `--profile NAME` | `breadboard1`, `breadboard2`, `pcb1`, `prg32-pad` (ESP32-C6), or `p4devkit1_ili9341`, `p4pc_olimex_hdmi` (ESP32-P4) |
+| `--profile NAME` | A released [profile ID](#profile-names) or its former name: `breadboard1`, `breadboard2`, `pcb1`, `prg32-pad` (ESP32-C6), `p4devkit1_ili9341`, `p4pc_olimex_hdmi` (ESP32-P4) |
 | `--port PORT` | Serial port: needed when several ESP32-C6 boards are connected, and always for the ESP32-P4 |
 | `--manifest FILE_OR_URL` | Use a `prg32-firmware-1.1.json` or `prg32-firmware.json` from a folder or a mirror instead of GitHub (offline classrooms) |
 | `--download-only` | Download and verify, do not flash |
@@ -91,8 +112,8 @@ Set `GITHUB_TOKEN` if GitHub's limit of 60 anonymous API requests per hour is
 reached, for example when a whole classroom shares one address.
 
 > [!WARNING]
-> `pcb1` wires the joystick DOWN switch to GPIO13, which is USB D+. After a
-> `pcb1` firmware boots, the native USB port stops answering. Flashing it on
+> `pcb1` (`prg32_pcb1_*`) wires the joystick DOWN switch to GPIO13, which is
+> USB D+. After a `pcb1` firmware boots, the native USB port stops answering. Flashing it on
 > breadboard hardware makes the board unreachable over USB until BOOT and RESET
 > are pressed by hand. The tool asks for confirmation before flashing it.
 
@@ -116,7 +137,9 @@ SHA256SUMS                                                  checksums of every f
 
 with `<chip>-<profile>` one of `esp32c6-breadboard1`, `esp32c6-breadboard2`,
 `esp32c6-pcb1`, `esp32c6-prg32-pad`, and `esp32p4-p4devkit1` (`esp32p4-p4devkit1_ili9341`
-in releases after `v1.9.x`, together with `esp32p4-p4pc_olimex_hdmi`). Releases up to
+in releases after `v1.9.x`, together with `esp32p4-p4pc_olimex_hdmi`), or the
+`<chip>-<profile ID>` of the [released profiles](#profile-names) in releases
+after 2026-12-17. Releases up to
 `v1.8.1` have only `prg32-firmware.json` and the ESP32-C6 parts of
 `breadboard1`, `breadboard2`, and `pcb1`.
 
@@ -256,9 +279,8 @@ runs when a `v*` tag is pushed:
 1. For each pin profile, in the `espressif/idf:v5.5.6` container, it builds
    with `profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.<chip>;profiles/sdkconfig.pins.<profile>`
    (the same defaults as `python3 -m prg32 esp32c6 build -p <profile>` and
-   `python3 -m prg32 esp32p4 build`): `breadboard1`, `breadboard2`, `pcb1`,
-   and `prg32-pad` for the `esp32c6`, `p4devkit1_ili9341` and `p4pc_olimex_hdmi`
-   for the `esp32p4`.
+   `python3 -m prg32 esp32p4 build`): the [released profiles](#profile-names).
+   Each firmware reports its profile ID in HELLO.
 2. [`tools/prg32_firmware_release.py`](../../tools/prg32_firmware_release.py) `package`
    copies the three parts and fails if the firmware does not report exactly
    the tag as its version: a `-dirty` suffix means the build changed a tracked
@@ -333,3 +355,8 @@ the format 1.1 change, is tracked in
   builds it in the ESP32-P4 job. `tests/test_firmware_release.py` checks that
   every profile of the release matrix has a description and that the matrix
   lists every supported profile. No release was published.
+- 2026-12-17: the release workflow builds the six released profiles under
+  their [profile IDs](#profile-names), and the flasher finds a profile by its
+  ID or a former name in old and new manifests (`tests/test_firmware_release.py`,
+  unit tests only). No release was published, and no web flasher was changed
+  ([follow-ups](../software/web_usb_deployment.md#firmware-flashing)).

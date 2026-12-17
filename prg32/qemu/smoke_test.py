@@ -152,7 +152,11 @@ def check_running_firmware():
             die(f"unexpected protocol in HELLO: {info.get('protocol')!r}")
         if info.get("target") != TARGET["chip"]:
             die(f"HELLO reports target {info.get('target')!r}, expected {TARGET['chip']!r}")
-        log_ok(f"qemu-hello (target {info.get('target')}, firmware {info.get('firmware')})")
+        # The profile the firmware was built for (HELLO `profile`, 2026-12-17).
+        if info.get("profile") != "qemu":
+            die(f"HELLO reports profile {info.get('profile')!r}, expected 'qemu'")
+        log_ok(f"qemu-hello (target {info.get('target')}, firmware {info.get('firmware')}, "
+               f"profile {info.get('profile')})")
 
         data = Path(CARTRIDGE).read_bytes()
         reply = upload_cartridge(client, CARTRIDGE, data, CARTRIDGE_SLOT, "run")

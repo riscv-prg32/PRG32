@@ -117,7 +117,7 @@ static void unmount_locked(void) {
  * the controller before the card is probed but sets up its own slot only
  * later, so the default release after a failed probe found no other slot,
  * shut the controller down, and ESP-Hosted then crashed on its deleted queue
- * (seen on a p4devkit1_ili9341 board with an empty socket, 2026-12-13). Here the slot
+ * (seen on a waveshare_none_esp32p4devkit_ili9341_es8311 board with an empty socket, 2026-12-13). Here the slot
  * is released only while ESP-IDF counts another one; otherwise it stays set
  * up, and the next mount sets it up again. */
 static esp_err_t release_slot_keep_host(int slot) {
@@ -134,7 +134,7 @@ static int mount_locked(void) {
     }
 #if CONFIG_PRG32_SD_POWER_GPIO >= 0
     /* A board that switches the card's supply from a GPIO (none known yet:
-     * the p4devkit1_ili9341 profile leaves this at -1, see docs/hardware/sd_card.md). */
+     * the waveshare_none_esp32p4devkit_ili9341_es8311 profile leaves this at -1, see docs/hardware/sd_card.md). */
     gpio_reset_pin(CONFIG_PRG32_SD_POWER_GPIO);
     gpio_set_direction(CONFIG_PRG32_SD_POWER_GPIO, GPIO_MODE_OUTPUT);
     gpio_set_level(CONFIG_PRG32_SD_POWER_GPIO, CONFIG_PRG32_SD_POWER_ON_LEVEL);

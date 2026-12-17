@@ -1,7 +1,16 @@
 # PRG32 Hardware Pin Profile: PCB 1
 
+> **Profile IDs** ([profile IDs](../../usage/profiles.md#profile-ids)),
+> formerly `pcb1`:
+> - `prg32_pcb1_esp32c6devkit_ili9341_max98357a`: MAX98357A I2S audio
+> - `prg32_pcb1_esp32c6devkit_ili9341_uda1334a`: the same hardware with a
+>   [UDA1334A stereo DAC](../audio.md#uda1334a-stereo-dac) on the I2S pins
+>   (former build: `-p pcb1 --audio uda1334`)
+>
+> `python3 -m prg32 esp32c6 build -p pcb1` still builds `prg32_pcb1_esp32c6devkit_ili9341_max98357a`.
+
 This document specifies the pinout, schematic, and wiring for the **`pcb1`**
-hardware profile (`profiles/sdkconfig.pins.pcb1`). `pcb1` describes the
+hardware profile (`profiles/sdkconfig.pins.prg32_pcb1_esp32c6devkit_ili9341_max98357a`). `pcb1` describes the
 soldered PRG32 printed circuit board: an ESP32-C6-DevKitC-1 carrying an
 ILI9341 display, a digital 5-way joystick, A and B buttons, and MAX98357A I2S
 audio, with P1 DOWN wired to GPIO13.
@@ -38,9 +47,9 @@ Fritzing project in the repository has since moved to the `breadboard1` pins
 - **Input Type**: Digital 5-way navigation joystick (discrete GPIO switches with pull-ups), DOWN on GPIO13
 - **Action Buttons**: Separate pushbuttons for A and B; the joystick center press is START/SELECT
 - **Bumper Buttons**: None (`CONFIG_PRG32_ENABLE_LR_BUTTONS=n`)
-- **Audio**: MAX98357A I2S DAC / amplifier with LRC/WS on GPIO11; the board has positions for stereo, the firmware defaults to mono; an external UDA1334A stereo DAC on the same I2S pins is a build option (`--audio uda1334`)
+- **Audio**: MAX98357A I2S DAC / amplifier with LRC/WS on GPIO11; the board has positions for stereo, the firmware defaults to mono; an external UDA1334A stereo DAC on the same I2S pins is the profile `prg32_pcb1_esp32c6devkit_ili9341_uda1334a`
 - **RGB LED**: DevKitC-1 onboard WS2812 shared with LCD D/C on GPIO8, boot indication only (`CONFIG_PRG32_PIN_SHARED_RGB_LED=8`, `CONFIG_PRG32_PIN_RGB_LED=-1`)
-- **Configuration Profile**: `profiles/sdkconfig.pins.pcb1`
+- **Configuration Profile**: `profiles/sdkconfig.pins.prg32_pcb1_esp32c6devkit_ili9341_max98357a`
 
 ## Board Layout
 
@@ -127,15 +136,15 @@ connect an output to ground, headphones, or a line input.
 
 ### Audio: External UDA1334A Stereo DAC (option)
 
-Building with `--audio uda1334` adds `profiles/sdkconfig.audio.uda1334`
-(`CONFIG_PRG32_AUDIO_UDA1334=y`, `CONFIG_PRG32_AUDIO_MODE_STEREO=y`), which
+The profile `prg32_pcb1_esp32c6devkit_ili9341_uda1334a` (former build: `--audio uda1334`)
+sets `CONFIG_PRG32_AUDIO_UDA1334=y` and `CONFIG_PRG32_AUDIO_MODE_STEREO=y`, which
 sends stereo I2S on this profile's I2S pins to a UDA1334A breakout such as the
 Adafruit I2S Stereo Decoder, instead of the MAX98357A amplifiers. No MCLK is sent and no codec is set
 up: the DAC's PLL follows WS, from 16 to 50 kHz, which covers this build's
 rate ([UDA1334A stereo DAC](../audio.md#uda1334a-stereo-dac)).
 
 ```bash
-python3 -m prg32 esp32c6 build -p pcb1 --audio uda1334
+python3 -m prg32 esp32c6 build -p prg32_pcb1_esp32c6devkit_ili9341_uda1334a
 ```
 
 | ESP32-C6 GPIO | UDA1334A Pin | Description |
@@ -209,7 +218,7 @@ With USB disconnected, use a multimeter in continuity / resistance mode:
 
 ## Profile File
 
-`profiles/sdkconfig.pins.pcb1` sets:
+`profiles/sdkconfig.pins.prg32_pcb1_esp32c6devkit_ili9341_max98357a` sets:
 
 ```text
 CONFIG_PRG32_PIN_PROFILE_PCB1=y
@@ -251,10 +260,10 @@ joystick (`CONFIG_PRG32_JOYSTICK_DIGITAL=y`).
 
 ```bash
 # PRG32 CLI
-python3 -m prg32 esp32c6 build --pin-profile pcb1
+python3 -m prg32 esp32c6 build --pin-profile prg32_pcb1_esp32c6devkit_ili9341_max98357a
 
 # Direct ESP-IDF build
-idf.py -D SDKCONFIG_DEFAULTS="profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32c6;profiles/sdkconfig.pins.pcb1" build
+idf.py -D SDKCONFIG_DEFAULTS="profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32c6;profiles/sdkconfig.pins.prg32_pcb1_esp32c6devkit_ili9341_max98357a" build
 ```
 
 Flash through the DevKitC-1 **UART** port, and upload cartridges over Wi-Fi
@@ -262,7 +271,8 @@ Flash through the DevKitC-1 **UART** port, and upload cartridges over Wi-Fi
 
 In `idf.py menuconfig` choose `Component config` -> `PRG32 Framework` ->
 `PRG32 Board Configuration` -> `Hardware Pin Profile` ->
-`pcb1 (Soldered PCB, DOWN on GPIO13)`.
+`prg32_pcb1_esp32c6devkit_ili9341_max98357a (Soldered PCB 1, DOWN on GPIO13, MAX98357A; formerly pcb1)`
+or `prg32_pcb1_esp32c6devkit_ili9341_uda1334a (Soldered PCB 1, DOWN on GPIO13, UDA1334A DAC)`.
 
 ## History
 

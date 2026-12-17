@@ -1,18 +1,27 @@
 #!/usr/bin/env python3
-"""Optional audio-device fragments of the ESP32-C6 and ESP32-P4 builds.
+"""The audio output device of the ESP32-C6 and ESP32-P4 builds.
 
-A pin profile (profiles/sdkconfig.pins.<name>) says which GPIOs go to the I2S
-header; the audio device on those pins is the profile's default (a MAX98357A
-on the ESP32-C6, the ES8311 codec on the ESP32-P4 DEV-KIT) unless a build
-names another one with ``--audio``. Each device here is one sdkconfig
-fragment, added to SDKCONFIG_DEFAULTS after the pin profile.
-See docs/hardware/audio.md.
+The audio device is part of a profile ID (its last field, see
+prg32/utilities/pin_profiles.py): `-p prg32_pcb1_esp32c6devkit_ili9341_uda1334a`
+builds the UDA1334A firmware for the pcb1 board. `--audio uda1334` still
+works: on a profile ID or an old name it picks the ID with the `uda1334a`
+audio field (pin_profiles.profile_for_audio). Only a profile of the user's
+own, whose name is not an ID, or a menuconfig Custom profile, gets the
+device as an sdkconfig fragment added to SDKCONFIG_DEFAULTS after the pin
+profile. See docs/hardware/audio.md.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
 from prg32.utilities.env_variables import ROOT_DIR
+from prg32.utilities.pin_profiles import (
+    canonical_pin_profile,
+    check_pin_profile_target,
+    parse_profile_id,
+    profile_for_audio,
+    resolve_pin_profile,
+)
 
 # Device name -> sdkconfig fragment, relative to the repository root.
 AUDIO_DEVICE_FRAGMENTS = {
@@ -51,10 +60,10 @@ def profile_i2s_pins(profile_path: Path) -> dict[str, int]:
 def audio_device_fragment(device: str | None, profile_path: Path | None) -> str | None:
     """Return the fragment to add for ``--audio device``, or None for the default.
 
-    Raise ValueError for an unknown device, or when the pin profile leaves an
-    I2S header pin unset (-1), as p4pc_olimex_hdmi does: the device would have
-    nowhere to go. A custom profile (no profile file) is not checked; its pins
-    are in menuconfig.
+    Used for profiles whose name is not an ID (select_build_profile). Raise
+    ValueError for an unknown device, or when the pin profile leaves an I2S
+    header pin unset (-1): the device would have nowhere to go. A custom
+    profile (no profile file) is not checked; its pins are in menuconfig.
     """
     if not device or device == "default":
         return None
@@ -74,3 +83,28 @@ def audio_device_fragment(device: str | None, profile_path: Path | None) -> str 
     if not (ROOT_DIR / fragment).is_file():
         raise ValueError(f"missing audio device fragment {fragment}")
     return fragment
+
+
+def select_build_profile(pin_profile: str | None, audio: str | None,
+                         target: str) -> tuple[Path | None, str | None]:
+    """The pin profile file and the audio fragment of one build.
+
+    `pin_profile` is the -p value (an ID, an old name, a path, or None for a
+    menuconfig Custom profile); `audio` is the --audio value. A profile ID
+    takes its audio device from its own file and never gets a fragment, so
+    the ID baked into the firmware says which device it drives. Raise
+    ValueError for a profile of another chip, an unknown profile, or an
+    audio device the profile has no variant for.
+    """
+    if not pin_profile:
+        return None, audio_device_fragment(audio, None)
+    check_pin_profile_target(pin_profile, target)
+    if Path(pin_profile).is_file():
+        profile_path = Path(pin_profile)
+        return profile_path, audio_device_fragment(audio, profile_path)
+    name = profile_for_audio(pin_profile, audio)
+    check_pin_profile_target(name, target)
+    profile_path = resolve_pin_profile(name)
+    if parse_profile_id(canonical_pin_profile(name)) is not None:
+        return profile_path, None
+    return profile_path, audio_device_fragment(audio, profile_path)

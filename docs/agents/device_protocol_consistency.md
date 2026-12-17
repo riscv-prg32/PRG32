@@ -56,7 +56,8 @@ new keys to newer firmware.
 
 ## Pin assignment
 
-The canonical source is `profiles/sdkconfig.pins.breadboard1`. When a pin
+The canonical source is `profiles/sdkconfig.pins.prg32_breadboard1_esp32c6devkit_ili9341_max98357a`
+(formerly `breadboard1`; its `_uda1334a` variant must keep the same pins). When a pin
 changes, update in the same change:
 
 1. the [profile page](../hardware/profiles/README.md) wiring tables (follow the

@@ -45,7 +45,7 @@ Because the onboard LED occupies GPIO8 on the DevKit, hardware pin profiles must
   - WS2812 RMT transmissions interrupt display command sequencing, causing severe graphical artifacts.
 
   To prevent hardware contention:
-  - `CONFIG_PRG32_PIN_RGB_LED` is `-1` (disabled) in `profiles/sdkconfig.pins.pcb1`.
+  - `CONFIG_PRG32_PIN_RGB_LED` is `-1` (disabled) in the pcb1 profiles (`profiles/sdkconfig.pins.prg32_pcb1_*`).
   - The resident setup audio menu automatically suppresses the RGB LED visualizer option when the pin is disabled.
   - `CONFIG_PRG32_PIN_SHARED_RGB_LED=8` tells the firmware where the shared LED is, so it can still give a boot indication (see [Shared Boot Indication](#shared-boot-indication)).
 

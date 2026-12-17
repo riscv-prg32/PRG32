@@ -89,20 +89,20 @@ PRG32 completely decouples physical GPIO numbers from Kconfig defaults. All pin 
 - **`prg32-pad`**: The PRG32-pad handheld PCB with the `breadboard2` pins, a 3.2-inch display, stereo audio, the RGB LED on GPIO8, a microSD socket (CS on GPIO16, firmware support planned), and USB-C with Li-ion charging. Full pinout, schematic, and power distribution are detailed in [`prg32-pad.md`](profiles/prg32-pad.md).
 - **`p4devkit1_ili9341`** (ESP32-P4): Waveshare ESP32-P4-Module DEV-KIT with the ILI9341, an analog joystick whose click reads as A, buttons A to D, no START button, and the onboard ES8311 codec. Built only with `python3 -m prg32 esp32p4 build`. Full pinout in [`p4devkit1_ili9341.md`](profiles/p4devkit1_ili9341.md).
 - **`p4devkit1_lt8912b`** (ESP32-P4, desktop mode, contributed and not covered by the support status yet): the same DEV-KIT with an HDMI monitor through an LT8912B MIPI-DSI bridge, a USB keyboard or controller instead of a joystick and buttons, and the onboard ES8311 codec. Built only with `python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b`. Full pinout in [`p4devkit1_lt8912b.md`](profiles/p4devkit1_lt8912b.md).
-- **`p4pc_olimex_hdmi`** (ESP32-P4, supported since 2026-12-14: HDMI picture and headphone sound confirmed on the board): the Olimex ESP32-P4-PC with its onboard LT8912B HDMI output, the ES8311 codec on the headphone jack, Ethernet, the microSD socket, and the device protocol on its USB-C (USB Serial/JTAG) port; no joystick, no buttons, no Wi-Fi, and its USB-A ports sit behind a hub, run at full speed, where a full-speed keyboard and mouse receiver is found and a low-speed controller is not read yet. Pins read from the Olimex Rev.C schematic. Built only with `python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi`. Full pinout in [`p4pc_olimex_hdmi.md`](profiles/p4pc_olimex_hdmi.md).
+- **`p4pc_olimex_hdmi`** (ESP32-P4, supported since 2026-12-14: HDMI picture and headphone sound confirmed on the board): the Olimex ESP32-P4-PC with its onboard LT8912B HDMI output, the ES8311 codec on the headphone jack, Ethernet, the microSD socket, and the device protocol on its USB-C (USB Serial/JTAG) port; no joystick, no buttons, no Wi-Fi, and its USB-A ports sit behind a hub, run at full speed, where a full-speed keyboard and mouse receiver is found and a low-speed controller is not read yet. Pins read from the Olimex Rev.C schematic. Built only with `python3 -m prg32 esp32p4 build -p olimex_none_esp32p4pc_lt8912b_es8311`. Full pinout in [`p4pc_olimex_hdmi.md`](profiles/p4pc_olimex_hdmi.md).
 
 ### Compiling for a Specific Profile
 
 ```bash
-# List all available hardware profiles and their pin mappings
+# List the profile IDs, their chip, and their former names
 python3 -m prg32 esp32c6 pins
 
-# Build specifying the hardware profile
-python3 -m prg32 esp32c6 build --pin-profile breadboard1
-python3 -m prg32 esp32c6 build --pin-profile breadboard2
+# Build specifying the profile ID (the former names still work)
+python3 -m prg32 esp32c6 build --pin-profile prg32_breadboard1_esp32c6devkit_ili9341_max98357a
+python3 -m prg32 esp32c6 build --pin-profile prg32_breadboard2_esp32c6devkit_ili9341_max98357a
 
 # Build and flash directly to your board
-python3 -m prg32 esp32c6 build --pin-profile breadboard2 && python3 -m prg32 esp32c6 flash
+python3 -m prg32 esp32c6 build --pin-profile prg32_breadboard2_esp32c6devkit_ili9341_max98357a && python3 -m prg32 esp32c6 flash
 ```
 
 You can also choose the profile interactively in `idf.py menuconfig`:

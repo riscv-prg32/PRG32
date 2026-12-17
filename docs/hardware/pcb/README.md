@@ -24,7 +24,9 @@ select `CONFIG_PRG32_AUDIO_MODE_STEREO=y` before the firmware is built.
 ## Layout Status
 
 Reviewed **2026-10-28** against the canonical `breadboard1` pins in
-[`profiles/sdkconfig.pins.breadboard1`](../../../profiles/sdkconfig.pins.breadboard1).
+`profiles/sdkconfig.pins.breadboard1`, now
+[`profiles/sdkconfig.pins.prg32_breadboard1_esp32c6devkit_ili9341_max98357a`](../../../profiles/sdkconfig.pins.prg32_breadboard1_esp32c6devkit_ili9341_max98357a)
+(renamed on 2026-12-17, same pins).
 
 | Net | ESP32-C6 pin | Schematic | PCB copper |
 |---|---|---|---|

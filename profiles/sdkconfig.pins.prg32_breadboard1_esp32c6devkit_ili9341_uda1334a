@@ -1,7 +1,13 @@
-# PRG32 Hardware Pin Profile: Breadboard 1 (Breadboard with Digital Joystick and no L/R buttons)
-CONFIG_PRG32_PIN_PROFILE_BREADBOARD1=y
+# PRG32 pin profile prg32_breadboard1_esp32c6devkit_ili9341_uda1334a
+# Fields (docs/usage/profiles.md#profile-ids): brand prg32, carrier breadboard1,
+# board esp32c6devkit, video ili9341, audio uda1334a.
+# Hardware document: docs/hardware/profiles/breadboard1.md
+# Former build: -p breadboard1 --audio uda1334, still
+# accepted by the PRG32 CLI.
+# Breadboard 1 (Breadboard with Digital Joystick and no L/R buttons)
+CONFIG_PRG32_PIN_PROFILE_PRG32_BREADBOARD1_ESP32C6DEVKIT_ILI9341_UDA1334A=y
 CONFIG_PRG32_PINS_CONFIGURED=y
-CONFIG_PRG32_PIN_PROFILE_NAME="breadboard1"
+CONFIG_PRG32_PIN_PROFILE_NAME="prg32_breadboard1_esp32c6devkit_ili9341_uda1334a"
 
 # Display (ILI9341 SPI TFT)
 CONFIG_PRG32_PIN_LCD_MOSI=7
@@ -28,11 +34,18 @@ CONFIG_PRG32_PIN_BTN_D=3
 CONFIG_PRG32_ENABLE_LR_BUTTONS=n
 CONFIG_PRG32_PIN_SETUP=-1
 
-# Audio (I2S MAX98357A)
+# Audio (I2S header pins)
 CONFIG_PRG32_AUDIO_I2S_BCLK_GPIO=4
 CONFIG_PRG32_AUDIO_I2S_LRCLK_GPIO=15
 CONFIG_PRG32_AUDIO_I2S_DATA_GPIO=23
 CONFIG_PRG32_AUDIO_I2S_SD_GPIO=-1
+# Audio device: an external UDA1334A I2S stereo DAC (line output) on the I2S
+# pins above, in place of the MAX98357A. No MCLK: the DAC's PLL follows WS
+# from 16 to 50 kHz.
+# MUTE tied to GND (docs/hardware/audio.md#uda1334a-stereo-dac).
+CONFIG_PRG32_AUDIO_UDA1334=y
+CONFIG_PRG32_AUDIO_MODE_STEREO=y
+CONFIG_PRG32_AUDIO_UDA1334_MUTE_GPIO=-1
 
 # Optional Peripherals
 CONFIG_PRG32_PIN_BUZZER=-1

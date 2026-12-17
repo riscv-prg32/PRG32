@@ -1,7 +1,16 @@
 # PRG32 Hardware Pin Profile: PRG32-pad
 
+> **Profile IDs** ([profile IDs](../../usage/profiles.md#profile-ids)),
+> formerly `prg32-pad`:
+> - `prg32_pad_esp32c6devkit_ili9341_max98357a`: MAX98357A I2S audio
+> - `prg32_pad_esp32c6devkit_ili9341_uda1334a`: the same hardware with a
+>   [UDA1334A stereo DAC](../audio.md#uda1334a-stereo-dac) on the I2S pins
+>   (former build: `-p prg32-pad --audio uda1334`)
+>
+> `python3 -m prg32 esp32c6 build -p prg32-pad` still builds `prg32_pad_esp32c6devkit_ili9341_max98357a`.
+
 This document specifies the pinout, schematic, and power distribution for the
-**`prg32-pad`** hardware profile (`profiles/sdkconfig.pins.prg32-pad`).
+**`prg32-pad`** hardware profile (`profiles/sdkconfig.pins.prg32_pad_esp32c6devkit_ili9341_max98357a`).
 `prg32-pad` describes the PRG32-pad handheld PCB: an open-hardware
 (CERN-OHL-P-2.0) carrier with a bare ESP32-C6-WROOM-1 module, a 3.2-inch
 ILI9341 display, an analog thumbstick, buttons A, B, C, D, L, R, two native
@@ -40,10 +49,10 @@ bodies are simplified stand-in models.*
 - **Input Type**: 2-axis analog thumbstick (ADC1 one-shot on GPIO0/GPIO1) with push switch as START
 - **Action Buttons**: A, B, C, D (GPIO18, GPIO19, GPIO11, GPIO3)
 - **Bumper Buttons**: L (GPIO21) and R (GPIO22), `CONFIG_PRG32_ENABLE_LR_BUTTONS=y`
-- **Audio**: two MAX98357A (TQFN) on one I2S bus, stereo, LRCLK on GPIO15; an external UDA1334A stereo DAC on the same I2S pins is a build option (`--audio uda1334`)
+- **Audio**: two MAX98357A (TQFN) on one I2S bus, stereo, LRCLK on GPIO15; an external UDA1334A stereo DAC on the same I2S pins is the profile `prg32_pad_esp32c6devkit_ili9341_uda1334a`
 - **RGB LED**: WS2812B on GPIO8 (rear side), `CONFIG_PRG32_PIN_RGB_LED=8`
 - **Power**: USB-C, BQ24074 Li-ion charger with power path, 5 V boost, 3.3 V LDO, POWER slide switch
-- **Configuration Profile**: `profiles/sdkconfig.pins.prg32-pad`
+- **Configuration Profile**: `profiles/sdkconfig.pins.prg32_pad_esp32c6devkit_ili9341_max98357a`
 
 ## Board Layout
 
@@ -140,15 +149,15 @@ connectors: pin 1 SPK+, pin 2 SPK-.
 
 ### Audio: External UDA1334A Stereo DAC (option)
 
-Building with `--audio uda1334` adds `profiles/sdkconfig.audio.uda1334`
-(`CONFIG_PRG32_AUDIO_UDA1334=y`, `CONFIG_PRG32_AUDIO_MODE_STEREO=y`), which
+The profile `prg32_pad_esp32c6devkit_ili9341_uda1334a` (former build: `--audio uda1334`)
+sets `CONFIG_PRG32_AUDIO_UDA1334=y` and `CONFIG_PRG32_AUDIO_MODE_STEREO=y`, which
 sends stereo I2S on this profile's I2S pins to a UDA1334A breakout such as the
 Adafruit I2S Stereo Decoder, instead of the MAX98357A amplifiers. No MCLK is sent and no codec is set
 up: the DAC's PLL follows WS, from 16 to 50 kHz, which covers this build's
 rate ([UDA1334A stereo DAC](../audio.md#uda1334a-stereo-dac)).
 
 ```bash
-python3 -m prg32 esp32c6 build -p prg32-pad --audio uda1334
+python3 -m prg32 esp32c6 build -p prg32_pad_esp32c6devkit_ili9341_uda1334a
 ```
 
 | ESP32-C6 GPIO | UDA1334A Pin | Description |
@@ -224,7 +233,7 @@ The PRG32-pad has no position for a UDA1334A: connect the breakout with wires to
 
 ## Profile File
 
-`profiles/sdkconfig.pins.prg32-pad` sets:
+`profiles/sdkconfig.pins.prg32_pad_esp32c6devkit_ili9341_max98357a` sets:
 
 ```text
 CONFIG_PRG32_PIN_PROFILE_PRG32_PAD=y
@@ -272,13 +281,13 @@ is reserved for it.
 
 ```bash
 # PRG32 CLI
-python3 -m prg32 esp32c6 build --pin-profile prg32-pad
+python3 -m prg32 esp32c6 build --pin-profile prg32_pad_esp32c6devkit_ili9341_max98357a
 
 # Flash through the USB-C port (native USB Serial/JTAG)
-python3 -m prg32 esp32c6 build --pin-profile prg32-pad && python3 -m prg32 esp32c6 flash
+python3 -m prg32 esp32c6 build --pin-profile prg32_pad_esp32c6devkit_ili9341_max98357a && python3 -m prg32 esp32c6 flash
 
 # Direct ESP-IDF build
-idf.py -D SDKCONFIG_DEFAULTS="profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32c6;profiles/sdkconfig.pins.prg32-pad" build
+idf.py -D SDKCONFIG_DEFAULTS="profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32c6;profiles/sdkconfig.pins.prg32_pad_esp32c6devkit_ili9341_max98357a" build
 ```
 
 If the USB port stops answering, hold BOOT, press and release RESET, then
@@ -286,7 +295,8 @@ release BOOT, and flash again.
 
 In `idf.py menuconfig` choose `Component config` -> `PRG32 Framework` ->
 `PRG32 Board Configuration` -> `Hardware Pin Profile` ->
-`prg32-pad (Soldered PRG32-pad handheld, breadboard2 ABI)`.
+`prg32_pad_esp32c6devkit_ili9341_max98357a (PRG32-pad handheld, two MAX98357A (stereo); formerly prg32-pad)`
+or `prg32_pad_esp32c6devkit_ili9341_uda1334a (PRG32-pad handheld, UDA1334A DAC)`.
 
 ## History
 

@@ -6,7 +6,9 @@
 > one source list for the ESP32-C6, the ESP32-P4, and QEMU, and one cartridge
 > file for all of them. The supported board is the Waveshare
 > ESP32-P4-Module DEV-KIT with the [`p4devkit1_ili9341`](../hardware/profiles/p4devkit1_ili9341.md)
-> pin profile. The [support status](#support-status) below lists what the
+> pin profile, whose ID is `waveshare_none_esp32p4devkit_ili9341_es8311` since 2026-12-17
+> ([profile IDs](profiles.md#profile-ids)); the names below are the former
+> names, which the tools still accept. The [support status](#support-status) below lists what the
 > support covers, each with its evidence, and what it does not cover yet.
 
 The ESP32-P4 builds from the same ESP-IDF project as the ESP32-C6 and QEMU, into
@@ -116,24 +118,25 @@ later increments linked from each row
 ## Build
 
 ```bash
-python3 -m prg32 esp32p4 build              # p4devkit1_ili9341 is the default profile
+python3 -m prg32 esp32p4 build              # default profile waveshare_none_esp32p4devkit_ili9341_es8311
 python3 -m prg32 esp32p4 build -s -k        # incremental: keep target and sdkconfig
 ```
 
 `esp32p4 build` takes the same options as `esp32c6 build` (`-s`, `-k`,
 `-d`, `-p`, `--audio`). It uses `profiles/sdkconfig.defaults`,
-`profiles/sdkconfig.defaults.esp32p4`, and the pin profile, then
-`profiles/sdkconfig.audio.uda1334` with `--audio uda1334`
+`profiles/sdkconfig.defaults.esp32p4`, and the pin profile; `--audio uda1334`
+picks the profile's `_uda1334a` ID
 ([UDA1334A stereo DAC](../hardware/audio.md#uda1334a-stereo-dac)). A pin profile
 names GPIOs of one chip, so `esp32p4 build -p pcb1` and
-`esp32c6 build -p p4devkit1_ili9341` are refused, and a refused build leaves
+`esp32c6 build -p waveshare_none_esp32p4devkit_ili9341_es8311` are refused, and a refused build leaves
 `build-esp32p4/` as it was.
 
 CI builds every ESP32-P4 profile on each push and pull request: the
-`esp-idf-p4-build` job builds `p4devkit1_ili9341`, and the
-`esp-idf-p4-profiles` job builds `p4pc_olimex_hdmi` and `p4devkit1_lt8912b`
-in parallel. The release workflow publishes `p4devkit1_ili9341` and
-`p4pc_olimex_hdmi` ([firmware releases](firmware_releases.md#olimex-esp32-p4-pc)).
+`esp-idf-p4-build` job builds `waveshare_none_esp32p4devkit_ili9341_es8311`, and the
+`esp-idf-p4-profiles` job builds `olimex_none_esp32p4pc_lt8912b_es8311`,
+`waveshare_none_esp32p4devkit_lt8912b_es8311`, and the two `_uda1334a` DEV-KIT profiles in
+parallel. The release workflow publishes `waveshare_none_esp32p4devkit_ili9341_es8311` and
+`olimex_none_esp32p4pc_lt8912b_es8311` ([firmware releases](firmware_releases.md#olimex-esp32-p4-pc)).
 
 ### Chip revision
 
@@ -162,10 +165,11 @@ below 3.0. Upgrade it in ESP-IDF's environment, as the CI job does:
 ## Find the Port and Flash
 
 To flash a published release instead of a build of your own, use the
-stand-alone flasher with `--profile p4devkit1_ili9341 --port PORT`
+stand-alone flasher with `--profile waveshare_none_esp32p4devkit_ili9341_es8311 --port PORT`
 ([firmware releases](firmware_releases.md#esp32-p4-dev-kit)); from `v1.9.0`
 every release carries the ESP32-P4 firmware, and releases after `v1.9.x` also
-carry `p4pc_olimex_hdmi` ([Olimex ESP32-P4-PC](firmware_releases.md#olimex-esp32-p4-pc)).
+carry `p4pc_olimex_hdmi`, named `olimex_none_esp32p4pc_lt8912b_es8311` from the first release after
+2026-12-17 ([Olimex ESP32-P4-PC](firmware_releases.md#olimex-esp32-p4-pc)).
 
 The DEV-KIT's USB-UART bridge (WCH CH343) carries UART0: the console, the
 device protocol, and esptool all use it. The bridge cannot be told from other
@@ -240,7 +244,7 @@ state.
   fed by the engine's 22050 Hz output resampled to 48 kHz ([output stage](../software/audio_engine.md#output-stage));
   the audio task runs on core 1 ([audio task core](../software/audio_engine.md#audio-task-core)); the MAX98357A on the header is
   a menuconfig option ([profile](../hardware/profiles/p4devkit1_ili9341.md)), and an external UDA1334A stereo DAC on the same
-  header pins a build option (`--audio uda1334`, built but not yet heard on a board;
+  header pins the profile `waveshare_none_esp32p4devkit_ili9341_uda1334a` (`--audio uda1334`; built but not yet heard on a board;
   [UDA1334A stereo DAC](../hardware/audio.md#uda1334a-stereo-dac)). The P4 build mixes 32 voices, the C6 and
   QEMU 8 ([voices and reserves](../software/audio_engine.md#voices-and-reserves)).
 - **Wi-Fi through a companion chip**: the radio is the DEV-KIT's ESP32-C6,

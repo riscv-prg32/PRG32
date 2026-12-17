@@ -1,8 +1,9 @@
 """The ESP32-P4 pin profile and CLI (Phase B bring-up, docs/usage/esp32p4.md).
 
 A pin profile names GPIOs of one chip, so each build refuses the profiles of
-the other chip; these tests keep that rule and the p4devkit1_ili9341 wiring the user
-supplied (docs/hardware/profiles/p4devkit1_ili9341.md).
+the other chip; these tests keep that rule and the wiring the user supplied for
+waveshare_none_esp32p4devkit_ili9341_es8311, formerly p4devkit1_ili9341
+(docs/hardware/profiles/p4devkit1_ili9341.md).
 """
 
 import io
@@ -14,6 +15,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from prg32.utilities.pin_profiles import (
+    PIN_PROFILE_TARGETS,
     canonical_pin_profile,
     check_pin_profile_target,
     pin_profile_target,
@@ -37,7 +39,7 @@ def kconfig_entry(path, name):
 class PinProfileTargetTests(unittest.TestCase):
     def test_each_profile_names_its_chip(self):
         self.assertEqual(pin_profile_target("p4devkit1_ili9341"), "esp32p4")
-        self.assertEqual(pin_profile_target("profiles/sdkconfig.pins.p4devkit1_ili9341"), "esp32p4")
+        self.assertEqual(pin_profile_target("profiles/sdkconfig.pins.waveshare_none_esp32p4devkit_ili9341_es8311"), "esp32p4")
         for name in ("breadboard1", "breadboard2", "pcb1"):
             self.assertEqual(pin_profile_target(name), "esp32c6")
 
@@ -50,37 +52,42 @@ class PinProfileTargetTests(unittest.TestCase):
         # A 16:9 TV stretched the 4:3 800x600 mode on both boards
         # (evidence/p4pc-hdmi-aspect-2026-12-15/checks.txt).
         for name in ("p4devkit1_lt8912b", "p4pc_olimex_hdmi"):
-            text = (ROOT / f"profiles/sdkconfig.pins.{name}").read_text()
+            text = resolve_pin_profile(name).read_text()
             self.assertIn("CONFIG_PRG32_LT8912B_MODE_1280X720=y\n", text, name)
             self.assertNotIn("CONFIG_PRG32_LT8912B_MODE_800X600=y", text, name)
 
-    def test_the_old_name_p4devkit1_still_works(self):
-        # Renamed p4devkit1_ili9341 on 2026-12-13; the old name stays usable.
-        self.assertEqual(canonical_pin_profile("p4devkit1"), "p4devkit1_ili9341")
-        self.assertEqual(canonical_pin_profile(" P4DEVKIT1 "), "p4devkit1_ili9341")
+    def test_the_old_names_still_work(self):
+        # p4devkit1 was renamed p4devkit1_ili9341 on 2026-12-13, and both
+        # became the ID waveshare_none_esp32p4devkit_ili9341_es8311 on 2026-12-17; the old names stay usable.
+        for old in ("p4devkit1", " P4DEVKIT1 ", "p4devkit1_ili9341"):
+            self.assertEqual(canonical_pin_profile(old), "waveshare_none_esp32p4devkit_ili9341_es8311")
+        self.assertEqual(canonical_pin_profile("p4devkit1_lt8912b"), "waveshare_none_esp32p4devkit_lt8912b_es8311")
+        self.assertEqual(canonical_pin_profile("p4pc_olimex_hdmi"), "olimex_none_esp32p4pc_lt8912b_es8311")
         self.assertEqual(pin_profile_target("p4devkit1"), "esp32p4")
         self.assertEqual(resolve_pin_profile("p4devkit1"),
-                         ROOT / "profiles/sdkconfig.pins.p4devkit1_ili9341")
+                         ROOT / "profiles/sdkconfig.pins.waveshare_none_esp32p4devkit_ili9341_es8311")
         with self.assertRaisesRegex(ValueError, "prg32 esp32p4 build"):
             check_pin_profile_target("p4devkit1", "esp32c6")
-        self.assertFalse((ROOT / "profiles/sdkconfig.pins.p4devkit1").exists())
+        for old in ("p4devkit1", "p4devkit1_ili9341", "p4devkit1_lt8912b", "p4pc_olimex_hdmi"):
+            self.assertFalse((ROOT / f"profiles/sdkconfig.pins.{old}").exists(), old)
 
     def test_cmake_maps_an_old_sdkconfig_to_the_new_profile(self):
         cmake = (ROOT / "CMakeLists.txt").read_text()
-        self.assertIn('"CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1=y"', cmake)
-        self.assertIn('if(PRG32_AUTOPROFILE STREQUAL "p4devkit1")', cmake)
-        self.assertIn('"CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B=y"', cmake)
-        self.assertIn('"CONFIG_PRG32_PIN_PROFILE_P4PC_OLIMEX_HDMI=y"', cmake)
+        self.assertIn("P4DEVKIT1|P4DEVKIT1_ILI9341|P4DEVKIT1_LT8912B|P4PC_OLIMEX_HDMI)=y$", cmake)
+        self.assertIn('"p4devkit1=waveshare_none_esp32p4devkit_ili9341_es8311"', cmake)
+        self.assertIn('"p4devkit1_lt8912b=waveshare_none_esp32p4devkit_lt8912b_es8311"', cmake)
+        self.assertIn('"p4pc_olimex_hdmi=olimex_none_esp32p4pc_lt8912b_es8311"', cmake)
+        # A P4 build accepts a profile whose board field is an ESP32-P4 board.
+        self.assertIn('CONFIG_PRG32_DEFAULT_PIN_PROFILE MATCHES "^[a-z0-9]+_[a-z0-9]+_esp32p4', cmake)
 
     def test_each_p4_profile_has_its_name_in_kconfig(self):
         kconfig = (ROOT / "components/prg32/Kconfig").read_text()
-        for name in ("p4devkit1_ili9341", "p4devkit1_lt8912b", "p4pc_olimex_hdmi"):
+        for name in PIN_PROFILE_TARGETS:
             symbol = "PRG32_PIN_PROFILE_" + name.upper()
             self.assertIn(f'default "{name}" if {symbol}', kconfig)
-            pins = (ROOT / f"profiles/sdkconfig.pins.{name}").read_text()
+            pins = resolve_pin_profile(name).read_text()
             self.assertIn(f"CONFIG_{symbol}=y", pins)
             self.assertIn(f'CONFIG_PRG32_PIN_PROFILE_NAME="{name}"', pins)
-            self.assertTrue((ROOT / f"docs/hardware/profiles/{name}.md").is_file())
 
     def test_a_build_refuses_the_other_chips_profile(self):
         check_pin_profile_target("p4devkit1_ili9341", "esp32p4")
@@ -104,10 +111,10 @@ class PinProfileTargetTests(unittest.TestCase):
 
 class P4ProfileFileTests(unittest.TestCase):
     def setUp(self):
-        self.text = (ROOT / "profiles/sdkconfig.pins.p4devkit1_ili9341").read_text()
+        self.text = resolve_pin_profile("p4devkit1_ili9341").read_text()
 
     def test_kconfig_offers_the_profile_only_on_the_p4(self):
-        entry = kconfig_entry("components/prg32/Kconfig", "PRG32_PIN_PROFILE_P4DEVKIT1_ILI9341")
+        entry = kconfig_entry("components/prg32/Kconfig", "PRG32_PIN_PROFILE_WAVESHARE_NONE_ESP32P4DEVKIT_ILI9341_ES8311")
         self.assertIn("depends on IDF_TARGET_ESP32P4", entry)
         self.assertIn("depends on IDF_TARGET_ESP32P4",
                       kconfig_entry("components/prg32_audio/Kconfig", "PRG32_AUDIO_ES8311"))
@@ -117,7 +124,7 @@ class P4ProfileFileTests(unittest.TestCase):
         self.assertIn("CONFIG_PRG32_START_BUTTON_REQUIRED=n", self.text)
         for name in ("breadboard1", "breadboard2", "pcb1"):
             self.assertNotIn("PRG32_START_BUTTON_REQUIRED",
-                             (ROOT / f"profiles/sdkconfig.pins.{name}").read_text())
+                             resolve_pin_profile(name).read_text())
 
     def test_supplied_wiring(self):
         expected = {
@@ -151,12 +158,12 @@ class P4CliTests(unittest.TestCase):
             with self.subTest(argv=argv), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 main(argv)
 
-    def test_build_defaults_to_p4devkit1_ili9341(self):
+    def test_build_defaults_to_the_devkit_ili9341_profile(self):
         from prg32.prg32 import main
         with mock.patch("prg32.prg32.build_esp32p4") as build:
             main(["esp32p4", "build", "-s", "-k"])
         args = build.call_args[0][0]
-        self.assertEqual(args.pin_profile, "p4devkit1_ili9341")
+        self.assertEqual(args.pin_profile, "waveshare_none_esp32p4devkit_ili9341_es8311")
         self.assertTrue(args.skip_target)
         self.assertTrue(args.no_erase_sdkconfig)
 
@@ -199,23 +206,23 @@ class HostedWifiTests(unittest.TestCase):
             self.assertLessEqual(int(size.group(1)), 5)
 
     def test_profile_leaves_the_companion_pins_free(self):
-        pins = (ROOT / "profiles/sdkconfig.pins.p4devkit1_ili9341").read_text()
+        pins = resolve_pin_profile("p4devkit1_ili9341").read_text()
         used = {int(value) for value in re.findall(r"^CONFIG_PRG32_\w*(?:PIN|GPIO)\w*=(\d+)$", pins, re.M)}
         self.assertFalse(used & self.HOSTED_GPIOS, sorted(used & self.HOSTED_GPIOS))
 
 
 class OlimexP4PcProfileTests(unittest.TestCase):
-    """p4pc_olimex_hdmi: the Olimex ESP32-P4-PC, pins from its Rev.C schematic
+    """olimex_none_esp32p4pc_lt8912b_es8311 (formerly p4pc_olimex_hdmi): the Olimex ESP32-P4-PC, pins from its Rev.C schematic
     (docs/hardware/profiles/p4pc_olimex_hdmi.md)."""
 
     def setUp(self):
-        self.text = (ROOT / "profiles/sdkconfig.pins.p4pc_olimex_hdmi").read_text()
+        self.text = resolve_pin_profile("p4pc_olimex_hdmi").read_text()
 
     def test_it_is_an_esp32p4_profile(self):
         self.assertEqual(pin_profile_target("p4pc_olimex_hdmi"), "esp32p4")
         with self.assertRaisesRegex(ValueError, "prg32 esp32p4 build -p p4pc_olimex_hdmi"):
             check_pin_profile_target("p4pc_olimex_hdmi", "esp32c6")
-        entry = kconfig_entry("components/prg32/Kconfig", "PRG32_PIN_PROFILE_P4PC_OLIMEX_HDMI")
+        entry = kconfig_entry("components/prg32/Kconfig", "PRG32_PIN_PROFILE_OLIMEX_NONE_ESP32P4PC_LT8912B_ES8311")
         self.assertIn("depends on IDF_TARGET_ESP32P4", entry)
 
     def test_schematic_wiring(self):
@@ -268,7 +275,7 @@ class OlimexP4PcProfileTests(unittest.TestCase):
         self.assertIn("usb_dwc_ll_hcfg_set_fsls_supp_only(&USB_DWC_HS)", source)
         self.assertIn("usb_host_lib_set_root_port_power(true)", source)
         for name in ("p4devkit1_ili9341", "p4devkit1_lt8912b"):
-            pins = (ROOT / f"profiles/sdkconfig.pins.{name}").read_text()
+            pins = resolve_pin_profile(name).read_text()
             self.assertNotIn("PRG32_USB_HOST_FULL_SPEED_ONLY", pins)
 
     def test_the_full_speed_port_is_an_option_off_by_default(self):
@@ -287,7 +294,7 @@ class OlimexP4PcProfileTests(unittest.TestCase):
 
     def test_the_dev_kit_profiles_keep_the_protocol_on_uart0(self):
         for name in ("p4devkit1_ili9341", "p4devkit1_lt8912b"):
-            pins = (ROOT / f"profiles/sdkconfig.pins.{name}").read_text()
+            pins = resolve_pin_profile(name).read_text()
             self.assertNotIn("PRG32_PROTOCOL_USB_SERIAL_JTAG", pins)
 
 

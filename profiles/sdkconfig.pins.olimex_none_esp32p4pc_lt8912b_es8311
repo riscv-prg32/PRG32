@@ -1,17 +1,22 @@
-# PRG32 Hardware Pin Profile: p4pc_olimex_hdmi (Olimex ESP32-P4-PC, HDMI)
+# PRG32 pin profile olimex_none_esp32p4pc_lt8912b_es8311
+# Fields (docs/usage/profiles.md#profile-ids): brand olimex, carrier none,
+# board esp32p4pc, video lt8912b, audio es8311.
+# Hardware document: docs/hardware/profiles/p4pc_olimex_hdmi.md
+# Former name: p4pc_olimex_hdmi, still accepted by the PRG32 CLI.
+# p4pc_olimex_hdmi (Olimex ESP32-P4-PC, HDMI)
 #
 # Olimex ESP32-P4-PC (ESP32-P4NRW32 module, 32 MB PSRAM, 16 MB flash) driving
 # an HDMI monitor through its onboard LT8912B MIPI-DSI to HDMI bridge, with a
 # USB keyboard or game controller instead of a joystick and GPIO buttons.
 # ESP32-P4 builds only:
-#   python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi
+#   python3 -m prg32 esp32p4 build -p olimex_none_esp32p4pc_lt8912b_es8311
 # Every pin below was read from the Olimex ESP32-P4-PC Rev.C schematic
 # (github.com/OLIMEX/ESP32-P4-PC, HARDWARE/ESP32-P4-PC-Rev.C). The pin list
 # with its schematic net names: docs/hardware/profiles/p4pc_olimex_hdmi.md.
 
-CONFIG_PRG32_PIN_PROFILE_P4PC_OLIMEX_HDMI=y
+CONFIG_PRG32_PIN_PROFILE_OLIMEX_NONE_ESP32P4PC_LT8912B_ES8311=y
 CONFIG_PRG32_PINS_CONFIGURED=y
-CONFIG_PRG32_PIN_PROFILE_NAME="p4pc_olimex_hdmi"
+CONFIG_PRG32_PIN_PROFILE_NAME="olimex_none_esp32p4pc_lt8912b_es8311"
 
 # Console and device protocol: the board's USB-C connector is the ESP32-P4's
 # own USB Serial/JTAG port (GPIO24/25); there is no USB-UART bridge. UART0

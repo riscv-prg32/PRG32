@@ -19,7 +19,10 @@ assembled and tested with PRG32.
 > [!NOTE]
 > **Scope: breadboard profiles only.** This list covers the parts for the
 > breadboard pin profiles [`breadboard1`](profiles/breadboard1.md) and
-> [`breadboard2`](profiles/breadboard2.md). PCB profiles such as
+> [`breadboard2`](profiles/breadboard2.md) (profile IDs
+> `prg32_breadboard1_*` and `prg32_breadboard2_*` since 2026-12-17; the
+> `_uda1334a` IDs use the same parts with a UDA1334A in place of the
+> MAX98357A). PCB profiles such as
 > [`pcb1`](profiles/pcb1.md) describe boards that are already soldered, so
 > they have no purchasing entries here.
 

@@ -6,11 +6,11 @@ choice PRG32_DISPLAY_BACKEND
     help
         Select the display implementation used by the PRG32 graphics ABI.
         The ILI9341 backend is for the physical ESP32-C6 classroom board and
-        the ESP32-P4 profile p4devkit1_ili9341. The QEMU RGB backend is for
+        the ESP32-P4 profile waveshare_none_esp32p4devkit_ili9341_es8311. The QEMU RGB backend is for
         desktop screen testing with Espressif's ESP32-C3 RISC-V QEMU target
         and idf.py qemu --graphics. The LT8912B backend drives an HDMI
-        monitor from the ESP32-P4 (profiles p4devkit1_lt8912b and
-        p4pc_olimex_hdmi).
+        monitor from the ESP32-P4 (profiles waveshare_none_esp32p4devkit_lt8912b_es8311 and
+        olimex_none_esp32p4pc_lt8912b_es8311).
 
 config PRG32_DISPLAY_ILI9341
     bool "ILI9341 SPI TFT"
@@ -98,7 +98,7 @@ config PRG32_PROTOCOL_USB_SERIAL_JTAG
         Carry the device protocol (upload, run, KEY, saves) on the chip's
         own USB Serial/JTAG port, as every ESP32-C6 board does. Off, it runs
         on UART0, as on QEMU and on the ESP32-P4 DEV-KIT, whose USB-UART
-        bridge carries UART0. The ESP32-P4 profile p4pc_olimex_hdmi turns it
+        bridge carries UART0. The ESP32-P4 profile olimex_none_esp32p4pc_lt8912b_es8311 turns it
         on: the Olimex ESP32-P4-PC's USB-C connector is the USB Serial/JTAG
         port. See docs/software/usb_protocol.md.
 
@@ -422,19 +422,11 @@ choice PRG32_PIN_PROFILE_CHOICE
     prompt "Hardware Pin Profile"
     default PRG32_PIN_PROFILE_NONE
     help
-        Select the hardware pin configuration profile.
+        Select the hardware pin profile. Each profile is one firmware: its
+        ID, brand_carrier_board_video_audio, names the hardware, is the
+        name of its file profiles/sdkconfig.pins.<id>, and is reported by
+        the firmware in HELLO (docs/usage/profiles.md#profile-ids).
         "None": pins are unconfigured and the build will halt unless a profile is specified.
-        "breadboard1": reference breadboard pin profile loaded from profiles/sdkconfig.pins.breadboard1.
-        "pcb1": soldered PCB pin profile loaded from profiles/sdkconfig.pins.pcb1.
-        "p4devkit1_ili9341": ESP32-P4 profile (Waveshare ESP32-P4-Module
-        DEV-KIT with an ILI9341), loaded from
-        profiles/sdkconfig.pins.p4devkit1_ili9341; named p4devkit1 before
-        2026-12-13 (the old name still works).
-        "p4devkit1_lt8912b": the same DEV-KIT with an HDMI monitor through
-        an LT8912B bridge, profiles/sdkconfig.pins.p4devkit1_lt8912b.
-        "p4pc_olimex_hdmi": Olimex ESP32-P4-PC with its onboard LT8912B
-        HDMI output, profiles/sdkconfig.pins.p4pc_olimex_hdmi.
-        "prg32-pad": soldered PRG32-pad handheld, profiles/sdkconfig.pins.prg32-pad.
         "Custom": configure GPIO pins manually below in menuconfig.
 
 config PRG32_PIN_PROFILE_NONE
@@ -444,67 +436,125 @@ config PRG32_PIN_PROFILE_NONE
         that a pin profile must be chosen either via menuconfig or by passing
         --pin-profile <name> to the build command.
 
-config PRG32_PIN_PROFILE_BREADBOARD1
-    bool "breadboard1 (First Breadboard)"
+config PRG32_PIN_PROFILE_PRG32_BREADBOARD1_ESP32C6DEVKIT_ILI9341_MAX98357A
+    bool "prg32_breadboard1_esp32c6devkit_ili9341_max98357a (First breadboard, digital joystick, MAX98357A; formerly breadboard1)"
     help
-        Reference breadboard pin configuration profile loaded from
-        profiles/sdkconfig.pins.breadboard1. Pin numbers are defined in the
-        profile file and will override the menuconfig defaults during build.
+        Loaded from profiles/sdkconfig.pins.prg32_breadboard1_esp32c6devkit_ili9341_max98357a.
+        First breadboard: ESP32-C6 DevKit, ILI9341, 5-way digital joystick,
+        buttons A to D, MAX98357A amplifier. docs/hardware/profiles/breadboard1.md.
 
-config PRG32_PIN_PROFILE_BREADBOARD2
-    bool "breadboard2 (Second Breadboard with Analog Joystick)"
+config PRG32_PIN_PROFILE_PRG32_BREADBOARD1_ESP32C6DEVKIT_ILI9341_UDA1334A
+    bool "prg32_breadboard1_esp32c6devkit_ili9341_uda1334a (First breadboard, digital joystick, UDA1334A DAC)"
     help
-        Second breadboard pin configuration profile loaded from
-        profiles/sdkconfig.pins.breadboard2. Features an analog joystick
-        sampled via ADC one-shot mode, updated display pin assignments,
-        buttons C and D, and the L and R bumpers.
+        Loaded from profiles/sdkconfig.pins.prg32_breadboard1_esp32c6devkit_ili9341_uda1334a.
+        The first breadboard with an external UDA1334A stereo DAC on its I2S
+        pins instead of the MAX98357A (formerly breadboard1 --audio uda1334).
 
-config PRG32_PIN_PROFILE_PCB1
-    bool "pcb1 (Soldered PCB, DOWN on GPIO13)"
+config PRG32_PIN_PROFILE_PRG32_BREADBOARD2_ESP32C6DEVKIT_ILI9341_MAX98357A
+    bool "prg32_breadboard2_esp32c6devkit_ili9341_max98357a (Second breadboard, analog joystick, MAX98357A; formerly breadboard2)"
     help
-        Pin configuration profile loaded from profiles/sdkconfig.pins.pcb1.
-        It is the profile for the first version of the Maypad.
+        Loaded from profiles/sdkconfig.pins.prg32_breadboard2_esp32c6devkit_ili9341_max98357a.
+        Second breadboard: ESP32-C6 DevKit, ILI9341, analog joystick read with
+        ADC one-shot conversions, buttons A to D, the L and R bumpers, MAX98357A
+        amplifier. docs/hardware/profiles/breadboard2.md.
 
-config PRG32_PIN_PROFILE_P4DEVKIT1_ILI9341
-    bool "p4devkit1_ili9341 (ESP32-P4 DEV-KIT, ILI9341 and analog joystick)"
+config PRG32_PIN_PROFILE_PRG32_BREADBOARD2_ESP32C6DEVKIT_ILI9341_UDA1334A
+    bool "prg32_breadboard2_esp32c6devkit_ili9341_uda1334a (Second breadboard, analog joystick, UDA1334A DAC)"
+    help
+        Loaded from profiles/sdkconfig.pins.prg32_breadboard2_esp32c6devkit_ili9341_uda1334a.
+        The second breadboard with an external UDA1334A stereo DAC on its I2S
+        pins instead of the MAX98357A (formerly breadboard2 --audio uda1334).
+
+config PRG32_PIN_PROFILE_PRG32_PCB1_ESP32C6DEVKIT_ILI9341_MAX98357A
+    bool "prg32_pcb1_esp32c6devkit_ili9341_max98357a (Soldered PCB 1, DOWN on GPIO13, MAX98357A; formerly pcb1)"
+    help
+        Loaded from profiles/sdkconfig.pins.prg32_pcb1_esp32c6devkit_ili9341_max98357a.
+        Soldered PCB 1, the first version of the Maypad: ESP32-C6 DevKit,
+        ILI9341, 5-way digital joystick (DOWN on GPIO13, USB D+), buttons A and
+        B, MAX98357A amplifier. docs/hardware/profiles/pcb1.md.
+
+config PRG32_PIN_PROFILE_PRG32_PCB1_ESP32C6DEVKIT_ILI9341_UDA1334A
+    bool "prg32_pcb1_esp32c6devkit_ili9341_uda1334a (Soldered PCB 1, DOWN on GPIO13, UDA1334A DAC)"
+    help
+        Loaded from profiles/sdkconfig.pins.prg32_pcb1_esp32c6devkit_ili9341_uda1334a.
+        PCB 1 with an external UDA1334A stereo DAC on its I2S pins instead of
+        the MAX98357A (formerly pcb1 --audio uda1334).
+
+config PRG32_PIN_PROFILE_PRG32_PAD_ESP32C6DEVKIT_ILI9341_MAX98357A
+    bool "prg32_pad_esp32c6devkit_ili9341_max98357a (PRG32-pad handheld, two MAX98357A (stereo); formerly prg32-pad)"
+    help
+        Loaded from profiles/sdkconfig.pins.prg32_pad_esp32c6devkit_ili9341_max98357a.
+        The PRG32-pad handheld PCB (work in progress): the breadboard2 GPIOs,
+        ILI9341 3.2-inch, analog joystick, A/B/C/D/L/R, two MAX98357A in
+        stereo, RGB LED on GPIO8. docs/hardware/profiles/prg32-pad.md.
+
+config PRG32_PIN_PROFILE_PRG32_PAD_ESP32C6DEVKIT_ILI9341_UDA1334A
+    bool "prg32_pad_esp32c6devkit_ili9341_uda1334a (PRG32-pad handheld, UDA1334A DAC)"
+    help
+        Loaded from profiles/sdkconfig.pins.prg32_pad_esp32c6devkit_ili9341_uda1334a.
+        The PRG32-pad with an external UDA1334A stereo DAC on its I2S pins
+        instead of the two MAX98357A (formerly prg32-pad --audio uda1334).
+
+config PRG32_PIN_PROFILE_MAY_MAYPAD32_ESP32C6DEVKIT_ILI9341_MAX98357A
+    bool "may_maypad32_esp32c6devkit_ili9341_max98357a (MAYpad32 by MAY, MAX98357A (breadboard2 pins))"
+    help
+        Loaded from profiles/sdkconfig.pins.may_maypad32_esp32c6devkit_ili9341_max98357a.
+        MAYpad32 (MAY, Mad About You): ESP32-C6, ILI9341 2.8-inch, MAX98357A.
+        Its pins are those of breadboard2, as stated by the user on
+        2026-12-17; not checked on a MAYpad32.
+        docs/hardware/profiles/maypad32.md.
+
+config PRG32_PIN_PROFILE_WAVESHARE_NONE_ESP32P4DEVKIT_ILI9341_ES8311
+    bool "waveshare_none_esp32p4devkit_ili9341_es8311 (ESP32-P4 DEV-KIT, ILI9341, analog joystick, ES8311; formerly p4devkit1_ili9341)"
     depends on IDF_TARGET_ESP32P4
     help
-        ESP32-P4 bring-up profile loaded from
-        profiles/sdkconfig.pins.p4devkit1_ili9341: an ILI9341 panel, an analog
-        joystick with a click button, and four buttons on the 40-pin header
-        of the Waveshare ESP32-P4-Module DEV-KIT. Only for ESP32-P4 builds
-        (python3 -m prg32 esp32p4 build, the default profile);
+        Loaded from profiles/sdkconfig.pins.waveshare_none_esp32p4devkit_ili9341_es8311.
+        Waveshare ESP32-P4-Module DEV-KIT: an ILI9341 panel, an analog
+        joystick with a click button, and four buttons on the 40-pin header,
+        the onboard ES8311 codec. Only for ESP32-P4 builds (python3 -m prg32
+        esp32p4 build, the default profile);
         docs/hardware/profiles/p4devkit1_ili9341.md. Named p4devkit1 before
-        2026-12-13; the PRG32 CLI still accepts that name.
+        2026-12-13 and p4devkit1_ili9341 before 2026-12-17; the PRG32 CLI still
+        accepts both names.
 
-config PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B
-    bool "p4devkit1_lt8912b (ESP32-P4 DEV-KIT, HDMI through an LT8912B, USB keyboard; desktop mode)"
+config PRG32_PIN_PROFILE_WAVESHARE_NONE_ESP32P4DEVKIT_ILI9341_UDA1334A
+    bool "waveshare_none_esp32p4devkit_ili9341_uda1334a (ESP32-P4 DEV-KIT, ILI9341, analog joystick, UDA1334A DAC)"
     depends on IDF_TARGET_ESP32P4
     help
+        Loaded from profiles/sdkconfig.pins.waveshare_none_esp32p4devkit_ili9341_uda1334a.
+        The DEV-KIT with the ILI9341 and an external UDA1334A stereo DAC on
+        the header's I2S pins instead of the ES8311 (formerly p4devkit1_ili9341
+        --audio uda1334).
+
+config PRG32_PIN_PROFILE_WAVESHARE_NONE_ESP32P4DEVKIT_LT8912B_ES8311
+    bool "waveshare_none_esp32p4devkit_lt8912b_es8311 (ESP32-P4 DEV-KIT, HDMI through an LT8912B, ES8311; formerly p4devkit1_lt8912b)"
+    depends on IDF_TARGET_ESP32P4
+    help
+        Loaded from profiles/sdkconfig.pins.waveshare_none_esp32p4devkit_lt8912b_es8311.
         Desktop mode of the Waveshare ESP32-P4-Module DEV-KIT: an HDMI
         monitor through an LT8912B MIPI-DSI bridge, input from a USB
-        keyboard or game controller, no joystick or GPIO buttons. Only for
-        ESP32-P4 builds (python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b);
-        docs/hardware/profiles/p4devkit1_lt8912b.md.
+        keyboard or game controller, no joystick or GPIO buttons, the onboard
+        ES8311 codec. docs/hardware/profiles/p4devkit1_lt8912b.md.
 
-config PRG32_PIN_PROFILE_P4PC_OLIMEX_HDMI
-    bool "p4pc_olimex_hdmi (Olimex ESP32-P4-PC, onboard LT8912B HDMI, USB keyboard)"
+config PRG32_PIN_PROFILE_WAVESHARE_NONE_ESP32P4DEVKIT_LT8912B_UDA1334A
+    bool "waveshare_none_esp32p4devkit_lt8912b_uda1334a (ESP32-P4 DEV-KIT, HDMI through an LT8912B, UDA1334A DAC)"
     depends on IDF_TARGET_ESP32P4
     help
+        Loaded from profiles/sdkconfig.pins.waveshare_none_esp32p4devkit_lt8912b_uda1334a.
+        The DEV-KIT desktop mode with an external UDA1334A stereo DAC on the
+        header's I2S pins instead of the ES8311 (formerly p4devkit1_lt8912b
+        --audio uda1334).
+
+config PRG32_PIN_PROFILE_OLIMEX_NONE_ESP32P4PC_LT8912B_ES8311
+    bool "olimex_none_esp32p4pc_lt8912b_es8311 (Olimex ESP32-P4-PC, onboard LT8912B HDMI, ES8311; formerly p4pc_olimex_hdmi)"
+    depends on IDF_TARGET_ESP32P4
+    help
+        Loaded from profiles/sdkconfig.pins.olimex_none_esp32p4pc_lt8912b_es8311.
         Olimex ESP32-P4-PC: an HDMI monitor through the board's onboard
         LT8912B bridge, the ES8311 codec on the headphone jack, input from a
         USB keyboard or game controller, and the device protocol on the
-        USB-C (USB Serial/JTAG) port. No Wi-Fi. Only for ESP32-P4 builds
-        (python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi);
+        USB-C (USB Serial/JTAG) port. No Wi-Fi.
         docs/hardware/profiles/p4pc_olimex_hdmi.md.
-
-config PRG32_PIN_PROFILE_PRG32_PAD
-    bool "prg32-pad (Soldered PRG32-pad handheld, breadboard2 ABI)"
-    help
-        Pin configuration profile loaded from profiles/sdkconfig.pins.prg32-pad.
-        The PRG32-pad PCB (ESP32-C6-WROOM-1, 3.2-inch ILI9341, analog
-        joystick, A/B/C/D/L/R, stereo MAX98357A, RGB LED on GPIO8). Same
-        GPIOs as breadboard2, with the RGB LED enabled and stereo audio.
 
 config PRG32_PIN_PROFILE_CUSTOM
     bool "Custom Profile (configure pins manually in menuconfig)"
@@ -523,21 +573,35 @@ config PRG32_PIN_PROFILE_CUSTOM_NAME
 config PRG32_DEFAULT_PIN_PROFILE
     string "Hardware Pin Profile Name"
     default "" if PRG32_PIN_PROFILE_NONE
-    default "breadboard1" if PRG32_PIN_PROFILE_BREADBOARD1
-    default "breadboard2" if PRG32_PIN_PROFILE_BREADBOARD2
-    default "pcb1" if PRG32_PIN_PROFILE_PCB1
-    default "p4devkit1_ili9341" if PRG32_PIN_PROFILE_P4DEVKIT1_ILI9341
-    default "p4devkit1_lt8912b" if PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B
-    default "p4pc_olimex_hdmi" if PRG32_PIN_PROFILE_P4PC_OLIMEX_HDMI
-    default "prg32-pad" if PRG32_PIN_PROFILE_PRG32_PAD
+    default "prg32_breadboard1_esp32c6devkit_ili9341_max98357a" if PRG32_PIN_PROFILE_PRG32_BREADBOARD1_ESP32C6DEVKIT_ILI9341_MAX98357A
+    default "prg32_breadboard1_esp32c6devkit_ili9341_uda1334a" if PRG32_PIN_PROFILE_PRG32_BREADBOARD1_ESP32C6DEVKIT_ILI9341_UDA1334A
+    default "prg32_breadboard2_esp32c6devkit_ili9341_max98357a" if PRG32_PIN_PROFILE_PRG32_BREADBOARD2_ESP32C6DEVKIT_ILI9341_MAX98357A
+    default "prg32_breadboard2_esp32c6devkit_ili9341_uda1334a" if PRG32_PIN_PROFILE_PRG32_BREADBOARD2_ESP32C6DEVKIT_ILI9341_UDA1334A
+    default "prg32_pcb1_esp32c6devkit_ili9341_max98357a" if PRG32_PIN_PROFILE_PRG32_PCB1_ESP32C6DEVKIT_ILI9341_MAX98357A
+    default "prg32_pcb1_esp32c6devkit_ili9341_uda1334a" if PRG32_PIN_PROFILE_PRG32_PCB1_ESP32C6DEVKIT_ILI9341_UDA1334A
+    default "prg32_pad_esp32c6devkit_ili9341_max98357a" if PRG32_PIN_PROFILE_PRG32_PAD_ESP32C6DEVKIT_ILI9341_MAX98357A
+    default "prg32_pad_esp32c6devkit_ili9341_uda1334a" if PRG32_PIN_PROFILE_PRG32_PAD_ESP32C6DEVKIT_ILI9341_UDA1334A
+    default "may_maypad32_esp32c6devkit_ili9341_max98357a" if PRG32_PIN_PROFILE_MAY_MAYPAD32_ESP32C6DEVKIT_ILI9341_MAX98357A
+    default "waveshare_none_esp32p4devkit_ili9341_es8311" if PRG32_PIN_PROFILE_WAVESHARE_NONE_ESP32P4DEVKIT_ILI9341_ES8311
+    default "waveshare_none_esp32p4devkit_ili9341_uda1334a" if PRG32_PIN_PROFILE_WAVESHARE_NONE_ESP32P4DEVKIT_ILI9341_UDA1334A
+    default "waveshare_none_esp32p4devkit_lt8912b_es8311" if PRG32_PIN_PROFILE_WAVESHARE_NONE_ESP32P4DEVKIT_LT8912B_ES8311
+    default "waveshare_none_esp32p4devkit_lt8912b_uda1334a" if PRG32_PIN_PROFILE_WAVESHARE_NONE_ESP32P4DEVKIT_LT8912B_UDA1334A
+    default "olimex_none_esp32p4pc_lt8912b_es8311" if PRG32_PIN_PROFILE_OLIMEX_NONE_ESP32P4PC_LT8912B_ES8311
     default PRG32_PIN_PROFILE_CUSTOM_NAME if PRG32_PIN_PROFILE_CUSTOM
     default ""
     help
-        Name identifier of the hardware pin profile.
+        Name identifier of the hardware pin profile: the profile ID of a
+        named profile.
 
 config PRG32_PIN_PROFILE_NAME
     string
+    default "qemu" if PRG32_DISPLAY_QEMU_RGB
     default PRG32_DEFAULT_PIN_PROFILE
+    help
+        The name the firmware reports as its profile (HELLO `profile`): the
+        profile ID of a board build, "qemu" for the QEMU builds, or the
+        custom name. It has no prompt, so the
+        CONFIG_PRG32_PIN_PROFILE_NAME line of a pin file only documents it.
 
 config PRG32_PINS_CONFIGURED
     bool "PRG32 Pin Profile Configured"
@@ -709,7 +773,7 @@ config PRG32_USB_HOST_FULL_SPEED_PORT
         instead of the high-speed port. ESP-IDF drives one of the two, so
         the board's high-speed USB-A sockets are then not used. A low-speed
         controller needs no hub there, as on the DEV-KIT's port 1. On the
-        Olimex ESP32-P4-PC (profile p4pc_olimex_hdmi) the two pins reach
+        Olimex ESP32-P4-PC (profile olimex_none_esp32p4pc_lt8912b_es8311) the two pins reach
         header EXT1 (pin 4 GPIO26, pin 6 GPIO27, pin 2 +5V, pin 3 GND); a
         USB-A socket must be wired there. GPIO27 is the MAX98357A word
         select of the DEV-KIT profiles: do not turn this on with that
@@ -725,7 +789,7 @@ config PRG32_USB_HOST_FULL_SPEED_ONLY
         works as a full-speed hub, so the full- and low-speed controllers,
         keyboards, and mice behind it are reached without the transaction
         translator ESP-IDF lacks on the ESP32-P4. Set by the profile
-        p4pc_olimex_hdmi, whose USB-A sockets all sit behind an FE1.1s hub,
+        olimex_none_esp32p4pc_lt8912b_es8311, whose USB-A sockets all sit behind an FE1.1s hub,
         together with CONFIG_USB_HOST_HUBS_SUPPORTED. High-speed devices
         then run at full speed. See docs/hardware/usb_gamepad.md#limits.
 
@@ -759,7 +823,7 @@ config PRG32_START_BUTTON_REQUIRED
     help
         Every ESP32-C6 profile wires START (SELECT), and the firmware stops
         at boot when it is missing, to catch an incomplete profile. Turn it
-        off for a board without that button, such as p4devkit1_ili9341: menus accept
+        off for a board without that button, such as waveshare_none_esp32p4devkit_ili9341_es8311: menus accept
         with A, and START can still be pressed remotely
         (python3 -m prg32 esp32p4 key START).
 
@@ -784,7 +848,7 @@ config PRG32_ENABLE_LR_BUTTONS
     default n
     help
         Read the L and R bumper buttons from the GPIOs below. Turn it on only
-        for boards that wire both bumpers, such as the breadboard2 profile.
+        for boards that wire both bumpers, such as the breadboard2 profiles (prg32_breadboard2_*).
         When it is off, the firmware configures no GPIO for them and
         PRG32_BTN_L and PRG32_BTN_R read as released from the local buttons.
         QEMU keys and remote KEY messages can still press them.
@@ -847,7 +911,7 @@ config PRG32_PIN_SHARED_RGB_LED
     default -1
     help
         Set this only when the onboard addressable LED and LCD D/C are
-        electrically tied to one GPIO, as in the pcb1 profile, where the
+        electrically tied to one GPIO, as in the pcb1 profiles (prg32_pcb1_*), where the
         ESP32-C6-DevKitC-1 WS2812 and LCD D/C both use GPIO8. The firmware
         flashes it at boot and sends an off frame after LCD updates. LCD
         traffic can still cause brief incidental colors on shared hardware.
@@ -1028,8 +1092,7 @@ config PRG32_SD_CARD
         copies them to a slot, the Store downloads to the card, and
         cartridges read and write their own files with the prg32_sd_* calls
         (ABI 1.19). Without it those calls return PRG32_SD_ERR_UNAVAILABLE.
-        On in every ESP32-P4 profile (p4devkit1_ili9341, p4devkit1_lt8912b;
-        docs/hardware/sd_card.md). The card is never formatted by the
+        On in every ESP32-P4 profile (docs/hardware/sd_card.md). The card is never formatted by the
         firmware.
 
 config PRG32_SD_SLOT
@@ -1119,7 +1182,7 @@ config PRG32_ETHERNET_EMAC
         HTTP API and multiplayer then also work over a cable. The RMII data
         and clock pins are ESP-IDF's defaults for the target; the pin profile
         sets the management pins, the PHY reset, and the PHY address. On in
-        the p4devkit1_ili9341 profile (docs/usage/network.md#ethernet).
+        every ESP32-P4 profile (docs/usage/network.md#ethernet).
 
 config PRG32_ETHERNET_MDC_GPIO
     int "Ethernet MDC GPIO"

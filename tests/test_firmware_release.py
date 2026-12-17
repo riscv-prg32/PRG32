@@ -62,7 +62,8 @@ class FirmwareReleaseTests(unittest.TestCase):
         self.lock = self.root / "dependencies.lock"
         self.lock.write_text("target: esp32p4\n")
         with redirect_stdout(io.StringIO()):
-            for profile, chip in (("breadboard1", "esp32c6"), ("pcb1", "esp32c6"), ("p4devkit1_ili9341", "esp32p4")):
+            for profile, chip in (("prg32_breadboard1_esp32c6devkit_ili9341_max98357a", "esp32c6"), ("prg32_pcb1_esp32c6devkit_ili9341_max98357a", "esp32c6"),
+                                  ("waveshare_none_esp32p4devkit_ili9341_es8311", "esp32p4")):
                 build = self.root / f"build-{profile}"
                 fake_build(build, "v9.9.9", f"app-{profile}".encode(), chip)
                 extra = ["--dependencies-lock", str(self.lock)] if chip == "esp32p4" else []
@@ -79,7 +80,7 @@ class FirmwareReleaseTests(unittest.TestCase):
 
     def test_manifest_lists_every_profile_with_three_parts_in_offset_order(self):
         self.assertEqual(self.manifest["format"], "prg32-firmware-release-1.0")
-        self.assertEqual([p["name"] for p in self.manifest["profiles"]], ["breadboard1", "pcb1"])
+        self.assertEqual([p["name"] for p in self.manifest["profiles"]], ["prg32_breadboard1_esp32c6devkit_ili9341_max98357a", "prg32_pcb1_esp32c6devkit_ili9341_max98357a"])
         for profile in self.manifest["profiles"]:
             self.assertEqual([part["offset"] for part in profile["parts"]], ["0x0", "0x8000", "0x10000"])
         self.assertIn("warning", self.manifest["profiles"][1])
@@ -102,18 +103,18 @@ class FirmwareReleaseTests(unittest.TestCase):
         self.assertEqual(m["version"], self.manifest["version"])
         self.assertEqual(m["abi"], self.manifest["abi"])
         by_name = {p["name"]: p for p in m["profiles"]}
-        self.assertEqual(sorted(by_name), ["breadboard1", "p4devkit1_ili9341", "pcb1"])
-        p4 = by_name["p4devkit1_ili9341"]
+        self.assertEqual(sorted(by_name), ["prg32_breadboard1_esp32c6devkit_ili9341_max98357a", "prg32_pcb1_esp32c6devkit_ili9341_max98357a", "waveshare_none_esp32p4devkit_ili9341_es8311"])
+        p4 = by_name["waveshare_none_esp32p4devkit_ili9341_es8311"]
         self.assertEqual(p4["chip"], "esp32p4")
         self.assertEqual(p4["flash"]["flash_size"], "16MB")
         self.assertEqual([part["offset"] for part in p4["parts"]], ["0x2000", "0x8000", "0x10000"])
         self.assertIn("--port", p4["note"])
-        self.assertTrue(p4["parts"][0]["file"].startswith("prg32-firmware-v9.9.9-esp32p4-p4devkit1_ili9341-"))
-        self.assertEqual(by_name["pcb1"]["chip"], "esp32c6")
-        self.assertIn("warning", by_name["pcb1"])
+        self.assertTrue(p4["parts"][0]["file"].startswith("prg32-firmware-v9.9.9-esp32p4-waveshare_none_esp32p4devkit_ili9341_es8311-"))
+        self.assertEqual(by_name["prg32_pcb1_esp32c6devkit_ili9341_max98357a"]["chip"], "esp32c6")
+        self.assertIn("warning", by_name["prg32_pcb1_esp32c6devkit_ili9341_max98357a"])
 
     def test_the_esp32p4_dependencies_lock_is_published(self):
-        name = "prg32-firmware-v9.9.9-esp32p4-p4devkit1_ili9341-dependencies.lock"
+        name = "prg32-firmware-v9.9.9-esp32p4-waveshare_none_esp32p4devkit_ili9341_es8311-dependencies.lock"
         self.assertEqual((self.out / name).read_text(), "target: esp32p4\n")
 
     def test_manifest_refuses_a_release_without_esp32c6(self):
@@ -121,7 +122,7 @@ class FirmwareReleaseTests(unittest.TestCase):
         build = self.root / "build-p4-only"
         fake_build(build, "v9.9.9", b"app", "esp32p4")
         with redirect_stdout(io.StringIO()):
-            release.main(["package", "--build-dir", str(build), "--profile", "p4devkit1_ili9341",
+            release.main(["package", "--build-dir", str(build), "--profile", "waveshare_none_esp32p4devkit_ili9341_es8311",
                           "--version", "v9.9.9", "--out-dir", str(out)])
         with self.assertRaises(SystemExit):
             release.main(["manifest", "--out-dir", str(out),
@@ -148,7 +149,7 @@ class FirmwareReleaseTests(unittest.TestCase):
         build = self.root / "build-dirty"
         fake_build(build, "v9.9.9-dirty", b"app")
         with self.assertRaises(SystemExit):
-            release.main(["package", "--build-dir", str(build), "--profile", "breadboard2",
+            release.main(["package", "--build-dir", str(build), "--profile", "prg32_breadboard2_esp32c6devkit_ili9341_max98357a",
                           "--version", "v9.9.9", "--out-dir", str(self.root / "other")])
 
     def test_flasher_accepts_the_manifest_and_verifies_parts(self):
@@ -162,16 +163,19 @@ class FirmwareReleaseTests(unittest.TestCase):
         with self.assertRaises(flasher.FlashError):
             flasher.fetch_part(broken, str(self.out), cache)
 
-    def test_flasher_finds_the_p4_profile_by_its_old_and_new_name(self):
-        # Releases up to v1.9.x name it p4devkit1; later ones p4devkit1_ili9341.
-        new = flasher.select_profile(self.manifest_1_1, "p4devkit1")
-        self.assertEqual(new["name"], "p4devkit1_ili9341")
-        old_manifest = json.loads(json.dumps(self.manifest_1_1))
-        for profile in old_manifest["profiles"]:
-            if profile["name"] == "p4devkit1_ili9341":
-                profile["name"] = "p4devkit1"
-        old = flasher.select_profile(old_manifest, "p4devkit1_ili9341")
-        self.assertEqual(old["name"], "p4devkit1")
+    def test_flasher_finds_a_profile_by_its_id_and_former_names(self):
+        # Releases up to v1.9.x name it p4devkit1, later ones p4devkit1_ili9341,
+        # and releases since 2026-12-17 the ID waveshare_none_esp32p4devkit_ili9341_es8311.
+        for name in ("p4devkit1", "p4devkit1_ili9341", "waveshare_none_esp32p4devkit_ili9341_es8311"):
+            self.assertEqual(flasher.select_profile(self.manifest_1_1, name)["name"], "waveshare_none_esp32p4devkit_ili9341_es8311")
+        self.assertEqual(flasher.select_profile(self.manifest_1_1, "pcb1")["name"], "prg32_pcb1_esp32c6devkit_ili9341_max98357a")
+        for old_name in ("p4devkit1", "p4devkit1_ili9341"):
+            old_manifest = json.loads(json.dumps(self.manifest_1_1))
+            for profile in old_manifest["profiles"]:
+                if profile["name"] == "waveshare_none_esp32p4devkit_ili9341_es8311":
+                    profile["name"] = old_name
+            old = flasher.select_profile(old_manifest, "waveshare_none_esp32p4devkit_ili9341_es8311")
+            self.assertEqual(old["name"], old_name)
         with self.assertRaises(flasher.FlashError):
             flasher.select_profile(self.manifest_1_1, "p4devkit2")
 
@@ -254,9 +258,21 @@ class FirmwareReleaseTests(unittest.TestCase):
 
 
 
-# Pin profiles the release does not carry yet: p4devkit1_lt8912b is contributed
-# and has no board test (docs/usage/esp32p4.md#support-status). CI still builds it.
-UNRELEASED_PROFILES = {"p4devkit1_lt8912b"}
+# Pin profiles the release does not carry yet; CI still builds the ESP32-P4
+# ones. The DEV-KIT's LT8912B profiles are contributed and have no board test
+# (docs/usage/esp32p4.md#support-status), no UDA1334A firmware has been heard
+# on a board (evidence/uda1334-2026-12-16/checks.txt), and the MAYpad32
+# profile was not checked on a MAYpad32 (docs/hardware/profiles/maypad32.md).
+UNRELEASED_PROFILES = {
+    "waveshare_none_esp32p4devkit_lt8912b_es8311",
+    "waveshare_none_esp32p4devkit_lt8912b_uda1334a",
+    "waveshare_none_esp32p4devkit_ili9341_uda1334a",
+    "prg32_breadboard1_esp32c6devkit_ili9341_uda1334a",
+    "prg32_breadboard2_esp32c6devkit_ili9341_uda1334a",
+    "prg32_pcb1_esp32c6devkit_ili9341_uda1334a",
+    "prg32_pad_esp32c6devkit_ili9341_uda1334a",
+    "may_maypad32_esp32c6devkit_ili9341_max98357a",
+}
 
 
 class WorkflowProfileTests(unittest.TestCase):
@@ -284,10 +300,12 @@ class WorkflowProfileTests(unittest.TestCase):
             self.assertEqual(target, pin_profile_target(profile), profile)
 
     def test_every_released_profile_has_a_description(self):
-        for _, profile in self.release_matrix():
+        for target, profile in self.release_matrix():
             self.assertIn(profile, release.PROFILE_DESCRIPTIONS)
-            if profile.startswith("p4"):
+            if target == "esp32p4":
                 self.assertIn(profile, release.PROFILE_NOTES)
+        # Every profile, released or not, has one for the flasher's list.
+        self.assertEqual(sorted(release.PROFILE_DESCRIPTIONS), self.profiles)
 
     def test_ci_builds_every_esp32p4_profile(self):
         sys.path.insert(0, str(ROOT))

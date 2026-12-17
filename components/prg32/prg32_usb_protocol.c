@@ -21,7 +21,7 @@
 #include <string.h>
 
 /* ESP32-C6 boards carry the protocol on the chip's USB Serial/JTAG port, and
- * so does the Olimex ESP32-P4-PC (profile p4pc_olimex_hdmi), whose USB-C
+ * so does the Olimex ESP32-P4-PC (profile olimex_none_esp32p4pc_lt8912b_es8311), whose USB-C
  * connector is that port: CONFIG_PRG32_PROTOCOL_USB_SERIAL_JTAG. The ESP32-P4
  * DEV-KIT carries it on UART0 through its USB-UART bridge. QEMU builds carry
  * it on UART0, mixed with keyboard bytes, on both the ESP32-C3 and the
@@ -372,8 +372,10 @@ static bool json_u32(cJSON *root, const char *name, uint32_t *value) {
   return true;
 }
 
+/* HELLO's `profile` is the pin profile ID the firmware was built for
+ * (docs/usage/profiles.md#profile-ids), "qemu" on QEMU. */
 static void handle_hello(uint32_t request_id) {
-  char json[768];
+  char json[832];
   char keys[96] = "";
   for (int i = 0; i < PRG32_REMOTE_KEY_COUNT; ++i) {
     size_t used = strlen(keys);
@@ -385,6 +387,7 @@ static void handle_hello(uint32_t request_id) {
            "\"capabilities\":[\"upload\",\"run\",\"performance\",\"keys\","
            "\"saves\",\"audio_selftest\",\"audio_stress\",\"type\"" PROTOCOL_WIFI_CAPABILITY "],\"keys\":[%s],"
            "\"debug_supported\":false,\"firmware\":\"%s\",\"target\":\"%s\","
+           "\"profile\":\"%.63s\","
            "\"slots\":%u,\"max_chunk\":%u,\"max_payload\":%u,"
            "\"runtime\":{\"cart_ram_size\":%lu,\"cart_max_size\":%lu,"
            "\"cart_abi_major\":%u,\"cart_abi_minor\":%u,"
@@ -392,6 +395,7 @@ static void handle_hello(uint32_t request_id) {
            "\"psram_size\":%lu,\"psram_free\":%lu,"
            "\"uptime_ms\":%lu,\"reset_reason\":\"%s\"}}",
            keys, PRG32_FIRMWARE_VERSION, CONFIG_IDF_TARGET,
+           CONFIG_PRG32_PIN_PROFILE_NAME,
            PRG32_CART_SLOT_COUNT,
            PROTOCOL_CHUNK_MAX, PROTOCOL_MAX_PAYLOAD,
            (unsigned long)prg32_cart_ram_size(),

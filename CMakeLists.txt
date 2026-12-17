@@ -59,40 +59,36 @@ if(NOT SDKCONFIG_DEFAULTS MATCHES "sdkconfig\\.pins\\." AND
             elseif(PRG32_LINE MATCHES "^CONFIG_PRG32_DEFAULT_PIN_PROFILE=\"([^\"]+)\"")
                 set(PRG32_AUTOPROFILE "${CMAKE_MATCH_1}")
                 set(PRG32_IS_CUSTOM FALSE)
-            elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_BREADBOARD1=y" AND NOT PRG32_AUTOPROFILE)
-                set(PRG32_AUTOPROFILE "breadboard1")
-                set(PRG32_IS_CUSTOM FALSE)
-            elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_BREADBOARD2=y" AND NOT PRG32_AUTOPROFILE)
-                set(PRG32_AUTOPROFILE "breadboard2")
-                set(PRG32_IS_CUSTOM FALSE)
-            elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_PCB1=y" AND NOT PRG32_AUTOPROFILE)
-                set(PRG32_AUTOPROFILE "pcb1")
-                set(PRG32_IS_CUSTOM FALSE)
-            elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_ILI9341=y" AND NOT PRG32_AUTOPROFILE)
-                set(PRG32_AUTOPROFILE "p4devkit1_ili9341")
-                set(PRG32_IS_CUSTOM FALSE)
-            elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B=y" AND NOT PRG32_AUTOPROFILE)
-                set(PRG32_AUTOPROFILE "p4devkit1_lt8912b")
-                set(PRG32_IS_CUSTOM FALSE)
-            elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_P4PC_OLIMEX_HDMI=y" AND NOT PRG32_AUTOPROFILE)
-                set(PRG32_AUTOPROFILE "p4pc_olimex_hdmi")
-                set(PRG32_IS_CUSTOM FALSE)
-            elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1=y" AND NOT PRG32_AUTOPROFILE)
-                # The name of p4devkit1_ili9341 before 2026-12-13.
-                set(PRG32_AUTOPROFILE "p4devkit1_ili9341")
-                set(PRG32_IS_CUSTOM FALSE)
-            elseif(PRG32_LINE STREQUAL "CONFIG_PRG32_PIN_PROFILE_PRG32_PAD=y" AND NOT PRG32_AUTOPROFILE)
-                set(PRG32_AUTOPROFILE "prg32-pad")
+            elseif(PRG32_LINE MATCHES "^CONFIG_PRG32_PIN_PROFILE_(BREADBOARD1|BREADBOARD2|PCB1|PRG32_PAD|P4DEVKIT1|P4DEVKIT1_ILI9341|P4DEVKIT1_LT8912B|P4PC_OLIMEX_HDMI)=y$" AND NOT PRG32_AUTOPROFILE)
+                # An sdkconfig written before 2026-12-17 may name its
+                # profile only by an old choice symbol; mapped below.
+                string(TOLOWER "${CMAKE_MATCH_1}" PRG32_AUTOPROFILE)
                 set(PRG32_IS_CUSTOM FALSE)
             endif()
         endforeach()
     endforeach()
 
-    # An sdkconfig written before 2026-12-13 names p4devkit1, now
-    # p4devkit1_ili9341 (prg32/utilities/pin_profiles.py PIN_PROFILE_ALIASES).
-    if(PRG32_AUTOPROFILE STREQUAL "p4devkit1")
-        set(PRG32_AUTOPROFILE "p4devkit1_ili9341")
-    endif()
+    # Former profile names, and the profile ID each one builds now
+    # (prg32/utilities/pin_profiles.py PIN_PROFILE_ALIASES; the choice
+    # symbol of prg32-pad reads prg32_pad).
+    set(PRG32_FORMER_NAMES
+        "breadboard1=prg32_breadboard1_esp32c6devkit_ili9341_max98357a"
+        "breadboard2=prg32_breadboard2_esp32c6devkit_ili9341_max98357a"
+        "pcb1=prg32_pcb1_esp32c6devkit_ili9341_max98357a"
+        "prg32-pad=prg32_pad_esp32c6devkit_ili9341_max98357a"
+        "prg32_pad=prg32_pad_esp32c6devkit_ili9341_max98357a"
+        "p4devkit1=waveshare_none_esp32p4devkit_ili9341_es8311"
+        "p4devkit1_ili9341=waveshare_none_esp32p4devkit_ili9341_es8311"
+        "p4devkit1_lt8912b=waveshare_none_esp32p4devkit_lt8912b_es8311"
+        "p4pc_olimex_hdmi=olimex_none_esp32p4pc_lt8912b_es8311")
+    foreach(PRG32_FORMER ${PRG32_FORMER_NAMES})
+        string(REPLACE "=" ";" PRG32_FORMER_PAIR "${PRG32_FORMER}")
+        list(GET PRG32_FORMER_PAIR 0 PRG32_FORMER_OLD)
+        list(GET PRG32_FORMER_PAIR 1 PRG32_FORMER_NEW)
+        if(PRG32_AUTOPROFILE STREQUAL PRG32_FORMER_OLD)
+            set(PRG32_AUTOPROFILE "${PRG32_FORMER_NEW}")
+        endif()
+    endforeach()
 
     if(NOT PRG32_IS_CUSTOM AND PRG32_AUTOPROFILE AND NOT PRG32_AUTOPROFILE STREQUAL "none")
         set(PRG32_PROFILE_FILE "${CMAKE_CURRENT_LIST_DIR}/profiles/sdkconfig.pins.${PRG32_AUTOPROFILE}")
@@ -134,22 +130,25 @@ endif()
 # ESP32-P4 board builds (Phase B bring-up) take an ESP32-P4 pin profile; the
 # ESP32-C6 profiles name GPIOs of another chip. Kconfig hides the P4 profile
 # from other targets, so the reverse cannot happen.
+# The board field of a profile ID (brand_carrier_board_video_audio) names the
+# chip: esp32p4devkit and esp32p4pc are ESP32-P4 boards.
 if(IDF_TARGET STREQUAL "esp32p4" AND
-   NOT (CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_ILI9341 OR CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B OR
-        CONFIG_PRG32_PIN_PROFILE_P4PC_OLIMEX_HDMI OR CONFIG_PRG32_PIN_PROFILE_CUSTOM))
+   NOT (CONFIG_PRG32_PIN_PROFILE_CUSTOM OR
+        CONFIG_PRG32_DEFAULT_PIN_PROFILE MATCHES "^[a-z0-9]+_[a-z0-9]+_esp32p4[a-z0-9]*_[a-z0-9]+_[a-z0-9]+$"))
     message(FATAL_ERROR
         "\n=================================================================\n"
         "ERROR: ESP32-P4 builds need an ESP32-P4 pin profile.\n"
-        "  python3 -m prg32 esp32p4 build --pin-profile p4devkit1_ili9341\n"
-        "The ESP32-C6 profiles (breadboard1, breadboard2, pcb1, prg32-pad) do not apply.\n"
+        "  python3 -m prg32 esp32p4 build --pin-profile waveshare_none_esp32p4devkit_ili9341_es8311\n"
+        "The ESP32-C6 profiles (prg32_*_esp32c6devkit_*, may_*_esp32c6devkit_*) do not apply.\n"
         "=================================================================\n"
     )
 endif()
 
-if(NOT IDF_TARGET STREQUAL "esp32p4" AND SDKCONFIG_DEFAULTS MATCHES "sdkconfig\\.pins\\.p4")
+if(NOT IDF_TARGET STREQUAL "esp32p4" AND
+   SDKCONFIG_DEFAULTS MATCHES "sdkconfig\\.pins\\.[a-z0-9]+_[a-z0-9]+_esp32p4")
     message(FATAL_ERROR
         "\nThe ESP32-P4 pin profile names GPIOs that ${IDF_TARGET} does not have.\n"
-        "Build it for the ESP32-P4: python3 -m prg32 esp32p4 build -p p4devkit1_ili9341\n")
+        "Build it for the ESP32-P4: python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_ili9341_es8311\n")
 endif()
 
 if(IDF_TARGET STREQUAL "esp32c6" AND NOT CONFIG_PRG32_PINS_CONFIGURED)
@@ -158,9 +157,9 @@ if(IDF_TARGET STREQUAL "esp32c6" AND NOT CONFIG_PRG32_PINS_CONFIGURED)
         "ERROR: No PRG32 hardware pin profile configured!\n"
         "Pins are no longer defaulted in Kconfig.\n"
         "Specify a pin profile when building, e.g.:\n"
-        "  python3 -m prg32 esp32c6 build --pin-profile breadboard1\n"
+        "  python3 -m prg32 esp32c6 build --pin-profile prg32_breadboard1_esp32c6devkit_ili9341_max98357a\n"
         "Or include a pin profile in SDKCONFIG_DEFAULTS:\n"
-        "  -D SDKCONFIG_DEFAULTS=\"...;profiles/sdkconfig.pins.breadboard1\"\n"
+        "  -D SDKCONFIG_DEFAULTS=\"...;profiles/sdkconfig.pins.prg32_breadboard1_esp32c6devkit_ili9341_max98357a\"\n"
         "Or select Custom in idf.py menuconfig.\n"
         "=================================================================\n"
     )

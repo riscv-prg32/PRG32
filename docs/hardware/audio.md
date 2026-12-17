@@ -86,20 +86,25 @@ channels. It is not an amplifier: drive powered speakers, an amplifier input,
 or headphones from it, never a passive speaker.
 
 **Selecting it.** The DAC is an **Audio output device** choice
-(`CONFIG_PRG32_AUDIO_UDA1334`, in `PRG32 Audio`), offered on every target. The
-build option `--audio uda1334` adds the fragment
-[`profiles/sdkconfig.audio.uda1334`](../../profiles/sdkconfig.audio.uda1334)
-after the pin profile, which selects the DAC and stereo mode:
+(`CONFIG_PRG32_AUDIO_UDA1334`, in `PRG32 Audio`), offered on every target.
+Each profile with I2S header pins has a `_uda1334a` variant that selects the
+DAC and stereo mode on those pins
+([profile IDs](../usage/profiles.md#profile-ids)):
 
 ```bash
-python3 -m prg32 esp32c6 build -p breadboard1 --audio uda1334
-python3 -m prg32 esp32p4 build -p p4devkit1_ili9341 --audio uda1334
+python3 -m prg32 esp32c6 build -p prg32_breadboard1_esp32c6devkit_ili9341_uda1334a
+python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_ili9341_uda1334a
 ```
 
-Pass the same `--audio` to `flash` (and `reset` on the ESP32-C6). Changing the
-device changes the sdkconfig, so build in full, without `-s -k`. The build
-refuses a pin profile that leaves an I2S header pin at `-1`
-(`p4pc_olimex_hdmi`). The GPIOs of each profile are in its
+The build option `--audio uda1334` still works and picks the same variant
+(`-p breadboard1 --audio uda1334` builds the first line). Only a profile of
+your own whose name is not an ID gets the fragment
+[`profiles/sdkconfig.audio.uda1334`](../../profiles/sdkconfig.audio.uda1334)
+instead. Pass the same `--audio`, or the same ID, to `flash` (and `reset` on
+the ESP32-C6). Changing the device changes the sdkconfig, so build in full,
+without `-s -k`. A profile that leaves an I2S header pin at `-1`
+(`olimex_none_esp32p4pc_lt8912b_es8311`) has no variant, and `--audio
+uda1334` with it is refused. The GPIOs of each profile are in its
 [profile page](profiles/README.md).
 
 **Signals.** The firmware sends the same 16-bit Philips I2S stream as to a

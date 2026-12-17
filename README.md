@@ -78,13 +78,14 @@ ABI.
 > **The ESP32-P4 is a supported target (since 2026-12-07).** The supported
 > firmware targets are the ESP32-C6, the ESP32-P4, and the ESP32-C3 QEMU
 > emulator, all built from one source tree and one ESP-IDF project. On the
-> Waveshare ESP32-P4-Module DEV-KIT ([`p4devkit1_ili9341`](docs/hardware/profiles/p4devkit1_ili9341.md)
+> Waveshare ESP32-P4-Module DEV-KIT
+> ([`waveshare_none_esp32p4devkit_ili9341_es8311`](docs/hardware/profiles/p4devkit1_ili9341.md)
 > pin profile) the same `.prg32` files built for the ESP32-C6 run natively
 > with ABI 1.17: the cartridge on core 0 and audio on core 1, sound at 48 kHz
 > through the onboard ES8311 codec, USB game controllers, keyboards, and mice
 > on its USB host port, saves, and Wi-Fi, the Store, scores, and multiplayer
 > through the kit's ESP32-C6 companion. The Olimex ESP32-P4-PC
-> ([`p4pc_olimex_hdmi`](docs/hardware/profiles/p4pc_olimex_hdmi.md), supported
+> ([`olimex_none_esp32p4pc_lt8912b_es8311`](docs/hardware/profiles/p4pc_olimex_hdmi.md), supported
 > since 2026-12-14) runs the same firmware on an HDMI monitor, with sound on its
 > headphone jack and the device protocol on its USB-C port; it has no Wi-Fi.
 > The ESP32-P4 keeps 32 cartridge slots (`cart0` to `cart31`, since
@@ -94,7 +95,7 @@ ABI.
 > ([firmware releases](docs/usage/firmware_releases.md#esp32-p4-dev-kit)).
 > Not covered yet: USB hubs on the DEV-KIT and low-speed devices behind the
 > Olimex hub, Ethernet, the MIPI-DSI panel, PPA, microSD, the
-> `p4devkit1_lt8912b` HDMI profile on a board, and updating the companion's
+> `waveshare_none_esp32p4devkit_lt8912b_es8311` HDMI profile on a board, and updating the companion's
 > firmware; Bluetooth is not used, and there is no QEMU ESP32-P4. The
 > [ESP32-P4 support status](docs/usage/esp32p4.md#support-status) lists each
 > area with its evidence. See the [roadmap](docs/roadmap/README.md) for the
@@ -110,15 +111,25 @@ The platform is designed around the **Espressif ESP32-C6** microcontroller and u
 - **Audio**: One or two MAX98357A I2S amplifiers for mono or stereo sound, or an external [UDA1334A stereo DAC](docs/hardware/audio.md#uda1334a-stereo-dac) with a line output (`--audio uda1334` at build time).
 - **Input**: A simple digital joystick and action buttons wired directly to GPIO pins. GPIO12 and GPIO13 stay free for the native USB connector used for offline cartridge uploads.
 
-The firmware is built for one pin profile: the breadboards [`breadboard1`](docs/hardware/profiles/breadboard1.md) and [`breadboard2`](docs/hardware/profiles/breadboard2.md), the soldered [`pcb1`](docs/hardware/profiles/pcb1.md), or the [`prg32-pad`](docs/hardware/profiles/prg32-pad.md) handheld PCB (the `breadboard2` pins with a 3.2" display, stereo audio, and an RGB LED). See [Pin Profiles](docs/hardware/profiles/README.md).
+The firmware is built for one pin profile, and each profile is one firmware. A profile is named by its [profile ID](docs/usage/profiles.md#profile-ids), `<brand>_<carrier>_<board>_<video>_<audio>`, so a firmware can always be matched with its board; the firmware reports the ID as `profile` in the device protocol's [HELLO](docs/software/usb_protocol.md#hello-response). The build command still accepts the former names.
 
-The ESP32-P4 firmware is built for one of three pin profiles; see [ESP32-P4](docs/usage/esp32p4.md):
+| Profile ID | Former name | Hardware |
+|---|---|---|
+| [`prg32_breadboard1_esp32c6devkit_ili9341_max98357a`](docs/hardware/profiles/breadboard1.md) | `breadboard1` | Breadboard |
+| [`prg32_breadboard2_esp32c6devkit_ili9341_max98357a`](docs/hardware/profiles/breadboard2.md) | `breadboard2` | Breadboard |
+| [`prg32_pcb1_esp32c6devkit_ili9341_max98357a`](docs/hardware/profiles/pcb1.md) | `pcb1` | Soldered PCB |
+| [`prg32_pad_esp32c6devkit_ili9341_max98357a`](docs/hardware/profiles/prg32-pad.md) | `prg32-pad` | Handheld PCB, work in progress: the `breadboard2` pins with a 3.2" display, stereo audio, and an RGB LED |
+| [`may_maypad32_esp32c6devkit_ili9341_max98357a`](docs/hardware/profiles/maypad32.md) | (new) | [MAYpad32](https://madaboutyou.it/maypad32/) by MAY: the `breadboard2` pins, not checked on a board |
 
-| Profile | Board | Display | Input | Audio | Status |
-|---|---|---|---|---|---|
-| [`p4devkit1_ili9341`](docs/hardware/profiles/p4devkit1_ili9341.md) | Waveshare ESP32-P4-Module DEV-KIT | ILI9341 SPI | Analog joystick, A, B, C, D; USB controllers, keyboards, mice | Onboard ES8311 codec; UDA1334A DAC option | Supported since 2026-12-07 |
-| [`p4pc_olimex_hdmi`](docs/hardware/profiles/p4pc_olimex_hdmi.md) | Olimex ESP32-P4-PC | HDMI (onboard LT8912B), 800x600 | USB keyboard and mouse behind the onboard hub; device protocol KEY | ES8311 on the headphone jack | Supported since 2026-12-14 |
-| [`p4devkit1_lt8912b`](docs/hardware/profiles/p4devkit1_lt8912b.md) | DEV-KIT with an LT8912B HDMI bridge | HDMI, 800x600 | USB keyboard or controller | Onboard ES8311 codec; UDA1334A DAC option | Contributed; builds, no board test recorded |
+Each PRG32 profile also has a `_uda1334a` variant (for example `prg32_pcb1_esp32c6devkit_ili9341_uda1334a`) for the UDA1334A DAC; `--audio uda1334` selects it. `python3 -m prg32 esp32c6 pins` lists every ID. See [Pin Profiles](docs/hardware/profiles/README.md).
+
+The ESP32-P4 firmware is built for one of three boards; see [ESP32-P4](docs/usage/esp32p4.md):
+
+| Profile ID | Former name | Board | Display | Input | Audio | Status |
+|---|---|---|---|---|---|---|
+| [`waveshare_none_esp32p4devkit_ili9341_es8311`](docs/hardware/profiles/p4devkit1_ili9341.md) | `p4devkit1_ili9341` | Waveshare ESP32-P4-Module DEV-KIT | ILI9341 SPI | Analog joystick, A, B, C, D; USB controllers, keyboards, mice | Onboard ES8311 codec; `_uda1334a` variant for the UDA1334A DAC | Supported since 2026-12-07 |
+| [`olimex_none_esp32p4pc_lt8912b_es8311`](docs/hardware/profiles/p4pc_olimex_hdmi.md) | `p4pc_olimex_hdmi` | Olimex ESP32-P4-PC | HDMI (onboard LT8912B), 1280x720 | USB keyboard and mouse behind the onboard hub; device protocol KEY | ES8311 on the headphone jack | Supported since 2026-12-14 |
+| [`waveshare_none_esp32p4devkit_lt8912b_es8311`](docs/hardware/profiles/p4devkit1_lt8912b.md) | `p4devkit1_lt8912b` | DEV-KIT with an LT8912B HDMI bridge | HDMI, 1280x720 | USB keyboard or controller | Onboard ES8311 codec; `_uda1334a` variant for the UDA1334A DAC | Contributed; builds, no board test recorded |
 
 Every ESP32-P4 profile has 32 cartridge slots (`cart0` to `cart31`); the ESP32-C6 and QEMU have eight ([cartridge slots](docs/software/cartridges.md#cartridge-slots)).
 

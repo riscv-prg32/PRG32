@@ -1,7 +1,12 @@
-# PRG32 Hardware Pin Profile: Breadboard 2 (Analog Joystick & New Harness)
-CONFIG_PRG32_PIN_PROFILE_BREADBOARD2=y
+# PRG32 pin profile prg32_breadboard2_esp32c6devkit_ili9341_max98357a
+# Fields (docs/usage/profiles.md#profile-ids): brand prg32, carrier breadboard2,
+# board esp32c6devkit, video ili9341, audio max98357a.
+# Hardware document: docs/hardware/profiles/breadboard2.md
+# Former name: breadboard2, still accepted by the PRG32 CLI.
+# Breadboard 2 (Analog Joystick & New Harness)
+CONFIG_PRG32_PIN_PROFILE_PRG32_BREADBOARD2_ESP32C6DEVKIT_ILI9341_MAX98357A=y
 CONFIG_PRG32_PINS_CONFIGURED=y
-CONFIG_PRG32_PIN_PROFILE_NAME="breadboard2"
+CONFIG_PRG32_PIN_PROFILE_NAME="prg32_breadboard2_esp32c6devkit_ili9341_max98357a"
 
 # Display (ILI9341 SPI TFT)
 CONFIG_PRG32_PIN_LCD_MOSI=7

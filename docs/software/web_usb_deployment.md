@@ -355,12 +355,20 @@ Contract, shared with `tools/prg32_flash_release.py`:
   page can hold the port.
 - After flashing, a HELLO over `prg32-io-1.0` confirms the new `firmware`
   version. Tell the user to press RESET once if HELLO does not answer.
+- Profiles are named by [profile ID](../usage/profiles.md#profile-ids) in
+  releases made after 2026-12-17, and by their former names before
+  (`breadboard1`, `p4devkit1_ili9341`, ...). Match a remembered or linked
+  profile through both names, as `PROFILE_NAME_GROUPS` in
+  `tools/prg32_flash_release.py` does. Before writing, a page may read HELLO's
+  `profile` (firmware after 2026-12-17) and warn when the board runs another
+  profile's firmware; after writing, HELLO's `profile` confirms the ID.
 
 | Application | Firmware flashing state (2026-12-07) |
 |---|---|
 | PRG32-Construction-Kit | Implemented on branch `firmware/web-flashing` (DEP-05; a breadboard1 ESP32-C6 flashed with `v1.8.0` from Chrome on 2026-11-07). Format 1.1 and the ESP32-P4 added on that branch on 2026-12-07 (commit `ccb7c89`; the branch is not merged into the Kit's `development` yet): the real `v1.9.0` release listed with its five profiles and every part verified by the server; the ESP32-P4 page flow tested in Chromium with a pretend board and esptool-js (CH343 offered, bootloader at 0x2000, a C6 board refused). See its `docs/firmware.md` |
 | CartridgeStore | Implemented on `development` (**Firmware** page, `cartridge_store/firmware.py`, `static/js/firmware_flash.js`, vendored `esptool-js` 0.6.1; see its `docs/firmware_flashing.md`). Format 1.1 and the ESP32-P4 added on 2026-12-07 (commit `6adaf5d`), with the flash settings written as `keep` instead of the manifest's: the real `v1.9.0` release listed with its five profiles and every part verified; in Chrome with a fake port, the page offered the CH343 for `p4devkit1` and verified its parts in the browser |
 | Both | No board has been written from either page with format 1.1 or on an ESP32-P4: Chrome's port chooser needs a person |
+| Both, PRG32-Qt, browser client | Open follow-ups from the profile IDs (2026-12-17; those repositories are not changed here): show the profile IDs of new releases and still find a profile chosen by its former name; read HELLO's `profile` and compare it with the chosen profile before flashing; PRG32-Qt reports `profile` in its own HELLO as `qemu`-like hosts do (an absent field stays valid) |
 
 ## Constants that must match
 

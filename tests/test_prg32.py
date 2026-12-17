@@ -647,32 +647,35 @@ class PinProfileTests(unittest.TestCase):
     def test_discover_breadboard1_pin_profile(self) -> None:
         from prg32.utilities.pin_profiles import list_pin_profiles, resolve_pin_profile
         profiles = list_pin_profiles()
-        self.assertIn("breadboard1", profiles)
+        # Listed by its ID; the former name still finds it.
+        self.assertIn("prg32_breadboard1_esp32c6devkit_ili9341_max98357a", profiles)
         path = resolve_pin_profile("breadboard1")
         self.assertTrue(path.exists())
-        self.assertTrue(path.name.endswith("breadboard1"))
+        self.assertEqual(path, profiles["prg32_breadboard1_esp32c6devkit_ili9341_max98357a"])
 
     def test_discover_breadboard2_pin_profile(self) -> None:
         from prg32.utilities.pin_profiles import list_pin_profiles, resolve_pin_profile
         profiles = list_pin_profiles()
-        self.assertIn("breadboard2", profiles)
+        # Listed by its ID; the former name still finds it.
+        self.assertIn("prg32_breadboard2_esp32c6devkit_ili9341_max98357a", profiles)
         path = resolve_pin_profile("breadboard2")
         self.assertTrue(path.exists())
-        self.assertTrue(path.name.endswith("breadboard2"))
+        self.assertEqual(path, profiles["prg32_breadboard2_esp32c6devkit_ili9341_max98357a"])
 
     def test_discover_pcb1_pin_profile(self) -> None:
         from prg32.utilities.pin_profiles import list_pin_profiles, resolve_pin_profile
         profiles = list_pin_profiles()
-        self.assertIn("pcb1", profiles)
+        # Listed by its ID; the former name still finds it.
+        self.assertIn("prg32_pcb1_esp32c6devkit_ili9341_max98357a", profiles)
         path = resolve_pin_profile("pcb1")
         self.assertTrue(path.exists())
-        self.assertTrue(path.name.endswith("pcb1"))
+        self.assertEqual(path, profiles["prg32_pcb1_esp32c6devkit_ili9341_max98357a"])
         self.assertIn("CONFIG_PRG32_PIN_BTN_DOWN=13", path.read_text(encoding="utf-8"))
 
     def test_discover_prg32_pad_pin_profile(self) -> None:
         from prg32.utilities.pin_profiles import list_pin_profiles, resolve_pin_profile
         profiles = list_pin_profiles()
-        self.assertIn("prg32-pad", profiles)
+        self.assertIn("prg32_pad_esp32c6devkit_ili9341_max98357a", profiles)
         text = resolve_pin_profile("prg32-pad").read_text(encoding="utf-8")
         # Same GPIO ABI as breadboard2, plus the dedicated RGB LED on GPIO8.
         breadboard2 = resolve_pin_profile("breadboard2").read_text(encoding="utf-8")
@@ -680,7 +683,7 @@ class PinProfileTests(unittest.TestCase):
             if line.startswith("CONFIG_PRG32_PIN_") and "PROFILE" not in line and "RGB_LED" not in line:
                 self.assertIn(line, text)
         self.assertIn("CONFIG_PRG32_PIN_RGB_LED=8", text)
-        self.assertIn('CONFIG_PRG32_PIN_PROFILE_NAME="prg32-pad"', text)
+        self.assertIn('CONFIG_PRG32_PIN_PROFILE_NAME="prg32_pad_esp32c6devkit_ili9341_max98357a"', text)
 
     def test_unknown_pin_profile_raises_value_error(self) -> None:
         from prg32.utilities.pin_profiles import resolve_pin_profile
@@ -702,7 +705,7 @@ class PinProfileTests(unittest.TestCase):
         from prg32.esp32c6.build_esp32c6 import get_esp32c6_sdkconfig_defaults
         args = argparse.Namespace(pin_profile="breadboard1", debug=False)
         defaults = get_esp32c6_sdkconfig_defaults(args)
-        self.assertIn("sdkconfig.pins.breadboard1", defaults)
+        self.assertIn("sdkconfig.pins.prg32_breadboard1_esp32c6devkit_ili9341_max98357a", defaults)
 
     def test_get_esp32c6_sdkconfig_defaults_without_pin_profile_fails(self) -> None:
         from prg32.esp32c6.build_esp32c6 import get_esp32c6_sdkconfig_defaults
@@ -719,16 +722,18 @@ class PinProfileTests(unittest.TestCase):
         with contextlib.redirect_stdout(buf):
             rc = prg32_main(["esp32c6", "pins"])
         self.assertEqual(rc, 0)
-        self.assertIn("breadboard1", buf.getvalue())
-        self.assertIn("breadboard2", buf.getvalue())
+        self.assertIn("prg32_breadboard1_esp32c6devkit_ili9341_max98357a", buf.getvalue())
+        self.assertIn("prg32_breadboard2_esp32c6devkit_ili9341_max98357a", buf.getvalue())
+        self.assertIn("(former name: breadboard1)", buf.getvalue())
 
     def test_cli_pins(self) -> None:
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             rc = prg32_main(["pins"])
         self.assertEqual(rc, 0)
-        self.assertIn("breadboard1", buf.getvalue())
-        self.assertIn("breadboard2", buf.getvalue())
+        self.assertIn("prg32_breadboard1_esp32c6devkit_ili9341_max98357a", buf.getvalue())
+        self.assertIn("prg32_breadboard2_esp32c6devkit_ili9341_max98357a", buf.getvalue())
+        self.assertIn("(former name: breadboard1)", buf.getvalue())
 
     def test_get_esp32c6_sdkconfig_defaults_from_sdkconfig_profile(self) -> None:
         from prg32.esp32c6.build_esp32c6 import get_esp32c6_sdkconfig_defaults
@@ -738,7 +743,8 @@ class PinProfileTests(unittest.TestCase):
             with mock.patch("prg32.esp32c6.build_esp32c6.ESP32C6_SDKCONFIG", str(tmp_sdk)):
                 args = argparse.Namespace(pin_profile="", debug=False)
                 defaults = get_esp32c6_sdkconfig_defaults(args)
-                self.assertIn("sdkconfig.pins.breadboard1", defaults)
+                # An sdkconfig written before 2026-12-17 names the old profile.
+                self.assertIn("sdkconfig.pins.prg32_breadboard1_esp32c6devkit_ili9341_max98357a", defaults)
 
     def test_get_esp32c6_sdkconfig_defaults_from_sdkconfig_pcb1_choice(self) -> None:
         from prg32.esp32c6.build_esp32c6 import get_esp32c6_sdkconfig_defaults
@@ -749,7 +755,7 @@ class PinProfileTests(unittest.TestCase):
                 with mock.patch("prg32.esp32c6.build_esp32c6.ROOT_DIR", Path(tmp)):
                     args = argparse.Namespace(pin_profile="", debug=False)
                     defaults = get_esp32c6_sdkconfig_defaults(args)
-                    self.assertIn("sdkconfig.pins.pcb1", defaults)
+                    self.assertIn("sdkconfig.pins.prg32_pcb1_esp32c6devkit_ili9341_max98357a", defaults)
 
     def test_get_esp32c6_sdkconfig_defaults_from_sdkconfig_prg32_pad_choice(self) -> None:
         from prg32.esp32c6.build_esp32c6 import get_esp32c6_sdkconfig_defaults
@@ -760,7 +766,19 @@ class PinProfileTests(unittest.TestCase):
                 with mock.patch("prg32.esp32c6.build_esp32c6.ROOT_DIR", Path(tmp)):
                     args = argparse.Namespace(pin_profile="", debug=False)
                     defaults = get_esp32c6_sdkconfig_defaults(args)
-                    self.assertIn("sdkconfig.pins.prg32-pad", defaults)
+                    self.assertIn("sdkconfig.pins.prg32_pad_esp32c6devkit_ili9341_max98357a", defaults)
+
+    def test_get_esp32c6_sdkconfig_defaults_from_sdkconfig_profile_id(self) -> None:
+        from prg32.esp32c6.build_esp32c6 import get_esp32c6_sdkconfig_defaults
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_sdk = Path(tmp) / "sdkconfig"
+            tmp_sdk.write_text('CONFIG_PRG32_DEFAULT_PIN_PROFILE="prg32_pcb1_esp32c6devkit_ili9341_uda1334a"\n',
+                               encoding="utf-8")
+            with mock.patch("prg32.esp32c6.build_esp32c6.ESP32C6_SDKCONFIG", str(tmp_sdk)):
+                with mock.patch("prg32.esp32c6.build_esp32c6.ROOT_DIR", Path(tmp)):
+                    args = argparse.Namespace(pin_profile="", debug=False)
+                    defaults = get_esp32c6_sdkconfig_defaults(args)
+                    self.assertIn("sdkconfig.pins.prg32_pcb1_esp32c6devkit_ili9341_uda1334a", defaults)
 
     def test_get_esp32c6_sdkconfig_defaults_custom_profile(self) -> None:
         from prg32.esp32c6.build_esp32c6 import get_esp32c6_sdkconfig_defaults

@@ -1,6 +1,6 @@
 # ESP32-P4 board builds (Phase B bring-up, docs/roadmap/README.md).
 # Applied after profiles/sdkconfig.defaults, before the pin profile:
-#   python3 -m prg32 esp32p4 build -p p4devkit1_ili9341
+#   python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_ili9341_es8311
 #
 # The Waveshare ESP32-P4-Module DEV-KIT and the Olimex ESP32-P4-PC report
 # 16 MB of flash (esptool flash_id, evidence/phase-b-inc1-2026-12-03/,

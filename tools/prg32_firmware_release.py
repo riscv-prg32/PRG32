@@ -50,22 +50,50 @@ CHECKSUMS_NAME = "SHA256SUMS"
 # Short, user-facing descriptions shown by the flasher and the web pages.
 # The wiring itself is documented in docs/hardware/profiles/.
 PROFILE_DESCRIPTIONS = {
-    "breadboard1": "First breadboard: 5-way digital joystick, buttons A, B, C, D",
-    "breadboard2": "Second breadboard: analog thumbstick, buttons A, B, C, D, L, R",
-    "pcb1": "Soldered PRG32 PCB 0.1: 5-way digital joystick, buttons A and B",
-    "prg32-pad": "Soldered PRG32-pad handheld: analog thumbstick, A, B, C, D, L, R, stereo, RGB LED",
-    "p4devkit1_ili9341": "ESP32-P4: Waveshare ESP32-P4-Module DEV-KIT, ILI9341, analog joystick, A, B, C, D, ES8311 codec",
-    "p4pc_olimex_hdmi": "ESP32-P4: Olimex ESP32-P4-PC, HDMI monitor, USB keyboard and mouse, ES8311 on the headphone jack, no Wi-Fi",
+    "prg32_breadboard1_esp32c6devkit_ili9341_max98357a":
+        "First breadboard (formerly breadboard1): 5-way digital joystick, buttons A, B, C, D, MAX98357A",
+    "prg32_breadboard1_esp32c6devkit_ili9341_uda1334a":
+        "First breadboard: 5-way digital joystick, buttons A, B, C, D, UDA1334A stereo DAC",
+    "prg32_breadboard2_esp32c6devkit_ili9341_max98357a":
+        "Second breadboard (formerly breadboard2): analog thumbstick, buttons A, B, C, D, L, R, MAX98357A",
+    "prg32_breadboard2_esp32c6devkit_ili9341_uda1334a":
+        "Second breadboard: analog thumbstick, buttons A, B, C, D, L, R, UDA1334A stereo DAC",
+    "prg32_pcb1_esp32c6devkit_ili9341_max98357a":
+        "Soldered PRG32 PCB 0.1 (formerly pcb1): 5-way digital joystick, buttons A and B, MAX98357A",
+    "prg32_pcb1_esp32c6devkit_ili9341_uda1334a":
+        "Soldered PRG32 PCB 0.1: 5-way digital joystick, buttons A and B, UDA1334A stereo DAC",
+    "prg32_pad_esp32c6devkit_ili9341_max98357a":
+        "Soldered PRG32-pad handheld (formerly prg32-pad): analog thumbstick, A, B, C, D, L, R, stereo, RGB LED",
+    "prg32_pad_esp32c6devkit_ili9341_uda1334a":
+        "Soldered PRG32-pad handheld: analog thumbstick, A, B, C, D, L, R, UDA1334A stereo DAC, RGB LED",
+    "may_maypad32_esp32c6devkit_ili9341_max98357a":
+        "MAYpad32 by MAY: breadboard2 pins, analog thumbstick, A, B, C, D, L, R, MAX98357A",
+    "waveshare_none_esp32p4devkit_ili9341_es8311":
+        "ESP32-P4: Waveshare ESP32-P4-Module DEV-KIT (formerly p4devkit1_ili9341), ILI9341, analog joystick, A, B, C, D, ES8311 codec",
+    "waveshare_none_esp32p4devkit_ili9341_uda1334a":
+        "ESP32-P4: Waveshare ESP32-P4-Module DEV-KIT, ILI9341, analog joystick, A, B, C, D, UDA1334A stereo DAC",
+    "waveshare_none_esp32p4devkit_lt8912b_es8311":
+        "ESP32-P4: Waveshare ESP32-P4-Module DEV-KIT (formerly p4devkit1_lt8912b), HDMI through an LT8912B, USB keyboard, ES8311 codec",
+    "waveshare_none_esp32p4devkit_lt8912b_uda1334a":
+        "ESP32-P4: Waveshare ESP32-P4-Module DEV-KIT, HDMI through an LT8912B, USB keyboard, UDA1334A stereo DAC",
+    "olimex_none_esp32p4pc_lt8912b_es8311":
+        "ESP32-P4: Olimex ESP32-P4-PC (formerly p4pc_olimex_hdmi), HDMI monitor, USB keyboard and mouse, "
+        "ES8311 on the headphone jack, no Wi-Fi",
 }
+
+_DEVKIT_NOTE = (
+    "Connect the DEV-KIT's USB-UART port and give it with --port. A board that "
+    "ran other firmware before may hold anything in the cartridge and save region: "
+    "flash it once with --erase-all (docs/usage/esp32p4.md#find-the-port-and-flash)."
+)
 
 # Shown before flashing without asking for confirmation (format 1.1 only).
 PROFILE_NOTES = {
-    "p4devkit1_ili9341": (
-        "Connect the DEV-KIT's USB-UART port and give it with --port. A board that "
-        "ran other firmware before may hold anything in the cartridge and save region: "
-        "flash it once with --erase-all (docs/usage/esp32p4.md#find-the-port-and-flash)."
-    ),
-    "p4pc_olimex_hdmi": (
+    "waveshare_none_esp32p4devkit_ili9341_es8311": _DEVKIT_NOTE,
+    "waveshare_none_esp32p4devkit_ili9341_uda1334a": _DEVKIT_NOTE,
+    "waveshare_none_esp32p4devkit_lt8912b_es8311": _DEVKIT_NOTE,
+    "waveshare_none_esp32p4devkit_lt8912b_uda1334a": _DEVKIT_NOTE,
+    "olimex_none_esp32p4pc_lt8912b_es8311": (
         "Connect the board's USB-C port (the ESP32-P4's USB Serial/JTAG) and give it "
         "with --port. A board that ran other firmware before may hold anything in the "
         "cartridge and save region: flash it once with --erase-all "
@@ -77,12 +105,14 @@ PROFILE_NOTES = {
 # ESP32-C6. On such a board the native USB device protocol is not available,
 # and flashing pcb1 onto breadboard hardware makes the USB port stop answering
 # until BOOT+RESET are pressed by hand.
+_PCB1_WARNING = (
+    "pcb1 uses GPIO13 (USB D+) for the joystick: the native USB port stops "
+    "answering after this firmware boots. Flash it only on a pcb1 board; "
+    "a later reflash needs BOOT+RESET pressed by hand."
+)
 PROFILE_WARNINGS = {
-    "pcb1": (
-        "pcb1 uses GPIO13 (USB D+) for the joystick: the native USB port stops "
-        "answering after this firmware boots. Flash it only on a pcb1 board; "
-        "a later reflash needs BOOT+RESET pressed by hand."
-    ),
+    "prg32_pcb1_esp32c6devkit_ili9341_max98357a": _PCB1_WARNING,
+    "prg32_pcb1_esp32c6devkit_ili9341_uda1334a": _PCB1_WARNING,
 }
 
 # The partitions a release never writes. Listed in the manifest so hosts can
@@ -260,7 +290,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("package", help="copy one profile's flash parts and write its fragment")
     p.add_argument("--build-dir", required=True, help="ESP-IDF build directory of one profile")
-    p.add_argument("--profile", required=True, help="pin profile the build used, e.g. breadboard1")
+    p.add_argument("--profile", required=True, help="pin profile ID the build used, e.g. prg32_breadboard1_esp32c6devkit_ili9341_max98357a")
     p.add_argument("--version", default="", help="expected firmware version (the release tag)")
     p.add_argument("--out-dir", required=True, help="directory collecting the release assets")
     p.add_argument("--dependencies-lock", default="",

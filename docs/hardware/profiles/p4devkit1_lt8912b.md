@@ -1,7 +1,16 @@
 # PRG32 Hardware Pin Profile: P4 DEV-KIT 1, LT8912B HDMI (desktop mode)
 
+> **Profile IDs** ([profile IDs](../../usage/profiles.md#profile-ids)),
+> formerly `p4devkit1_lt8912b`:
+> - `waveshare_none_esp32p4devkit_lt8912b_es8311`: the onboard ES8311 codec
+> - `waveshare_none_esp32p4devkit_lt8912b_uda1334a`: the same hardware with a
+>   [UDA1334A stereo DAC](../audio.md#uda1334a-stereo-dac) on the I2S pins
+>   (former build: `-p p4devkit1_lt8912b --audio uda1334`)
+>
+> `python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b` still builds `waveshare_none_esp32p4devkit_lt8912b_es8311`.
+
 This document specifies the pinout and wiring for the **`p4devkit1_lt8912b`**
-hardware profile (`profiles/sdkconfig.pins.p4devkit1_lt8912b`): a Waveshare
+hardware profile (`profiles/sdkconfig.pins.waveshare_none_esp32p4devkit_lt8912b_es8311`): a Waveshare
 ESP32-P4-Module DEV-KIT that drives an HDMI monitor through an LT8912B
 MIPI-DSI to DVI bridge, takes its input from a USB keyboard or game
 controller, and plays sound through the board's ES8311 codec. It has no
@@ -17,7 +26,7 @@ ILI9341 panel, no joystick, and no GPIO buttons.
 > ([record](../../../evidence/p4pc-hdmi-aspect-2026-12-15/checks.txt)); the
 > HDMI output is still **not covered** by the
 > [ESP32-P4 support status](../../usage/esp32p4.md#support-status). It builds
-> only for the ESP32-P4 (`python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b`); the
+> only for the ESP32-P4 (`python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_lt8912b_es8311`); the
 > ESP32-C6 build refuses it.
 
 *No figure yet: no drawing of this wiring exists.*
@@ -43,11 +52,11 @@ read from the manufacturer schematic for this profile.
 - **Input Type**: None wired (`CONFIG_PRG32_JOYSTICK_NONE=y`); a USB keyboard, mouse, or game controller on the USB-A port, or the KEY message
 - **Action Buttons**: None wired; START is not required (`CONFIG_PRG32_START_BUTTON_REQUIRED=n`)
 - **Bumper Buttons**: None (`CONFIG_PRG32_ENABLE_LR_BUTTONS=n`)
-- **Audio**: Onboard ES8311 codec and speaker amplifier (default); external MAX98357A on the header as an option; an external UDA1334A stereo DAC on the same I2S pins is a build option (`--audio uda1334`)
+- **Audio**: Onboard ES8311 codec and speaker amplifier (default); external MAX98357A on the header as an option; an external UDA1334A stereo DAC on the same I2S pins is the profile `waveshare_none_esp32p4devkit_lt8912b_uda1334a`
 - **RGB LED**: None (`CONFIG_PRG32_PIN_RGB_LED=-1`, `CONFIG_PRG32_PIN_SHARED_RGB_LED=-1`)
 - **Storage**: onboard microSD socket (`CONFIG_PRG32_SD_CARD=y`, [microSD card](../sd_card.md))
 - **Memory**: PSRAM on (from `profiles/sdkconfig.defaults.esp32p4`); it holds the 1.44 MB frame
-- **Configuration Profile**: `profiles/sdkconfig.pins.p4devkit1_lt8912b`, with `profiles/sdkconfig.defaults.esp32p4`
+- **Configuration Profile**: `profiles/sdkconfig.pins.waveshare_none_esp32p4devkit_lt8912b_es8311`, with `profiles/sdkconfig.defaults.esp32p4`
 
 ## Pinout and Wiring
 
@@ -104,15 +113,15 @@ Choosing **PRG32 Audio > Audio output device > MAX98357A**
 
 ### Audio: External UDA1334A Stereo DAC (option)
 
-Building with `--audio uda1334` adds `profiles/sdkconfig.audio.uda1334`
-(`CONFIG_PRG32_AUDIO_UDA1334=y`, `CONFIG_PRG32_AUDIO_MODE_STEREO=y`), which
+The profile `waveshare_none_esp32p4devkit_lt8912b_uda1334a` (former build: `--audio uda1334`)
+sets `CONFIG_PRG32_AUDIO_UDA1334=y` and `CONFIG_PRG32_AUDIO_MODE_STEREO=y`, which
 sends stereo I2S on this profile's I2S pins to a UDA1334A breakout such as the
 Adafruit I2S Stereo Decoder, instead of the onboard ES8311 codec. No MCLK is sent and no codec is set
 up: the DAC's PLL follows WS, from 16 to 50 kHz, which covers this build's
 rate ([UDA1334A stereo DAC](../audio.md#uda1334a-stereo-dac)).
 
 ```bash
-python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b --audio uda1334
+python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_lt8912b_uda1334a
 ```
 
 | ESP32-P4 GPIO | UDA1334A Pin | Description |
@@ -199,7 +208,7 @@ tried with a card.
 ## Build and Flash
 
 ```bash
-python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b
+python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_lt8912b_es8311
 python3 -m prg32 esp32p4 flash --port PORT
 ```
 

@@ -31,7 +31,7 @@ dependencies:
     rules:
       - if: "target == esp32p4"
   # ESP32-P4: the LT8912B MIPI-DSI to HDMI bridge (prg32_display_lt8912b.c,
-  # CONFIG_PRG32_DISPLAY_LT8912B, profile p4devkit1_lt8912b). The rule names the
+  # CONFIG_PRG32_DISPLAY_LT8912B, profile waveshare_none_esp32p4devkit_lt8912b_es8311). The rule names the
   # target, not the Kconfig option: on the other targets that option does not
   # exist and a $CONFIG{} rule stops their CMake configure step.
   espressif/esp_lcd_lt8912b:

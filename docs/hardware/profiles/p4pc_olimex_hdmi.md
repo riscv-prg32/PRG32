@@ -1,7 +1,12 @@
 # PRG32 Hardware Pin Profile: Olimex ESP32-P4-PC, HDMI
 
+> **Profile ID** ([profile IDs](../../usage/profiles.md#profile-ids)):
+> `olimex_none_esp32p4pc_lt8912b_es8311`, formerly `p4pc_olimex_hdmi`, which
+> `python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi` still builds. The board
+> brings out no I2S pins, so it has no UDA1334A variant.
+
 This document specifies the pinout of the **`p4pc_olimex_hdmi`** hardware
-profile (`profiles/sdkconfig.pins.p4pc_olimex_hdmi`): an
+profile (`profiles/sdkconfig.pins.olimex_none_esp32p4pc_lt8912b_es8311`): an
 [Olimex ESP32-P4-PC](https://www.olimex.com/Products/IoT/ESP32-P4/ESP32-P4-PC/open-source-hardware)
 that drives an HDMI monitor through its onboard LT8912B bridge, plays sound
 through its ES8311 codec on the headphone jack, and talks to the computer
@@ -18,7 +23,7 @@ hand, and it has no joystick, no game buttons, and no Wi-Fi.
 > [ESP32-P4 support status](../../usage/esp32p4.md#support-status) lists what
 > it covers; the microSD card and an Ethernet cable are not tried, low-speed USB
 > devices are not read behind the onboard hub (full-speed ones are) and there is no Wi-Fi on this board ([below](#usb-input-through-the-onboard-hub)). It builds
-> only for the ESP32-P4 (`python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi`);
+> only for the ESP32-P4 (`python3 -m prg32 esp32p4 build -p olimex_none_esp32p4pc_lt8912b_es8311`);
 > the ESP32-C6 build refuses it.
 
 *No figure: the board is a finished product; Olimex publishes its
@@ -60,7 +65,7 @@ and the board's user manual. Another board revision may differ.
 - **Storage**: onboard microSD socket (`CONFIG_PRG32_SD_CARD=y`, [microSD card](../sd_card.md))
 - **Network**: onboard Ethernet (IP101 PHY); no Wi-Fi
 - **Console and device protocol**: the USB-C connector, which is the chip's USB Serial/JTAG port (`CONFIG_PRG32_PROTOCOL_USB_SERIAL_JTAG=y`)
-- **Configuration Profile**: `profiles/sdkconfig.pins.p4pc_olimex_hdmi`, with `profiles/sdkconfig.defaults.esp32p4`
+- **Configuration Profile**: `profiles/sdkconfig.pins.olimex_none_esp32p4pc_lt8912b_es8311`, with `profiles/sdkconfig.defaults.esp32p4`
 
 ## Pinout and Wiring
 
@@ -77,7 +82,9 @@ and the board's user manual. Another board revision may differ.
 | — | HDMI connector | Video only: no sound on HDMI. Hot-plug detect (`HPD_DET`) goes to the bridge, not to a GPIO |
 
 Olimex gives 1920x1080 at 30 Hz and 1280x800 at 60 Hz as the most the HDMI
-output can do; PRG32 uses 800x600 at 60 Hz.
+output can do; PRG32 uses 1280x720 at 60 Hz, with the console image
+tripled to 960x720 between black bars. The 800x600 mode is still available
+([output modes](../lt8912b_hdmi.md#output-modes)).
 
 | ILI9341 signal | Setting |
 |---|---|
@@ -166,9 +173,9 @@ Then turn on **PRG32 Framework > USB host on the second, full-speed USB-OTG
 port** (`CONFIG_PRG32_USB_HOST_FULL_SPEED_PORT=y`) and rebuild:
 
 ```bash
-python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi
+python3 -m prg32 esp32p4 build -p olimex_none_esp32p4pc_lt8912b_es8311
 idf.py --ccache -B build-esp32p4 -D SDKCONFIG=build-esp32p4/sdkconfig menuconfig   # turn the option on
-python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi -s -k
+python3 -m prg32 esp32p4 build -p olimex_none_esp32p4pc_lt8912b_es8311 -s -k
 python3 -m prg32 esp32p4 flash --port PORT
 ```
 
@@ -204,8 +211,8 @@ The MAX98357A option of the other P4 profiles has no pins on this board
 
 This profile sets no I2S header pins (`CONFIG_PRG32_AUDIO_I2S_BCLK_GPIO`,
 `CONFIG_PRG32_AUDIO_I2S_LRCLK_GPIO`, and `CONFIG_PRG32_AUDIO_I2S_DATA_GPIO`
-are `-1`), so `python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi --audio uda1334`
-is refused. Sound comes from the ES8311 on the headphone jack
+are `-1`), so there is no `olimex_none_esp32p4pc_lt8912b_uda1334a` profile and
+`python3 -m prg32 esp32p4 build -p olimex_none_esp32p4pc_lt8912b_es8311 --audio uda1334` is refused. Sound comes from the ES8311 on the headphone jack
 ([UDA1334A stereo DAC](../audio.md#uda1334a-stereo-dac)).
 
 ### Ethernet (onboard)
@@ -337,7 +344,7 @@ slot and save region (0x210000 to 0x6B0000, 32 slots) is blank or erase it once
 
 ## Profile File
 
-`profiles/sdkconfig.pins.p4pc_olimex_hdmi` sets every pin in the tables
+`profiles/sdkconfig.pins.olimex_none_esp32p4pc_lt8912b_es8311` sets every pin in the tables
 above, the LT8912B display at 1280x720 (`CONFIG_PRG32_DISPLAY_LT8912B=y`,
 `CONFIG_PRG32_LT8912B_MODE_1280X720=y`), no joystick and
 no START requirement, Ethernet, and the microSD card. It also sets the console
@@ -366,7 +373,7 @@ else comes from `profiles/sdkconfig.defaults` and
 ## Software & Build Selection
 
 ```bash
-python3 -m prg32 esp32p4 build -p p4pc_olimex_hdmi
+python3 -m prg32 esp32p4 build -p olimex_none_esp32p4pc_lt8912b_es8311
 python3 -m prg32 esp32p4 ports                     # lists the board under "Espressif USB Serial/JTAG ports"
 python3 -m prg32 esp32p4 flash --port PORT
 python3 -m prg32 esp32p4 upload game.prg32 --port PORT --slot cart1 --command run
@@ -377,13 +384,13 @@ The direct ESP-IDF build:
 
 ```bash
 idf.py --ccache -B build-esp32p4 -D SDKCONFIG=build-esp32p4/sdkconfig \
-  -D "SDKCONFIG_DEFAULTS=profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32p4;profiles/sdkconfig.pins.p4pc_olimex_hdmi" \
+  -D "SDKCONFIG_DEFAULTS=profiles/sdkconfig.defaults;profiles/sdkconfig.defaults.esp32p4;profiles/sdkconfig.pins.olimex_none_esp32p4pc_lt8912b_es8311" \
   set-target esp32p4 build
 ```
 
 In menuconfig: `Component config` -> `PRG32 Framework` ->
 `PRG32 Board Configuration` -> `Hardware Pin Profile` ->
-`p4pc_olimex_hdmi (Olimex ESP32-P4-PC, onboard LT8912B HDMI, USB keyboard)`
+`olimex_none_esp32p4pc_lt8912b_es8311 (Olimex ESP32-P4-PC, onboard LT8912B HDMI, ES8311; formerly p4pc_olimex_hdmi)`
 (shown only for the ESP32-P4 target).
 
 esptool resets the board through USB Serial/JTAG by itself; the PRG32 tools

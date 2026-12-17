@@ -237,10 +237,10 @@ To select the active joystick subsystem for your physical build:
 
 ```bash
 # Digital 5-way joystick build
-python3 -m prg32 esp32c6 build --pin-profile breadboard1
+python3 -m prg32 esp32c6 build --pin-profile prg32_breadboard1_esp32c6devkit_ili9341_max98357a
 
 # Analog 2-axis thumbstick build
-python3 -m prg32 esp32c6 build --pin-profile breadboard2
+python3 -m prg32 esp32c6 build --pin-profile prg32_breadboard2_esp32c6devkit_ili9341_max98357a
 ```
 
 Or configure via `idf.py menuconfig`:

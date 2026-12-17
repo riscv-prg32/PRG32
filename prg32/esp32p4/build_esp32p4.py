@@ -2,14 +2,15 @@
 
 The ESP32-P4 builds the same ESP-IDF project as the ESP32-C6 and QEMU, into
 its own directory (build-esp32p4/), from profiles/sdkconfig.defaults,
-profiles/sdkconfig.defaults.esp32p4, and an ESP32-P4 pin profile
-(p4devkit1_ili9341). See docs/usage/esp32p4.md.
+profiles/sdkconfig.defaults.esp32p4, and an ESP32-P4 pin profile (by default
+waveshare_none_esp32p4devkit_ili9341_es8311, formerly p4devkit1_ili9341).
+See docs/usage/esp32p4.md.
 
 The Waveshare ESP32-P4-Module DEV-KIT is reached through its USB-UART bridge
 (a WCH CH343), which carries UART0: the console, the device protocol, and
-esptool. The Olimex ESP32-P4-PC (profile p4pc_olimex_hdmi) is reached through
-the chip's own USB Serial/JTAG port on its USB-C connector, the port an
-ESP32-C6 board uses. Neither tells a PRG32 board apart from every other
+esptool. The Olimex ESP32-P4-PC (profile olimex_none_esp32p4pc_lt8912b_es8311)
+is reached through the chip's own USB Serial/JTAG port on its USB-C
+connector, the port an ESP32-C6 board uses. Neither tells a PRG32 board apart from every other
 serial device (a CH343, an ESP32-C6), so every command that talks to the
 board takes --port.
 """
@@ -22,9 +23,8 @@ import shutil
 import subprocess
 
 from prg32.utilities.logging import *
-from prg32.utilities.pin_profiles import check_pin_profile_target, resolve_pin_profile
 from prg32.utilities.local_config import erase_sdkconfigs, apply_local_config_to_sdkconfig
-from prg32.utilities.audio_devices import audio_device_fragment
+from prg32.utilities.audio_devices import select_build_profile
 from prg32.utilities.env_variables import (
     ESP32P4_BUILD_DIR,
     ESP32P4_DEFAULT_PIN_PROFILE,
@@ -49,11 +49,9 @@ def esp32p4_sdkconfig_defaults(args: argparse.Namespace) -> str:
     defaults = ESP32P4_SDKCONFIG_DEFAULTS
     pin_profile = getattr(args, "pin_profile", None) or ESP32P4_DEFAULT_PIN_PROFILE
     try:
-        check_pin_profile_target(pin_profile, "esp32p4")
-        profile_path = resolve_pin_profile(pin_profile)
-        # An external audio device on the profile's I2S header pins
-        # (--audio uda1334) instead of the ES8311, after the pin profile.
-        fragment = audio_device_fragment(getattr(args, "audio", None), profile_path)
+        # -p <id>, or an old name with --audio uda1334, which picks the
+        # ..._uda1334a profile; a fragment only for a profile that is not an ID.
+        profile_path, fragment = select_build_profile(pin_profile, getattr(args, "audio", None), "esp32p4")
     except ValueError as exc:
         die(str(exc))
     try:

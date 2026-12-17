@@ -1,0 +1,49 @@
+# PRG32 pin profile may_maypad32_esp32c6devkit_ili9341_max98357a
+# Fields (docs/usage/profiles.md#profile-ids): brand may, carrier maypad32,
+# board esp32c6devkit, video ili9341, audio max98357a.
+# Hardware document: docs/hardware/profiles/maypad32.md
+# MAYpad32 by MAY (Mad About You, https://madaboutyou.it/maypad32/): an
+# ESP32-C6 joypad board with a 2.8-inch ILI9341 SPI TFT and MAX98357A audio.
+# Its pins are those of the breadboard2 profile, as the user stated on
+# 2026-12-17; they have not been checked on a MAYpad32 or its schematic
+# (docs/hardware/profiles/maypad32.md).
+CONFIG_PRG32_PIN_PROFILE_MAY_MAYPAD32_ESP32C6DEVKIT_ILI9341_MAX98357A=y
+CONFIG_PRG32_PINS_CONFIGURED=y
+CONFIG_PRG32_PIN_PROFILE_NAME="may_maypad32_esp32c6devkit_ili9341_max98357a"
+
+# Display (ILI9341 SPI TFT)
+CONFIG_PRG32_PIN_LCD_MOSI=7
+CONFIG_PRG32_PIN_LCD_MISO=2
+CONFIG_PRG32_PIN_LCD_SCLK=6
+CONFIG_PRG32_PIN_LCD_CS=9
+CONFIG_PRG32_PIN_LCD_DC=10
+# ILI9341 RST is wired to the ESP32-C6 EN (RST) header pin, not a GPIO.
+CONFIG_PRG32_PIN_LCD_RST=-1
+CONFIG_PRG32_PIN_LCD_BL=5
+
+# Joystick (Analog 2-Axis ADC Potentiometer)
+CONFIG_PRG32_JOYSTICK_ANALOG=y
+CONFIG_PRG32_PIN_JOYSTICK_X=0
+CONFIG_PRG32_PIN_JOYSTICK_Y=1
+CONFIG_PRG32_JOYSTICK_DIRECTION_THRESHOLD=40
+
+# Pushbuttons (Active Low to GND)
+CONFIG_PRG32_PIN_BTN_START=20
+CONFIG_PRG32_PIN_BTN_A=18
+CONFIG_PRG32_PIN_BTN_B=19
+CONFIG_PRG32_PIN_BTN_C=11
+CONFIG_PRG32_PIN_BTN_D=3
+CONFIG_PRG32_ENABLE_LR_BUTTONS=y
+CONFIG_PRG32_PIN_BTN_L=21
+CONFIG_PRG32_PIN_BTN_R=22
+CONFIG_PRG32_PIN_SETUP=-1
+
+# Audio (I2S MAX98357A)
+CONFIG_PRG32_AUDIO_I2S_BCLK_GPIO=4
+CONFIG_PRG32_AUDIO_I2S_LRCLK_GPIO=15
+CONFIG_PRG32_AUDIO_I2S_DATA_GPIO=23
+CONFIG_PRG32_AUDIO_I2S_SD_GPIO=-1
+
+# Optional Peripherals
+CONFIG_PRG32_PIN_BUZZER=-1
+CONFIG_PRG32_PIN_RGB_LED=-1

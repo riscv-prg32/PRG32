@@ -74,8 +74,8 @@ class NameRulesTest(unittest.TestCase):
 class ConfigurationTest(unittest.TestCase):
     def test_every_p4_profile_and_no_other_builds_the_card(self) -> None:
         p4_profiles = sorted(name for name, chip in PIN_PROFILE_TARGETS.items() if chip == "esp32p4")
-        self.assertIn("p4devkit1_ili9341", p4_profiles)
-        self.assertIn("p4devkit1_lt8912b", p4_profiles)
+        self.assertIn("waveshare_none_esp32p4devkit_ili9341_es8311", p4_profiles)
+        self.assertIn("waveshare_none_esp32p4devkit_lt8912b_es8311", p4_profiles)
         reference = None
         for profile in p4_profiles:
             p4 = settings(f"sdkconfig.pins.{profile}")
@@ -84,9 +84,9 @@ class ConfigurationTest(unittest.TestCase):
             self.assertEqual(p4.get("CONFIG_PRG32_SD_SLOT"), "0", profile)
             self.assertEqual(p4.get("CONFIG_PRG32_SD_LDO_CHANNEL"), "4", profile)
             # The DEV-KIT has one socket: its profiles set it up alike. Other
-            # boards (p4pc_olimex_hdmi switches the card's supply on GPIO45)
-            # differ only where their schematic does.
-            if not profile.startswith("p4devkit1_"):
+            # boards (the Olimex ESP32-P4-PC switches the card's supply on
+            # GPIO45) differ only where their schematic does.
+            if "_esp32p4devkit_" not in profile:
                 continue
             card = {key: value for key, value in p4.items() if key.startswith("CONFIG_PRG32_SD_")}
             if reference is None:

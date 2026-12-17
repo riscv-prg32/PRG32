@@ -1,15 +1,21 @@
-# PRG32 Hardware Pin Profile: p4devkit1_lt8912b (ESP32-P4 desktop mode)
+# PRG32 pin profile waveshare_none_esp32p4devkit_lt8912b_uda1334a
+# Fields (docs/usage/profiles.md#profile-ids): brand waveshare, carrier none,
+# board esp32p4devkit, video lt8912b, audio uda1334a.
+# Hardware document: docs/hardware/profiles/p4devkit1_lt8912b.md
+# Former build: -p p4devkit1_lt8912b --audio uda1334, still
+# accepted by the PRG32 CLI.
+# p4devkit1_lt8912b (ESP32-P4 desktop mode)
 #
 # Waveshare ESP32-P4-Module DEV-KIT driving an HDMI monitor through an
 # Adafruit LT8912B MIPI-DSI to DVI bridge on the board's 2-lane MIPI-DSI
 # connector, with a USB keyboard or game controller instead of a joystick and
 # GPIO buttons. ESP32-P4 builds only:
-#   python3 -m prg32 esp32p4 build -p p4devkit1_lt8912b
+#   python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_lt8912b_uda1334a
 # Document: docs/hardware/profiles/p4devkit1_lt8912b.md
 
-CONFIG_PRG32_PIN_PROFILE_P4DEVKIT1_LT8912B=y
+CONFIG_PRG32_PIN_PROFILE_WAVESHARE_NONE_ESP32P4DEVKIT_LT8912B_UDA1334A=y
 CONFIG_PRG32_PINS_CONFIGURED=y
-CONFIG_PRG32_PIN_PROFILE_NAME="p4devkit1_lt8912b"
+CONFIG_PRG32_PIN_PROFILE_NAME="waveshare_none_esp32p4devkit_lt8912b_uda1334a"
 
 # Display: HDMI through the LT8912B bridge at 1280x720 60 Hz (16:9), the
 # console image tripled to 960x720 between black bars, so a 16:9 TV keeps it
@@ -62,6 +68,13 @@ CONFIG_PRG32_AUDIO_I2S_BCLK_GPIO=20
 CONFIG_PRG32_AUDIO_I2S_LRCLK_GPIO=27
 CONFIG_PRG32_AUDIO_I2S_DATA_GPIO=32
 CONFIG_PRG32_AUDIO_I2S_SD_GPIO=-1
+# Audio device: an external UDA1334A I2S stereo DAC (line output) on the
+# MAX98357A header pins above, in place of the onboard ES8311 codec, whose
+# setup is skipped. No MCLK: the DAC's PLL follows WS from 16 to 50 kHz.
+# MUTE tied to GND (docs/hardware/audio.md#uda1334a-stereo-dac).
+CONFIG_PRG32_AUDIO_UDA1334=y
+CONFIG_PRG32_AUDIO_MODE_STEREO=y
+CONFIG_PRG32_AUDIO_UDA1334_MUTE_GPIO=-1
 
 # Optional Peripherals
 CONFIG_PRG32_PIN_BUZZER=-1
