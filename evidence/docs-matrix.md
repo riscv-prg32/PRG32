@@ -1319,3 +1319,4 @@ file reviewed; unchanged files say why.
 | `docs/hardware/profiles/p4devkit1_lt8912b.md`, `docs/hardware/profiles/p4devkit1_ili9341.md` | Link to the steps; wire by header labels; leave the I3C connector empty | DOC-01 | Relative links | The 40-pin header's positions are not verified |
 | `docs/repository_structure.md` | Description of `audio.md` | DOC-01 | Review | Documentation parity |
 | `docs/hardware/where_to_buy.md`, `docs/usage/esp32p4.md` | Unchanged | — | Reviewed for the DAC | The DAC is already listed as an optional part; it stays out of the support table until heard |
+| `docs/hardware/README.md`, `docs/hardware/hardware.md`, `docs/hardware/AGENTS.md` | PCB reference link corrected to `pcb/README.md` | DOC-01 | Relative links resolve | The links pointed outside `docs/hardware/` |

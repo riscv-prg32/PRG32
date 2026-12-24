@@ -2,7 +2,7 @@
 
 Welcome to the PRG32 Hardware documentation. This guide serves as the central index and architectural reference for building physical PRG32 consoles using solderless breadboards, DIY stripboards, or the reference PCB design.
 
-For PCB fabrication files and Fritzing designs, please see the [PCB Reference Design](../pcb/README.md).
+For PCB fabrication files and Fritzing designs, please see the [PCB Reference Design](pcb/README.md).
 
 ![PRG32 breadboard prototype with the ESP32-C6 centered across the breadboard, display above it, joystick and buttons at the front, and stereo audio components at the sides](images/prg32-breadboard-prototype.svg)
 

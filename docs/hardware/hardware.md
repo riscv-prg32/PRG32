@@ -12,4 +12,4 @@
 > - [**External Controllers & Multiplayer**](external_controllers.md)
 > - [**Hardware Pin Profiles**](profiles/README.md)
 > - [**Where to Buy & Sourcing Guide**](where_to_buy.md)
-> - [**PCB Reference Design**](../pcb/README.md)
+> - [**PCB Reference Design**](pcb/README.md)
