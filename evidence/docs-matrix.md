@@ -1310,3 +1310,12 @@ file reviewed; unchanged files say why.
 | Dated validation records (multiplayer, Cartridge Store, roadmap, evidence) | Unchanged | — | — | They record what was run under the former names |
 | `README.md` | Edited on request: ESP32-C6 profile table with IDs and former names, the `_uda1334a` variants and the MAYpad32; ESP32-P4 table with IDs and former names, HDMI mode corrected to 1280x720 as on the profile pages | DOC-01 | Relative links resolve; review | The user asked for the README update |
 | `AGENTS.md` (second pass) | Phase 1 profile answers are IDs with former names; ESP-IDF v5.5 required for validation (v5.4 fails the P4 builds); flash command takes the ID; compare HELLO `profile` before flashing | DOC-01 | Review | Agents follow the new names and the toolchain CI uses |
+
+## 2026-12-24: wiring steps for the UDA1334A breakout
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/audio.md` | New "Wiring the breakout" (six connections, pins to leave open, sound test, what to check when silent); status with the DEV-KIT boot; PCB reference link fixed | AUD-03, DOC-01 | GPIOs equal `profiles/sdkconfig.pins.waveshare_none_esp32p4devkit_*_uda1334a`; Adafruit pin guide read 2026-12-24; [board record](uda1334-p4-board-2026-12-24/checks.txt) | One home for the steps; profile pages keep the pins |
+| `docs/hardware/profiles/p4devkit1_lt8912b.md`, `docs/hardware/profiles/p4devkit1_ili9341.md` | Link to the steps; wire by header labels; leave the I3C connector empty | DOC-01 | Relative links | The 40-pin header's positions are not verified |
+| `docs/repository_structure.md` | Description of `audio.md` | DOC-01 | Review | Documentation parity |
+| `docs/hardware/where_to_buy.md`, `docs/usage/esp32p4.md` | Unchanged | — | Reviewed for the DAC | The DAC is already listed as an optional part; it stays out of the support table until heard |

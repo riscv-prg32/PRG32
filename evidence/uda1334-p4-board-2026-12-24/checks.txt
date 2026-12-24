@@ -1,0 +1,29 @@
+# UDA1334A profile on the ESP32-P4 DEV-KIT: build, flash, boot, cartridges
+# Date: 2026-12-24. Commit 5515f6e (development), no source changes. ESP-IDF v5.5.6.
+# Board: Waveshare ESP32-P4-Module DEV-KIT, chip revision v1.3, through its CH343 bridge.
+# Profile: waveshare_none_esp32p4devkit_lt8912b_uda1334a (display and DAC as stated by the user).
+# The port, network name and address are left out.
+
+# --- Build and flash ------------------------------------------------------------------ exit ---
+python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_lt8912b_uda1334a        0   PRG32.bin 1777888 bytes, 0 warnings
+python3 -m prg32 esp32p4 flash --port <port> --flash-baud 921600 -p <same profile>     0   bootloader, partition table, app; hashes verified
+# The board held another project's firmware (4 MB app). It was overwritten with the user's agreement.
+
+# --- Boot log and HELLO ---------------------------------------------------------------------------
+# prg32_uda1334: UDA1334A ready: 48000 Hz, no MCLK, MUTE GPIO -1
+# prg32_port: target=esp32p4 cores=2 display=lt8912b ... audio=stereo voices=32 rate=48000 engine=22050
+# HELLO: firmware v1.9.1-37-g5515f6e, profile waveshare_none_esp32p4devkit_lt8912b_uda1334a, slots 32
+# The "ready" line does not show that a DAC is wired: the UDA1334A cannot answer.
+
+# --- Cartridges (started over the device protocol, checked with /api/runtime and /api/screenshot.bmp) ---
+# tetris-graphics, Poing, The Nuthacker 1.3.0, Drumfight 1.1.0, Dukes of Duchesca 2.4.0, FairWind 5.0.0,
+# napRider 2.0.0, OutBun 1.1.0, Spiriti 3.0.0: each started and drew its screen, with no reset.
+# Audio underruns: 26 early in the session, 207 after the uploads (not investigated); still 207 after
+# Drumfight, FairWind and OutBun ran in turn, about 5 s each.
+# Slots written: cart0 to cart6. At the end: cart0 The Nuthacker, cart1 to cart6 the six Napoli 97 games.
+# cart30 and cart31 were not written.
+
+# --- Not run --------------------------------------------------------------------------------------
+# Sound from the UDA1334A: NOT RUN, nobody has reported hearing it.
+# HDMI picture looked at by a person in this session: NOT RUN (screenshots read the framebuffer).
+# Wiring steps in docs/hardware/audio.md: from the pin profile and Adafruit's pin guide, not from a wired board.

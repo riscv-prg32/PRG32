@@ -82,7 +82,7 @@ This document outlines the high-level layout of the PRG32 repository.
 |   |-- hardware/                   Hardware integration guides (displays, controllers, memory, etc.)
 |   |   |-- README.md               Central hardware directory guide, breadboard layout, and architecture index
 |   |   |-- availability.md         What fits the PRG32 specification, third-party boards, and the no-affiliation notice
-|   |   |-- audio.md                MAX98357A I2S DAC/Amp wiring, mono/stereo mode selection, the optional UDA1334A stereo DAC (`--audio uda1334`), and speaker safety
+|   |   |-- audio.md                MAX98357A I2S DAC/Amp wiring, mono/stereo mode selection, the optional UDA1334A stereo DAC (`--audio uda1334`) with its wiring steps, and speaker safety
 |   |   |-- joystick.md             Digital 5-way joystick, analog KY-023 one-shot ADC thumbstick, buttons, and input API
 |   |   |-- usb_gamepad.md          USB HID game controllers on the ESP32-P4's USB host port: mapping, button table, limits
 |   |   |-- usb_keyboard_mouse.md   USB HID keyboards and mice on the ESP32-P4's USB host port (a mouse and a wireless receiver checked on the board): key table, typed characters, mouse movement windows and `prg32_read_mouse()`, several devices, boot protocol, limits

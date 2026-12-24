@@ -73,7 +73,7 @@ By controlling the voltage applied to `SD / MODE`, the internal state machine de
 To set the right amplifier module to Right Channel Only when powered from 5V:
 - Connect a **390 kΩ (±5%) through-hole axial resistor** between `VIN` (5V) and `SD / MODE` on the right breakout.
 - An internal 100 kΩ pull-down resistor inside the MAX98357A forms a voltage divider with the 390 kΩ resistor, producing approximately `5V * (100k / 490k) ≈ 1.02 V`, landing safely within the 0.77 V – 1.4 V window.
-- For PCB designs, use a 1206 surface-mount 390 kΩ footprint (see [PCB Reference](../pcb/README.md)).
+- For PCB designs, use a 1206 surface-mount 390 kΩ footprint (see [PCB Reference](pcb/README.md)).
 
 ---
 
@@ -124,6 +124,44 @@ The SD/shutdown GPIO (`CONFIG_PRG32_AUDIO_I2S_SD_GPIO`) is the MAX98357A's
 active-high enable; driven high it would mute a UDA1334A, so the firmware does
 not drive it with this device.
 
+### Wiring the breakout
+
+These steps are for the Adafruit breakout (product 3678). Take the GPIOs from
+your profile's [page](profiles/README.md); the last column shows the ESP32-P4
+DEV-KIT profiles as an example.
+
+| Breakout pin | Board signal | ESP32-P4 DEV-KIT |
+|---|---|---|
+| `VIN` | 3.3 V | `3V3` |
+| `GND` | Ground | `GND` |
+| `WSEL` | `CONFIG_PRG32_AUDIO_I2S_LRCLK_GPIO` | GPIO27 |
+| `DIN` | `CONFIG_PRG32_AUDIO_I2S_DATA_GPIO` | GPIO32 |
+| `BCLK` | `CONFIG_PRG32_AUDIO_I2S_BCLK_GPIO` | GPIO20 |
+| `MUTE` | Ground, or `CONFIG_PRG32_AUDIO_UDA1334_MUTE_GPIO` if set | `GND` (a second wire) |
+
+1. Unplug the board before wiring.
+2. Make the six connections by the labels printed on both boards, not by
+   counting header positions. Keep the `WSEL`, `DIN`, and `BCLK` wires short.
+3. Leave `SCLK`, `PLL`, `SF0`, `SF1`, `DEEM`, and `3VO` unconnected. `3VO` is
+   the output of the breakout's regulator: never feed power into it.
+4. Plug powered speakers or an amplifier into the 3.5 mm jack, with the volume
+   low.
+5. Flash a `_uda1334a` profile, then run a cartridge that plays sound, such as
+   `bachdemo`, or `audiotest` to check left against right.
+
+If there is no sound:
+
+- Check that the HELLO [`profile`](../software/usb_protocol.md#hello-response)
+  ends in `_uda1334a`; another profile sends its audio to another device.
+- Check that `MUTE` is at GND.
+- Check that `WSEL` and `BCLK` are not swapped, and that the grounds are joined.
+
+The boot line `UDA1334A ready` only says that the firmware's I2S output
+started. The DAC has no way to answer, so the line also appears with nothing
+wired.
+
+### Clock, mute, and channels
+
 **Clock and sample rate.** In audio mode the DAC's PLL regenerates its system
 clock from WS, for sample rates of 16 to 50 kHz (data sheet, table 1), so no
 MCLK is needed. That covers the ESP32-C6's 22050 Hz and the ESP32-P4's
@@ -141,8 +179,12 @@ clocks, so the DAC soft-mutes instead of losing its clock in mid-sound
 so the engine's pan reaches the two outputs. A mono build plays the same
 sample on both.
 
-**Status.** Built for both chips on 2026-12-16; not yet heard on a board
-([evidence](../../evidence/uda1334-2026-12-16/checks.txt)).
+**Status.** Built for both chips on 2026-12-16
+([evidence](../../evidence/uda1334-2026-12-16/checks.txt)). On 2026-12-24 the
+ESP32-P4 DEV-KIT booted `waveshare_none_esp32p4devkit_lt8912b_uda1334a` and
+started the I2S output at 48 kHz
+([evidence](../../evidence/uda1334-p4-board-2026-12-24/checks.txt)). Sound from
+the DAC has not yet been heard on a board.
 
 ---
 

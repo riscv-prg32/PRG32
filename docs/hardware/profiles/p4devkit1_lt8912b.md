@@ -135,7 +135,9 @@ python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_lt8912b_uda1334a
 | Not wired | SCLK, PLL, SF0, SF1, DEEM | Leave at the breakout's defaults: audio mode (clock from WS), I2S format, no de-emphasis |
 | — | Left / right outputs, 3.5 mm jack | Line level: to an amplifier, powered speakers, or headphones; never to a passive speaker |
 
-These are the header pins of the MAX98357A option; GPIO32 is shared with the I3C connector.
+These are the header pins of the MAX98357A option; GPIO32 is shared with the I3C connector,
+so leave that connector empty. Wire by the header's printed labels. Steps, a sound test, and
+what to check when it is silent: [wiring the breakout](../audio.md#wiring-the-breakout).
 
 
 ### Ethernet (onboard)
