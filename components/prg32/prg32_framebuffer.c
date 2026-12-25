@@ -74,6 +74,13 @@ static void dirty_reset(void) { prg32_gfx_dirty_reset(&g_dirty); }
 #if PRG32_ASYNC_FLUSH
 #define PRG32_FLUSH_TASK_STACK 2560
 #define PRG32_FLUSH_TASK_PRIORITY 4   /* under the audio task, over the main loop */
+/* The HDMI flush makes RGB888 rows with the CPU: on core 1 it leaves core 0 to
+ * the cartridge. The ILI9341 flush mostly waits for SPI and runs on either core. */
+#if CONFIG_PRG32_DISPLAY_LT8912B && !CONFIG_FREERTOS_UNICORE
+#define PRG32_FLUSH_TASK_CORE 1
+#else
+#define PRG32_FLUSH_TASK_CORE tskNO_AFFINITY
+#endif
 
 static TaskHandle_t g_flush_task;
 static SemaphoreHandle_t g_flush_done;
@@ -94,8 +101,9 @@ static void flush_task(void *arg) {
 static void flush_start(void) {
     g_flush_done = xSemaphoreCreateBinaryStatic(&g_flush_done_storage);
     if (g_flush_done == NULL ||
-        xTaskCreate(flush_task, "prg32_flush", PRG32_FLUSH_TASK_STACK, NULL,
-                    PRG32_FLUSH_TASK_PRIORITY, &g_flush_task) != pdPASS) {
+        xTaskCreatePinnedToCore(flush_task, "prg32_flush", PRG32_FLUSH_TASK_STACK,
+                                NULL, PRG32_FLUSH_TASK_PRIORITY, &g_flush_task,
+                                PRG32_FLUSH_TASK_CORE) != pdPASS) {
         g_flush_task = NULL;
         ESP_LOGW(TAG, "no flush task: frames are sent inside prg32_gfx_present()");
     }

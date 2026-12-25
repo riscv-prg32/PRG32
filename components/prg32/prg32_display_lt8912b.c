@@ -15,6 +15,7 @@
 #include "prg32_heap.h"
 #include "prg32_i2c_bus.h"
 #include "prg32_framebuffer.h"
+#include "prg32_scaled_rows.h"
 #include "sdkconfig.h"
 
 #include "driver/i2c.h"
@@ -31,6 +32,7 @@
 #include "esp_log.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include <string.h>
 
@@ -125,19 +127,13 @@
 static const char *TAG = "prg32_display_lt8912b";
 
 static esp_lcd_panel_handle_t g_panel;
-static uint8_t *g_dpi_fb;
-static uint16_t g_row_rgb565[PRG32_LCD_W];
-
-// converts the RGB565 of the common framebuffer to the RGB888 of the DPI panel
-static inline void rgb565_to_rgb888(uint16_t c, uint8_t *dst) {
-  uint8_t r5 = (uint8_t)((c >> 11) & 0x1Fu);
-  uint8_t g6 = (uint8_t)((c >> 5) & 0x3Fu);
-  uint8_t b5 = (uint8_t)(c & 0x1Fu);
-  /* Little-endian RGB888 in DPI memory: swap dst[0] and dst[2] if R/B flip. */
-  dst[0] = (uint8_t)((b5 << 3) | (b5 >> 2));
-  dst[1] = (uint8_t)((g6 << 2) | (g6 >> 4));
-  dst[2] = (uint8_t)((r5 << 3) | (r5 >> 2));
-}
+/* Rows on their way to the DPI frame buffer, in internal RAM: more rows per
+ * block copy faster (6 screen rows: 11 ms for a whole 1280x720 image, 3: 17 ms,
+ * 12: 8 ms) but take more of it. */
+#define BLOCK_ROWS 2
+#define BLOCK_ALIGN 64
+static uint8_t *g_block;
+static SemaphoreHandle_t g_copy_done;
 
 // The component configures the bridge, resets its MIPI receiver, and reads
 // the line count it measures before the DPI panel starts sending; the bridge
@@ -162,6 +158,16 @@ static void lt8912b_relock(esp_lcd_panel_io_handle_t io_main) {
   }
   ESP_LOGI(TAG, "LT8912B measures the stream: h 0x%02x%02x, v %u lines",
            r[1], r[0], (unsigned)((r[3] << 8) | r[2]));
+}
+
+static bool copy_done(esp_lcd_panel_handle_t panel,
+                      esp_lcd_dpi_panel_event_data_t *event, void *context) {
+  (void)panel;
+  (void)event;
+  (void)context;
+  BaseType_t woken = pdFALSE;
+  xSemaphoreGiveFromISR(g_copy_done, &woken);
+  return woken == pdTRUE;
 }
 
 int prg32_panel_init(void) {
@@ -222,6 +228,7 @@ int prg32_panel_init(void) {
 
   // Create LT8912B bridge with the RGB888 DPI panel of the chosen mode
   esp_lcd_dpi_panel_config_t dpi_cfg = LT8912B_DPI_CONFIG();
+  dpi_cfg.flags.use_dma2d = true; // send_block()
   lt8912b_vendor_config_t vendor_cfg = {
       .video_timing = LT8912B_VIDEO_TIMING(),
       .mipi_config =
@@ -268,23 +275,48 @@ int prg32_panel_init(void) {
              esp_err_to_name(err));
     return 0;
   }
-  g_dpi_fb = (uint8_t *)fb;
   size_t fb_bytes = (size_t)PANEL_W * PANEL_H * 3u;
-  memset(g_dpi_fb, 0, fb_bytes);
-  esp_cache_msync(g_dpi_fb, fb_bytes,
+  memset(fb, 0, fb_bytes);
+  esp_cache_msync(fb, fb_bytes,
                   ESP_CACHE_MSYNC_FLAG_DIR_C2M |
                       ESP_CACHE_MSYNC_FLAG_TYPE_DATA |
                       ESP_CACHE_MSYNC_FLAG_UNALIGNED);
 
+  // From here on only the 2D-DMA writes the frame buffer.
+  const esp_lcd_dpi_panel_event_callbacks_t callbacks = {
+      .on_color_trans_done = copy_done,
+  };
+  g_copy_done = xSemaphoreCreateBinary();
+  uint8_t *block = heap_caps_aligned_alloc(
+      BLOCK_ALIGN, BLOCK_ROWS * PRG32_SCALED_ROW_BYTES(SCALE_F),
+      MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+  if (!g_copy_done || !block ||
+      esp_lcd_dpi_panel_register_event_callbacks(g_panel, &callbacks, NULL) != ESP_OK) {
+    ESP_LOGE(TAG, "no memory or callback for the frame copy");
+    return 0;
+  }
+
   lt8912b_relock(lt_io.main);
+  g_block = block;
 
   ESP_LOGI(TAG, "LT8912B DSI ready: %dx%d RGB888 (%dx centred 320x240, %d Mbit/s per lane)",
            PANEL_W, PANEL_H, SCALE_F, DSI_LANE_MBPS);
   return 1;
 }
 
+// One block to the frame buffer in PSRAM by 2D-DMA. The CPU is several times
+// slower there: each write first reads the cache line back, while the DSI
+// output reads the same memory (docs/hardware/lt8912b_hdmi.md#frame-time).
+static int send_block(int x0, int y0, int x1, int y1, const uint8_t *block) {
+  if (esp_lcd_panel_draw_bitmap(g_panel, x0, y0, x1, y1, block) != ESP_OK) {
+    return 0;
+  }
+  xSemaphoreTake(g_copy_done, portMAX_DELAY);
+  return 1;
+}
+
 void prg32_panel_flush(int x0, int y0, int x1, int y1) {
-  if (!g_dpi_fb || x1 < x0 || y1 < y0) {
+  if (!g_block || x1 < x0 || y1 < y0) {
     return;
   }
   if (x0 < 0) {
@@ -303,42 +335,15 @@ void prg32_panel_flush(int x0, int y0, int x1, int y1) {
     return;
   }
 
-  const int width = x1 - x0 + 1;
-  const size_t stride = (size_t)PANEL_W * 3u;
-
-  for (int y = y0; y <= y1; ++y) {
-    prg32_framebuffer_render_row(y, x0, width, g_row_rgb565);
-
-    int py = DST_OFF_Y + y * SCALE_F;
-    uint8_t *row0 = g_dpi_fb + (size_t)py * stride +
-                    (size_t)(DST_OFF_X + x0 * SCALE_F) * 3u;
-
-    // the first panel row: each source pixel SCALE_F times
-    uint8_t *dst = row0;
-    for (int i = 0; i < width; ++i) {
-      uint8_t px[3];
-      rgb565_to_rgb888(g_row_rgb565[i], px);
-      for (int k = 0; k < SCALE_F; ++k) {
-        dst[0] = px[0];
-        dst[1] = px[1];
-        dst[2] = px[2];
-        dst += 3;
-      }
-    }
-
-    // the other SCALE_F - 1 panel rows are copies of the first
-    const size_t row_bytes = (size_t)width * SCALE_F * 3u;
-    for (int k = 1; k < SCALE_F; ++k) {
-      memcpy(row0 + (size_t)k * stride, row0, row_bytes);
-    }
-  }
-
-  uint8_t *dirty_start = g_dpi_fb + (size_t)(DST_OFF_Y + y0 * SCALE_F) * stride;
-  size_t dirty_bytes = (size_t)((y1 - y0 + 1) * SCALE_F) * stride;
-  esp_cache_msync(dirty_start, dirty_bytes,
-                  ESP_CACHE_MSYNC_FLAG_DIR_C2M |
-                      ESP_CACHE_MSYNC_FLAG_TYPE_DATA |
-                      ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+  const prg32_scaled_rows_t out = {
+      .offset_x = DST_OFF_X,
+      .offset_y = DST_OFF_Y,
+      .scale = SCALE_F,
+      .block = g_block,
+      .block_rows = BLOCK_ROWS,
+      .send = send_block,
+  };
+  prg32_scaled_rows_flush(&out, x0, y0, x1, y1);
 }
 
 void prg32_display_log_memory(const char *checkpoint) {

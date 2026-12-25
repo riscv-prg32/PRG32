@@ -183,8 +183,10 @@ sample on both.
 ([evidence](../../evidence/uda1334-2026-12-16/checks.txt)). On 2026-12-24 the
 ESP32-P4 DEV-KIT booted `waveshare_none_esp32p4devkit_lt8912b_uda1334a` and
 started the I2S output at 48 kHz
-([evidence](../../evidence/uda1334-p4-board-2026-12-24/checks.txt)). Sound from
-the DAC has not yet been heard on a board.
+([evidence](../../evidence/uda1334-p4-board-2026-12-24/checks.txt)). On 2026-12-25
+the user listened to it on that board and reported good sound
+([evidence](../../evidence/frame-gap-2026-12-25/board-p4-hdmi.txt)). It has
+not yet been heard on an ESP32-C6.
 
 ---
 

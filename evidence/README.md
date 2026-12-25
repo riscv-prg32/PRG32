@@ -88,7 +88,7 @@ file is committed by hand with the change it supports.
 | [`uda1334-2026-12-16/`](uda1334-2026-12-16/) | External UDA1334A I2S stereo DAC as an output-device option (`--audio uda1334`) for the ESP32-C6 and ESP32-P4 profiles: data-sheet facts used, unit tests, QEMU smoke, and C6 `pcb1` and P4 `p4devkit1_ili9341` builds with and without the DAC; not heard on a board |
 | [`uda1334-p4-board-2026-12-24/`](uda1334-p4-board-2026-12-24/) | The `waveshare_none_esp32p4devkit_lt8912b_uda1334a` firmware on the ESP32-P4 DEV-KIT: build, flash, the UDA1334A boot line, HELLO, nine cartridges started, slots written; the DAC not yet heard |
 | [`profile-ids-2026-12-17/`](profile-ids-2026-12-17/) | Pin profile IDs (`<brand>_<carrier>_<board>_<video>_<audio>`, one firmware per file) and HELLO `profile`: commands and exit codes, `prg32 test` with the QEMU smoke HELLO, and every one of the 14 IDs built on ESP-IDF v5.5.6 with its ID in the firmware |
-| [`frame-gap-2026-12-25/`](frame-gap-2026-12-25/) | The gap between `draw()` and `update()`: causes found in the code, bytes sent per frame on a simulated panel, host checks, `prg32 test` on QEMU, the ESP32-C6 `pcb1` build, and the times before and after measured on a `pcb1` board (`board.txt`, `bench.h`) |
+| [`frame-gap-2026-12-25/`](frame-gap-2026-12-25/) | The gap between `draw()` and `update()`: causes found in the code, bytes sent per frame on a simulated panel, host checks, `prg32 test` on QEMU, the ESP32-C6 `pcb1` build, the times before and after measured on a `pcb1` board (`board.txt`, `bench.h`), and the same on an ESP32-P4 DEV-KIT with HDMI and a UDA1334A, with the HDMI fix; picture and sound reported good by the user (`board-p4-hdmi.txt`) |
 
 Rules:
 

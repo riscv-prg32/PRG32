@@ -57,7 +57,7 @@ endif()
 # The LT8912B HDMI output exists only on the ESP32-P4 (Kconfig hides it from
 # the other targets), so it is chosen by Kconfig, never by IDF_TARGET.
 if(CONFIG_PRG32_DISPLAY_LT8912B)
-    set(PRG32_DISPLAY_SRC "prg32_display_lt8912b.c")
+    set(PRG32_DISPLAY_SRC "prg32_display_lt8912b.c" "prg32_scaled_rows.c")
 endif()
 
 idf_component_register(

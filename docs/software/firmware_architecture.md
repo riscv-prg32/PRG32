@@ -56,7 +56,7 @@ and the audio, to different cores, and leaves the services free:
 |---|---|---:|---:|---|---|
 | main (`app_main`): cartridge frames, setup menus, READY screen | `main/main.c` | 1 (ESP-IDF default) | 3,584 B | the one core | **core 0** (`CONFIG_ESP_MAIN_TASK_AFFINITY_CPU0`) |
 | `prg32_audio`: engine render and output | `components/prg32_audio/audio.c` | `tskIDLE_PRIORITY + 6` | 3,072 B (4,096 B on QEMU) | the one core | **core 1** (`CONFIG_PRG32_AUDIO_TASK_CORE_1`, [audio task core](audio_engine.md#audio-task-core)) |
-| `prg32_flush`: sends the dirty rectangle to the panel | `prg32_framebuffer.c` | 4 | 2,560 B | the one core | free |
+| `prg32_flush`: sends the dirty rectangle to the panel | `prg32_framebuffer.c` | 4 | 2,560 B | the one core | free; core 1 on the [HDMI profiles](../hardware/lt8912b_hdmi.md#frame-time) |
 | `prg32_usb`: [device protocol](usb_protocol.md) on USB Serial/JTAG (C6) or UART0 | `prg32_usb_protocol.c` | 5 | | the one core | free |
 | `usb_lib`, `usb_hid`, `usb_log`: USB host and HID devices | `prg32_usb_hid.c` | 2, 5, 2 | | not built | free (the HID driver's own task too: `core_id = tskNO_AFFINITY`) |
 | HTTP server ([API](api.md)) | `prg32_http_games.c` | ESP-IDF default | 6,144 B | the one core | free |
@@ -87,8 +87,8 @@ Why this split:
   ([measurements](audio_engine.md#audio-task-core)). The task is the
   highest-priority PRG32 task on every target, so on the single-core chips it
   preempts the frame loop whenever its output queue needs a buffer.
-- **Services float.** Display flushing, the device protocol, USB, HTTP, and
-  networking are free on the P4, so FreeRTOS spreads them over both cores;
+- **Services float.** Display flushing (except to HDMI), the device protocol,
+  USB, HTTP, and networking are free on the P4, so FreeRTOS spreads them over both cores;
   their work is short and event-driven.
 - **Shared state is guarded across cores.** Short critical sections use the
   `prg32_port_lock` spinlock, which also holds off the second core

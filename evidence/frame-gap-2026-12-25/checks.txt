@@ -41,4 +41,4 @@ python3 -m prg32 esp32c6 build -s -k                                        0   
 # prg32_cart_exec stays at 0x40802140 (legacy cartridge window unchanged).
 #
 # No board was attached for the runs above; the ESP32-C6 pcb1 measurements made later that day are in board.txt.
-# NOT RUN: the ESP32-P4 firmware, which shares this driver, was not built or measured.
+# ESP32-P4 with HDMI (another driver): board-p4-hdmi.txt. NOT RUN: an ESP32-P4 with an ILI9341.
