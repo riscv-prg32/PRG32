@@ -68,6 +68,11 @@ int prg32_sd_cart_list(prg32_sd_cart_entry_t *entries, int max);
  * the loader frees when another cartridge replaces it (prg32_cart.c). */
 int prg32_sd_cart_run(const char *file);
 
+/* Read a cartridge file of PRG32/CARTS into memory the caller frees. Returns
+ * 0, or a PRG32_SD_ERR_* value with prg32_sd_last_error(). It does not check
+ * that the file is a cartridge this firmware can run. */
+int prg32_sd_cart_load(const char *file, void **out, size_t *out_size);
+
 /* Copy PRG32/CARTS/<file> into a cartridge slot, checked as an upload is. */
 int prg32_sd_cart_copy(const char *file, uint8_t slot);
 

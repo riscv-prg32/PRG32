@@ -36,6 +36,22 @@ typedef struct {
     uint32_t release_ms[PRG32_INPUT_HOLD_KEYS];
 } prg32_input_hold_t;
 
+/* Buttons that act only when held on purpose, such as the restart hotkey. */
+typedef struct {
+    bool down;          /* held at the last read */
+    uint32_t since_ms;  /* first read of this hold */
+    uint32_t last_ms;   /* latest read of this hold */
+} prg32_input_long_press_t;
+
+/* Longest time between two reads that still counts as one hold: across a
+ * longer gap the buttons could have been released and pressed again. */
+#define PRG32_INPUT_LONG_PRESS_GAP_MS 1000u
+
+/* Call on every read with whether the buttons are down. True once they have
+ * been down on every read for hold_ms; then the count starts again. */
+bool prg32_input_long_press(prg32_input_long_press_t *press, bool down,
+                            uint32_t now_ms, uint32_t hold_ms);
+
 /* Press the keys in mask until now_ms + hold_ms (wrapping milliseconds). */
 void prg32_input_hold_press(prg32_input_hold_t *hold, uint32_t mask,
                             uint32_t now_ms, uint32_t hold_ms);

@@ -282,8 +282,10 @@ errors; only `upload in progress` is the protocol's own.
 
 Remote keys are released when an upload begins and on every `RUN`, so a key does
 not reach the next cartridge. A+B+DOWN is the
-[restart hotkey](framework_manual.md#input) whatever the source of the keys: a
-host that presses the three together restarts the firmware.
+[restart hotkey](framework_manual.md#system-hotkey) whatever the source of the
+keys: a host that holds the three together for 2 seconds restarts the firmware.
+Send them with a `hold_ms` of 2500 or more; the default 200 ms does not restart
+(it did until 2026-12-25).
 
 Hosts check for the `keys` capability first; firmware without it replies
 `unsupported protocol message`. Adding a button is described in

@@ -19,6 +19,7 @@
 #include "sdkconfig.h"
 
 #include "driver/i2c.h"
+#include "esp_attr.h"
 #include "esp_cache.h"
 #include "esp_err.h"
 #include "esp_heap_caps.h"
@@ -160,8 +161,11 @@ static void lt8912b_relock(esp_lcd_panel_io_handle_t io_main) {
            r[1], r[0], (unsigned)((r[3] << 8) | r[2]));
 }
 
-static bool copy_done(esp_lcd_panel_handle_t panel,
-                      esp_lcd_dpi_panel_event_data_t *event, void *context) {
+// In IRAM: CONFIG_LCD_DSI_ISR_CACHE_SAFE keeps the panel's interrupts running
+// while flash is written.
+static IRAM_ATTR bool copy_done(esp_lcd_panel_handle_t panel,
+                                esp_lcd_dpi_panel_event_data_t *event,
+                                void *context) {
   (void)panel;
   (void)event;
   (void)context;

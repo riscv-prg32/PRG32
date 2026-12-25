@@ -1,8 +1,8 @@
 {
   "name": "prg32-cart-abi",
   "major": 1,
-  "minor": 20,
-  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7", "0x544d8242", "0x22f1daae", "0xe9738f6c", "0x202d7587", "0x61cd4735", "0xfe1f7da3", "0x09996dc8", "0x23d9dda4"],
+  "minor": 21,
+  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7", "0x544d8242", "0x22f1daae", "0xe9738f6c", "0x202d7587", "0x61cd4735", "0xfe1f7da3", "0x09996dc8", "0x23d9dda4", "0x5aa3dfdd"],
   "functions": [
     {
       "name": "prg32_ticks_ms",
@@ -1362,6 +1362,69 @@
       "args": ["int"],
       "feature": "sd_files",
       "notes": "Return 1 when a read of the file open for reading stopped at its end (as C's feof), 0 otherwise, or a negative PRG32_SD_ERR_* value; prg32_sd_seek clears it."
+    },
+    {
+      "name": "prg32_cart_card_list",
+      "return": "int",
+      "args": ["uint32_t", "char *", "uint32_t"],
+      "feature": "sd_carts",
+      "notes": "Copy the file name of the card's cartridge number index (directory order) into name (capacity bytes) and return its size, or a negative PRG32_SD_ERR_* value; index 0 first mounts a card inserted later."
+    },
+    {
+      "name": "prg32_cart_card_run",
+      "return": "int",
+      "args": ["const char *"],
+      "feature": "sd_carts",
+      "notes": "Read and check a cartridge of the microSD card by file name and run it once the calling entry point returns; return 0 or a negative PRG32_SD_ERR_* value."
+    },
+    {
+      "name": "prg32_web_get",
+      "return": "int",
+      "args": ["const char *"],
+      "feature": "web",
+      "notes": "Start one background GET of an http://, https:// or store:/ address, closing the earlier request; return 0 or a negative PRG32_WEB_ERR_* value."
+    },
+    {
+      "name": "prg32_web_status",
+      "return": "int",
+      "args": [],
+      "feature": "web",
+      "notes": "Return 0 while the request runs, then its HTTP status or a negative PRG32_WEB_ERR_* value."
+    },
+    {
+      "name": "prg32_web_size",
+      "return": "int",
+      "args": [],
+      "feature": "web",
+      "notes": "Return the size in bytes of the finished request's body, or a negative PRG32_WEB_ERR_* value."
+    },
+    {
+      "name": "prg32_web_read",
+      "return": "int",
+      "args": ["uint32_t", "void *", "uint32_t"],
+      "feature": "web",
+      "notes": "Copy up to size bytes of the finished body from offset into buffer and return how many, 0 past its end."
+    },
+    {
+      "name": "prg32_web_url",
+      "return": "int",
+      "args": ["char *", "uint32_t"],
+      "feature": "web",
+      "notes": "Copy the address the finished body came from, after redirects, and return its length, or a negative PRG32_WEB_ERR_* value."
+    },
+    {
+      "name": "prg32_web_close",
+      "return": "void",
+      "args": [],
+      "feature": "web",
+      "notes": "Forget the request and free its body."
+    },
+    {
+      "name": "prg32_store_install",
+      "return": "int",
+      "args": ["const char *", "const char *", "int"],
+      "feature": "web",
+      "notes": "Start downloading a Cartridge Store game (id, version) into an empty slot, or onto the microSD card with slot -1, followed with prg32_web_status; return 0 or a negative PRG32_WEB_ERR_* value."
     }
   ]
 }

@@ -3,6 +3,7 @@
 #include "prg32_port.h"
 #include "prg32_storage.h"
 #include "prg32_sd.h"
+#include "prg32_web.h"
 #include "prg32_audio_stress.h"
 #include <stdbool.h>
 #include <stdint.h>
@@ -75,6 +76,9 @@ static TaskHandle_t g_entry_task;
 /* A slot the running cartridge selected, loaded once its entry point returns. */
 static bool g_switch_requested;
 static uint8_t g_switch_slot;
+/* The same for a cartridge of the microSD card: its checked image (heap). */
+static void *g_switch_image;
+static size_t g_switch_image_size;
 /* The generation whose init was called. A cartridge can be loaded by another
  * task between two calls of the main loop, and must not update or draw yet. */
 static uint32_t g_init_generation;
@@ -630,6 +634,8 @@ static int load_image_locked(const void *image, size_t image_size) {
     /* Files the replaced cartridge left open on the microSD card are closed,
      * so their data reaches the card (prg32_sd_open, ABI 1.19). */
     prg32_sd_files_close_all();
+    /* Nor does its web request go on (prg32_web_get, ABI 1.21). */
+    prg32_web_cancel();
     g_loaded = false;
     /* The replaced cartridge's sound may read the memory overwritten below:
      * samples and tracks it registered from its own data, a MOD playing from
@@ -729,6 +735,7 @@ void prg32_cart_unload(void) {
     prg32_perf_abort();
     prg32_multiplayer_leave();
     prg32_sd_files_close_all();
+    prg32_web_cancel();
     g_loaded = false;
     g_stored = false;
     g_generation++;
@@ -1263,12 +1270,38 @@ int prg32_cart_select_slot(uint8_t slot) {
             set_errorf("no stored cartridge in %s", slot_name(slot));
             return -1;
         }
+        /* The last request of the call wins. */
+        free(g_switch_image);
+        g_switch_image = NULL;
         g_switch_slot = slot;
         g_switch_requested = true;
         return 0;
     }
     g_current_slot = slot;
     return prg32_cart_load_stored();
+}
+
+int prg32_cart_card_run(const char *name) {
+    void *image = NULL;
+    size_t size = 0;
+    int rc = prg32_sd_cart_load(name, &image, &size);
+    if (rc != 0) {
+        set_error(prg32_sd_last_error());
+        return rc;
+    }
+    if (prg32_cart_check_image(image, size) != 0) {
+        free(image);
+        return PRG32_SD_ERR_INVALID;
+    }
+    if (g_entry_task == xTaskGetCurrentTaskHandle()) {
+        /* As in prg32_cart_select_slot(): not under the calling code. */
+        free(g_switch_image);
+        g_switch_image = image;
+        g_switch_image_size = size;
+        g_switch_requested = false;
+        return 0;
+    }
+    return prg32_cart_run_owned_image(image, size) == 0 ? 0 : PRG32_SD_ERR_INVALID;
 }
 
 int prg32_cart_default_slot(void) {
@@ -1434,7 +1467,12 @@ static int call_entry(const prg32_cart_entry_t *entry_ptr, bool is_init) {
     }
     g_entry_task = NULL;
     unlock_cart();
-    if (g_switch_requested) {
+    if (g_switch_image) {
+        /* The loader takes the image whether the load works or not. */
+        void *image = g_switch_image;
+        g_switch_image = NULL;
+        prg32_cart_run_owned_image(image, g_switch_image_size);
+    } else if (g_switch_requested) {
         g_switch_requested = false;
         prg32_cart_select_slot(g_switch_slot);
     }

@@ -43,6 +43,14 @@ class PinProfileTargetTests(unittest.TestCase):
         for name in ("breadboard1", "breadboard2", "pcb1"):
             self.assertEqual(pin_profile_target(name), "esp32c6")
 
+    def test_hdmi_frames_go_on_while_flash_is_written(self):
+        # The panel starts each frame from an interrupt, which must run, with
+        # its callback in IRAM, while a download or a save writes flash.
+        profile = (ROOT / "profiles" / "sdkconfig.defaults.esp32p4").read_text(encoding="utf-8")
+        self.assertIn("\nCONFIG_LCD_DSI_ISR_CACHE_SAFE=y\n", profile)
+        driver = (ROOT / "components" / "prg32" / "prg32_display_lt8912b.c").read_text(encoding="utf-8")
+        self.assertIn("static IRAM_ATTR bool copy_done(", driver)
+
     def test_the_lt8912b_profile_is_an_esp32p4_profile(self):
         self.assertEqual(pin_profile_target("p4devkit1_lt8912b"), "esp32p4")
         with self.assertRaisesRegex(ValueError, "prg32 esp32p4 build"):

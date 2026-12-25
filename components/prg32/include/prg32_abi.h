@@ -90,6 +90,14 @@
  * high byte of a key a USB keyboard typed with them held. A bit without new
  * table entries. Older firmware returns the character alone. */
 #define PRG32_FEATURE_KEY_MODIFIERS (1u << 24)
+/* Cartridges on the microSD card (ABI 1.21, 2026-12-25): prg32_cart_card_list
+ * and prg32_cart_card_run. Every target provides the calls; without a card
+ * they return PRG32_SD_ERR_UNAVAILABLE. */
+#define PRG32_FEATURE_SD_CARTS (1u << 25)
+/* Web requests (ABI 1.21, 2026-12-25): the prg32_web_* calls and
+ * prg32_store_install. Every target provides them; without a network a
+ * request ends in PRG32_WEB_ERR_CONNECT. */
+#define PRG32_FEATURE_WEB (1u << 26)
 
 typedef struct prg32_abi_table {
     uint32_t magic;

@@ -54,8 +54,9 @@ ESP32-C6 prototype and in QEMU.
    `ESP_WIFI_EXTRA_IRAM_OPT`, `ESP_WIFI_RX_IRAM_OPT`, `ESP_WIFI_SLP_IRAM_OPT`),
    task-context ring-buffer functions, and the SPI master interrupt handler and
    HAL (the ILI9341 driver's queued strips only complete a little later while
-   flash is written). ISR-safe ring-buffer functions and the flash driver stay
-   in IRAM. Classroom uploads and score traffic do not need peak Wi-Fi
+   flash is written). Since 2026-12-25 the ISR ring-buffer functions and the
+   RMT driver do too: the USB Serial/JTAG, UART and RMT interrupts wait while
+   flash is written. The flash driver stays in IRAM. Classroom uploads and score traffic do not need peak Wi-Fi
    throughput. FreeRTOS stays in IRAM on purpose:
    `FREERTOS_PLACE_FUNCTIONS_INTO_FLASH` would free about 10 KiB but enlarges
    the newlib lock code placed before `prg32_cart_exec` and moves the window,
@@ -177,6 +178,34 @@ The P4 "before" is the same tree with Bluetooth already removed (83,804 B
 with the Bluetooth LE host of commit `6d75ac4`, see the
 [roadmap](../roadmap/README.md#bluetooth-removed)).
 
+**Lost and won back on 2026-12-25.** Commit `2379bd0` had only 105,852 bytes
+free on a `pcb1` board while MODDemo played. Four builds measured at the same
+moment after boot show where the memory went
+([record](../../evidence/c6-pcb1-development-2026-12-25/round3.txt)):
+
+| Build | MODDemo playing |
+|---|---:|
+| `181e1fe`, the last with ESP-IDF v5.4 | 113,396 B |
+| `461f802`, ESP-IDF v5.5.6: more driver code in IRAM | 106,944 B |
+| `dcd21ab`, ILI9341 row signatures (960 B, wanted) | 106,000 B |
+| `2379bd0` | 105,852 B |
+| with the three changes below | 113,464 B (Pompeii 2.2.1: 113,468 B) |
+
+- The ring buffer's ISR functions run from flash too
+  (`RINGBUF_PLACE_ISR_FUNCTIONS_INTO_FLASH`).
+- The RMT driver, which only drives the RGB LED, runs from flash
+  (`RMT_ENCODER_FUNC_IN_IRAM`, `RMT_TX_ISR_HANDLER_IN_IRAM` and
+  `RMT_RX_ISR_HANDLER_IN_IRAM` off).
+- `/api/screenshot.bmp` takes its two row buffers (1,600 bytes) from the heap
+  while it sends a picture; they were static.
+
+`heap_free` is lower for known reasons, none of which grows: by about 3.8 KB
+for some 20 s after Wi-Fi connects, while the firmware looks for a multiplayer
+server on the local network, and by 4.8 KB after an audio self-test, whose
+result stays in memory for the client to read. The first save test after a
+boot also takes about 3 KB once; what holds it was not looked for. Compare
+builds at the same moment after a boot.
+
 **ESP32-C6** (`profiles/sdkconfig.defaults.esp32c6` and the sources):
 
 | Item | Before | After | Measured use |
@@ -236,6 +265,8 @@ has no PSRAM, and the C6 and QEMU builds do not change.
 | `CONFIG_SPIRAM_SPEED_200M` | 200 MHz | Since 2026-12-14 (pull request 64, which reports that the [HDMI frame buffer](lt8912b_hdmi.md) did not display properly at 20 MHz). Not yet run on the board ([record](../../evidence/pr64-psram-200m-2026-12-14/checks.txt)). ESP-IDF v5.4 offered 200 MHz only with `CONFIG_IDF_EXPERIMENTAL_FEATURES`, which the profile set until the move to ESP-IDF v5.5, where 200 MHz is a plain choice ([record](../../evidence/esp-idf-v5.5-2026-12-14/checks.txt)) |
 | `CONFIG_SPIRAM_USE_CAPS_ALLOC` | on | A heap of its own: only requests that ask for `MALLOC_CAP_SPIRAM` get PSRAM. Plain `malloc()`, task stacks, DMA buffers and the cartridge window stay in internal SRAM, which is faster and which interrupts and the flash driver can always reach |
 | `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` | on | ESP-Hosted's Wi-Fi and lwIP buffers try PSRAM first |
+| `CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC` | on | HTTPS connections allocate in PSRAM ([Store connections](#store-connections)). Without PSRAM, HTTPS does not work |
+| `CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM` | on | ESP-Hosted's SDIO transport buffers go to PSRAM, which the P4's DMA can reach, and fall back to internal SRAM ([Store connections](#store-connections)) |
 | `CONFIG_SPIRAM_IGNORE_NOTFOUND` | on | A module without PSRAM still boots, with the same heap as before |
 | `CONFIG_SPIRAM_MEMTEST` | off | The boot memory test takes 3.8 s at 20 MHz; the PSRAM passed it at 20 MHz in a probe on 2026-12-03 |
 
@@ -265,6 +296,55 @@ buffers moved to PSRAM (the parts were not measured one by one). The PSRAM
 build measured here also holds the microSD code. With
 MODDemo playing and screenshot load, the 10-minute soak kept 163.5 KB of
 internal heap free (lowest 142,352) at 21.8 frames/s with no underrun.
+
+### Store Connections
+
+Found on 2026-12-25 on an ESP32-P4 DEV-KIT with the LT8912B HDMI profile:
+BROWSE STORE failed on every try, and some tries crashed the board
+([record](../../evidence/store-https-2026-12-25/checks.txt)). There were two
+causes:
+
+- **Not enough DMA memory.** `heap_free` counts all internal memory, but about
+  39 KB of it (the RTC and SPM regions of the boot log) cannot be used for DMA.
+  The TLS connection (about 40 KB) and ESP-Hosted's receive buffers, which grow
+  with traffic, left the hardware AES driver nothing: `esp-aes: Failed to
+  allocate memory`. Both now go to PSRAM.
+- **Not enough stack.** The setup menu runs on the main task, whose stack is
+  3,584 bytes; a TLS handshake overflowed it. `prg32_setup_store.c` now loads
+  the catalog and downloads games on a task of its own, `prg32_store`, with a
+  6,144-byte stack. It exists only during a request, while the main task waits,
+  and logs how much of its stack was never used. This applies to every target.
+
+Measured in the setup menu, loading the catalog (39 games) again and again:
+
+| Firmware | Loaded | Free internal heap in setup | Lowest free DMA memory |
+|---|---:|---:|---:|
+| Before (two versions) | 0 of 5, two crashes | 93,212 B and 71,320 B | - |
+| The Store task only | 0 of 6, no crash | 71,196 B | - |
+| and mbedTLS in PSRAM | 16 of 20 | 71,196 B | 28 B |
+| and ESP-Hosted buffers in PSRAM | 10 of 10 | 172,736 B | 99,356 B |
+
+At least 2,636 of the 6,144 bytes of stack stayed unused. Software AES
+(`CONFIG_MBEDTLS_HARDWARE_AES=n`) also loaded 10 of 10, but left only 12 bytes
+of DMA memory, so it hid the shortage instead of ending it.
+
+The ESP32-C6 has no PSRAM, so its TLS connection stays in internal memory. On
+a `pcb1` board the same firmware (`2379bd0`) loaded the catalog 5 times out of
+5; the lowest free heap was 29,904 bytes, and 2,868 bytes of the Store task's
+stack stayed unused
+([record](../../evidence/c6-pcb1-development-2026-12-25/checks.txt)).
+
+### Cartridge Web Requests
+
+`prg32_web_get()` ([web requests](../software/abi.md#web-requests)) keeps a
+whole body in memory. When the server sends a `Content-Length` the buffer has
+that size from the start; otherwise it starts at 8 KB and doubles, and the old
+and the new buffer exist together for a moment. Without PSRAM the largest body
+is 48 KB, and a buffer that would leave less than 12 KB of heap free ends the
+request with `PRG32_WEB_ERR_MEMORY`. On a `pcb1` board a 49,152-byte body over
+HTTP and a 36,489-byte page of the Store's catalog over HTTPS both loaded; the
+lowest free heap was 26,504 bytes, with a small cartridge running
+([record](../../evidence/c6-pcb1-development-2026-12-25/round3.txt)).
 
 ## ESP32-C6 Memory Layout
 

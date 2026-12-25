@@ -1341,3 +1341,24 @@ file reviewed; unchanged files say why.
 | `docs/software/display_presentation.md`, `docs/software/firmware_architecture.md` | The asynchronous flush and changed rows on HDMI; flush task on core 1 there | GFX-01, DOC-01 | The same | They named the ILI9341 only |
 | `docs/repository_structure.md` | `prg32_scaled_rows.c`, `tests/scaled_rows/` | DOC-01 | Review | Documentation parity |
 | `docs/hardware/audio.md`, `docs/usage/esp32p4.md` | UDA1334A heard and HDMI picture seen by the user on the DEV-KIT | AUD-03, GFX-01, DOC-01 | [board record](frame-gap-2026-12-25/board-p4-hdmi.txt) | They said the DAC had not been heard |
+| `docs/software/framework_manual.md`, `docs/hardware/joystick.md`, `docs/hardware/usb_gamepad.md`, `docs/hardware/profiles/pcb1.md`, `docs/usage/getting_started.md` | The A+B+DOWN restart needs a 2-second hold | IN-01, DOC-01 | `tests/hid_keyboard_mouse_test.c`, `tests/test_input_arbitration.py`, golden controller traces; [record](restart-hotkey-2026-12-25/checks.txt) | They said "hold", the firmware restarted at once |
+| `docs/software/usb_protocol.md` | Keys that restart need a `hold_ms` of 2500 or more | IN-01, DOC-01 | The same | A host's default 200 ms press no longer restarts |
+| `docs/software/platform_port.md` | `prg32_input_long_press()` | ARCH-01, DOC-01 | `tests/hid_keyboard_mouse_test.c` | Shared input rules are listed there |
+| `docs/hardware/memory.md`, `docs/cartridge_store/cartridge_store.md` | Store connections: a task of their own, mbedTLS and ESP-Hosted buffers in PSRAM | P4-01, DOC-01 | `tests/test_store_catalog.py`, `tests/test_psram.py`; [record](store-https-2026-12-25/checks.txt) | HTTPS failed or crashed on the P4 with HDMI |
+| `docs/hardware/lt8912b_hdmi.md` | "No picture": read the line count, power off fully; frames go on during flash writes | GFX-01, DOC-01 | `tests/test_esp32p4_profile.py`; [record](store-https-2026-12-25/checks.txt) | The bridge has no reset line |
+
+## 2026-12-25: ABI 1.21, the card's cartridges and web requests
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/abi.md` | Current version 1.21; "Cartridges on the microSD Card" and "Web Requests"; the minor 21 entry | DOC-01 | `python3 -m prg32 abi check`, `tests/test_web.py`, `tests/test_sd_card.py` | One home for the calls, their errors and limits |
+| `docs/hardware/sd_card.md` | A cartridge can list and run `PRG32/CARTS`; listing mounts a card inserted later | DOC-01 | Review against `prg32_sd.c` | It said a cartridge sees only its own folder |
+| `docs/repository_structure.md` | `prg32_web.c / .h`, `tests/web/` | DOC-01 | Review | Documentation parity |
+| `docs/hardware/memory.md` | `CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC` | DOC-01 | [board record](sd-carts-web-2026-12-25/board.txt) | HTTPS failed from internal memory on an HDMI profile |
+
+## 2026-12-25: the development firmware on an ESP32-C6 pcb1 board
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/memory.md` | "Free Heap While Playing": the C6 heap lost with ESP-IDF v5.5.6 and won back; IRAM list; "Store Connections": the catalog on a C6; new "Cartridge Web Requests" | COMP-04, DOC-01 | [board record](c6-pcb1-development-2026-12-25/round3.txt) | The page promised 110 KiB, which 2379bd0 did not keep |
+| `docs/software/abi.md` | "Web Requests": 48 KB without PSRAM, and when memory runs out | DOC-01 | [board record](c6-pcb1-development-2026-12-25/round3.txt) | A C6 could not read the Store's catalog |

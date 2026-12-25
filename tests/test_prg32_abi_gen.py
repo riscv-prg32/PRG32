@@ -311,6 +311,31 @@ class AbiGeneratorTests(unittest.TestCase):
         self.assertEqual(abi_hash(prefix), 0x23D9DDA4)
         self.assertIn("0x23d9dda4", abi["compatible_hashes"])
 
+    def test_card_cartridges_and_web_are_appended_as_abi_1_21(self) -> None:
+        """2026-12-25. The first 192 entries with minor 20 are ABI 1.20
+        exactly, so its cartridges (0x5aa3dfdd) stay loadable; the two calls
+        for cartridges on the card and the seven web calls follow them."""
+        abi = load_abi(ABI_JSON)
+        entries = abi["functions"][192:201]
+        self.assertEqual([(fn["name"], fn["return"], fn["args"], fn["feature"]) for fn in entries], [
+            ("prg32_cart_card_list", "int", ["uint32_t", "char *", "uint32_t"], "sd_carts"),
+            ("prg32_cart_card_run", "int", ["const char *"], "sd_carts"),
+            ("prg32_web_get", "int", ["const char *"], "web"),
+            ("prg32_web_status", "int", [], "web"),
+            ("prg32_web_size", "int", [], "web"),
+            ("prg32_web_read", "int", ["uint32_t", "void *", "uint32_t"], "web"),
+            ("prg32_web_url", "int", ["char *", "uint32_t"], "web"),
+            ("prg32_web_close", "void", [], "web"),
+            ("prg32_store_install", "int", ["const char *", "const char *", "int"], "web"),
+        ])
+        self.assertEqual(abi["major"], 1)
+        self.assertGreaterEqual(abi["minor"], 21)
+        prefix = dict(abi, minor=20, functions=abi["functions"][:192])
+        self.assertEqual(abi_hash(prefix), 0x5AA3DFDD)
+        self.assertIn("0x5aa3dfdd", abi["compatible_hashes"])
+        self.assertEqual(feature_value("sd_carts"), 1 << 25)
+        self.assertEqual(feature_value("web"), 1 << 26)
+
     def test_key_modifiers_is_the_next_feature_bit(self) -> None:
         """ABI 1.20: Ctrl and Alt on typed keys, a bit without a table entry."""
         self.assertEqual(feature_value("sd_files"), 1 << 23)

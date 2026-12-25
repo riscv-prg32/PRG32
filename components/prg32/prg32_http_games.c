@@ -49,8 +49,12 @@ enum {
     BMP_FILE_SIZE = BMP_HEADER_SIZE + BMP_IMAGE_SIZE,
     SCREENSHOT_ROWS = 1,
 };
-static uint16_t screenshot_rgb[PRG32_LCD_W * SCREENSHOT_ROWS];
-static uint8_t screenshot_band[BMP_ROW_SIZE * SCREENSHOT_ROWS];
+/* Row buffers of one screenshot, on the heap only while it is sent: a game
+ * has their 1,600 bytes the rest of the time. */
+typedef struct {
+    uint16_t rgb[PRG32_LCD_W * SCREENSHOT_ROWS];
+    uint8_t band[BMP_ROW_SIZE * SCREENSHOT_ROWS];
+} screenshot_rows_t;
 
 static void add_json_u32(cJSON *obj, const char *name, uint32_t value) {
     cJSON_AddNumberToObject(obj, name, (double)value);
@@ -914,8 +918,6 @@ static esp_err_t screenshot_send_all(httpd_req_t *req, int sock, const void *dat
 
 static esp_err_t get_screenshot_bmp(httpd_req_t *req) {
     uint8_t header[BMP_HEADER_SIZE] = {0};
-    uint16_t *rgb = screenshot_rgb;
-    uint8_t *band = screenshot_band;
     esp_err_t err;
 
     header[0] = 'B';
@@ -953,6 +955,13 @@ static esp_err_t get_screenshot_bmp(httpd_req_t *req) {
     }
     memcpy(&first_packet[http_header_len], header, BMP_HEADER_SIZE);
 
+    screenshot_rows_t *row_buffers = malloc(sizeof(*row_buffers));
+    if (!row_buffers) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "no memory");
+    }
+    uint16_t *rgb = row_buffers->rgb;
+    uint8_t *band = row_buffers->band;
+
     err = screenshot_send_all(req, sock, first_packet, (size_t)http_header_len + BMP_HEADER_SIZE);
     if (err != ESP_OK) {
         goto out;
@@ -987,6 +996,7 @@ static esp_err_t get_screenshot_bmp(httpd_req_t *req) {
     }
 
 out:
+    free(row_buffers);
     return err;
 }
 

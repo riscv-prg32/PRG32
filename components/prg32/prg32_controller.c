@@ -20,6 +20,8 @@
 
 #define PRG32_RESTART_HOTKEY_P1 \
     (PRG32_BTN_A | PRG32_BTN_B | PRG32_BTN_DOWN)
+/* Long enough that a game's own use of the three buttons does not restart. */
+#define PRG32_RESTART_HOTKEY_HOLD_MS 2000u
 
 static const char *TAG = "prg32_controller";
 
@@ -236,6 +238,21 @@ static uint32_t read_gpio_buttons(void) {
     return v;
 }
 
+#if PRG32_RESTART_HOTKEY_ENABLE
+/* The main loop and the HTTP and protocol tasks all read the controller. */
+static prg32_port_lock_t g_restart_lock = PRG32_PORT_LOCK_INITIALIZER;
+static prg32_input_long_press_t g_restart_press;
+
+static bool restart_hotkey_held(uint32_t buttons) {
+    bool down = (buttons & PRG32_RESTART_HOTKEY_P1) == PRG32_RESTART_HOTKEY_P1;
+    prg32_port_lock(&g_restart_lock);
+    bool held = prg32_input_long_press(&g_restart_press, down, prg32_ticks_ms(),
+                                       PRG32_RESTART_HOTKEY_HOLD_MS);
+    prg32_port_unlock(&g_restart_lock);
+    return held;
+}
+#endif
+
 uint32_t prg32_controller_read(void) {
     uint32_t v = read_gpio_buttons();
     v |= prg32_usb_hid_read();
@@ -245,8 +262,9 @@ uint32_t prg32_controller_read(void) {
 #if PRG32_RESTART_HOTKEY_ENABLE
     /* Checked before opposing directions cancel, so A+B+DOWN restarts even
      * with UP held as well. */
-    if ((v & PRG32_RESTART_HOTKEY_P1) == PRG32_RESTART_HOTKEY_P1) {
-        ESP_LOGE(TAG, "ABOUT TO esp_restart() from %s:%d\n", __FILE__, __LINE__);
+    if (restart_hotkey_held(v)) {
+        ESP_LOGW(TAG, "A+B+DOWN held for %u ms: restarting",
+                 (unsigned)PRG32_RESTART_HOTKEY_HOLD_MS);
         vTaskDelay(pdMS_TO_TICKS(500));
         esp_restart();
     }

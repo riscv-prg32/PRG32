@@ -36,6 +36,10 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(p4.get("CONFIG_SPIRAM_USE_MALLOC"), "n")
         # A P4 board without PSRAM must still boot.
         self.assertEqual(p4.get("CONFIG_SPIRAM_IGNORE_NOTFOUND"), "y")
+        # HTTPS runs out of DMA memory when either of these stays in SRAM
+        # (docs/hardware/memory.md#store-connections).
+        self.assertEqual(p4.get("CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC"), "y")
+        self.assertEqual(p4.get("CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM"), "y")
 
     def test_no_other_profile_turns_psram_on(self):
         for path in sorted(PROFILES.glob("sdkconfig.*")):

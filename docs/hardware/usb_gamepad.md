@@ -109,8 +109,8 @@ Then add an entry with the HID button number each label sends, a test in
 `tests/hid_gamepad_test.c` with the logged bytes, and a row here; set the
 switch back to 0.
 
-The restart combination (A + B + DOWN) works from the controller as from the
-board's buttons.
+The restart combination (A + B + DOWN, [held for 2 seconds](../software/framework_manual.md#system-hotkey))
+works from the controller as from the board's buttons.
 
 ## Plugging In
 

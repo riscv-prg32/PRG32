@@ -1,0 +1,57 @@
+# The development firmware on an ESP32-C6 pcb1 board, second round
+# Date: 2026-12-25, from 20:23. Same board and firmware as checks.txt (2379bd0), at the user's request. HTTP over Wi-Fi.
+# The serial console was recorded, except during save-faults, which needs the port. No panic, watchdog, or unwanted
+# reset in it; error lines only for connections that could not succeed (a closed port, a server that was not running).
+#
+# --- Store download: PASS -------------------------------------------------------------------------------------------
+# Setup, BROWSE STORE, Asteroids 1.0.0 (it.uniparthenope.asteroids) into cart4, which was blank: installed and listed;
+# Store task stack never used 3,396 of 6,144 bytes. Run from cart4: about 30 frames/s, heap_free 105,528.
+#
+# --- ABI 1.21 web and Store calls from a cartridge: 2 FAIL ---------------------------------------------------------------
+# A scratch portable cartridge (--required-feature web) in cart5; web pages from a small server on the host.
+# prg32_web_get:
+#   http 200, 100 bytes                              200, body complete                          PASS
+#   http 302 to another path                         200, prg32_web_url() has path and query     PASS
+#   http 200, exactly 16,384 bytes                   -6 (TOO_LARGE), expected 200                FAIL
+#   http 200, 16,385 bytes                           -6                                          PASS
+#   http 404                                         404, body kept                              PASS
+#   closed port / ftp address                        -4 / -2                                     PASS
+#   https://example.com/ (twice)                     200, 577 bytes                              PASS
+#   store:/api/games?limit=2&page=1                  -6 (TOO_LARGE), expected 200                FAIL
+# prg32_store_install (run once, in the cartridge's first version):
+#   into cart4, in use                               -8 (SLOT), cart4 kept                       PASS
+#   into cart6, blank                                200, body "OK", Asteroids listed in cart6   PASS
+# Exactly 16,384 bytes: docs/software/abi.md says "at most". read_body() in prg32_web.c asks for room for more bytes
+# before it learns that the body has ended, and body_reserve() refuses that at the limit.
+# Store catalog: PRG32_WEB_BODY_MAX is 16 KB without PSRAM, and the Store answers 21,310 bytes for limit=1, 23,566 for
+# limit=2 and 36,489 for limit=6 (measured with curl). A cartridge cannot read the catalog on an ESP32-C6.
+#
+# --- Save store: PASS ----------------------------------------------------------------------------------------- exit ---
+python3 -m prg32 esp32c6 save-limits --url http://<board>                                                 0
+#   52 checks; compactions 0 -> 6, full_deletes 3
+python3 -m prg32 esp32c6 save-wear --url http://<board>                                                   0
+#   150 writes of 16,384 bytes, 11 compactions, 14 to 15 writes between them (model 14)
+python3 -m prg32 esp32c6 save-audio --url http://<board> --cartridge MODDemo                              0
+#   3 compactions, longest 2,176 ms; 0 underruns in 26 windows; 1 late write, 0.8 ms
+python3 -m prg32 esp32c6 save-faults --url http://<board> --reset-port <uart bridge>                      0
+#   8 resets around compacting writes, 5 before and 3 after the commit: every save old or new
+# The user's one save was unchanged after each.
+#
+# --- Multiplayer: PASS ---------------------------------------------------------------------------------------- exit ---
+# tools/multiplayer_wall_test.py --qemu 2 --duration 60, the board in cart6                                  0
+#   All 16 checks. Board 19.2 or 20.0 snapshots/s, longest silence 238 ms, 0 leaves, 0 errors. The board found the
+#   PRG32 Multiplayer Server on the host by mDNS. QEMU: a build of 2379bd0 on the ESP32-C3 machine.
+# The tool as committed does not run: it reads the symbol g_fb, gone since c9f31bd (one indexed framebuffer), and it
+# uploads to a board only over the device protocol, which pcb1 lacks. A scratch copy read g_game_fb and g_palette
+# and uploaded over HTTP. The repository's tool was not changed.
+#
+# --- Slots ------------------------------------------------------------------------------------------------------------
+# Written: cart4 (Asteroids), cart5 (test cartridge), cart6 (Asteroids, then Poing Wall). All three were blank before
+# and were set back to the backup. cart0-cart7 and scores then read back identical to it.
+#
+# --- Picture and sound: PASS, by a person ---------------------------------------------------------------------------
+# While MODDemo ran in a soak that was later stopped, the user looked at the panel and listened to the speaker: "Both are good".
+#
+# --- 30-minute soak: NOT RUN here -------------------------------------------------------------------------------------
+# Started on 2379bd0 and stopped by hand after about 4 minutes (0 underruns), because the firmware was about to change.
+# It was run on the changed firmware: round3.txt.

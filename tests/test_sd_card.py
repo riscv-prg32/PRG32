@@ -152,8 +152,24 @@ class FirmwareTest(unittest.TestCase):
             self.assertIn("app_file(name", function_body(SD_C, f"int prg32_sd_{call}(const char *name"))
 
     def test_the_card_lock_is_not_held_while_a_cartridge_runs(self) -> None:
+        # prg32_sd_cart_load() takes and releases the lock; running comes after.
+        load = function_body(SD_C, "int prg32_sd_cart_load(")
+        self.assertEqual(load.count("lock_sd()") - load.count("unlock_sd()"), 1)
+        self.assertGreater(load.rindex("unlock_sd();"), load.rindex("close_cart_locked("))
         run = function_body(SD_C, "int prg32_sd_cart_run(")
-        self.assertLess(run.rindex("unlock_sd();"), run.index("prg32_cart_run_owned_image("))
+        self.assertNotIn("lock_sd(", run)
+        self.assertLess(run.index("prg32_sd_cart_load("), run.index("prg32_cart_run_owned_image("))
+
+    def test_a_cartridge_starts_one_of_the_card_after_it_returns(self) -> None:
+        cart = (FIRMWARE / "prg32_cart.c").read_text(encoding="utf-8")
+        body = function_body(cart, "int prg32_cart_card_run(")
+        # Checked before the caller hears that it worked, and not loaded over
+        # the code that is making the call.
+        self.assertLess(body.index("prg32_cart_check_image("), body.index("g_entry_task =="))
+        self.assertLess(body.index("g_switch_image = image;"), body.index("prg32_cart_run_owned_image("))
+        entry = function_body(cart, "static int call_entry(")
+        self.assertLess(entry.index("unlock_cart();\n    if (g_switch_image)"),
+                        entry.index("prg32_cart_run_owned_image("))
 
     def test_boot_mounts_the_card_after_the_saves(self) -> None:
         system = (FIRMWARE / "prg32_system.c").read_text(encoding="utf-8")
@@ -174,7 +190,7 @@ class UserInterfaceTest(unittest.TestCase):
 
     def test_the_store_downloads_to_the_card(self) -> None:
         store = (FIRMWARE / "prg32_setup_store.c").read_text(encoding="utf-8")
-        download = function_body(store, "static int stream_download(")
+        download = function_body(store, "static int stream_download_blocking(")
         self.assertIn("prg32_sd_cart_save(", download)
         # The card gets the image only after the whole download arrived.
         self.assertLess(download.index("validate_download_header("), download.index("prg32_sd_cart_save("))

@@ -515,6 +515,36 @@ static void test_cancel_opposing(void) {
     CHECK(prg32_input_cancel_opposing(1u << 11 | L | R) == (1u << 11));
 }
 
+/* The restart hotkey's rule: held on every read for the whole time. */
+static void test_long_press(void) {
+    prg32_input_long_press_t p;
+    memset(&p, 0, sizeof(p));
+    /* A tap, however often it is repeated, never counts. */
+    for (uint32_t t = 0; t < 10000; t += 100) {
+        CHECK(!prg32_input_long_press(&p, t % 500 != 400, t, 2000));
+    }
+    CHECK(!prg32_input_long_press(&p, false, 10000, 2000));
+    /* Held: true at 2000 ms, not one read before, and only once per hold time. */
+    for (uint32_t t = 0; t < 2000; t += 33) {
+        CHECK(!prg32_input_long_press(&p, true, 20000 + t, 2000));
+    }
+    CHECK(!prg32_input_long_press(&p, true, 21999, 2000));
+    CHECK(prg32_input_long_press(&p, true, 22000, 2000));
+    CHECK(!prg32_input_long_press(&p, true, 22033, 2000));
+    /* Two presses with no read in between are not one hold. */
+    CHECK(!prg32_input_long_press(&p, false, 30000, 2000));
+    CHECK(!prg32_input_long_press(&p, true, 30000, 2000));
+    CHECK(!prg32_input_long_press(&p, true, 32500, 2000));
+    CHECK(!prg32_input_long_press(&p, true, 33500, 2000));
+    CHECK(prg32_input_long_press(&p, true, 34500, 2000));
+    /* The millisecond clock wraps during the hold. */
+    CHECK(!prg32_input_long_press(&p, false, 0xfffffc00u, 2000));
+    CHECK(!prg32_input_long_press(&p, true, 0xfffffc18u, 2000));   /* 1000 ms before 0 */
+    CHECK(!prg32_input_long_press(&p, true, 0u, 2000));
+    CHECK(!prg32_input_long_press(&p, true, 999u, 2000));
+    CHECK(prg32_input_long_press(&p, true, 1000u, 2000));
+}
+
 static void test_analog_select(void) {
     prg32_input_analog_arbiter_t arb;
     memset(&arb, 0, sizeof(arb));
@@ -661,6 +691,7 @@ int main(void) {
     test_key_queue();
     test_type_text();
     test_cancel_opposing();
+    test_long_press();
     test_analog_select();
     test_mouse_report();
     test_mouse_motion();

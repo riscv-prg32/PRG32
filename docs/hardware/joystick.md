@@ -185,7 +185,7 @@ PRG32 defines global hardware button combinations handled by resident firmware:
 | Button Combination | Timing | Action |
 |---|---|---|
 | **A + B** (Hold) | During boot / power-on | Force enter Setup Mode (configuration menu) |
-| **A + B + DOWN** (Hold) | While cartridge is running | Software reboot back to resident firmware |
+| **A + B + DOWN** (Hold 2 seconds) | While cartridge is running | Software reboot back to resident firmware |
 
 ---
 

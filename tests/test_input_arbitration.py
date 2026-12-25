@@ -36,8 +36,21 @@ class InputArbitrationTests(unittest.TestCase):
         self.assertLess(last_source, body.index("prg32_input_cancel_opposing(v)"))
         self.assertIn("return prg32_input_cancel_opposing(v);", body)
         # The restart hotkey still sees DOWN when UP is held too.
-        self.assertLess(body.index("PRG32_RESTART_HOTKEY_P1"), body.index("prg32_input_cancel_opposing(v)"))
+        self.assertLess(body.index("restart_hotkey_held(v)"), body.index("prg32_input_cancel_opposing(v)"))
         self.assertEqual(body.count("prg32_input_cancel_opposing("), 1)
+
+    def test_restart_hotkey_needs_a_two_second_hold(self) -> None:
+        source = read("prg32_controller.c")
+        self.assertIn("#define PRG32_RESTART_HOTKEY_HOLD_MS 2000u", source)
+        self.assertEqual(source.count("esp_restart();"), 1)
+        self.assertIn("test_long_press();",
+                      (ROOT / "tests" / "hid_keyboard_mouse_test.c").read_text(encoding="utf-8"))
+        for profile in ("qemu", "pcb1", "breadboard1", "breadboard2"):
+            trace = (ROOT / "tests/golden/expected" / f"input_{profile}_controller.txt").read_text(encoding="utf-8")
+            self.assertRegex(trace, r"B let go at 1998 ms -> \w+ active=000 restarts=0")
+            self.assertRegex(trace, r"t=4498 held again, UP too -> \w+ active=000 restarts=1")
+            # Nothing else in the trace, such as every pin low, restarts.
+            self.assertNotIn("restarts=2", trace)
 
     def test_one_analog_source_drives_both_axes(self) -> None:
         source = read("prg32_input.c")

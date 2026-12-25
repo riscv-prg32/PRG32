@@ -14,6 +14,24 @@
 _Static_assert(PRG32_INPUT_BUTTONS_MASK == (1u << PRG32_INPUT_HOLD_KEYS) - 1u,
                "one hold slot per button bit, buttons on bits 0..count-1");
 
+bool prg32_input_long_press(prg32_input_long_press_t *press, bool down,
+                            uint32_t now_ms, uint32_t hold_ms) {
+    if (!down) {
+        press->down = false;
+        return false;
+    }
+    if (!press->down || now_ms - press->last_ms > PRG32_INPUT_LONG_PRESS_GAP_MS) {
+        press->down = true;
+        press->since_ms = now_ms;
+    }
+    press->last_ms = now_ms;
+    if (now_ms - press->since_ms < hold_ms) {
+        return false;
+    }
+    press->down = false;
+    return true;
+}
+
 void prg32_input_hold_press(prg32_input_hold_t *hold, uint32_t mask,
                             uint32_t now_ms, uint32_t hold_ms) {
     uint32_t release_ms = now_ms + hold_ms;
