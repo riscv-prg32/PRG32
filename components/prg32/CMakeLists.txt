@@ -123,3 +123,15 @@ idf_component_register(
     PRIV_INCLUDE_DIRS "../../main"
     PRIV_REQUIRES ${PRG32_PRIV_REQUIRES}
 )
+
+# The per-pixel loops run for every frame; the rest of the firmware keeps the
+# project's -Og (docs/software/display_presentation.md#frame-time).
+set_source_files_properties(
+    "prg32_framebuffer.c"
+    "prg32_gfx_common.c"
+    "prg32_gfx_sync.c"
+    "prg32_sprite.c"
+    "prg32_tile.c"
+    ${PRG32_DISPLAY_SRC}
+    PROPERTIES COMPILE_OPTIONS "-O2"
+)

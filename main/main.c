@@ -59,11 +59,23 @@ static char g_metrics_game_name[PRG32_CART_NAME_LEN] = "idle";
 static prg32_metrics_config_t g_metrics_config;
 static int g_metrics_run_active;
 
-static void prg32_wait_for_frame_target(uint32_t *next_ms) {
+/* Frames in a row that may start without a sleep. The sleep lets the idle task
+ * run (the task watchdog expects it within 5 s) and any task that waits for
+ * the cartridge lock on the ESP32-P4's other core. */
+#define PRG32_MAX_UNSLEPT_FRAMES 8
+
+/* Wait until the next frame is due. frame_start_ms is when the frame that just
+ * ended started. A frame whose own work took the whole period is followed at
+ * once by the next one: sleeping a tick (10 ms) would only add to its lag.
+ * Short frames that catch up after a long one still sleep one tick each. */
+static void prg32_wait_for_frame_target(uint32_t *next_ms,
+                                        uint32_t frame_start_ms) {
+  static uint32_t unslept_frames;
   uint32_t now = prg32_ticks_ms();
   if (!next_ms) {
     return;
   }
+  bool overran = now - frame_start_ms >= PRG32_FRAME_MS;
   if (*next_ms == 0) {
     *next_ms = now;
   }
@@ -75,6 +87,11 @@ static void prg32_wait_for_frame_target(uint32_t *next_ms) {
   }
   now = prg32_ticks_ms();
   int32_t delay_ms = (int32_t)(*next_ms - now);
+  if (overran && delay_ms <= 0 && ++unslept_frames < PRG32_MAX_UNSLEPT_FRAMES) {
+    taskYIELD(); /* tasks of the same priority */
+    return;
+  }
+  unslept_frames = 0;
   TickType_t ticks = delay_ms > 0 ? pdMS_TO_TICKS(delay_ms) : 0;
   if (ticks == 0) {
     ticks = 1;
@@ -231,6 +248,7 @@ void app_main(void) {
       ready_screen_shown = false;
       next_frame_ms = prg32_ticks_ms();
     }
+    uint32_t frame_start_ms = prg32_ticks_ms();
     /* One input snapshot per frame (prg32_input_frame.h): a cartridge's
      * input calls return it until prg32_input_frame_end() below. */
     uint32_t input_snapshot = prg32_input_frame_begin();
@@ -291,7 +309,7 @@ void app_main(void) {
       prg32_input_frame_end();
       prg32_diag_increment_frame();
       prg32_audio_cartridge_frame(PRG32_FRAME_MS);
-      prg32_wait_for_frame_target(&next_frame_ms);
+      prg32_wait_for_frame_target(&next_frame_ms, frame_start_ms);
     } else {
       prg32_input_frame_end();
       if (!ready_screen_shown) {

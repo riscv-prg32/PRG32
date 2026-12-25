@@ -32,4 +32,11 @@ void prg32_panel_flush(int x0, int y0, int x1, int y1);
  * framebuffer through the palette, band rows from the band state. */
 void prg32_framebuffer_render_row(int panel_y, int x0, int width, uint16_t *out);
 
+/* A 32-bit signature, never 0, of everything prg32_framebuffer_render_row()
+ * shows on one whole panel row. A driver with a slow bus keeps the signature
+ * of each row it sent and skips the row while it stays the same. Rows that
+ * differ in one 4-pixel word never share a signature; others may, about once
+ * in 2^32, so such a driver must also send every row again from time to time. */
+uint32_t prg32_framebuffer_row_signature(int panel_y);
+
 #endif

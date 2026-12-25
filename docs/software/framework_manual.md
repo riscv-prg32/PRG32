@@ -670,6 +670,8 @@ Useful calls:
 - `prg32_tile_define(id, bitmap8x8, fg, bg)`: define a reusable tile.
 - `prg32_tile_put(tx, ty, id)`: place a tile in the simple 40x25 tile map.
 - `prg32_tile_present()`: draw dirty simple-map tiles and present the frame.
+  The main loop's own present after `draw()` then has nothing to send and
+  returns at once ([frame time](display_presentation.md#frame-time)).
 
 The simple tile map is best for first tile exercises. Use playfields when the
 lesson needs scrolling, parallax, or two layers.

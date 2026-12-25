@@ -75,7 +75,7 @@ framebuffer asks for:
 | File | Role |
 |---|---|
 | `prg32_framebuffer.c` / `.h` | The 320x200 game area as 64,000 bytes of palette indices, the 256-entry palette, every graphics call of the [ABI](abi.md) (clear, pixel, rect, text, indexed calls, palette, bands, fullscreen, row snapshot), the dirty rectangle, and `prg32_gfx_present()` |
-| `prg32_display_ili9341.c` | ESP32-C6 boards: `prg32_panel_init()` brings up the SPI bus and the ILI9341; `prg32_panel_flush()` sends the dirty rectangle in 8-row RGB565 strips ([ILI9341](../hardware/ili9341.md)) |
+| `prg32_display_ili9341.c` | ESP32-C6 boards: `prg32_panel_init()` brings up the SPI bus and the ILI9341; `prg32_panel_flush()` sends the rows of the dirty rectangle that changed ([sending only changed rows](display_presentation.md#sending-only-changed-rows)) in 3-row RGB565 strips ([ILI9341](../hardware/ili9341.md)) |
 | `prg32_display_qemu_rgb.c` | QEMU, on the ESP32-C3 or the patched [ESP32-C6 machine](../usage/qemu.md#esp32-c6-machine): expands the dirty rows into the virtual panel's own memory and asks the panel to show them; with a panel other than 320x240, or a rotation, it lays them on through the presentation layer |
 | `prg32_present.c` / `.h` | Presentation (Phase C): integer, aspect-fit, or stretch scaling, letterbox, and rotation of the 320x240 console image onto a panel kept whole in memory ([display presentation](display_presentation.md)) |
 | `prg32_gfx_common.c` / `.h` | The 8x8 font, the dirty-rectangle tracker, and the palette colour cube |

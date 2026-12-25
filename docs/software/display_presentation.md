@@ -158,8 +158,70 @@ with the synchronous flush, and the audio task's underrun counter did not
 move in 40 s of play. Free heap stayed above 110 KiB
 ([free heap while playing](../hardware/memory.md#free-heap-while-playing)).
 
+## Frame Time
+
+What passes between the end of `draw()` and the next `update()` is firmware
+time: the present, then the wait for the next frame. A frame is due every
+33 ms (`PRG32_FRAME_MS` in `main/main.c`), so a light game idles there on
+purpose. What made the gap longer than that on the ILI9341 boards is the SPI
+transfer: at the real clock of 26.67 MHz (`PRG32_LCD_SPI_CLOCK_HZ` 27000000)
+the 320x200 game area takes 38.4 ms and the whole 320x240 panel 46.1 ms, more
+than a frame.
+
+| Cause of the gap | Since |
+|---|---|
+| Firmware before v1.9.0 sent the frame inside `prg32_gfx_present()`: the whole transfer, plus the wait below | [Asynchronous flush](#asynchronous-flush), 2026-12-07 |
+| A cartridge that presents its own frame (`prg32_gfx_present()` or `prg32_tile_present()` in `draw()`) is followed by the main loop's present, which had nothing to send but still waited for the transfer | 2026-12-25: a present with nothing new returns at once |
+| The whole screen was sent although most rows were the same | 2026-12-25: [only changed rows are sent](#sending-only-changed-rows) |
+| A frame that was already late still slept until the next 10 ms FreeRTOS tick | 2026-12-25: a frame whose own work took 33 ms or more is followed at once by the next; one sleep at least every 8 frames keeps the idle task running |
+
+Two smaller changes of the same day: `prg32_palette_set()` with the colour the
+entry already has neither redraws nor waits, and the files with the per-pixel
+loops (framebuffer, sprites, tiles, panel driver) are compiled with `-O2`
+instead of the project's `-Og` (`components/prg32/CMakeLists.txt`).
+
+A cartridge does not need to call `prg32_gfx_present()`: the main loop
+presents after every `draw()`.
+
+### Sending Only Changed Rows
+
+Most games clear and redraw the whole screen, so the dirty rectangle is the
+whole screen even when one sprite moved. `prg32_panel_flush()` of the ILI9341
+driver therefore keeps a 32-bit signature of each of the 240 rows the panel
+shows (960 bytes) and sends only rows whose signature changed:
+
+- `prg32_framebuffer_row_signature()` covers everything a row shows: its 320
+  palette indices and a count of palette changes, or the text and colours of
+  a status band.
+- Changed rows next to each other are sent as one address window. Up to two
+  unchanged rows between them go along, because a new window costs about as
+  much time.
+- Four rows of every whole-width flush are sent even if unchanged, so the
+  whole panel is refreshed every 60 such frames. This repairs pixels lost to
+  noise on the wires, and the rare case (about 1 in 2^32) of two different
+  rows with the same signature.
+
+Pixel bytes sent per frame, counted by `tests/test_display_flush.py` on a
+simulated panel, and the time they take on the wire (calculated, not measured
+on a board):
+
+| Scene | Before | Now |
+|---|---:|---:|
+| Clear, redraw a static scene, move one 16x16 sprite | 128,000 bytes, 38.4 ms | 12,313 bytes, 3.7 ms |
+| Every row changes (full-screen scrolling) | 128,000 bytes, 38.4 ms | 128,000 bytes, 38.4 ms |
+
+A game that changes every row still cannot exceed about 26 frames per second
+at this clock. Only a faster SPI clock changes that
+([ILI9341](../hardware/ili9341.md#indexed-framebuffer), 40 MHz: 25.6 ms), if the
+wiring of the board is good enough for it.
+
 ## Tests
 
+- `tests/test_display_flush.py` (`tests/display_flush/`) runs the ILI9341
+  driver against a simulated controller, with and without the asynchronous
+  flush: the panel equals the logical frame after 3,000 frames of random
+  drawing, unchanged rows are not sent, damaged pixels are repaired, and a
+  present with nothing new does not wait.
 - `tests/golden/harness_present.c` lays a console scene (palette extremes,
   every system colour, both bands, edge pixels) onto 13 panels, and an odd 7x5
   test image onto 5 odd panels in every mode and rotation. It stops the run

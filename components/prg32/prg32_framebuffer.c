@@ -39,9 +39,11 @@ static uint16_t g_band_color;
 static uint16_t g_last_band_color;
 /* Only the 320x200 game area is kept in RAM. The status bands are rendered
  * row by row while presenting. */
-static uint8_t g_game_fb[PRG32_GAME_W * PRG32_GAME_H];
+static uint8_t g_game_fb[PRG32_GAME_W * PRG32_GAME_H] __attribute__((aligned(4)));
 /* In the panel's native byte order, so expanding a row needs no swap. */
 static uint16_t g_palette[256];
+/* Counts palette changes: part of every game row's signature. */
+static uint32_t g_palette_generation;
 static char g_band_text_cache[2][80];
 static uint16_t g_band_fg_cache[2];
 static uint16_t g_band_bg_cache[2];
@@ -67,7 +69,8 @@ static void dirty_reset(void) { prg32_gfx_dirty_reset(&g_dirty); }
  * waits in prg32_gfx_flush_wait() until the flush is done. A cartridge that
  * keeps its own frame (Pompeii renders into its own buffer) works while the
  * flush runs; one that draws straight into the framebuffer waits at its
- * first drawing call, as it waited inside prg32_gfx_present() before. */
+ * first drawing call, as it waited inside prg32_gfx_present() before. A
+ * prg32_gfx_present() with nothing new to show does not wait. */
 #if PRG32_ASYNC_FLUSH
 #define PRG32_FLUSH_TASK_STACK 2560
 #define PRG32_FLUSH_TASK_PRIORITY 4   /* under the audio task, over the main loop */
@@ -165,8 +168,15 @@ int prg32_gfx_palette_matches_unlocked(uint8_t index, uint16_t color) {
 }
 
 void prg32_palette_set(uint8_t index, uint16_t rgb565) {
-    prg32_gfx_lock();
+    prg32_gfx_lock_nowait();
+    if (prg32_gfx_palette_matches_unlocked(index, rgb565)) {
+        /* Nothing changes: no redraw, and no wait for a running flush. */
+        prg32_gfx_unlock();
+        return;
+    }
+    prg32_gfx_flush_wait();
     g_palette[index] = prg32_gfx_native_color(rgb565);
+    g_palette_generation++;
     dirty_add(0, 0, PRG32_GAME_W, PRG32_GAME_H);
     prg32_gfx_unlock();
 }
@@ -174,6 +184,7 @@ void prg32_palette_set(uint8_t index, uint16_t rgb565) {
 void prg32_palette_reset(void) {
     prg32_gfx_lock();
     palette_init();
+    g_palette_generation++;
     dirty_add(0, 0, PRG32_GAME_W, PRG32_GAME_H);
     prg32_gfx_unlock();
 }
@@ -187,33 +198,36 @@ uint16_t prg32_palette_get(uint8_t index) {
 
 /* ---- Status bands ---- */
 
+/* 1 when a band must show something else than the last presented frame did.
+ * Only reads the band caches, so it may run while a flush reads them too. */
+static int band_changed(uint8_t band, uint32_t now) {
+    if (!prg32_band_visible(band)) {
+        return g_band_cache_valid[band];
+    }
+    return !g_band_cache_valid[band] ||
+           g_band_fg_cache[band] != prg32_band_fg(band) ||
+           g_band_bg_cache[band] != prg32_band_bg(band, g_last_band_color) ||
+           strcmp(g_band_text_cache[band], prg32_band_render_text(band, now)) != 0;
+}
+
 /* Notes what each band must show; the pixels are made in
  * prg32_framebuffer_render_row(). */
-static void update_bands(void) {
-    uint32_t now = prg32_ticks_ms();
+static void update_bands(uint32_t now) {
     for (uint8_t band = PRG32_BAND_TOP; band <= PRG32_BAND_BOTTOM; ++band) {
+        if (!band_changed(band, now)) {
+            continue;
+        }
         int y = band == PRG32_BAND_TOP ? 0 : PRG32_VIEWPORT_Y + PRG32_GAME_H;
-        if (!prg32_band_visible(band)) {
-            if (g_band_cache_valid[band]) {
-                dirty_add_raw(0, y, PRG32_LCD_W, PRG32_VIEWPORT_Y);
-                g_band_cache_valid[band] = 0;
-                g_band_text_cache[band][0] = '\0';
-            }
-            continue;
-        }
-        uint16_t bg = prg32_band_bg(band, g_last_band_color);
-        uint16_t fg = prg32_band_fg(band);
-        const char *text = prg32_band_render_text(band, now);
-        if (g_band_cache_valid[band] &&
-            g_band_fg_cache[band] == fg &&
-            g_band_bg_cache[band] == bg &&
-            strcmp(g_band_text_cache[band], text) == 0) {
-            continue;
-        }
         dirty_add_raw(0, y, PRG32_LCD_W, PRG32_VIEWPORT_Y);
-        snprintf(g_band_text_cache[band], sizeof(g_band_text_cache[band]), "%s", text);
-        g_band_fg_cache[band] = fg;
-        g_band_bg_cache[band] = bg;
+        if (!prg32_band_visible(band)) {
+            g_band_cache_valid[band] = 0;
+            g_band_text_cache[band][0] = '\0';
+            continue;
+        }
+        snprintf(g_band_text_cache[band], sizeof(g_band_text_cache[band]), "%s",
+                 prg32_band_render_text(band, now));
+        g_band_fg_cache[band] = prg32_band_fg(band);
+        g_band_bg_cache[band] = prg32_band_bg(band, g_last_band_color);
         g_band_cache_valid[band] = 1;
     }
 }
@@ -272,6 +286,43 @@ void prg32_framebuffer_render_row(int panel_y, int x0, int width, uint16_t *out)
             }
         }
     }
+}
+
+/* One step of the row signature. For a given hash every word gives another
+ * result, and for a given word every hash does, so a single changed word
+ * always changes the signature of the row. */
+static uint32_t signature_add(uint32_t hash, uint32_t word) {
+    hash ^= word;
+    hash = (hash << 5) | (hash >> 27);
+    return hash * 0x9e3779b1u;
+}
+
+uint32_t prg32_framebuffer_row_signature(int panel_y) {
+    uint32_t hash;
+    if (panel_y >= PRG32_VIEWPORT_Y && panel_y < PRG32_VIEWPORT_Y + PRG32_GAME_H) {
+        const uint8_t *row = __builtin_assume_aligned(
+            &g_game_fb[(panel_y - PRG32_VIEWPORT_Y) * PRG32_GAME_W], 4);
+        hash = signature_add(1u, g_palette_generation);
+        for (int x = 0; x < PRG32_GAME_W; x += 4) {
+            uint32_t four_pixels;
+            memcpy(&four_pixels, &row[x], sizeof(four_pixels));
+            hash = signature_add(hash, four_pixels);
+        }
+    } else {
+        /* What prg32_framebuffer_render_row() reads for a band row. */
+        uint8_t band = panel_y < PRG32_VIEWPORT_Y ? PRG32_BAND_TOP : PRG32_BAND_BOTTOM;
+        int band_y = band == PRG32_BAND_TOP ? 0 : PRG32_VIEWPORT_Y + PRG32_GAME_H;
+        int glyph_row = panel_y - (band_y + 6);
+        int valid = g_band_cache_valid[band];
+        hash = signature_add(1u, valid ? g_band_bg_cache[band] : g_last_band_color);
+        if (valid && glyph_row >= 0 && glyph_row < 8) {
+            hash = signature_add(hash, g_band_fg_cache[band]);
+            for (const char *c = g_band_text_cache[band]; *c; ++c) {
+                hash = signature_add(hash, (unsigned char)*c);
+            }
+        }
+    }
+    return hash != 0u ? hash : 1u;
 }
 
 /* ---- Set-up, fullscreen ---- */
@@ -428,16 +479,27 @@ int prg32_gfx_snapshot_row_rgb565(int y, uint16_t *out, size_t pixels) {
 }
 
 void prg32_gfx_present(void) {
-    prg32_gfx_lock();
+    uint32_t now = prg32_ticks_ms();
+    prg32_gfx_lock_nowait();
     if (!g_panel_ready) {
         prg32_gfx_unlock();
         return;
     }
-    update_bands();
+    if (g_dirty.x1 < g_dirty.x0 && !band_changed(PRG32_BAND_TOP, now) &&
+        !band_changed(PRG32_BAND_BOTTOM, now)) {
+        /* Nothing to send, for example the main loop's present after a
+         * cartridge presented the frame itself. Waiting here for that frame's
+         * flush would hold back the next update() for the whole transfer. */
+        prg32_band_note_frame(now);
+        prg32_gfx_unlock();
+        return;
+    }
+    prg32_gfx_flush_wait();
+    update_bands(now);
     if (g_dirty.x1 >= g_dirty.x0) {
 #if PRG32_ASYNC_FLUSH
         if (g_flush_task != NULL) {
-            /* prg32_gfx_lock() above waited for the previous flush. */
+            /* prg32_gfx_flush_wait() above waited for the previous flush. */
             g_flush_x0 = g_dirty.x0;
             g_flush_y0 = g_dirty.y0;
             g_flush_x1 = g_dirty.x1;

@@ -50,6 +50,13 @@ static const char *TAG = "prg32_lcd";
  * one while the SPI DMA sends the other (prg32_panel_flush). */
 #define PRG32_LCD_STRIP_ROWS 3
 #define PRG32_LCD_FLUSH_ROWS (2 * PRG32_LCD_STRIP_ROWS)
+/* Up to this many unchanged rows between two changed ones are sent with them:
+ * a new address window costs about as much as one or two rows. */
+#define PRG32_LCD_MERGE_ROWS 2
+/* Rows sent in every whole-width flush although they did not change. All 240
+ * rows are refreshed in 60 such frames (2 s at 30 FPS), which repairs a pixel
+ * lost to electrical noise on the SPI wires. */
+#define PRG32_LCD_REFRESH_ROWS 4
 
 #if !PRG32_LCD_SOFT_SPI
 static spi_device_handle_t g_lcd;
@@ -63,6 +70,9 @@ static uint16_t g_line_buf[PRG32_LCD_W];
 #endif
 /* Two strips of panel rows in wire order, filled by the framebuffer. */
 static uint16_t g_flush_buf[PRG32_LCD_W * PRG32_LCD_FLUSH_ROWS];
+/* Signature of each row the panel shows; 0 means not known. */
+static uint32_t g_sent_rows[PRG32_LCD_H];
+static int g_refresh_row;
 
 static esp_err_t lcd_prepare_output_pin(int pin, const char *name) {
     if (pin < 0) {
@@ -657,6 +667,7 @@ static void lcd_send_strips(int x0, int y0, int y1, int width) {
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "LCD SPI strip of %u bytes failed: %s", (unsigned)bytes,
                      esp_err_to_name(err));
+            memset(g_sent_rows, 0, sizeof(g_sent_rows));  /* send all again */
             break;
         }
         in_flight++;
@@ -672,10 +683,8 @@ static void lcd_send_strips(int x0, int y0, int y1, int width) {
 }
 #endif
 
-void prg32_panel_flush(int x0, int y0, int x1, int y1) {
-    if (!g_lcd_ready) {
-        return;
-    }
+/* Send panel rows y0..y1, columns x0..x1. */
+static void lcd_send_rows(int x0, int y0, int x1, int y1) {
     int width = x1 - x0 + 1;
     lcd_addr_raw(x0, y0, x1, y1);
 #if PRG32_LCD_SOFT_SPI
@@ -694,5 +703,57 @@ void prg32_panel_flush(int x0, int y0, int x1, int y1) {
 #else
     lcd_send_strips(x0, y0, y1, width);
 #endif
+}
+
+/* Send the rows of the rectangle that differ from what the panel shows.
+ *
+ * Most games clear and redraw the whole screen, so the rectangle is the whole
+ * screen although only a few rows changed. Checking a row takes a few
+ * microseconds; sending it takes 192 at 26.67 MHz
+ * (docs/software/display_presentation.md#sending-only-changed-rows). */
+void prg32_panel_flush(int x0, int y0, int x1, int y1) {
+    if (!g_lcd_ready) {
+        return;
+    }
+    if (x0 == 0 && x1 == PRG32_LCD_W - 1) {
+        for (int i = 0; i < PRG32_LCD_REFRESH_ROWS; ++i) {
+            g_sent_rows[g_refresh_row] = 0;
+            g_refresh_row = (g_refresh_row + 1) % PRG32_LCD_H;
+        }
+    }
+    int first = -1;       /* the run of rows to send: first..last */
+    int last = -1;
+    int whole_width = 0;  /* the run has a row the panel may show differently
+                           * outside x0..x1 too */
+    int sent = 0;
+    for (int y = y0; y <= y1; ++y) {
+        uint32_t signature = prg32_framebuffer_row_signature(y);
+        if (signature == g_sent_rows[y]) {
+            continue;
+        }
+        if (first >= 0 && y - last > PRG32_LCD_MERGE_ROWS + 1) {
+            lcd_send_rows(whole_width ? 0 : x0, first,
+                          whole_width ? PRG32_LCD_W - 1 : x1, last);
+            sent = 1;
+            first = -1;
+            whole_width = 0;
+        }
+        if (first < 0) {
+            first = y;
+        }
+        last = y;
+        if (g_sent_rows[y] == 0) {
+            whole_width = 1;
+        }
+        g_sent_rows[y] = signature;
+    }
+    if (first >= 0) {
+        lcd_send_rows(whole_width ? 0 : x0, first,
+                      whole_width ? PRG32_LCD_W - 1 : x1, last);
+        sent = 1;
+    }
+    if (!sent) {
+        return;  /* no LCD D/C edge, so the shared LED needs no latch */
+    }
     prg32_shared_rgb_led_off(PRG32_PIN_SHARED_RGB_LED);
 }

@@ -9,7 +9,10 @@ framebuffer on every target, see
 preparation as well as SPI transfer. The static framebuffer saving is exactly
 63,488 bytes relative to the former RGB565 viewport; real-device timing and
 heap values must be collected with the procedure below and must not be inferred
-from QEMU results.
+from QEMU results. Since 2026-12-25 the ILI9341 driver sends
+[only rows that changed](software/display_presentation.md#sending-only-changed-rows),
+so do not compare board results from before and after that date as if only the
+cartridge had changed.
 
 The PRG32 Performance Test is a reproducible, cartridge-based instrument for
 characterizing frame execution and memory behavior. It is designed for
