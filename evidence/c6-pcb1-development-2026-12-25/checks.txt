@@ -1,0 +1,79 @@
+# The development firmware on an ESP32-C6 pcb1 board
+# Date: 2026-12-25, 20:06 to 20:20. Commit 2379bd0 (v1.9.1-48-g2379bd0), clean clone, ESP-IDF v5.5.6, macOS arm64 host.
+# Profile prg32_pcb1_esp32c6devkit_ili9341_max98357a. ESP32-C6 rev v0.2, 8 MB flash, on its USB-UART connector.
+# The user asked for the test. HTTP over the board's own Wi-Fi; the board's address is not recorded (<board> below).
+# Installed before: v1.9.1-42-gdcd21ab, same profile (application descriptor and profile string read from flash).
+#
+# Backed up before flashing (read_flash; files kept outside the repository, not durable):
+#   0x000000-0x210000  SHA-256 8bcec204a2dcdad731d81512d4dd8e998856ef25d1d8a0055c38521c200f6425
+#   0x210000-0x3b0000  SHA-256 0875f00f8f69974a358b018902c546dcaf3a344d460f760ef4b4d533ea280a69 (slots, scores, saves)
+# Written: the application at 0x10000 only (1,780,528 bytes, hash verified),
+#   SHA-256 405da61b0cb27a469bb5579ad21f64c24409dfd14adce943e7e166bbed93922f
+# The partition table already equalled the new one. The board keeps its ESP-IDF v5.4 bootloader.
+#
+# --- Host checks ---------------------------------------------------------------------------------- exit ---
+python3 -m prg32 esp32c6 build -p prg32_pcb1_esp32c6devkit_ili9341_max98357a                         0   no warnings
+python3 -m prg32 test --unit-only                                                                    0   806 tests, 1 skipped
+python3 -m prg32 abi check                                                                           0
+cartridges/devicedemo/tests/check_source.sh                                                          0
+cartridges/bachdemo/scripts/test.sh                                                                  0
+cartridges/poing/tests/run.sh                                                                        0
+cartridges/poingwall/tests/run.sh                                                                    0
+#
+# --- On the board --------------------------------------------------------------------------------- result ---
+# Boot: PASS. v1.9.1-48-g2379bd0, ESP-IDF v5.5.6, 5 stored cartridges, Wi-Fi joined, no error line.
+#
+python3 -m prg32 esp32c6 audio-selftest --url http://<board>                                         0   PASS
+#   37 of 37 outputs equal the golden vectors; 44.3 s of rendering; caller stack left 2,388 bytes
+python3 -m prg32 esp32c6 audio-stress --url http://<board> --load-url http://<board> --seconds 60     0   PASS
+#   0 underruns; longest buffer 7,937 us (queue 46,439 us); audio task CPU 45.7 %; 22,048.8 frames/s;
+#   stack left 2,016 bytes (audio), 3,396 (driver); heap before 89,484, lowest 70,276, afterwards 99,484;
+#   90 screenshots, 0 errors
+python3 -m prg32 esp32c6 soak --url http://<board> --cartridge MODDemo --minutes 1                    0   PASS
+#   MODDemo in cart1, screenshots back to back; 60.5 s: no restart, 0 underruns, 22,051.2 engine frames/s,
+#   14.1 frames/s median (lowest 12.6), 18 of 18 keys, 98 screenshots, 0 errors; heap 100,980 -> 100,968.
+#   One minute is a smoke run, not the 30-minute soak.
+#
+# A+B+DOWN restart hold: PASS. POST /api/key {"action":"press","keys":["A","B","DOWN"],"hold_ms":<ms>} while MODDemo
+# runs, then uptime_ms and reset_reason of /api/runtime. One press each:
+#   200 ms:   no restart (uptime goes on, POWERON)
+#   1500 ms:  no restart (uptime goes on, POWERON)
+#   2500 ms:  restart (uptime from 0, SW). The same again from the input-trace cartridge.
+#
+python3 -m prg32 esp32c6 input-trace --url http://<board> --slot cart4                               0   PASS
+#   45 events, equal to tests/input_trace/default.expected.txt
+#
+# BROWSE STORE over HTTPS (no cartridge loaded): PASS, 5 of 5. Status 200, 167,530 bytes, 39 games each; 2.8 to 5.4 s
+# from request to catalog; no esp-aes or TLS error; Store task stack never used 2,868 to 2,988 of 6,144 bytes.
+# Lowest free heap (heap_min) went from 87,264 to 29,904 bytes; heap_free was back at 105,588 after leaving the Store.
+#
+# --- Free heap: FAIL against docs/hardware/memory.md "Free Heap While Playing" --------------------------------
+# Documented for the ESP32-C6 since 2026-12-07: at least 112,640 bytes free while a cartridge runs.
+#   heap_free of /api/runtime                     bytes
+#   setup menu, 47 s after the boot               105,956
+#   MODDemo, during the soak                       98,352 to 100,980
+#   MODDemo, about 4 s after each key press       101,060 and 101,076 (no other load from this test)
+#   input-trace cartridge                         101,848
+# Pompeii, the cartridge the figure is defined with, is not on this board and was not run.
+# ../c6-screenshot-load-2026-12-13/checks.txt has 113,608 bytes after a MODDemo soak on a pcb1 board, about 12 KB more.
+# The commit and cause of the difference were not looked for. Whether dcd21ab already had it was not measured.
+#
+# --- Observations, no failure ----------------------------------------------------------------------------------
+# /api/runtime counts 6 audio underruns after the first boot and 7 after the restart, all from the start-up: the
+# counter did not rise in the stress test, the soak, or the Store.
+# /api/screenshot.bmp can show the setup menu half drawn: the menu clears and redraws the framebuffer every 80 ms and
+# the route reads it at any moment.
+# Serial console recorded from 47 s of uptime to the end of the Store check: no panic, watchdog, or error line; the
+# only two resets are the two 2500 ms holds.
+#
+# --- Slots and saves ---------------------------------------------------------------------------------------------
+# cart4, blank before, was written by input-trace and then set back to its blank backup.
+# Afterwards cart0-cart7 and the scores partition read back identical to the backup.
+# The saves partition differs, as expected of an append log: input-trace writes a save. Its cartridge went on running
+# after the tool had deleted the save and wrote it again; that second save was deleted by hand. The one save that was
+# there before, org.riscv-prg32.overclocking-nerds slot 0, has the same sequence and the same 400 bytes.
+#
+# --- Second round, the same evening: see round2.txt --------------------------------------------------------------
+# A Store download, the ABI 1.21 calls from a cartridge, the save-store tests, multiplayer, and a 30-minute soak.
+# The heap shortfall and the web limit are fixed after this record: see round3.txt.
+# Rollback: none needed, this record changes no code.

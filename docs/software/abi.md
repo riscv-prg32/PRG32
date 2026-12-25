@@ -830,8 +830,12 @@ int prg32_store_install(const char *id, const char *version, int slot);
   without spaces. Up to five redirects are followed.
 - **HTTPS** certificates are checked against ESP-IDF's certificate bundle.
 - **Body**: at most `PRG32_WEB_BODY_MAX`, 256 KB on targets with PSRAM and
-  16 KB elsewhere. The firmware keeps it until the next request, so a
-  cartridge can read it in pieces.
+  48 KB elsewhere (16 KB until 2026-12-25, too little for a page of the Store's
+  catalog). Without PSRAM the body shares the heap with the game and the
+  network: `PRG32_WEB_ERR_MEMORY` means it would have left less than 12 KB
+  ([memory](../hardware/memory.md#cartridge-web-requests)). The firmware keeps
+  the body until the next request, so a cartridge can read it in pieces; close
+  the request when done to give the memory back.
 - **One request**: a new one closes the one before. While the network is still
   giving up a closed request, the next `prg32_web_get()` answers
   `PRG32_WEB_ERR_BUSY`: call it again in a later frame. Loading another

@@ -1355,3 +1355,10 @@ file reviewed; unchanged files say why.
 | `docs/hardware/sd_card.md` | A cartridge can list and run `PRG32/CARTS`; listing mounts a card inserted later | DOC-01 | Review against `prg32_sd.c` | It said a cartridge sees only its own folder |
 | `docs/repository_structure.md` | `prg32_web.c / .h`, `tests/web/` | DOC-01 | Review | Documentation parity |
 | `docs/hardware/memory.md` | `CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC` | DOC-01 | [board record](sd-carts-web-2026-12-25/board.txt) | HTTPS failed from internal memory on an HDMI profile |
+
+## 2026-12-25: the development firmware on an ESP32-C6 pcb1 board
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/memory.md` | "Free Heap While Playing": the C6 heap lost with ESP-IDF v5.5.6 and won back; IRAM list; "Store Connections": the catalog on a C6; new "Cartridge Web Requests" | COMP-04, DOC-01 | [board record](c6-pcb1-development-2026-12-25/round3.txt) | The page promised 110 KiB, which 2379bd0 did not keep |
+| `docs/software/abi.md` | "Web Requests": 48 KB without PSRAM, and when memory runs out | DOC-01 | [board record](c6-pcb1-development-2026-12-25/round3.txt) | A C6 could not read the Store's catalog |

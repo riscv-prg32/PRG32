@@ -754,7 +754,7 @@ int prg32_cart_card_run(const char *name);
 #if defined(CONFIG_SPIRAM) && CONFIG_SPIRAM
 #define PRG32_WEB_BODY_MAX (256u * 1024u) /* largest body kept: with PSRAM */
 #else
-#define PRG32_WEB_BODY_MAX (16u * 1024u)  /* and without */
+#define PRG32_WEB_BODY_MAX (48u * 1024u)  /* and without, if the heap has room */
 #endif
 #define PRG32_WEB_ERR_IDLE (-1)       /* no request, or not finished yet */
 #define PRG32_WEB_ERR_URL (-2)        /* not an address (or Store id) these calls take */

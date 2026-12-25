@@ -13,6 +13,7 @@
 
 #include "prg32.h"
 #include "prg32_config.h"
+#include "prg32_heap.h"
 #include "prg32_port.h"
 #include "prg32_sd.h"
 
@@ -35,6 +36,7 @@
 #define WEB_TIMEOUT_MS 8000
 #define WEB_MAX_REDIRECTS 5
 #define WEB_FIRST_BUFFER 8192u
+#define WEB_HEAP_RESERVE 12288u /* internal heap a body leaves to everything else */
 #define WEB_STORE_PREFIX "store:"
 #define WEB_VERSION_MAX 32u
 #define WEB_ID_MAX 128u
@@ -72,24 +74,22 @@ static bool job_closed(web_job_t *job) {
     return closed;
 }
 
-/* Room for `more` bytes. Not realloc(): the body is in PSRAM where there is
- * any (prg32_port_malloc_large). */
-static int body_reserve(web_job_t *job, uint32_t more) {
-    if (job->size + more <= job->capacity) {
+/* Make room for `capacity` bytes in all. Not realloc(): the body is in PSRAM
+ * where there is any (prg32_port_malloc_large). Without PSRAM the body shares
+ * the heap with the game and the network, which must keep some of it. */
+static int body_grow(web_job_t *job, uint32_t capacity) {
+    if (capacity <= job->capacity) {
         return 0;
     }
-    if (job->size + more > PRG32_WEB_BODY_MAX) {
-        return PRG32_WEB_ERR_TOO_LARGE;
-    }
-    uint32_t capacity = job->capacity ? job->capacity * 2u : WEB_FIRST_BUFFER;
-    while (capacity < job->size + more) {
-        capacity *= 2u;
-    }
     if (capacity > PRG32_WEB_BODY_MAX) {
-        capacity = PRG32_WEB_BODY_MAX;
+        return PRG32_WEB_ERR_TOO_LARGE;
     }
     uint8_t *body = prg32_port_malloc_large(capacity);
     if (!body) {
+        return PRG32_WEB_ERR_MEMORY;
+    }
+    if (prg32_heap_free() < WEB_HEAP_RESERVE) {
+        free(body);
         return PRG32_WEB_ERR_MEMORY;
     }
     if (job->size) {
@@ -165,26 +165,41 @@ static void take_final_url(web_job_t *job, esp_http_client_handle_t client) {
     snprintf(job->url + len, sizeof(job->url) - len, "%s", job->query);
 }
 
-static int read_body(web_job_t *job, esp_http_client_handle_t client) {
-    while (!job_closed(job)) {
-        int rc = body_reserve(job, 1024u);
-        if (rc == PRG32_WEB_ERR_TOO_LARGE && job->size < PRG32_WEB_BODY_MAX) {
-            rc = body_reserve(job, PRG32_WEB_BODY_MAX - job->size);
-        }
-        if (rc != 0) {
-            return rc;
-        }
-        int got = esp_http_client_read(client, (char *)job->body + job->size,
-                                       (int)(job->capacity - job->size));
+/* `length` is the Content-Length, or 0 when the server did not say: then the
+ * buffer doubles as the body arrives. */
+static int read_body(web_job_t *job, esp_http_client_handle_t client, int64_t length) {
+    if (length > (int64_t)PRG32_WEB_BODY_MAX) {
+        return PRG32_WEB_ERR_TOO_LARGE;
+    }
+    int rc = body_grow(job, (uint32_t)length);
+    while (rc == 0 && !job_closed(job)) {
+        /* With a full buffer, one byte more tells the end of the body from a
+         * body that needs more room. */
+        char extra;
+        bool full = job->size == job->capacity;
+        int got = full ? esp_http_client_read(client, &extra, 1)
+                       : esp_http_client_read(client, (char *)job->body + job->size,
+                                              (int)(job->capacity - job->size));
         if (got < 0) {
             return PRG32_WEB_ERR_IO;
         }
         if (got == 0) {
             return esp_http_client_is_complete_data_received(client) ? 0 : PRG32_WEB_ERR_IO;
         }
+        if (full) {
+            if (job->capacity == PRG32_WEB_BODY_MAX) {
+                return PRG32_WEB_ERR_TOO_LARGE;
+            }
+            uint32_t next = job->capacity ? job->capacity * 2u : WEB_FIRST_BUFFER;
+            rc = body_grow(job, next < PRG32_WEB_BODY_MAX ? next : PRG32_WEB_BODY_MAX);
+            if (rc != 0) {
+                return rc;
+            }
+            job->body[job->size] = (uint8_t)extra;
+        }
         job->size += (uint32_t)got;
     }
-    return PRG32_WEB_ERR_IO;
+    return rc != 0 ? rc : PRG32_WEB_ERR_IO;
 }
 
 static int run_get(web_job_t *job) {
@@ -214,7 +229,8 @@ static int run_get(web_job_t *job) {
         if (esp_http_client_open(client, 0) != ESP_OK) {
             break;
         }
-        if (esp_http_client_fetch_headers(client) < 0) {
+        int64_t length = esp_http_client_fetch_headers(client);
+        if (length < 0) {
             rc = PRG32_WEB_ERR_IO;
             break;
         }
@@ -226,7 +242,7 @@ static int run_get(web_job_t *job) {
             }
             continue;
         }
-        rc = read_body(job, client);
+        rc = read_body(job, client, length);
         if (rc == 0) {
             rc = status > 0 ? status : PRG32_WEB_ERR_IO;
             if (hop > 0) {
@@ -253,7 +269,7 @@ static int run_install(web_job_t *job) {
         base[--len] = '\0';
     }
     int rc = prg32_store_download(base, job->url, job->version, job->slot, text, sizeof(text));
-    if (body_reserve(job, sizeof(text)) == 0) {
+    if (body_grow(job, sizeof(text)) == 0) {
         job->size = (uint32_t)strlen(text);
         memcpy(job->body, text, job->size);
     }

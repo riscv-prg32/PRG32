@@ -92,6 +92,7 @@ file is committed by hand with the change it supports.
 | [`restart-hotkey-2026-12-25/`](restart-hotkey-2026-12-25/) | Unwanted restarts of an ESP32-P4 while playing: the console recording that names the A+B+DOWN hotkey, and the 2-second hold it needs since then |
 | [`store-https-2026-12-25/`](store-https-2026-12-25/) | The setup menu's Store over HTTPS on an ESP32-P4 with HDMI: the failures and crashes before, each part of the fix measured on its own, the HDMI frames that came late while flash was written, and the HDMI bridge that lost its signal during the tests |
 | [`sd-carts-web-2026-12-25/`](sd-carts-web-2026-12-25/) | ABI 1.21: a cartridge lists and runs the cartridges of the microSD card, makes web requests, and installs Store games: host checks, `prg32 test` on QEMU, the ESP32-P4 build, and web requests and an install on a DEV-KIT (`board.txt`); not run with a card |
+| [`c6-pcb1-development-2026-12-25/`](c6-pcb1-development-2026-12-25/) | The `development` firmware (2379bd0) on an ESP32-C6 `pcb1` board: flash, audio self-test and stress test, a one-minute soak, the 2-second restart hold, the input trace, and the Store over HTTPS pass; [second round](c6-pcb1-development-2026-12-25/round2.txt): Store download, ABI 1.21 web calls, save-store tests, multiplayer, picture and sound; [third](c6-pcb1-development-2026-12-25/round3.txt): the web body limit and the heap lost with ESP-IDF v5.5.6, fixed and measured, a 30-minute soak, QEMU, and an ESP32-P4 build; slots written |
 
 Rules:
 

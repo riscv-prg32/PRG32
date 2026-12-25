@@ -1,0 +1,78 @@
+# The 16 KB web body limit and the heap shortfall of checks.txt and round2.txt: cause, fix, measurements
+# Date: 2026-12-25, evening. The same ESP32-C6 pcb1 board. ESP-IDF v5.5.6; 181e1fe also with v5.4, as it was then.
+#
+# --- Cause of the heap shortfall ----------------------------------------------------------------------------------
+# Each build flashed in turn (application only), hard reset, /api/runtime read in setup and with MODDemo playing.
+#   build                                       setup, 21 s   playing, 32 s   _heap_start
+#   181e1fe  ESP-IDF v5.4                        109,760       113,396         0x4084f9f0
+#   461f802  ESP-IDF v5.5.6                      103,296       106,944         0x40850f80
+#   dcd21ab  + ILI9341 row signatures (960 B)    102,328       106,000         0x40851340
+#   2379bd0                                      102,184       105,852         0x408513c0
+#   this change                                  109,812       113,464         0x4084f600
+# About 6,450 of the 7,544 bytes lost came with ESP-IDF v5.5.6, which puts more driver code in IRAM.
+# The 98,352 to 101,076 bytes of checks.txt were read after an audio self-test and under screenshot load.
+#
+# --- Change --------------------------------------------------------------------------------------------------------
+# profiles/sdkconfig.defaults.esp32c6: ring-buffer ISR functions and the RMT driver (RGB LED) run from flash.
+#   The callers' interrupts (USB Serial/JTAG, UART) are allocated without ESP_INTR_FLAG_IRAM: read in ESP-IDF v5.5.6.
+# prg32_http_games.c: the screenshot's row buffers (1,600 bytes) are on the heap during a request, not static.
+# prg32_web.c: a full buffer reads one byte more to tell the end from a larger body (16,384 bytes had failed);
+#   the buffer takes its size from Content-Length; a body leaves at least 12 KB of heap. prg32.h: 48 KB without PSRAM.
+# prg32_cart_exec stays at 0x40802140. Also tried: ESP_EVENT_POST_FROM_IRAM_ISR off (no gain) and silent HAL
+# assertions (2.5 KB more, but prg32_cart_exec moved to 0x40802100); neither was taken.
+#
+# --- Commands ------------------------------------------------------------------------------------------------- exit ---
+python3 -m prg32 esp32c6 build -p prg32_pcb1_esp32c6devkit_ili9341_max98357a    # in a clean clone, no warnings     0
+python3 -m prg32 test --unit-only                                 # 806 tests, 1 skipped                          0
+python3 -m prg32 esp32c6 audio-selftest --url http://<board>      # 37 of 37 outputs                              0
+python3 -m prg32 esp32c6 audio-stress --url http://<board> --load-url http://<board> --seconds 30                 0
+python3 -m prg32 esp32c6 save-limits --url http://<board>         # 52 checks                                     0
+python3 -m prg32 esp32c6 save-wear --url http://<board>                                                           0
+python3 -m prg32 esp32c6 save-audio --url http://<board> --cartridge MODDemo                                      0
+#   0 underruns in 26 windows with 3 compactions; 3 late writes, 3.7 ms in all (1 and 0.8 ms on 2379bd0)
+#
+# --- Heap while playing, C6 limit 112,640 bytes: PASS -------------------------------------------------------------------
+# MODDemo 113,464 to 113,648; Pompeii 2.2.1 from cart4 113,468. Lower, without growing:
+#   about 109,900 for some 20 s after Wi-Fi connects: the search for a local multiplayer server (task prg32_mp_netup);
+#   about 108,890 after an audio self-test: its result is kept for paging. A second run takes no more;
+#   about 110,660 after the first save-limits run. The second and third took no more. What holds it: not looked for.
+#
+# --- Web calls from a cartridge: PASS, 11 of 11 --------------------------------------------------------------------------
+# The test cartridge of round2.txt with new sizes: 16,384 and 49,152 bytes load, 49,153 answers -6,
+# store:/api/games?limit=6&page=1 loads (36,489 bytes over HTTPS). Lowest free heap 26,504.
+# The other seven calls of round2.txt pass as before. prg32_store_install was not repeated: its code did not change.
+# /api/screenshot.bmp gives a valid 320 x 240 picture.
+#
+# --- Host test ----------------------------------------------------------------------------------------------------
+# tests/web/web_test.c: eight sizes from 0 to the limit with their contents, with and without Content-Length, one byte
+# too many, and a heap too full. The old test had tried only 1 KB less than the limit.
+#
+# --- QEMU: PASS ------------------------------------------------------------------------------------------------ exit ---
+python3 -m prg32 test                                             # clean clone, QEMU 9.2.2, ESP32-C3 machine    0
+#   Unit tests, full build, boot, HELLO, upload and run of pong, frames advance. Three unused-function warnings in
+#   prg32_led.c and audio_i2s.c, which this change does not touch.
+#
+# --- ESP32-P4: BUILD ONLY -------------------------------------------------------------------------------------- exit ---
+python3 -m prg32 esp32p4 build    # clean clone, waveshare_none_esp32p4devkit_ili9341_es8311, no warnings         0
+#   Not flashed and not run. Its ring-buffer and RMT settings are unchanged; the web body limit stays 256 KB (PSRAM).
+#
+# --- 30-minute soak: PASS -------------------------------------------------------------------------------------- exit ---
+python3 -m prg32 esp32c6 soak --url http://<board> --minutes 30   # MODDemo from cart1, screenshot load           0
+#   Every limit met: 0 new underruns, no restart, 176 polls and 533 key presses without a failure, 3,000 screenshots
+#   without an error, 22,050.0 engine frames/s, median 14.78 frames/s, slowest interval 10.58.
+#   Free heap under this load: median 111,260 / 111,596 / 111,588 in the three thirds, lowest poll 104,876; 113,008 to
+#   113,640 a few seconds after it ended. heap_min 85,300. It had started after three save-limits runs.
+#
+# --- Slots --------------------------------------------------------------------------------------------------------------
+# Written: cart4 (Pompeii), cart5 (test cartridges); both, and cart6, set back to blank. cart0-cart7 and scores then read
+# back identical to the backup. The user's one save (sequence 13516) is unchanged.
+#
+# --- NOT RUN ------------------------------------------------------------------------------------------------------------
+# The physical buttons: a test cartridge waited 55 minutes for them, but nobody pressed any. The change on an ESP32-P4 board.
+# --- OPEN: one reset not explained -----------------------------------------------------------------------------------
+# About half an hour after the soak the board had restarted once, reset_reason POWERON (the RESET button or the supply;
+# a panic, a watchdog and A+B+DOWN report other reasons). The console was not recorded then, and a person was at the
+# board. It ran on for 59 minutes afterwards without another reset.
+# Not repeated on the changed firmware: multiplayer, save-faults, the Store screen in setup, picture and sound.
+#
+# Rollback: revert the change. No stored data or ABI number changes.

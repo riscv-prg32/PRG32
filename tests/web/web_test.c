@@ -21,7 +21,8 @@ struct client { char url[512]; uint32_t sent; esp_http_client_config_t config; }
 static const char *location_query = "";   /* what the last redirect's Location ends with */
 static struct client g_client;
 static int redirects, http_status = 200, open_error, lock_depth, clients, slot_stored, mounted, download_rc;
-static uint32_t body_size = 5, cut_at = UINT32_MAX;
+static uint32_t body_size = 5, cut_at = UINT32_MAX, heap_free = 1000000;
+static int announce;                     /* the server sends Content-Length */
 static const char *download_text = "OK";
 static char asked[256];
 static void (*close_during_read)(void);
@@ -39,7 +40,9 @@ void vTaskDelete(TaskHandle_t t) { (void)t; }
 static void run_task(void) { void (*fn)(void *) = task_fn; task_fn = NULL; if (fn) fn(task_arg); }
 void test_lock(portMUX_TYPE *l) { (void)l; CHECK(lock_depth++ == 0); }
 void test_unlock(portMUX_TYPE *l) { (void)l; CHECK(--lock_depth == 0); }
-void *prg32_port_malloc_large(size_t n) { return malloc(n); }
+static int allocations;
+void *prg32_port_malloc_large(size_t n) { allocations++; return malloc(n); }
+size_t test_heap_free(void) { return heap_free; }
 int esp_crt_bundle_attach(void *c) { (void)c; return 0; }
 esp_http_client_handle_t esp_http_client_init(const esp_http_client_config_t *c) {
     CHECK(c->crt_bundle_attach == esp_crt_bundle_attach);
@@ -53,7 +56,7 @@ int64_t esp_http_client_fetch_headers(esp_http_client_handle_t c) {
     snprintf(value, sizeof(value), "%s/r%s", c->url, redirects == 1 ? location_query : "?old");
     esp_http_client_event_t e = {HTTP_EVENT_ON_HEADER, c->config.user_data, "location", value};
     if (redirects) c->config.event_handler(&e);
-    return 0;
+    return announce && !redirects ? (int64_t)body_size : 0;
 }
 int esp_http_client_get_status_code(esp_http_client_handle_t c) { (void)c; return redirects ? 302 : http_status; }
 esp_err_t esp_http_client_set_redirection(esp_http_client_handle_t c) { redirects--; strcat(c->url, "/r"); return 0; }
@@ -136,8 +139,24 @@ int main(void) {
     body_size = PRG32_WEB_BODY_MAX - 1024; CHECK(prg32_web_get("http://x") == 0); run_task();
     CHECK(prg32_web_status() == 200 && prg32_web_size() == (int)body_size);
     CHECK(prg32_web_read(body_size - 1, buf, 9) == 1 && buf[0] == (char)('a' + (body_size - 1) % 26));
-    body_size = PRG32_WEB_BODY_MAX + 1; CHECK(prg32_web_get("http://x") == 0); run_task();
-    CHECK(prg32_web_status() == PRG32_WEB_ERR_TOO_LARGE); body_size = 5;
+    for (announce = 0; announce < 2; ++announce) {
+        static const uint32_t sizes[] = {0, 1, 8191, 8192, 8193, 16384, PRG32_WEB_BODY_MAX - 1, PRG32_WEB_BODY_MAX};
+        for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i) {
+            body_size = sizes[i]; allocations = 0;
+            CHECK(prg32_web_get("http://x") == 0); run_task();
+            CHECK(prg32_web_status() == 200 && prg32_web_size() == (int)body_size);
+            for (uint32_t at = 0; at < body_size; ++at) {
+                if (prg32_web_read(at, buf, 1) != 1 || buf[0] != (char)('a' + at % 26)) { CHECK(!"body differs"); break; }
+            }
+            CHECK(!announce || allocations == (body_size != 0));
+        }
+        body_size = PRG32_WEB_BODY_MAX + 1; CHECK(prg32_web_get("http://x") == 0); run_task();
+        CHECK(prg32_web_status() == PRG32_WEB_ERR_TOO_LARGE && prg32_web_size() == 0);
+        /* A body that would take the heap everything else needs. */
+        body_size = 9000; heap_free = 1000; CHECK(prg32_web_get("http://x") == 0); run_task();
+        CHECK(prg32_web_status() == PRG32_WEB_ERR_MEMORY && prg32_web_size() == 0); heap_free = 1000000;
+    }
+    announce = 0; body_size = 5;
     /* Closed before the task ran, and while it reads: busy until it ends. */
     CHECK(prg32_web_get("http://x") == 0); prg32_web_close();
     CHECK(prg32_web_status() == PRG32_WEB_ERR_IDLE && prg32_web_get("http://y") == PRG32_WEB_ERR_BUSY);
