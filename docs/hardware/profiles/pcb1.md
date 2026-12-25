@@ -101,7 +101,7 @@ Firmware shortcuts on this board:
 | Button Combination | Timing | Action |
 |---|---|---|
 | A + B (hold) | During boot / power-on | Enter Setup Mode |
-| A + B + DOWN (hold) | While a cartridge runs | Reboot to the resident firmware |
+| A + B + DOWN (hold 2 seconds) | While a cartridge runs | Reboot to the resident firmware |
 
 ### Audio (I2S MAX98357A)
 

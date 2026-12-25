@@ -211,11 +211,25 @@ static void section_sources(void) {
     prg32_controller_remote_press(PRG32_BTN_A | PRG32_BTN_B | PRG32_BTN_DOWN, 0);
     read_line("remote A+B+DOWN");
     prg32_controller_remote_release(UINT32_MAX);
+    read_line("released after one read");
     g_qemu_keys = PRG32_BTN_A | PRG32_BTN_B;
     prg32_diag_set_input_state(PRG32_BTN_DOWN);
     read_line("qemu A+B, diag DOWN");
+    for (int i = 0; i < 3; ++i) {
+        g_now_ms += 666;
+        read_line("still held");
+    }
+    g_qemu_keys = PRG32_BTN_A;
+    read_line("B let go at 1998 ms");
+    g_qemu_keys = PRG32_BTN_A | PRG32_BTN_B | PRG32_BTN_UP;
+    for (int i = 0; i <= 4; ++i) {
+        read_line("held again, UP too");
+        g_now_ms += 500;
+    }
     g_qemu_keys = 0;
     prg32_diag_set_input_state(0);
+    read_line("released");
+    g_now_ms = 500;
     /* Phase E increment 6: the sources are joined, then LEFT with RIGHT and
      * UP with DOWN cancel, whichever sources pressed them. */
     out("[sources] opposing directions cancel");

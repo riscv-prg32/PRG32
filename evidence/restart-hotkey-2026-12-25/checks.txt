@@ -1,0 +1,48 @@
+# Unwanted restarts of an ESP32-P4 while playing, and the 2-second hold of the A+B+DOWN restart hotkey
+# Date: 2026-12-25. Waveshare ESP32-P4-Module DEV-KIT with HDMI and UDA1334A, firmware v1.9.3, ESP-IDF v5.5.6.
+# An "The A500 Mini Joypad" USB controller was connected.
+#
+# --- What was seen -----------------------------------------------------------------------------------
+# About 14:01 the board restarted by itself; HELLO said reset_reason SW. No console was recorded. The user had not
+# pressed the hotkey on purpose.
+# From 14:31 the console was recorded, with GET /api/runtime every 10 s from 14:39 (8 minutes with constant
+# screenshots over HTTP first: 978 requests, 0 errors, no restart). Free heap stayed at 74,860 bytes. After 3 h 23 min
+# of uptime, while music tracks were being started:
+#
+[25 17:50:32] PLAY_TRACK SUCCESS: Starting track 0
+[25 17:50:43] PLAY_TRACK SUCCESS: Starting track 0
+[25 17:50:53] PLAY_TRACK SUCCESS: Starting track 0
+[25 17:51:46] E (12189600) prg32_controller: ABOUT TO esp_restart() from ./components/prg32/prg32_controller.c:249
+[25 17:51:47] rst:0xc (SW_CPU_RESET),boot:0x30f (SPI_FAST_FLASH_BOOT)
+[25 17:51:49] I (2508) prg32_port: last reset: SW
+#
+# --- Cause ---------------------------------------------------------------------------------------------
+# prg32_controller.c restarted at the first read with A, B and DOWN down together, which a game's own use of the
+# buttons can reach. The documents said "hold". Which source pressed them is not in the log; no host was sending keys.
+# The first restart was not recorded: the same cause is likely (SW), not proven.
+# Ruled out for the recorded one: a crash (PANIC or a watchdog) and the Wi-Fi link's own restart (esp_hosted logs
+# "Restarting host").
+#
+# --- Change ---------------------------------------------------------------------------------------------
+# prg32_input_long_press(): the three must be down on every read for 2 s, reads at most 1 s apart.
+# Golden vectors: the four controller traces were recorded again on purpose. Apart from the new lines for the hold,
+# only the restart counts differ; every button value that was there before is the same.
+#
+# --- Checks (working tree on 1e75401) ------------------------------------------------------------ exit ---
+python3 -m prg32 test                                                                             0   799 tests, QEMU smoke test passed
+python3 -m prg32 esp32c6 build -p prg32_pcb1_esp32c6devkit_ili9341_max98357a                      0   no warnings, in a separate copy
+python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_lt8912b_uda1334a -s -k             0   no warnings, in a separate copy
+git diff --check, compileall, doctor, abi check, golden.py (112 vectors), cartridge checks        0
+#
+# --- On the ESP32-P4 (2026-12-25, 18:17, the build above, GUOS from cart8 started first) -------------------
+# Only the application at 0x10000 was written. No cartridge slot was written: name, sizes and stored state of all
+# 32 slots read the same before and after.
+# The board reports v1.9.3 because the incremental build kept that version; it is v1.9.3 plus this change.
+# python3 -m prg32 esp32p4 key --port <port> --hold-ms <ms> A+B+DOWN, then uptime and reset_reason of /api/runtime:
+#   200 ms, 5 times:  no restart (uptime 22.5 s -> 24.3 s, POWERON)
+#   1500 ms:          no restart (27.6 s, POWERON)
+#   2500 ms:          restart (uptime from 0, SW)
+#
+# NOT RUN: the hold on a USB controller or the board's own buttons, and the change on an ESP32-C6 board.
+# Follow-up outside this repository: PRG32-QT and PRG32-iOS, if they have the same hotkey, were not checked.
+# Rollback: revert the commit; no ABI, storage, or protocol format change.

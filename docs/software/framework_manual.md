@@ -67,7 +67,7 @@ increment 6, since 2026-12-06):
   stays. Before increment 6 both bits of a pair could be set at once; games
   that tested one of them then moved that way.
 - **The restart hotkey sees the joined buttons first**, so A+B+DOWN restarts
-  even with UP held too.
+  even with UP held too ([system hotkey](#system-hotkey)).
 - **One analog device drives both axes.** The GPIO stick and, on the
   ESP32-P4, each USB controller stick and mouse are candidates; the one that
   left rest first keeps both axes until it is back at rest (inside its dead
@@ -177,10 +177,15 @@ mul  a0, a0, t0
 srai a0, a0, 7            # a0 = -3..3
 ```
 
-System hotkey:
+### System hotkey
 
-- A + B + DOWN on the local joystick, or sent as key commands: restart the
-  ESP32-C6 firmware from anywhere in the PRG32 input path.
+A + B + DOWN held together for 2 seconds, from any input source, restarts the
+firmware from anywhere in the PRG32 input path. Letting go of one of them
+starts the time again, so a game can use the three buttons together for less
+than 2 seconds. A game that reads its input less than once a second cannot be
+restarted this way. Until 2026-12-25 the restart came at the first read of the
+three buttons and ended games by accident
+([record](../../evidence/restart-hotkey-2026-12-25/checks.txt)).
 
 ## Random Numbers
 
