@@ -9,8 +9,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-
-import pytest
+import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,25 +37,30 @@ static uint32_t current_tick;
 
 void prg32_audio_lock(void) {}
 void prg32_audio_unlock(void) {}
-void prg32_audio_note_on(uint8_t channel, uint8_t instrument, uint8_t note,
-                         uint8_t volume) {
+void prg32_audio_note_on_bus(uint8_t channel, uint8_t instrument, uint8_t note,
+                             uint8_t volume, uint8_t bus) {
     (void)instrument; (void)note; (void)volume;
+    assert(bus == PRG32_AUDIO_BUS_MUSIC); /* the tracker plays on this bus */
     if (note_count < 64) {
         note_channels[note_count] = channel;
         note_ticks[note_count] = current_tick;
     }
     note_count++;
 }
-void prg32_audio_note_off(uint8_t channel) { (void)channel; }
-void prg32_audio_set_channel_volume(uint8_t channel, uint8_t volume) {
-    (void)channel; (void)volume;
+/* The tracks below use none of these commands; the linker needs them. */
+void prg32_audio_note_off_bus(uint8_t channel, uint8_t bus) {
+    (void)channel; (void)bus;
 }
-void prg32_audio_set_channel_pan(uint8_t channel, int8_t pan) {
-    (void)channel; (void)pan;
+void prg32_audio_set_channel_volume_bus(uint8_t channel, uint8_t volume,
+                                        uint8_t bus) {
+    (void)channel; (void)volume; (void)bus;
 }
-int prg32_audio_play_sample(uint16_t sample_id, uint8_t volume,
-                            uint16_t pitch) {
-    (void)sample_id; (void)volume; (void)pitch;
+void prg32_audio_set_channel_pan_bus(uint8_t channel, int8_t pan, uint8_t bus) {
+    (void)channel; (void)pan; (void)bus;
+}
+int prg32_audio_play_sample_bus(uint16_t sample_id, uint8_t volume,
+                                uint16_t pitch, int8_t pan, uint8_t bus) {
+    (void)sample_id; (void)volume; (void)pitch; (void)pan; (void)bus;
     return 0;
 }
 
@@ -149,27 +153,32 @@ int main(void) {
 """
 
 
-def test_audio_synth_decoder_and_tracker_timing() -> None:
-    compiler = shutil.which("cc")
-    if compiler is None:
-        pytest.skip("host C compiler unavailable")
+class AudioEngineTests(unittest.TestCase):
+    def test_audio_synth_decoder_and_tracker_timing(self) -> None:
+        compiler = shutil.which("cc")
+        if compiler is None:
+            self.skipTest("host C compiler unavailable")
 
-    with tempfile.TemporaryDirectory() as directory:
-        temporary = Path(directory)
-        for name, text in STUB_HEADERS.items():
-            header = temporary / name
-            header.parent.mkdir(parents=True, exist_ok=True)
-            header.write_text(text, encoding="utf-8")
-        (temporary / "test.c").write_text(TEST_SOURCE, encoding="utf-8")
-        executable = temporary / "audio-engine-test"
-        subprocess.run(
-            [compiler, "-std=c99", "-Wall", "-Wextra", "-Werror",
-             "-I", str(temporary),
-             "-I", str(AUDIO),
-             "-I", str(AUDIO / "include"),
-             str(AUDIO / "audio_synth.c"),
-             str(AUDIO / "audio_tracker.c"),
-             str(temporary / "test.c"), "-o", str(executable)],
-            check=True,
-        )
-        subprocess.run([str(executable)], check=True, stdout=subprocess.DEVNULL)
+        with tempfile.TemporaryDirectory() as directory:
+            temporary = Path(directory)
+            for name, text in STUB_HEADERS.items():
+                header = temporary / name
+                header.parent.mkdir(parents=True, exist_ok=True)
+                header.write_text(text, encoding="utf-8")
+            (temporary / "test.c").write_text(TEST_SOURCE, encoding="utf-8")
+            executable = temporary / "audio-engine-test"
+            subprocess.run(
+                [compiler, "-std=c99", "-Wall", "-Wextra", "-Werror",
+                 "-I", str(temporary),
+                 "-I", str(AUDIO),
+                 "-I", str(AUDIO / "include"),
+                 str(AUDIO / "audio_synth.c"),
+                 str(AUDIO / "audio_tracker.c"),
+                 str(temporary / "test.c"), "-o", str(executable)],
+                check=True,
+            )
+            subprocess.run([str(executable)], check=True, stdout=subprocess.DEVNULL)
+
+
+if __name__ == "__main__":
+    unittest.main()

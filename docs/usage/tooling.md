@@ -421,6 +421,9 @@ Interactions with CartridgeStore (metadata attachment, discovery, publishing) ar
   `python3 -m prg32.qemu.smoke_test --chip esp32c6` runs the same smoke test on
   the [ESP32-C6 machine](qemu.md#esp32-c6-machine), and also checks that HELLO
   names the chip.
+  The unit tests are found with `unittest`, here and in CI, so write every test
+  as a method of a `unittest.TestCase` class: a plain pytest-style `test_*`
+  function is skipped without a message.
 - `save-matrix`: checks every directed save transfer between running
   targets (Phase F increment 9,
   [every directed transfer](../software/save_abi.md#every-directed-transfer)).

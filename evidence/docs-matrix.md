@@ -1320,3 +1320,10 @@ file reviewed; unchanged files say why.
 | `docs/repository_structure.md` | Description of `audio.md` | DOC-01 | Review | Documentation parity |
 | `docs/hardware/where_to_buy.md`, `docs/usage/esp32p4.md` | Unchanged | — | Reviewed for the DAC | The DAC is already listed as an optional part; it stays out of the support table until heard |
 | `docs/hardware/README.md`, `docs/hardware/hardware.md`, `docs/hardware/AGENTS.md` | PCB reference link corrected to `pcb/README.md` | DOC-01 | Relative links resolve | The links pointed outside `docs/hardware/` |
+
+## 2026-12-25: two stale host tests fixed and run by CI
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/usage/tooling.md` | Tests are `unittest.TestCase` methods; a pytest-style function is skipped without a message | QA-01, DOC-01 | `python3 -m unittest discover -s tests` now runs the 7 tests of `test_prg32_audio_engine.py` and `test_prg32_cart_loader.py` | Two of them had failed unseen since the buses and the storage layer moved the code they check |
+| `docs/repository_structure.md` | Description of both test files | DOC-01 | Review | Documentation parity |
