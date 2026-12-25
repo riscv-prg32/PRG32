@@ -89,6 +89,9 @@ CONFIG_SPIRAM_USE_CAPS_ALLOC=y
 # CONFIG_SPIRAM_USE_MALLOC is not set
 # CONFIG_SPIRAM_MEMTEST is not set
 CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+# A TLS connection needs about 40 KB. From internal SRAM that left the AES
+# driver no DMA memory on the HDMI profiles, and every HTTPS handshake failed.
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
 
 # microSD card (CONFIG_PRG32_SD_CARD in every ESP32-P4 pin profile,
 # components/prg32/prg32_sd.c, docs/hardware/sd_card.md): long file names

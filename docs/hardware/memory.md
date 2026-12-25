@@ -236,6 +236,7 @@ has no PSRAM, and the C6 and QEMU builds do not change.
 | `CONFIG_SPIRAM_SPEED_200M` | 200 MHz | Since 2026-12-14 (pull request 64, which reports that the [HDMI frame buffer](lt8912b_hdmi.md) did not display properly at 20 MHz). Not yet run on the board ([record](../../evidence/pr64-psram-200m-2026-12-14/checks.txt)). ESP-IDF v5.4 offered 200 MHz only with `CONFIG_IDF_EXPERIMENTAL_FEATURES`, which the profile set until the move to ESP-IDF v5.5, where 200 MHz is a plain choice ([record](../../evidence/esp-idf-v5.5-2026-12-14/checks.txt)) |
 | `CONFIG_SPIRAM_USE_CAPS_ALLOC` | on | A heap of its own: only requests that ask for `MALLOC_CAP_SPIRAM` get PSRAM. Plain `malloc()`, task stacks, DMA buffers and the cartridge window stay in internal SRAM, which is faster and which interrupts and the flash driver can always reach |
 | `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` | on | ESP-Hosted's Wi-Fi and lwIP buffers try PSRAM first |
+| `CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC` | on | HTTPS connections allocate in PSRAM (2026-12-25). From internal SRAM the AES driver ran out of DMA memory on an HDMI profile and every handshake failed. Without PSRAM, HTTPS does not work |
 | `CONFIG_SPIRAM_IGNORE_NOTFOUND` | on | A module without PSRAM still boots, with the same heap as before |
 | `CONFIG_SPIRAM_MEMTEST` | off | The boot memory test takes 3.8 s at 20 MHz; the PSRAM passed it at 20 MHz in a probe on 2026-12-03 |
 
