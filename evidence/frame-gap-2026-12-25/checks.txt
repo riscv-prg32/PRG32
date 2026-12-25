@@ -40,5 +40,5 @@ python3 -m prg32 esp32c6 build -s -k                                        0   
 #   before 1,781,315 / 15,796 / 1,292,376    after 1,776,229 / 15,796 / 1,293,336 (+960: row signatures)
 # prg32_cart_exec stays at 0x40802140 (legacy cartridge window unchanged).
 #
-# NOT RUN: no board was attached. Nothing was flashed and no cartridge slot was written or erased. The frame times on
-# an ESP32-C6 or ESP32-P4 are not measured, and the ESP32-P4 firmware, which shares this driver, was not built.
+# No board was attached for the runs above; the ESP32-C6 pcb1 measurements made later that day are in board.txt.
+# NOT RUN: the ESP32-P4 firmware, which shares this driver, was not built or measured.

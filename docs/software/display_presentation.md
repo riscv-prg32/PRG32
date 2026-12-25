@@ -210,8 +210,28 @@ on a board):
 | Clear, redraw a static scene, move one 16x16 sprite | 128,000 bytes, 38.4 ms | 12,313 bytes, 3.7 ms |
 | Every row changes (full-screen scrolling) | 128,000 bytes, 38.4 ms | 128,000 bytes, 38.4 ms |
 
-A game that changes every row still cannot exceed about 26 frames per second
-at this clock. Only a faster SPI clock changes that
+Measured on an ESP32-C6 `pcb1` board on 2026-12-25, mean times in ms
+([record](../../evidence/frame-gap-2026-12-25/board.txt)). The gap is from the
+end of `draw()` to the start of the next `update()`; the frame is from one
+`update()` to the next:
+
+| Test game | Gap before | Gap now | Frame before | Frame now |
+|---|---:|---:|---:|---:|
+| Clear and redraw, one moving sprite | 5.7 | 32.6 | 41.6 | 33.0 |
+| The same, presenting its own frame | 49.0 | 31.5 | 50.0 | 33.0 |
+| Every row changes | 5.8 | 2.0 | 41.8 | 42.6 |
+| The same, presenting its own frame | 48.9 | 0.8 | 50.0 | 42.6 |
+| One small sprite, no clear | 33.0 | 32.9 | 33.0 | 33.0 |
+
+Read the gap together with the frame: once a game reaches the 33 ms period,
+the gap is the wait for the next frame, not lag. That wait ends on a 10 ms
+FreeRTOS tick, so single frames last 30 or 40 ms. The first row's gap was
+short before because the transfer was waited for inside `draw()`, at the first
+drawing call. Checking the rows costs a game that changes all of them about
+0.8 ms per frame.
+
+A game that changes every row reaches about 23 frames per second at this
+clock. Only a faster SPI clock changes that
 ([ILI9341](../hardware/ili9341.md#indexed-framebuffer), 40 MHz: 25.6 ms), if the
 wiring of the board is good enough for it.
 

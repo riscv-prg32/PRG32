@@ -1332,7 +1332,7 @@ file reviewed; unchanged files say why.
 
 | File | Change | Requirement | Validation | Rationale |
 |---|---|---|---|---|
-| `docs/software/display_presentation.md` | New "Frame Time" and "Sending Only Changed Rows"; the new test | GFX-01, DOC-01 | `tests/test_display_flush.py`; [record](frame-gap-2026-12-25/checks.txt) | One home for where frame time goes; times on the wire are calculated, not measured |
+| `docs/software/display_presentation.md` | New "Frame Time" and "Sending Only Changed Rows"; the new test | GFX-01, DOC-01 | `tests/test_display_flush.py`; [record](frame-gap-2026-12-25/checks.txt) | One home for where frame time goes; times on the wire are calculated, frame times measured on a `pcb1` board ([board record](frame-gap-2026-12-25/board.txt)) |
 | `docs/software/platform_port.md`, `docs/hardware/ili9341.md` | Changed rows only; strips are 3 rows, not 8 | DOC-01 | Review against `prg32_display_ili9341.c` | The strip height was out of date |
 | `docs/software/framework_manual.md`, `docs/performance_test.md`, `docs/usage/troubleshooting.md` | Links to the frame-time section | DOC-01 | `tests/test_docs.py` | The question came from a cartridge author |
 | `docs/hardware/memory.md` | 960 bytes of row signatures | DOC-01 | `prg32_display_ili9341.c` | Static RAM table |
