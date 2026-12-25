@@ -56,6 +56,14 @@ keyboard or game controller, and no handheld parts.
   boot's stream. Once the stream runs, the driver resets the MIPI receiver
   and the DDS again and logs what the bridge measures
   (`LT8912B measures the stream: ... v 750 lines` at 1280x720).
+- **Flash writes.** An interrupt at the end of every frame starts the next one.
+  While flash is erased or written the chip runs only the interrupts whose code
+  is in IRAM, so `CONFIG_LCD_DSI_ISR_CACHE_SAFE` is on for the ESP32-P4. Before
+  2026-12-25 it was off: the picture glitched during a Store download, and
+  downloading a 127,899-byte game made 22 frames late, by up to 74 ms. With it, no
+  frame was late
+  ([record](../../evidence/store-https-2026-12-25/checks.txt)). Saves write flash
+  too, so the same applies to them; they were not measured.
 - **Control.** The bridge is configured over I2C (addresses 0x48, 0x49,
   0x4A) on I2C port 0, which it shares with the ES8311 codec. ESP-IDF's
   legacy I2C driver installs once per port (a second install answers
@@ -152,6 +160,20 @@ The cost is about 22 KB of internal RAM: a 17,280-byte block (two console
 rows), the DMA driver, the flush task's stack, and 1,600 bytes of row state.
 Free heap at the setup menu, with Wi-Fi connected, was 72 to 75 KB, and 54 KB
 at the lowest while two games ran with screenshots over HTTP.
+
+## No picture
+
+Read the boot line `LT8912B measures the stream: ... v N lines`
+([lock after start](#how-it-works)).
+
+- **About 750 lines at 1280x720**: the bridge receives the picture. Check the HDMI
+  cable, the monitor and its input.
+- **Far fewer** (25 or 26 on 2026-12-25): the bridge does not receive it. It has no
+  reset line here, so restarting or flashing the board does not help. Unplug every
+  cable, USB, HDMI and joypad, until all lights are off, wait 10 seconds, and
+  reseat the DSI ribbon cable before connecting power again. That brought the
+  picture back; what had caused it is not known
+  ([record](../../evidence/store-https-2026-12-25/checks.txt)).
 
 ## Limits
 

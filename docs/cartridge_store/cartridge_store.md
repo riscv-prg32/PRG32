@@ -622,6 +622,9 @@ is left out because of its length.
 Not exercised: a download on the board. Browsing now holds about 50 bytes per id
 instead of a fixed 48, freed when the store screen closes.
 
+Since 2026-12-25 the catalog and the downloads run on a task of their own, with
+the stack a TLS connection needs ([Store connections](../hardware/memory.md#store-connections)).
+
 ## Troubleshooting
 
 A message in the Store screens stays until A or B (**A/B CONTINUE**), then

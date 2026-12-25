@@ -90,6 +90,7 @@ file is committed by hand with the change it supports.
 | [`profile-ids-2026-12-17/`](profile-ids-2026-12-17/) | Pin profile IDs (`<brand>_<carrier>_<board>_<video>_<audio>`, one firmware per file) and HELLO `profile`: commands and exit codes, `prg32 test` with the QEMU smoke HELLO, and every one of the 14 IDs built on ESP-IDF v5.5.6 with its ID in the firmware |
 | [`frame-gap-2026-12-25/`](frame-gap-2026-12-25/) | The gap between `draw()` and `update()`: causes found in the code, bytes sent per frame on a simulated panel, host checks, `prg32 test` on QEMU, the ESP32-C6 `pcb1` build, the times before and after measured on a `pcb1` board (`board.txt`, `bench.h`), and the same on an ESP32-P4 DEV-KIT with HDMI and a UDA1334A, with the HDMI fix; picture and sound reported good by the user (`board-p4-hdmi.txt`) |
 | [`restart-hotkey-2026-12-25/`](restart-hotkey-2026-12-25/) | Unwanted restarts of an ESP32-P4 while playing: the console recording that names the A+B+DOWN hotkey, and the 2-second hold it needs since then |
+| [`store-https-2026-12-25/`](store-https-2026-12-25/) | The setup menu's Store over HTTPS on an ESP32-P4 with HDMI: the failures and crashes before, each part of the fix measured on its own, the HDMI frames that came late while flash was written, and the HDMI bridge that lost its signal during the tests |
 
 Rules:
 

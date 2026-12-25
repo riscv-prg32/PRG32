@@ -89,6 +89,13 @@ CONFIG_SPIRAM_USE_CAPS_ALLOC=y
 # CONFIG_SPIRAM_USE_MALLOC is not set
 # CONFIG_SPIRAM_MEMTEST is not set
 CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+# HTTPS (the Store) ran out of DMA memory on the HDMI profiles
+# (docs/hardware/memory.md#store-connections): a TLS connection takes about
+# 40 KB, and ESP-Hosted's receive buffers, which grow with traffic, took the
+# rest. The AES driver needs a little DMA memory of its own, so both go to
+# PSRAM, which the ESP32-P4's SDIO DMA can reach.
+CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM=y
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
 
 # microSD card (CONFIG_PRG32_SD_CARD in every ESP32-P4 pin profile,
 # components/prg32/prg32_sd.c, docs/hardware/sd_card.md): long file names
@@ -100,3 +107,8 @@ CONFIG_FATFS_API_ENCODING_UTF_8=y
 CONFIG_FATFS_ALLOC_PREFER_EXTRAM=y
 # A file open twice for writing is refused (FatFs file lock), not corrupted.
 CONFIG_FATFS_FS_LOCK=8
+
+# HDMI: an interrupt starts every frame. Without this it waits while flash is
+# written (a Store download, a save), and frames come up to 40 ms late
+# (docs/hardware/lt8912b_hdmi.md#how-it-works).
+CONFIG_LCD_DSI_ISR_CACHE_SAFE=y

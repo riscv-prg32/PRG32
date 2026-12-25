@@ -236,6 +236,8 @@ has no PSRAM, and the C6 and QEMU builds do not change.
 | `CONFIG_SPIRAM_SPEED_200M` | 200 MHz | Since 2026-12-14 (pull request 64, which reports that the [HDMI frame buffer](lt8912b_hdmi.md) did not display properly at 20 MHz). Not yet run on the board ([record](../../evidence/pr64-psram-200m-2026-12-14/checks.txt)). ESP-IDF v5.4 offered 200 MHz only with `CONFIG_IDF_EXPERIMENTAL_FEATURES`, which the profile set until the move to ESP-IDF v5.5, where 200 MHz is a plain choice ([record](../../evidence/esp-idf-v5.5-2026-12-14/checks.txt)) |
 | `CONFIG_SPIRAM_USE_CAPS_ALLOC` | on | A heap of its own: only requests that ask for `MALLOC_CAP_SPIRAM` get PSRAM. Plain `malloc()`, task stacks, DMA buffers and the cartridge window stay in internal SRAM, which is faster and which interrupts and the flash driver can always reach |
 | `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP` | on | ESP-Hosted's Wi-Fi and lwIP buffers try PSRAM first |
+| `CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC` | on | HTTPS connections allocate in PSRAM ([Store connections](#store-connections)). Without PSRAM, HTTPS does not work |
+| `CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM` | on | ESP-Hosted's SDIO transport buffers go to PSRAM, which the P4's DMA can reach, and fall back to internal SRAM ([Store connections](#store-connections)) |
 | `CONFIG_SPIRAM_IGNORE_NOTFOUND` | on | A module without PSRAM still boots, with the same heap as before |
 | `CONFIG_SPIRAM_MEMTEST` | off | The boot memory test takes 3.8 s at 20 MHz; the PSRAM passed it at 20 MHz in a probe on 2026-12-03 |
 
@@ -265,6 +267,37 @@ buffers moved to PSRAM (the parts were not measured one by one). The PSRAM
 build measured here also holds the microSD code. With
 MODDemo playing and screenshot load, the 10-minute soak kept 163.5 KB of
 internal heap free (lowest 142,352) at 21.8 frames/s with no underrun.
+
+### Store Connections
+
+Found on 2026-12-25 on an ESP32-P4 DEV-KIT with the LT8912B HDMI profile:
+BROWSE STORE failed on every try, and some tries crashed the board
+([record](../../evidence/store-https-2026-12-25/checks.txt)). There were two
+causes:
+
+- **Not enough DMA memory.** `heap_free` counts all internal memory, but about
+  39 KB of it (the RTC and SPM regions of the boot log) cannot be used for DMA.
+  The TLS connection (about 40 KB) and ESP-Hosted's receive buffers, which grow
+  with traffic, left the hardware AES driver nothing: `esp-aes: Failed to
+  allocate memory`. Both now go to PSRAM.
+- **Not enough stack.** The setup menu runs on the main task, whose stack is
+  3,584 bytes; a TLS handshake overflowed it. `prg32_setup_store.c` now loads
+  the catalog and downloads games on a task of its own, `prg32_store`, with a
+  6,144-byte stack. It exists only during a request, while the main task waits,
+  and logs how much of its stack was never used. This applies to every target.
+
+Measured in the setup menu, loading the catalog (39 games) again and again:
+
+| Firmware | Loaded | Free internal heap in setup | Lowest free DMA memory |
+|---|---:|---:|---:|
+| Before (two versions) | 0 of 5, two crashes | 93,212 B and 71,320 B | - |
+| The Store task only | 0 of 6, no crash | 71,196 B | - |
+| and mbedTLS in PSRAM | 16 of 20 | 71,196 B | 28 B |
+| and ESP-Hosted buffers in PSRAM | 10 of 10 | 172,736 B | 99,356 B |
+
+At least 2,636 of the 6,144 bytes of stack stayed unused. Software AES
+(`CONFIG_MBEDTLS_HARDWARE_AES=n`) also loaded 10 of 10, but left only 12 bytes
+of DMA memory, so it hid the shortage instead of ending it.
 
 ## ESP32-C6 Memory Layout
 

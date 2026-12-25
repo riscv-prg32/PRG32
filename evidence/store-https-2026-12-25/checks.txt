@@ -1,0 +1,60 @@
+# The setup menu's Store over HTTPS on an ESP32-P4 with HDMI: failures, crashes, and the fix
+# Date: 2026-12-25. Waveshare ESP32-P4-Module DEV-KIT, profile waveshare_none_esp32p4devkit_lt8912b_uda1334a,
+# ESP-IDF v5.5.6, Wi-Fi through the board's ESP32-C6 (esp_hosted). No cartridge loaded.
+# Test: BROWSE STORE opened again and again with POST /api/key, the console read over the serial port.
+#
+# --- Before ----------------------------------------------------------------------------------------------
+# dcd21ab (before the changed-rows HDMI flush): 0 of 4. Three requests failed, the fourth ended in a panic.
+# 1e75401 (with it):                            panic on the only request made.
+#   esp-aes: Failed to allocate memory ...  -> ESP_ERR_HTTP_CONNECT or "catalog read failed"
+#   Guru Meditation Error: Stack protection fault, in task "main"
+# On 1e75401 the stack pointer was just below the main task's stack (3,584 bytes): an overflow. On dcd21ab the fault
+# was reported in the interrupt entry, while esp-aes logged its error; its exact cause was not established.
+# The failure is older than the HDMI change.
+#
+# --- Each part of the fix, on 1e75401 ----------------------------------------------------------------------
+# A. The Store task only (8,192-byte stack):                0 of 6,   no panic, esp-aes errors on every try
+# B. A + CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y:               7 of 10,  no panic, esp-aes errors on the 3 failures
+# C. B with a 6,144-byte stack:                             9 of 10,  lowest free DMA memory 28 bytes
+# D. C with software AES (CONFIG_MBEDTLS_HARDWARE_AES=n):  10 of 10,  lowest free DMA memory 12 bytes: not used
+# E. C + CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM=y:        10 of 10,  lowest free DMA memory 99,356 bytes
+#    Free internal heap in the setup menu: 71,196 -> 172,736 bytes.
+# During A and B the HDMI bridge was not receiving the picture (below).
+#
+# --- Final build (E without the DMA memory log line) ---------------------------------------------------------
+# Catalog: 10 of 10, 39 games each; heap 172,740 in setup, lowest 139,480; no panic, no esp-aes error.
+# Stack never used: 2,828 to 2,940 of 6,144 bytes (2,636 at the lowest, in run C).
+# Download: Asteroids (4,903 bytes) into cart29 in under 2 s, 3,260 bytes of stack never used.
+# cart29 was blank before. It was erased again afterwards; all 32 slots then listed as before the tests.
+#
+# --- The picture glitched during a download --------------------------------------------------------------------
+# Seen by the user on the build above. Scratch builds timed every frame (on_frame_buf_complete; 16,668 us is normal)
+# and read the bridge's line count every 20 ms (always 749 to 751).
+# Loading the catalog: no underrun report; one frame 0.5 or 0.7 ms late in six loads, with the ESP-Hosted buffers in
+# internal SRAM as well as in PSRAM.
+# Downloading, late frames (over 17,000 us) and the longest time between two frames:
+#   Asteroids, 4,903 bytes, ESP-Hosted buffers in internal SRAM:        3 late, 39,199 us
+#   Asteroids, buffers in PSRAM:                                        3 late, 40,089 us
+#   Asteroids, buffers in PSRAM, CONFIG_LCD_DSI_ISR_CACHE_SAFE=y:       0 late, 16,670 us
+#   Azzurra's Pro Tennis, 127,899 bytes, buffers in PSRAM:             22 late, 90,768 us
+#   Azzurra's Pro Tennis, the same with CONFIG_LCD_DSI_ISR_CACHE_SAFE=y: 0 late, 16,676 us
+# Cause: the interrupt that starts the next frame waited for the flash writes. It is not new, and not caused by the
+# ESP-Hosted buffers. Cost of the setting: 34 bytes of IRAM.
+# The user then watched a download on the firmware with the setting: the picture was steady.
+#
+# --- The HDMI bridge lost its signal during the tests ----------------------------------------------------------
+# Every boot recorded up to 17:51 measured 750 or 751 lines. Every boot recorded from 19:02 to 19:14 measured 25 or 26, on
+# every firmware, also on ones that had measured 750 before, and the user saw no picture. Restarts and flashing did not
+# help. After the user removed the power the picture came back: 750 lines, also after every later flash and restart.
+# What had caused it is not known.
+#
+# --- Checks ------------------------------------------------------------------------------------------------
+# python3 -m prg32 test: exit 0 (800 tests, 1 skipped; QEMU smoke test passed)
+# After the frame fix (ESP32-P4 only): python3 -m prg32 test --unit-only: exit 0 (801 tests, 1 skipped); builds of this
+# profile and of waveshare_none_esp32p4devkit_ili9341_es8311: exit 0, no warnings
+# git diff --check, compileall, doctor, abi check, devicedemo, bachdemo, poing, poingwall, blackjack, SHA256SUMS: exit 0
+# ESP32-P4 (this profile) and ESP32-C6 (prg32_pcb1_esp32c6devkit_ili9341_max98357a) builds: exit 0, no warnings
+#
+# --- NOT RUN -----------------------------------------------------------------------------------------------
+# The Store on an ESP32-C6 board or on the other ESP32-P4 profiles; a download to the microSD card; the frame
+# timing during a save; multiplayer or a long run with the ESP-Hosted buffers in PSRAM.

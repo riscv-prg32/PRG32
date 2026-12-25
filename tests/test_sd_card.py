@@ -174,7 +174,7 @@ class UserInterfaceTest(unittest.TestCase):
 
     def test_the_store_downloads_to_the_card(self) -> None:
         store = (FIRMWARE / "prg32_setup_store.c").read_text(encoding="utf-8")
-        download = function_body(store, "static int stream_download(")
+        download = function_body(store, "static int stream_download_blocking(")
         self.assertIn("prg32_sd_cart_save(", download)
         # The card gets the image only after the whole download arrived.
         self.assertLess(download.index("validate_download_header("), download.index("prg32_sd_cart_save("))

@@ -6,6 +6,7 @@
 #include "esp_netif.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "prg32.h"
 #include "prg32_input_frame.h"
@@ -274,8 +275,8 @@ static int contains_casefold(const char *text, const char *needle) {
 
 #define PRG32_STORE_WINDOW_BYTES 8192
 
-static int fetch_catalog(const char *base_url, const char *query, char *status,
-                         size_t status_len) {
+static int fetch_catalog_blocking(const char *base_url, const char *query,
+                                  char *status, size_t status_len) {
   char url[PRG32_STORE_URL_MAX_LEN + 32];
   snprintf(url, sizeof(url), "%s/api/games?limit=%d", base_url, STORE_MAX_GAMES);
   ESP_LOGI(TAG, "fetch catalog: %s heap=%lu", url,
@@ -561,14 +562,76 @@ static int validate_download_header(const uint8_t *data, size_t len,
   return 0;
 }
 
+/* ---- The Store's own task ------------------------------------------------- */
+
+/* A TLS handshake needs more stack than the main task has (about 4 KB): it
+ * overflowed there on an ESP32-P4. The main task therefore waits while a
+ * short-lived task does the network work, so the larger stack takes heap only
+ * during a request (docs/hardware/memory.md#store-connections). */
+#define STORE_TASK_STACK 6144
+
+typedef struct {
+  int (*work)(void *arg);
+  void *arg;
+  int result;
+} store_job_t;
+
+/* One job at a time: only the setup screens, on the main task, start one. */
+static StaticSemaphore_t s_job_done_buffer;
+static SemaphoreHandle_t s_job_done;
+
+static void store_task(void *param) {
+  store_job_t *job = param;
+  job->result = job->work(job->arg);
+  ESP_LOGI(TAG, "store task: %u of %u bytes of stack never used",
+           (unsigned)uxTaskGetStackHighWaterMark(NULL), (unsigned)STORE_TASK_STACK);
+  xSemaphoreGive(s_job_done);
+  vTaskDelete(NULL);
+}
+
+/* Runs work(arg) on the Store task and returns its result; -1 with "NO MEM"
+ * in status when the task cannot start. */
+static int run_on_store_task(int (*work)(void *arg), void *arg, char *status,
+                             size_t status_len) {
+  if (!s_job_done) {
+    s_job_done = xSemaphoreCreateBinaryStatic(&s_job_done_buffer);
+  }
+  store_job_t job = {.work = work, .arg = arg, .result = -1};
+  if (xTaskCreate(store_task, "prg32_store", STORE_TASK_STACK, &job,
+                  uxTaskPriorityGet(NULL), NULL) != pdPASS) {
+    snprintf(status, status_len, "NO MEM");
+    return -1;
+  }
+  xSemaphoreTake(s_job_done, portMAX_DELAY);
+  return job.result;
+}
+
+typedef struct {
+  const char *base_url;
+  const char *query;
+  char *status;
+  size_t status_len;
+} catalog_request_t;
+
+static int catalog_work(void *arg) {
+  const catalog_request_t *r = arg;
+  return fetch_catalog_blocking(r->base_url, r->query, r->status, r->status_len);
+}
+
+static int fetch_catalog(const char *base_url, const char *query, char *status,
+                         size_t status_len) {
+  catalog_request_t request = {base_url, query, status, status_len};
+  return run_on_store_task(catalog_work, &request, status, status_len);
+}
+
 /* Download a game into a cartridge slot, or, when slot is
  * STORE_DEST_SD, onto the microSD card as PRG32/CARTS/<id>.prg32 (sd_file
  * gets that name). A slot is written as the bytes arrive
  * (prg32_cart_stream_*); the card gets the whole image at once, after it has
  * been checked, so a download that fails leaves the card as it was. */
-static int stream_download(const char *base_url, const store_game_t *game,
-                           uint8_t slot, char *sd_file, size_t sd_file_len,
-                           char *status, size_t status_len) {
+static int stream_download_blocking(const char *base_url, const store_game_t *game,
+                                    uint8_t slot, char *sd_file, size_t sd_file_len,
+                                    char *status, size_t status_len) {
   const bool to_sd = slot == STORE_DEST_SD;
   /* Sized to fit, so that a long id reaches the store whole. */
   const char *version =
@@ -695,6 +758,30 @@ done:
   esp_http_client_close(client);
   esp_http_client_cleanup(client);
   return rc;
+}
+
+typedef struct {
+  const char *base_url;
+  const store_game_t *game;
+  uint8_t slot;
+  char *sd_file;
+  size_t sd_file_len;
+  char *status;
+  size_t status_len;
+} download_request_t;
+
+static int download_work(void *arg) {
+  const download_request_t *r = arg;
+  return stream_download_blocking(r->base_url, r->game, r->slot, r->sd_file,
+                                  r->sd_file_len, r->status, r->status_len);
+}
+
+static int stream_download(const char *base_url, const store_game_t *game,
+                           uint8_t slot, char *sd_file, size_t sd_file_len,
+                           char *status, size_t status_len) {
+  download_request_t request = {base_url, game,   slot,      sd_file,
+                                sd_file_len, status, status_len};
+  return run_on_store_task(download_work, &request, status, status_len);
 }
 
 static void draw_store_list(int selected, int page, const char *note) {
