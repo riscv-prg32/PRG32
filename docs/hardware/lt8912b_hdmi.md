@@ -40,11 +40,10 @@ keyboard or game controller, and no handheld parts.
   [PSRAM](memory.md#psram-on-the-esp32-p4) (1.44 MB at 800x600, 2.76 MB at
   1280x720), which every ESP32-P4
   build turns on, at 200 MHz since pull request 64: its author reports the
-  frame did not display properly with the PSRAM at 20 MHz. A flush converts
-  the changed rows from RGB565 to RGB888, writes each pixel the scale
-  factor times across, copies that panel row to the rows below it (2x2 or
-  3x3 blocks), and writes the cache back (`esp_cache_msync`) so the DSI DMA
-  sees the new rows.
+  frame did not display properly with the PSRAM at 20 MHz. A flush makes
+  the changed rows in internal RAM (RGB565 to RGB888, each pixel as a 2x2 or
+  3x3 block, `prg32_scaled_rows.c`), and the chip's 2D-DMA copies them into
+  the frame, two console rows at a time ([frame time](#frame-time)).
 - **Bus.** The ESP32-P4 powers its MIPI D-PHY from internal LDO channel 3 at
   2.5 V. The DSI bus uses two lanes, about 25 % faster than the mode needs:
   600 Mbit/s each at 800x600 (480 needed; the 1000 Mbit/s default of the
@@ -120,12 +119,47 @@ The `waveshare_none_esp32p4devkit_lt8912b_es8311` profile (and its
 the device protocol's KEY message
 (`python3 -m prg32 esp32p4 key START --port PORT`).
 
+## Frame time
+
+Until 2026-12-25 the CPU copied the whole image into PSRAM inside
+`prg32_gfx_present()`, while the DSI output read the same memory: 40 to 45 ms,
+longer than a 33 ms frame, with the cartridge stopped. Three changes:
+
+- only rows that changed are made and sent, as on the
+  [ILI9341](../software/display_presentation.md#sending-only-changed-rows);
+- the 2D-DMA writes the frame (`use_dma2d` of the ESP-IDF DPI panel), so no
+  cache line is read back first. A whole 1280x720 image takes 11 ms this way
+  with 6 screen rows per block, against 37 ms for the CPU's copy and cache
+  write-back;
+- the [asynchronous flush](../software/display_presentation.md#asynchronous-flush)
+  does this on core 1 while the cartridge computes its next frame on core 0.
+
+Measured on the DEV-KIT with the breakout at 1280x720 on 2026-12-25, mean
+times in ms ([record](../../evidence/frame-gap-2026-12-25/board-p4-hdmi.txt)):
+
+| Test game | Frame before 4a20a90 | v1.9.2 | Now | Flush now |
+|---|---:|---:|---:|---:|
+| Clear and redraw, one moving sprite | 50.0 | 41.2 | 33.0 | 2.2 |
+| Every row changes | 50.0 | 41.2 | 33.0 | 21.9 |
+| One small sprite, no clear | 33.0 | 33.0 | 33.0 | 0.7 |
+
+A game that presents its own frame gets the same times. A game that changes
+every row and draws straight into the framebuffer still waits for the flush at
+its first drawing call, so it has about 11 ms of each frame for itself; the
+33 ms are the frame period, not lag.
+
+The cost is about 22 KB of internal RAM: a 17,280-byte block (two console
+rows), the DMA driver, the flush task's stack, and 1,600 bytes of row state.
+Free heap at the setup menu, with Wi-Fi connected, was 72 to 75 KB, and 54 KB
+at the lowest while two games ran with screenshots over HTTP.
+
 ## Limits
 
 - Two modes, each with one whole-number scale (2x, 3x); no
   [presentation layer](../software/display_presentation.md) scaling yet.
-- The flush runs on the CPU (RGB565 to RGB888 and the 2x or 3x copy; 3x
-  writes 2.25 times the bytes of 2x, not measured); the P4's
-  2D-DMA and PPA are not used.
+- The CPU makes the RGB888 rows and the 2D-DMA copies them; the P4's PPA is not
+  used, because its scaler blends neighbouring pixels.
+- There is one frame buffer and no wait for the vertical sync, so a fast
+  movement can show a tear.
 - The bridge's reset line is not driven (`LT8912B_RST_GPIO -1`), and hot
   plugging of the monitor is not handled.

@@ -1337,3 +1337,7 @@ file reviewed; unchanged files say why.
 | `docs/software/framework_manual.md`, `docs/performance_test.md`, `docs/usage/troubleshooting.md` | Links to the frame-time section | DOC-01 | `tests/test_docs.py` | The question came from a cartridge author |
 | `docs/hardware/memory.md` | 960 bytes of row signatures | DOC-01 | `prg32_display_ili9341.c` | Static RAM table |
 | `docs/repository_structure.md` | `tests/display_flush/`, driver description | DOC-01 | Review | Documentation parity |
+| `docs/hardware/lt8912b_hdmi.md` | New "Frame time"; how the flush works; limits | GFX-01, DOC-01 | `tests/test_scaled_rows.py`; [board record](frame-gap-2026-12-25/board-p4-hdmi.txt) | The flush no longer copies with the CPU |
+| `docs/software/display_presentation.md`, `docs/software/firmware_architecture.md` | The asynchronous flush and changed rows on HDMI; flush task on core 1 there | GFX-01, DOC-01 | The same | They named the ILI9341 only |
+| `docs/repository_structure.md` | `prg32_scaled_rows.c`, `tests/scaled_rows/` | DOC-01 | Review | Documentation parity |
+| `docs/hardware/audio.md`, `docs/usage/esp32p4.md` | UDA1334A heard and HDMI picture seen by the user on the DEV-KIT | AUD-03, GFX-01, DOC-01 | [board record](frame-gap-2026-12-25/board-p4-hdmi.txt) | They said the DAC had not been heard |

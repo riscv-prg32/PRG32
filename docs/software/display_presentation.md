@@ -123,7 +123,8 @@ A/B runs, not assumed.
 
 ## Asynchronous Flush
 
-On the ILI9341 boards (ESP32-C6, and the ESP32-P4)
+On the ILI9341 boards (ESP32-C6, and the ESP32-P4) and, since 2026-12-25, on
+the [HDMI output](../hardware/lt8912b_hdmi.md#frame-time) of the ESP32-P4,
 `CONFIG_PRG32_DISPLAY_ASYNC_FLUSH` (default `y`, since 2026-12-07) sends each
 frame to the panel while the cartridge computes the next one:
 
@@ -134,7 +135,9 @@ frame to the panel while the cartridge computes the next one:
 2. The flush task calls `prg32_panel_flush()`. The ILI9341 driver renders two
    3-row RGB565 strips (3,840 bytes in all) and keeps both in flight as
    queued DMA transactions (`spi_device_queue_trans()`): it converts the next
-   strip while the SPI bus sends the previous one. When the flush ends it
+   strip while the SPI bus sends the previous one. The HDMI driver makes the
+   rows with the CPU, so its flush task is pinned to core 1 and the cartridge
+   keeps core 0. When the flush ends the task
    clears the busy flag and gives a semaphore.
 3. Everything that changes what the flush reads (the framebuffer, the
    palette, the status bands) takes the graphics lock first, and
@@ -231,12 +234,20 @@ drawing call. Checking the rows costs a game that changes all of them about
 0.8 ms per frame.
 
 A game that changes every row reaches about 23 frames per second at this
-clock. Only a faster SPI clock changes that
+SPI clock. Only a faster SPI clock changes that
 ([ILI9341](../hardware/ili9341.md#indexed-framebuffer), 40 MHz: 25.6 ms), if the
 wiring of the board is good enough for it.
 
+The HDMI output of the ESP32-P4 also sends only changed rows, with the same
+signatures (`prg32_scaled_rows.c`), but no refresh rows: it writes to memory,
+where no pixel is lost. Its times are in
+[HDMI frame time](../hardware/lt8912b_hdmi.md#frame-time).
+
 ## Tests
 
+- `tests/test_scaled_rows.py` (`tests/scaled_rows/`) runs the HDMI row code at
+  both scales: every screen pixel equals the logical frame after 300 frames of
+  random drawing, unchanged rows are not sent, and a failed copy is repeated.
 - `tests/test_display_flush.py` (`tests/display_flush/`) runs the ILI9341
   driver against a simulated controller, with and without the asynchronous
   flush: the panel equals the logical frame after 3,000 frames of random

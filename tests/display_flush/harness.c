@@ -122,9 +122,9 @@ static int g_main_task, g_flush_task_id;
 TaskHandle_t xTaskGetCurrentTaskHandle(void) {
     return g_flush_running ? &g_flush_task_id : &g_main_task;
 }
-BaseType_t xTaskCreate(void (*task)(void *), const char *name, uint32_t stack,
-                       void *arg, unsigned priority, TaskHandle_t *handle) {
-    (void)name; (void)stack; (void)arg; (void)priority;
+BaseType_t xTaskCreatePinnedToCore(void (*task)(void *), const char *name, uint32_t stack,
+                       void *arg, unsigned priority, TaskHandle_t *handle, int core) {
+    (void)name; (void)stack; (void)arg; (void)priority; (void)core;
     g_task = task;
     *handle = &g_flush_task_id;
     return pdPASS;

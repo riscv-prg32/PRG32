@@ -1,0 +1,66 @@
+# Frame time and audio on an ESP32-P4 with HDMI and a UDA1334A, before and after the HDMI fix
+# Date: 2026-12-25. Waveshare ESP32-P4-Module DEV-KIT, LT8912B breakout at 1280x720, ESP-IDF v5.5.6, PSRAM 200 MHz.
+# Profile waveshare_none_esp32p4devkit_lt8912b_uda1334a, the one HELLO reported (firmware v1.9.1-37-g5515f6e).
+# The whole flash was backed up first, outside the repository. Only the application at 0x10000 was written.
+#
+# Test game: bench.h in this folder (see board.txt), plus the time of every flush and the audio underruns.
+# gap = end of draw() to start of update(); period = update() to update(); microseconds.
+#
+--- before (435d908) ---
+BENCH redraw gap mean=49686 p50=49680 p95=49728 max=49739 period mean=49996 p50=49996 p95=50027 max=50038 draw mean=303 p50=302 p95=316 max=389 flush n=104 mean=45235 max=54597 audio_underruns=0
+BENCH redraw+own_present gap mean=4213 p50=4486 p95=4820 max=4933 period mean=49995 p50=49996 p95=50061 max=50250 draw mean=45775 p50=45475 p95=47499 max=49211 flush n=100 mean=45472 max=48904 audio_underruns=0
+BENCH all_rows gap mean=49601 p50=49607 p95=49628 max=49652 period mean=49996 p50=49998 p95=50024 max=50039 draw mean=387 p50=384 p95=409 max=439 flush n=100 mean=45079 max=47728 audio_underruns=0
+BENCH all_rows+own_present gap mean=4219 p50=4499 p95=4920 max=5409 period mean=50001 p50=49998 p95=50448 max=50799 draw mean=45775 p50=45481 p95=47466 max=48160 flush n=100 mean=45326 max=47662 audio_underruns=0
+BENCH one_sprite gap mean=32988 p50=29989 p95=39995 max=40289 period mean=32999 p50=29999 p95=40004 max=40299 draw mean=9 p50=9 p95=10 max=10 flush n=100 mean=596 max=45148 audio_underruns=0
+BENCH redraw gap mean=49686 p50=49689 p95=49746 max=49761 period mean=49996 p50=50012 p95=50052 max=50067 draw mean=302 p50=299 p95=317 max=348 flush n=100 mean=45115 max=48364 audio_underruns=0
+
+--- v1.9.2 ---
+BENCH redraw gap mean=40932 p50=40309 p95=44002 max=46208 period mean=41232 p50=40597 p95=44278 max=46494 draw mean=296 p50=291 p95=351 max=401 flush n=104 mean=40477 max=49441 audio_underruns=0
+BENCH redraw+own_present gap mean=809 p50=243 p95=5051 max=9526 period mean=41411 p50=40619 p95=45521 max=50529 draw mean=40598 p50=40346 p95=42279 max=42787 flush n=100 mean=40213 max=42446 audio_underruns=0
+BENCH all_rows gap mean=40832 p50=40223 p95=44707 max=45971 period mean=41220 p50=40650 p95=45150 max=46425 draw mean=385 p50=359 p95=477 max=786 flush n=100 mean=40066 max=43020 audio_underruns=0
+BENCH all_rows+own_present gap mean=722 p50=255 p95=4784 max=6235 period mean=41278 p50=40622 p95=45077 max=46561 draw mean=40552 p50=40351 p95=42124 max=43526 flush n=100 mean=40104 max=43112 audio_underruns=0
+BENCH one_sprite gap mean=32989 p50=29990 p95=39995 max=40004 period mean=32999 p50=29999 p95=40003 max=40013 draw mean=8 p50=9 p95=9 max=13 flush n=100 mean=523 max=40360 audio_underruns=0
+BENCH redraw gap mean=40926 p50=40267 p95=45930 max=47216 period mean=41225 p50=40553 p95=46214 max=47504 draw mean=296 p50=291 p95=355 max=393 flush n=100 mean=40093 max=42105 audio_underruns=0
+
+--- with the HDMI fix (working tree on dcd21ab: changed rows, 2D-DMA, flush on core 1) ---
+BENCH redraw gap mean=32821 p50=29823 p95=39823 max=39837 period mean=32999 p50=29999 p95=39999 max=40015 draw mean=176 p50=177 p95=180 max=184 flush n=104 mean=2721 max=26924 audio_underruns=0
+BENCH redraw+own_present gap mean=32813 p50=29815 p95=39815 max=39829 period mean=32999 p50=29999 p95=39999 max=40013 draw mean=184 p50=184 p95=188 max=195 flush n=100 mean=2156 max=2443 audio_underruns=0
+BENCH all_rows gap mean=32681 p50=29686 p95=39694 max=39917 period mean=32999 p50=29999 p95=40013 max=40230 draw mean=316 p50=318 p95=323 max=323 flush n=100 mean=21820 max=22266 audio_underruns=0
+BENCH all_rows+own_present gap mean=32674 p50=29679 p95=39681 max=39707 period mean=32999 p50=30000 p95=40000 max=40035 draw mean=323 p50=326 p95=329 max=331 flush n=100 mean=21832 max=22272 audio_underruns=0
+BENCH one_sprite gap mean=32989 p50=29990 p95=39991 max=40003 period mean=32999 p50=30000 p95=40000 max=40013 draw mean=8 p50=9 p95=9 max=10 flush n=100 mean=733 max=21672 audio_underruns=0
+BENCH redraw gap mean=32821 p50=29823 p95=39823 max=39838 period mean=32999 p50=30000 p95=39999 max=40015 draw mean=176 p50=177 p95=180 max=181 flush n=100 mean=2244 max=12224 audio_underruns=0
+BENCH redraw+own_present gap mean=32812 p50=29815 p95=39829 max=39893 period mean=32998 p50=29999 p95=40013 max=40077 draw mean=185 p50=184 p95=188 max=235 flush n=100 mean=2145 max=2362 audio_underruns=0
+BENCH all_rows gap mean=32683 p50=29687 p95=39689 max=39702 period mean=32999 p50=30000 p95=39999 max=40013 draw mean=314 p50=313 p95=321 max=324 flush n=100 mean=22021 max=22604 audio_underruns=0
+BENCH all_rows+own_present gap mean=32675 p50=29680 p95=39680 max=39694 period mean=32999 p50=30000 p95=40000 max=40012 draw mean=322 p50=321 p95=329 max=331 flush n=100 mean=21984 max=22443 audio_underruns=0
+
+# Where the time went, whole 1280x720 image, measured in the driver at boot (ms):
+#   CPU: signatures 0.4, palette rows 1.5, memcpy to PSRAM 28.1, cache write-back 9.3
+#   2D-DMA (esp_lcd_panel_draw_bitmap), by screen rows per block: 1: 43.1, 3: 16.7, 6: 11.2, 12: 8.3
+#   Changed rows on core 1 but still copied by the CPU: a game changing every row took 46.6 ms per frame, so it was
+#   not kept.
+#
+# --- Picture -----------------------------------------------------------------------------------------
+# After every flush of a separate build the whole frame was read back from PSRAM and compared with the logical frame,
+# pixel by pixel: 440 of 440 frames equal.
+# The picture on the monitor, with the fix running: the user looked at it and reported it good.
+#
+# --- Audio (normal firmware with the fix) --------------------------------------------------------------
+# python3 -m prg32 esp32p4 audio-selftest: all 39 outputs equal the golden vectors
+# python3 -m prg32 esp32p4 audio-stress --seconds 30: every limit met, 0 underruns, audio task CPU 0.7833 (limit 0.8)
+# These check what is sent to the DAC. Sound from the UDA1334A: the user listened and reported it good, the first time
+# this DAC was heard on a board. Which cartridge was played, and each channel on its own, were not recorded.
+#
+# --- Stored games, 1 minute each, keys and screenshots over HTTP (python3 -m prg32 esp32p4 soak) --------
+# cart5 OutBun:              lowest 29.99 frames/s, 0 underruns, lowest free heap 53,832 bytes, every limit met
+# cart2 Dukes of Duchesca:   lowest 30.27 frames/s, 0 underruns, lowest free heap 53,832 bytes, every limit met
+# Free heap before a cartridge loads: 178,396 bytes (v1.9.2), 156,444 with the fix.
+#
+# --- Checks ----------------------------------------------------------------------------------- exit ---
+python3 -m prg32 test                                                                             0   798 tests, QEMU smoke test passed
+python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_lt8912b_uda1334a                   0   no warnings
+python3 -m prg32 esp32c6 build -p prg32_pcb1_esp32c6devkit_ili9341_max98357a                      0   no warnings, in a separate copy
+git diff --check, compileall, doctor, abi check, golden.py (112 vectors), cartridge checks        0
+#
+# Slots: none written or erased. cart0 to cart31, scores and saves read back equal to the backup.
+# NOT RUN: 800x600 mode, the Olimex ESP32-P4-PC (same driver), and the ILI9341 profile of the ESP32-P4.
+# Rollback: revert the commit; no ABI, storage, or protocol change.
