@@ -22,7 +22,8 @@ const prg32_abi_table_t prg32_abi_table = {
                          PRG32_FEATURE_AUDIO_HANDLES | PRG32_FEATURE_READ_KEY |
                          PRG32_FEATURE_READ_MOUSE | PRG32_FEATURE_SAVE_MIN_INTERVAL |
                          PRG32_FEATURE_AUDIO_MOD_INVERT_LOOP | PRG32_FEATURE_SD_FILES |
-                         PRG32_FEATURE_KEY_MODIFIERS,
+                         PRG32_FEATURE_KEY_MODIFIERS | PRG32_FEATURE_SD_CARTS |
+                         PRG32_FEATURE_WEB,
     .functions = {
         [PRG32_ABI_FN_PRG32_TICKS_MS] = (const void *)prg32_ticks_ms,
         [PRG32_ABI_FN_PRG32_INPUT_READ] = (const void *)prg32_input_read,
@@ -216,5 +217,14 @@ const prg32_abi_table_t prg32_abi_table = {
         [PRG32_ABI_FN_PRG32_SD_DELETE] = (const void *)prg32_sd_delete,
         [PRG32_ABI_FN_PRG32_SD_LIST] = (const void *)prg32_sd_list,
         [PRG32_ABI_FN_PRG32_SD_EOF] = (const void *)prg32_sd_eof,
+        [PRG32_ABI_FN_PRG32_CART_CARD_LIST] = (const void *)prg32_cart_card_list,
+        [PRG32_ABI_FN_PRG32_CART_CARD_RUN] = (const void *)prg32_cart_card_run,
+        [PRG32_ABI_FN_PRG32_WEB_GET] = (const void *)prg32_web_get,
+        [PRG32_ABI_FN_PRG32_WEB_STATUS] = (const void *)prg32_web_status,
+        [PRG32_ABI_FN_PRG32_WEB_SIZE] = (const void *)prg32_web_size,
+        [PRG32_ABI_FN_PRG32_WEB_READ] = (const void *)prg32_web_read,
+        [PRG32_ABI_FN_PRG32_WEB_URL] = (const void *)prg32_web_url,
+        [PRG32_ABI_FN_PRG32_WEB_CLOSE] = (const void *)prg32_web_close,
+        [PRG32_ABI_FN_PRG32_STORE_INSTALL] = (const void *)prg32_store_install,
     },
 };

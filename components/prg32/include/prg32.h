@@ -550,6 +550,11 @@ void prg32_store_url_clear(void);
 int prg32_store_url_resolve(char *out_url, size_t max_len);
 int prg32_store_discover(char *out_url, size_t max_len);
 int prg32_store_ping(const char *base_url, char *out_name, size_t name_len);
+/* Download a game into a slot, or onto the microSD card (slot -1). Blocks.
+ * Returns 0, or -1 with the reason in status. Not in the cartridge ABI:
+ * cartridges use prg32_store_install(). */
+int prg32_store_download(const char *base_url, const char *id, const char *version,
+                         int slot, char *status, size_t status_len);
 void prg32_setup_store_run(void);
 void prg32_setup_store_browse_run(void);
 /** @} */
@@ -718,6 +723,73 @@ int prg32_sd_delete(const char *name);
  * PRG32_SD_ERR_NOT_FOUND past the last file. Files a computer put there with
  * names outside the rules are not listed. */
 int prg32_sd_list(uint32_t index, char *name, uint32_t capacity);
+/** @} */
+
+/** @name Cartridges on the microSD card (ABI 1.21, feature PRG32_FEATURE_SD_CARTS)
+ * The cartridges a player copied to PRG32/CARTS of the card
+ * (docs/hardware/sd_card.md), for a cartridge that starts others. Both calls
+ * return a negative PRG32_SD_ERR_* value on failure and may take tens of
+ * milliseconds. docs/software/abi.md#cartridges-on-the-microsd-card.
+ * @{ */
+#define PRG32_CART_CARD_NAME_MAX 64u /* bytes of a name buffer, with the NUL */
+/* Copy the file name of cartridge number index (0, 1, ... in the card's
+ * directory order) into name and return its size in bytes, or
+ * PRG32_SD_ERR_NOT_FOUND past the last one. Index 0 first mounts a card that
+ * was inserted after the console started. */
+int prg32_cart_card_list(uint32_t index, char *name, uint32_t capacity);
+/* Run a cartridge of the card by its file name. It is read and checked now;
+ * on success (0) it replaces the calling cartridge once its init, update or
+ * draw returns. PRG32_SD_ERR_INVALID: this firmware cannot run the file. The
+ * caller keeps running after an error. */
+int prg32_cart_card_run(const char *name);
+/** @} */
+
+/** @name Web requests (ABI 1.21, feature PRG32_FEATURE_WEB)
+ * One HTTP or HTTPS GET at a time, done in the background: start it, ask
+ * prg32_web_status() once a frame, then read the body. HTTPS certificates are
+ * checked. A request ends with the cartridge that made it.
+ * docs/software/abi.md#web-requests.
+ * @{ */
+#define PRG32_WEB_URL_MAX 256u        /* bytes of an address, with the NUL */
+#if defined(CONFIG_SPIRAM) && CONFIG_SPIRAM
+#define PRG32_WEB_BODY_MAX (256u * 1024u) /* largest body kept: with PSRAM */
+#else
+#define PRG32_WEB_BODY_MAX (16u * 1024u)  /* and without */
+#endif
+#define PRG32_WEB_ERR_IDLE (-1)       /* no request, or not finished yet */
+#define PRG32_WEB_ERR_URL (-2)        /* not an address (or Store id) these calls take */
+#define PRG32_WEB_ERR_BUSY (-3)       /* the last request is still being given up: try again */
+#define PRG32_WEB_ERR_CONNECT (-4)    /* no network, no such host, no answer */
+#define PRG32_WEB_ERR_IO (-5)         /* the answer broke off */
+#define PRG32_WEB_ERR_TOO_LARGE (-6)  /* more than PRG32_WEB_BODY_MAX, or than capacity */
+#define PRG32_WEB_ERR_MEMORY (-7)     /* the console is out of memory */
+#define PRG32_WEB_ERR_SLOT (-8)       /* the slot is not empty, or no card is there */
+#define PRG32_WEB_ERR_CARTRIDGE (-9)  /* the Store's cartridge was refused */
+#define PRG32_STORE_TO_CARD (-1)      /* prg32_store_install(): PRG32/CARTS on the card */
+
+/* Start fetching url (http://, https://, or store:/path for a path of the
+ * console's Cartridge Store) and return 0, or an error. It closes the
+ * cartridge's earlier request. */
+int prg32_web_get(const char *url);
+/* 0 while the request runs; then its HTTP status (200, 404, ...) or an error. */
+int prg32_web_status(void);
+/* The size in bytes of the finished request's body. */
+int prg32_web_size(void);
+/* Copy up to size bytes of the body from offset; return how many, 0 past its
+ * end. */
+int prg32_web_read(uint32_t offset, void *buffer, uint32_t size);
+/* Copy the address the finished body came from, after redirects, and return
+ * its length. */
+int prg32_web_url(char *url, uint32_t capacity);
+/* Forget the request and free its body. */
+void prg32_web_close(void);
+/* Download a Cartridge Store game (its catalog id and version) into an empty
+ * slot, or onto the card (PRG32_STORE_TO_CARD). It runs as a request:
+ * prg32_web_status() gives 200 when the game is installed, and the body is a
+ * short text that says what went wrong otherwise. A slot that holds a
+ * cartridge is refused. A started installation goes on after
+ * prg32_web_close(). */
+int prg32_store_install(const char *id, const char *version, int slot);
 /** @} */
 
 /** @name Resident setup and host transport

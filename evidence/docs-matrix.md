@@ -1346,3 +1346,12 @@ file reviewed; unchanged files say why.
 | `docs/software/platform_port.md` | `prg32_input_long_press()` | ARCH-01, DOC-01 | `tests/hid_keyboard_mouse_test.c` | Shared input rules are listed there |
 | `docs/hardware/memory.md`, `docs/cartridge_store/cartridge_store.md` | Store connections: a task of their own, mbedTLS and ESP-Hosted buffers in PSRAM | P4-01, DOC-01 | `tests/test_store_catalog.py`, `tests/test_psram.py`; [record](store-https-2026-12-25/checks.txt) | HTTPS failed or crashed on the P4 with HDMI |
 | `docs/hardware/lt8912b_hdmi.md` | "No picture": read the line count, power off fully; frames go on during flash writes | GFX-01, DOC-01 | `tests/test_esp32p4_profile.py`; [record](store-https-2026-12-25/checks.txt) | The bridge has no reset line |
+
+## 2026-12-25: ABI 1.21, the card's cartridges and web requests
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/abi.md` | Current version 1.21; "Cartridges on the microSD Card" and "Web Requests"; the minor 21 entry | DOC-01 | `python3 -m prg32 abi check`, `tests/test_web.py`, `tests/test_sd_card.py` | One home for the calls, their errors and limits |
+| `docs/hardware/sd_card.md` | A cartridge can list and run `PRG32/CARTS`; listing mounts a card inserted later | DOC-01 | Review against `prg32_sd.c` | It said a cartridge sees only its own folder |
+| `docs/repository_structure.md` | `prg32_web.c / .h`, `tests/web/` | DOC-01 | Review | Documentation parity |
+| `docs/hardware/memory.md` | `CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC` | DOC-01 | [board record](sd-carts-web-2026-12-25/board.txt) | HTTPS failed from internal memory on an HDMI profile |

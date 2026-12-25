@@ -784,6 +784,18 @@ static int stream_download(const char *base_url, const store_game_t *game,
   return run_on_store_task(download_work, &request, status, status_len);
 }
 
+int prg32_store_download(const char *base_url, const char *id, const char *version,
+                         int slot, char *status, size_t status_len) {
+  /* On the caller's task, which has the stack for TLS (prg32_web.c): the Store
+   * task serves the main task only.
+   * The entry only lends its strings to the download: it is not freed. */
+  store_game_t game = {.id = (char *)id, .version = (char *)version};
+  char sd_file[PRG32_SD_CART_NAME_MAX + 1] = "";
+  return stream_download_blocking(base_url, &game,
+                                  slot < 0 ? STORE_DEST_SD : (uint8_t)slot, sd_file,
+                                  sizeof(sd_file), status, status_len);
+}
+
 static void draw_store_list(int selected, int page, const char *note) {
   int pages =
       game_count > 0 ? (game_count + STORE_PAGE_SIZE - 1) / STORE_PAGE_SIZE : 1;

@@ -7,7 +7,9 @@ use it to:
 - copy a card cartridge into a flash slot;
 - download a Store game onto the card;
 - give each cartridge a folder for its own files, through the
-  [microSD ABI](../software/abi.md#files-on-the-microsd-card).
+  [microSD ABI](../software/abi.md#files-on-the-microsd-card);
+- let a cartridge list and run the cartridges of the card, since ABI 1.21
+  ([the calls](../software/abi.md#cartridges-on-the-microsd-card)).
 
 > [!WARNING]
 > **Not checked with a card yet.** No microSD card was in the socket when this
@@ -32,7 +34,8 @@ have no card slot. On those targets the ABI calls return
 
 The card is mounted at boot, before Wi-Fi starts. If there is no card at
 boot, it is mounted when MICROSD CARD is opened in setup, when the Store
-writes to it, or on `POST /api/sd?action=mount`.
+writes to it, when a cartridge lists the card's cartridges, or on
+`POST /api/sd?action=mount`.
 
 ## Folders
 
@@ -55,7 +58,9 @@ PRG32/
   cartridge's application ID (its [save identity](../software/save_abi.md)),
   with any character a FAT name cannot hold replaced by `_`. A cartridge sees
   only its own folder and cannot name a path, so it cannot read another
-  cartridge's files.
+  cartridge's files. The exception is `PRG32/CARTS`: since ABI 1.21 any
+  cartridge may list the cartridges there and run one, but not read or change
+  the files.
 
 ## Setup: MICROSD CARD
 
