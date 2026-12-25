@@ -1327,3 +1327,13 @@ file reviewed; unchanged files say why.
 |---|---|---|---|---|
 | `docs/usage/tooling.md` | Tests are `unittest.TestCase` methods; a pytest-style function is skipped without a message | QA-01, DOC-01 | `python3 -m unittest discover -s tests` now runs the 7 tests of `test_prg32_audio_engine.py` and `test_prg32_cart_loader.py` | Two of them had failed unseen since the buses and the storage layer moved the code they check |
 | `docs/repository_structure.md` | Description of both test files | DOC-01 | Review | Documentation parity |
+
+## 2026-12-25: shorter gap between draw() and update()
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/display_presentation.md` | New "Frame Time" and "Sending Only Changed Rows"; the new test | GFX-01, DOC-01 | `tests/test_display_flush.py`; [record](frame-gap-2026-12-25/checks.txt) | One home for where frame time goes; times on the wire are calculated, frame times measured on a `pcb1` board ([board record](frame-gap-2026-12-25/board.txt)) |
+| `docs/software/platform_port.md`, `docs/hardware/ili9341.md` | Changed rows only; strips are 3 rows, not 8 | DOC-01 | Review against `prg32_display_ili9341.c` | The strip height was out of date |
+| `docs/software/framework_manual.md`, `docs/performance_test.md`, `docs/usage/troubleshooting.md` | Links to the frame-time section | DOC-01 | `tests/test_docs.py` | The question came from a cartridge author |
+| `docs/hardware/memory.md` | 960 bytes of row signatures | DOC-01 | `prg32_display_ili9341.c` | Static RAM table |
+| `docs/repository_structure.md` | `tests/display_flush/`, driver description | DOC-01 | Review | Documentation parity |

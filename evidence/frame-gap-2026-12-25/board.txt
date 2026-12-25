@@ -1,0 +1,46 @@
+# draw()-to-update() gap on an ESP32-C6 pcb1 board, before (435d908) and after (4a20a90)
+# Date: 2026-12-25. ESP32-C6 rev v0.2, 8 MB flash, UART connector, ESP-IDF v5.5.6, SPI clock 26,666 kHz.
+# Installed before the test: v1.9.1-17-g23d2c8b-dirty (2026-12-13) with the pcb1 pins. The user connected the board
+# for this measurement. The whole flash was backed up first (SHA-256 94c16ab2...), outside the repository.
+#
+# Both builds: the commit, profile prg32_pcb1_esp32c6devkit_ili9341_max98357a, plus bench.h included in main/main.c
+# (a built-in test game in place of the cartridge calls, inside the unchanged frame loop) and the boot setup menu
+# skipped in prg32_system.c. No cartridge was used. 100 frames per scene, the first 10 left out; the scenes repeat.
+# Only the application at 0x10000 was written (esptool.py write_flash, hash verified).
+# gap = end of draw() to start of update(); period = update() to update(); draw = inside draw(); microseconds.
+#
+--- before (435d908) ---
+BENCH redraw gap mean=5501 p50=5425 p95=10106 max=10853 period mean=41773 p50=40021 p95=50050 max=50353 draw mean=36264 p50=36406 p95=41611 max=42557
+BENCH redraw+own_present gap mean=48978 p50=49046 p95=49432 max=49930 period mean=49996 p50=50013 p95=50301 max=50878 draw mean=1014 p50=932 p95=1278 max=2468
+BENCH all_rows gap mean=5703 p50=5485 p95=10172 max=10385 period mean=41885 p50=40019 p95=49987 max=50124 draw mean=36179 p50=35946 p95=40225 max=41131
+BENCH all_rows+own_present gap mean=48877 p50=48906 p95=49168 max=49298 period mean=49995 p50=49999 p95=50189 max=50527 draw mean=1115 p50=1084 p95=1374 max=1535
+BENCH one_sprite gap mean=32956 p50=29986 p95=40048 max=40292 period mean=32996 p50=30016 p95=40076 max=40320 draw mean=37 p50=29 p95=75 max=76
+BENCH redraw gap mean=5704 p50=5814 p95=9999 max=10181 period mean=41552 p50=40019 p95=50029 max=50136 draw mean=35844 p50=35614 p95=40241 max=40771
+BENCH redraw+own_present gap mean=49055 p50=49062 p95=49259 max=49574 period mean=49996 p50=50003 p95=50120 max=50416 draw mean=937 p50=914 p95=1155 max=1318
+BENCH all_rows gap mean=5847 p50=5910 p95=10126 max=10737 period mean=41774 p50=40022 p95=50066 max=50149 draw mean=35925 p50=35825 p95=40548 max=41566
+BENCH all_rows+own_present gap mean=48884 p50=48900 p95=49080 max=51305 period mean=49995 p50=49997 p95=50071 max=52302 draw mean=1108 p50=1075 p95=1358 max=1420
+BENCH one_sprite gap mean=32954 p50=29997 p95=40031 max=40572 period mean=32997 p50=30034 p95=40073 max=40596 draw mean=38 p50=36 p95=69 max=71
+BENCH redraw gap mean=5878 p50=6134 p95=10156 max=10910 period mean=41552 p50=40007 p95=50059 max=50438 draw mean=35671 p50=35468 p95=40370 max=41570
+
+--- after (4a20a90) ---
+BENCH redraw gap mean=32588 p50=29654 p95=39668 max=39844 period mean=32995 p50=30020 p95=40032 max=40208 draw mean=403 p50=369 p95=593 max=1220
+BENCH redraw+own_present gap mean=31523 p50=28758 p95=38924 max=39548 period mean=32994 p50=30013 p95=40073 max=40689 draw mean=1467 p50=1476 p95=1986 max=2232
+BENCH all_rows gap mean=2000 p50=1394 p95=8049 max=9967 period mean=42654 p50=42263 p95=48766 max=50746 draw mean=40649 p50=40844 p95=42846 max=43371
+BENCH all_rows+own_present gap mean=764 p50=62 p95=7176 max=9574 period mean=42594 p50=42260 p95=49654 max=52654 draw mean=41826 p50=42160 p95=44386 max=44906
+BENCH one_sprite gap mean=32932 p50=29979 p95=39975 max=40031 period mean=32995 p50=30024 p95=40018 max=40078 draw mean=59 p50=48 p95=85 max=279
+BENCH redraw gap mean=32577 p50=29655 p95=39667 max=39673 period mean=32992 p50=30021 p95=40027 max=40042 draw mean=412 p50=367 p95=622 max=2610
+BENCH redraw+own_present gap mean=31440 p50=28599 p95=38762 max=39205 period mean=32994 p50=30023 p95=40075 max=40260 draw mean=1550 p50=1564 p95=1966 max=4380
+BENCH all_rows gap mean=1943 p50=1395 p95=6963 max=8860 period mean=42577 p50=42251 p95=47686 max=50531 draw mean=40631 p50=40781 p95=42779 max=43466
+BENCH all_rows+own_present gap mean=815 p50=65 p95=8358 max=9608 period mean=42561 p50=42262 p95=50537 max=51988 draw mean=41742 p50=42171 p95=44196 max=44723
+BENCH one_sprite gap mean=32942 p50=29966 p95=40015 max=40171 period mean=32995 p50=30013 p95=40060 max=40215 draw mean=49 p50=46 p95=83 max=85
+BENCH redraw gap mean=32598 p50=29642 p95=39713 max=39780 period mean=32995 p50=30007 p95=40072 max=40147 draw mean=393 p50=371 p95=582 max=601
+
+# Results
+# - The report is reproduced: with its own present a game waited 49 ms between draw() and update() (frame 50 ms, 20 FPS).
+#   Now that game runs at the 33 ms period; the 31.5 ms gap left is the wait for the next frame.
+# - A game that changes every row and presents itself: frame 50.0 -> 42.6 ms. Without its own present: 41.8 -> 42.6 ms,
+#   a cost of about 0.8 ms per frame for checking the rows.
+# - Frames still end on a 10 ms tick (30 or 40 ms each, 33 ms on average), before and after.
+# - No error or watchdog line in the log of the fixed build. The picture on the display was not looked at.
+# Afterwards: the normal pcb1 build of 4a20a90 was flashed (PRG32.bin SHA-256 a18fdf6e...) and boots to setup with
+# 5 stored cartridges. cart0-cart7, scores, and saves read back identical to the backup: no slot was written or erased.

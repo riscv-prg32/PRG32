@@ -190,6 +190,7 @@ with the Bluetooth LE host of commit `6d75ac4`, see the
 | Audio task stack (`audio.c`, boards only) | 4,096 B | 3,072 B | 1,096 B in the stress test; QEMU keeps 4,096 B for its larger mix buffer |
 | Device-protocol task stack (`prg32_usb_protocol.c`) | 4,608 B | 4,096 B | 2,712 B, streaming a performance result |
 | ILI9341 strip buffer | 5,120 B | 3,840 B | two 3-row strips ([asynchronous flush](../software/display_presentation.md#asynchronous-flush), which adds a 2,560-byte flush task) |
+| ILI9341 row signatures (2026-12-25) | 0 B | 960 B | static, one 32-bit word per panel row ([sending only changed rows](../software/display_presentation.md#sending-only-changed-rows)) |
 
 The stack uses were read with `uxTaskGetStackHighWaterMark()` on a `pcb1`
 board while Pompeii played and the HTTP API took uploads, screenshots, and

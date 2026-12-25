@@ -29,6 +29,7 @@ void prg32_display_init(void);
 /* prg32_gfx_sync.c: the harness is single-threaded. */
 void prg32_gfx_lock_init(void) {}
 void prg32_gfx_lock(void) {}
+void prg32_gfx_lock_nowait(void) {}
 void prg32_gfx_unlock(void) {}
 
 /* prg32_port.c */

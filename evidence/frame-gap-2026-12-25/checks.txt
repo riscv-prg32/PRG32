@@ -1,0 +1,44 @@
+# The gap between draw() and update()
+# Date: 2026-12-25. Base commit 435d908 (development), changes uncommitted at the time of these runs.
+# Report: "Tra draw() e update() passano 60ms, cosa fa?" (firmware version, board, and cartridge not stated).
+# The user chose: builds by the agent, QEMU and ESP32-C6 pcb1. ESP-IDF v5.5.6, macOS arm64 host.
+#
+# --- Causes, found by reading the code (the reporter's 60 ms was not reproduced) ---
+# 1. Wire time at the real 26.67 MHz SPI clock: 320x200 = 128,000 bytes = 38.4 ms; 320x240 = 46.1 ms (calculated).
+#    Firmware before v1.9.0 (v1.8.1 has no PRG32_DISPLAY_ASYNC_FLUSH) sent it inside prg32_gfx_present().
+# 2. v1.9.0 and later: a cartridge that presents its own frame is followed by the main loop's present, which took
+#    prg32_gfx_lock() and so waited for the whole asynchronous flush with nothing to send.
+# 3. The frame loop slept at least one 10 ms tick (CONFIG_FREERTOS_HZ=100) even when the frame was late.
+# 4. The whole dirty rectangle was sent, unchanged rows included.
+#
+# --- Simulated ILI9341 (tests/test_display_flush.py), pixel bytes per frame ---
+# clear and redraw, one moving 16x16 sprite   12,313   (128,000 for the whole game area, 3.7 ms against 38.4 ms on the wire)
+# every row changes                          128,000   (no gain)
+# Undoing each of these made the test fail: present without waiting, palette count in the signature, whole-width
+# send of unknown rows, rolling refresh.
+#
+# command                                                                  exit  result
+git diff --check                                                            0
+python3 -m compileall -q prg32 tests tools                                  0
+python3 -m prg32 doctor                                                     0
+python3 tests/golden/golden.py                                              0     112 vectors, 0 mismatches
+script -q <log> python3 -m prg32 test </dev/null                            0     Ran 796 tests, OK (1 skipped); full QEMU
+                                                                                  (esp32c3) build; smoke test PASSED
+python3 -m prg32 test --unit-only   (after the last documentation edits)    0     Ran 796 tests, OK (1 skipped)
+python3 -m prg32 abi check                                                  0
+cartridges/devicedemo/tests/check_source.sh                                 0
+cartridges/bachdemo/scripts/test.sh                                         0
+cartridges/poing/tests/run.sh                                               0
+cartridges/poingwall/tests/run.sh                                           0
+cc ... blackjack test_rules.c && /tmp/prg32-blackjack-rules                 0
+# doctor and the unit tests need ESP-IDF sourced: without it 7 tests fail (no pyserial in the system Python).
+sha256sum --check cartridges/blackjack/SHA256SUMS                           0
+python3 -m prg32 esp32c6 build -s -k                                        0     incremental; no new warnings
+  -p prg32_pcb1_esp32c6devkit_ili9341_max98357a
+#
+# ESP32-C6 pcb1 size, against the build already in build-esp32c6/ (text / data / bss):
+#   before 1,781,315 / 15,796 / 1,292,376    after 1,776,229 / 15,796 / 1,293,336 (+960: row signatures)
+# prg32_cart_exec stays at 0x40802140 (legacy cartridge window unchanged).
+#
+# No board was attached for the runs above; the ESP32-C6 pcb1 measurements made later that day are in board.txt.
+# NOT RUN: the ESP32-P4 firmware, which shares this driver, was not built or measured.
