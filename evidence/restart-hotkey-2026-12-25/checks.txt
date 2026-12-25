@@ -43,6 +43,9 @@ git diff --check, compileall, doctor, abi check, golden.py (112 vectors), cartri
 #   1500 ms:          no restart (27.6 s, POWERON)
 #   2500 ms:          restart (uptime from 0, SW)
 #
-# NOT RUN: the hold on a USB controller or the board's own buttons, and the change on an ESP32-C6 board.
+# Later that day, on the merged firmware v1.9.1-48-g2379bd0, the user held A+B+DOWN and reported that the hold works:
+# the board restarted, reset_reason SW. A short press on the controller was not reported on.
+#
+# NOT RUN: a short press on a USB controller, the board's own buttons, and the change on an ESP32-C6 board.
 # Follow-up outside this repository: PRG32-QT and PRG32-iOS, if they have the same hotkey, were not checked.
 # Rollback: revert the commit; no ABI, storage, or protocol format change.
