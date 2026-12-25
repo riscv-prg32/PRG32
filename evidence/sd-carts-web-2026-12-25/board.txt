@@ -1,0 +1,27 @@
+# ABI 1.21 on the ESP32-P4 DEV-KIT, profile waveshare_none_esp32p4devkit_lt8912b_uda1334a
+# Date: 2026-12-25. Base commit 1e75401 plus the uncommitted ABI 1.21 change and, from another uncommitted change,
+# the A+B+DOWN restart that needs a 2-second hold. Application partition written only (0x10000).
+# The user approved the flash. Test cartridge: PRG32OS 1.1 (riscv-prg32/GUOS) in cart8. No board address is recorded.
+#
+# --- First build: every HTTPS request failed -------------------------------------------------------------------------
+# prg32_web_status() -4 for four sites; lowest free heap 34,368 bytes. Console log:
+E esp-aes: Failed to allocate memory for end alignment buffer
+E esp-aes: Generating input DMA descriptors failed
+E esp-tls-mbedtls: mbedtls_ssl_handshake returned -0x0001
+# Fix: CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y in profiles/sdkconfig.defaults.esp32p4.
+#
+# --- With the fix ----------------------------------------------------------------------------------------------------
+HTTPS GET, four sites (6 KB to 86 KB)            200, bodies complete
+HTTPS GET, one site that refuses the user agent  403 reported
+store:/api/games, 6 games a page                 200, catalog read
+prg32_store_install() into an empty slot         200; the game (breakout) in cart10, no other slot changed; it runs
+prg32_cart_card_list() without a card            PRG32_SD_ERR_UNAVAILABLE; the cartridge goes on
+A+B+DOWN for 200 ms / 2500 ms                    no restart / restart
+frame rate while a page is shown                 30.4 fps, 0 audio underruns in 3 s
+heap free, running / lowest                      about 71,000 / 42,704 bytes
+#
+# Also found here: esp_http_client_get_url() adds the port and leaves the query out, so prg32_web_url() was wrong.
+# Fixed; tests/web/web_test.c now imitates that.
+#
+# Slot written: cart8 (PRG32OS) and cart10 (breakout, erased again afterwards; it was empty before).
+# NOT RUN: a real microSD card: none was in the socket.

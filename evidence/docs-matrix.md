@@ -1341,3 +1341,12 @@ file reviewed; unchanged files say why.
 | `docs/software/display_presentation.md`, `docs/software/firmware_architecture.md` | The asynchronous flush and changed rows on HDMI; flush task on core 1 there | GFX-01, DOC-01 | The same | They named the ILI9341 only |
 | `docs/repository_structure.md` | `prg32_scaled_rows.c`, `tests/scaled_rows/` | DOC-01 | Review | Documentation parity |
 | `docs/hardware/audio.md`, `docs/usage/esp32p4.md` | UDA1334A heard and HDMI picture seen by the user on the DEV-KIT | AUD-03, GFX-01, DOC-01 | [board record](frame-gap-2026-12-25/board-p4-hdmi.txt) | They said the DAC had not been heard |
+
+## 2026-12-25: ABI 1.21, the card's cartridges and web requests
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/abi.md` | Current version 1.21; "Cartridges on the microSD Card" and "Web Requests"; the minor 21 entry | DOC-01 | `python3 -m prg32 abi check`, `tests/test_web.py`, `tests/test_sd_card.py` | One home for the calls, their errors and limits |
+| `docs/hardware/sd_card.md` | A cartridge can list and run `PRG32/CARTS`; listing mounts a card inserted later | DOC-01 | Review against `prg32_sd.c` | It said a cartridge sees only its own folder |
+| `docs/repository_structure.md` | `prg32_web.c / .h`, `tests/web/` | DOC-01 | Review | Documentation parity |
+| `docs/hardware/memory.md` | `CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC` | DOC-01 | [board record](sd-carts-web-2026-12-25/board.txt) | HTTPS failed from internal memory on an HDMI profile |

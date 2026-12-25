@@ -412,6 +412,14 @@ void prg32_port_exec_sync(void *code, size_t size) {
         (uintptr_t)code == prg32_cart_load_addr() ? "exec" : "?", size);
 }
 void prg32_port_log_caps(void) { out("  port log_caps"); }
+/* Not traced: added with ABI 1.21, after the vectors were recorded. No trace
+ * runs a cartridge from the card. */
+void prg32_web_cancel(void) {}
+int prg32_sd_cart_load(const char *file, void **out, size_t *out_size) {
+    (void)file; (void)out; (void)out_size;
+    return PRG32_SD_ERR_UNAVAILABLE;
+}
+const char *prg32_sd_last_error(void) { return "no card"; }
 /* Not traced: the vectors were recorded before the loader called it
  * (Phase A increment 6), and on ESP32-C6 and QEMU it does nothing. */
 void prg32_port_exec_prepare(void *code, size_t size) { (void)code; (void)size; }

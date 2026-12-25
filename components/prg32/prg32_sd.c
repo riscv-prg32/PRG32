@@ -65,6 +65,8 @@ static sd_file_t g_files[PRG32_SD_MAX_OPEN];
  * unmounted while one is open. */
 static int g_private_open;
 
+static int error_from_errno(int err);
+
 static void set_error(const char *text) {
     snprintf(g_error, sizeof(g_error), "%s", text);
 }
@@ -397,15 +399,18 @@ static void close_cart_locked(FILE *f) {
     g_private_open--;
 }
 
-int prg32_sd_cart_run(const char *file) {
+int prg32_sd_cart_load(const char *file, void **out, size_t *out_size) {
     if (!lock_sd()) {
-        return -1;
+        return PRG32_SD_ERR_UNAVAILABLE;
     }
     size_t size = 0;
+    errno = 0;
     FILE *f = open_cart_locked(file, &size);
     if (!f) {
+        int rc = !g_mounted ? PRG32_SD_ERR_UNAVAILABLE
+                            : (errno == ENOENT ? PRG32_SD_ERR_NOT_FOUND : PRG32_SD_ERR_INVALID);
         unlock_sd();
-        return -1;
+        return rc;
     }
     /* PSRAM on the ESP32-P4: a cartridge as large as PRG32_CART_MAX_SIZE
      * does not take internal RAM. */
@@ -417,9 +422,20 @@ int prg32_sd_cart_run(const char *file) {
         check_card_locked();
         unlock_sd();
         free(image);
-        return -1;
+        return PRG32_SD_ERR_IO;
     }
     unlock_sd();
+    *out = image;
+    *out_size = size;
+    return 0;
+}
+
+int prg32_sd_cart_run(const char *file) {
+    void *image = NULL;
+    size_t size = 0;
+    if (prg32_sd_cart_load(file, &image, &size) != 0) {
+        return -1;
+    }
     /* The loader takes the image whether the load works or not. */
     if (prg32_cart_run_owned_image(image, size) != 0) {
         set_error(prg32_cart_last_error());
@@ -428,6 +444,54 @@ int prg32_sd_cart_run(const char *file) {
     ESP_LOGI(TAG, "running %s from the card", file);
     set_error("ok");
     return 0;
+}
+
+/* One entry at a time, for a cartridge without room for a whole list. */
+int prg32_cart_card_list(uint32_t index, char *name, uint32_t capacity) {
+    if (!name || capacity == 0) {
+        return PRG32_SD_ERR_INVALID;
+    }
+    if (index == 0 && !g_mounted) {
+        prg32_sd_mount();
+    }
+    if (!lock_sd()) {
+        return PRG32_SD_ERR_UNAVAILABLE;
+    }
+    if (!g_mounted) {
+        unlock_sd();
+        return PRG32_SD_ERR_UNAVAILABLE;
+    }
+    DIR *dir = opendir(PRG32_SD_MOUNT_POINT "/" PRG32_SD_CARTS_DIR);
+    if (!dir) {
+        int rc = errno == ENOENT ? PRG32_SD_ERR_NOT_FOUND : error_from_errno(errno);
+        unlock_sd();
+        return rc;
+    }
+    int rc = PRG32_SD_ERR_NOT_FOUND;
+    uint32_t seen = 0;
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        size_t len = strlen(entry->d_name);
+        if (entry->d_type == DT_DIR || entry->d_name[0] == '.' ||
+            !prg32_sd_is_cart_file(entry->d_name) || len > PRG32_SD_CART_NAME_MAX ||
+            seen++ != index) {
+            continue;
+        }
+        char path[SD_PATH_MAX];
+        struct stat st;
+        if (len + 1u > capacity || cart_path(entry->d_name, path, sizeof(path), NULL) != 0) {
+            rc = PRG32_SD_ERR_INVALID;
+        } else if (stat(path, &st) != 0) {
+            rc = error_from_errno(errno);
+        } else {
+            memcpy(name, entry->d_name, len + 1u);
+            rc = st.st_size > (off_t)INT_MAX ? INT_MAX : (int)st.st_size;
+        }
+        break;
+    }
+    closedir(dir);
+    unlock_sd();
+    return rc;
 }
 
 int prg32_sd_cart_copy(const char *file, uint8_t slot) {
@@ -920,6 +984,20 @@ int prg32_sd_cart_list(prg32_sd_cart_entry_t *entries, int max) {
     (void)entries;
     (void)max;
     return -1;
+}
+
+int prg32_sd_cart_load(const char *file, void **out, size_t *out_size) {
+    (void)file;
+    (void)out;
+    (void)out_size;
+    return PRG32_SD_ERR_UNAVAILABLE;
+}
+
+int prg32_cart_card_list(uint32_t index, char *name, uint32_t capacity) {
+    (void)index;
+    (void)name;
+    (void)capacity;
+    return PRG32_SD_ERR_UNAVAILABLE;
 }
 
 int prg32_sd_cart_run(const char *file) {

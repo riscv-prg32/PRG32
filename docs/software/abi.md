@@ -50,11 +50,11 @@ the generated ABI hash, feature bits, and an indexed function pointer array.
 Cartridges declare the ABI hash and required features in the v2 cartridge
 header.
 
-**Current version: ABI 1.20** (`prg32-cart-abi`, major 1, minor 20), 192
-append-only entries (indices 0 to 191, the last one
-[`prg32_sd_eof`](#files-on-the-microsd-card)), hash `0x5aa3dfdd`. The
-firmware accepts the 16 historical hashes listed in
-`prg32/abi/prg32_abi.json` (`compatible_hashes`, ABI 1.0 to 1.19), so every
+**Current version: ABI 1.21** (`prg32-cart-abi`, major 1, minor 21), 201
+append-only entries (indices 0 to 200, the last one
+[`prg32_store_install`](#web-requests)), hash `0xe87fa0c4`. The
+firmware accepts the 17 historical hashes listed in
+`prg32/abi/prg32_abi.json` (`compatible_hashes`, ABI 1.0 to 1.20), so every
 older portable cartridge stays loadable. The same table, hash, and feature
 bits (`prg32_abi_table.c`) are built into every firmware target (ESP32-C6,
 ESP32-P4, and QEMU); a call whose hardware a target lacks answers as if
@@ -75,7 +75,8 @@ Feature bits currently cover audio, Wi-Fi, multiplayer, metrics, audio-plus,
 keyboard, tilemap, platformer, sprites, saves, audio-pcm16, audio-buses,
 audio-schedule, audio-voices, audio-mod, audio-long-samples,
 audio-mod-extended, audio-mix, audio-handles, read-key, read-mouse,
-save-min-interval, audio-mod-invert-loop, sd-files, and key-modifiers.
+save-min-interval, audio-mod-invert-loop, sd-files, key-modifiers, sd-carts,
+and web.
 
 `PRG32_FEATURE_AUDIO_PCM16` (`1 << 10`, Phase D increment 5) marks firmware
 that plays 16-bit samples from AUDIO blocks
@@ -280,6 +281,19 @@ loadable. The same change adds the feature bit `PRG32_FEATURE_KEY_MODIFIERS`
 (`1 << 24`, no table entry): Ctrl and Alt in the high byte of
 [typed keys](#typed-keys). PRG32-QT and PRG32-iOS still have to add index 191
 and the bit.
+
+ABI minor `21` (2026-12-25) appends nine entries for cartridges that start or
+fetch others: indices 192 and 193, `prg32_cart_card_list` and
+`prg32_cart_card_run`
+([cartridges on the microSD card](#cartridges-on-the-microsd-card), feature
+bit `PRG32_FEATURE_SD_CARTS`, `1 << 25`), and indices 194 through 200,
+`prg32_web_get`, `prg32_web_status`, `prg32_web_size`, `prg32_web_read`,
+`prg32_web_url`, `prg32_web_close` and `prg32_store_install`
+([web requests](#web-requests), feature bit `PRG32_FEATURE_WEB`, `1 << 26`).
+Every target provides the calls. The hash is `0xe87fa0c4`; ABI 1.20 cartridges
+(hash `0x5aa3dfdd`, the unchanged 192-entry prefix, checked in
+`tests/test_prg32_abi_gen.py`) remain loadable. PRG32-QT and PRG32-iOS live in
+their own repositories and still need indices 192 to 200.
 
 `python3 -m prg32 abi gen` and `abi check` reject a function without a note,
 and `tests/test_prg32_abi_gen.py` fails when a JSON signature differs from the
@@ -768,3 +782,94 @@ optional and check `prg32_sd_available()`.
 | ESP32-P4 (`p4devkit1_ili9341`) | Files on the card (not yet run with a card: see [microSD card](../hardware/sd_card.md)) |
 | ESP32-C6, QEMU | No card slot: `prg32_sd_available()` returns 0, the others `PRG32_SD_ERR_UNAVAILABLE` |
 | PRG32-QT, PRG32-iOS | Not added yet (follow-up in their repositories) |
+
+## Cartridges on the microSD Card
+
+ABI 1.21, feature `PRG32_FEATURE_SD_CARTS`. For a cartridge that starts others,
+such as a desktop or a menu: the cartridges a player copied to `PRG32/CARTS`
+of the [microSD card](../hardware/sd_card.md).
+
+```c
+int prg32_cart_card_list(uint32_t index, char *name, uint32_t capacity); /* file size */
+int prg32_cart_card_run(const char *name);
+```
+
+- **List** copies the file name of cartridge number `index` (0, 1, ... in the
+  card's directory order) and returns its size; `PRG32_SD_ERR_NOT_FOUND` past
+  the last one. `PRG32_CART_CARD_NAME_MAX` (64) bytes are enough for any name.
+  Index 0 first mounts a card that was inserted after the console started, so
+  do not call it every frame.
+- **Run** reads the file into PSRAM and checks it like setup's RUN FROM CARD,
+  then returns 0. The caller is replaced once its `init`, `update` or `draw`
+  returns. After an error it keeps running: `PRG32_SD_ERR_INVALID` means that
+  this firmware cannot run the file.
+- Both return the [`PRG32_SD_ERR_*`](#files-on-the-microsd-card) values and
+  may take tens of milliseconds. Targets without a card slot answer
+  `PRG32_SD_ERR_UNAVAILABLE`.
+
+Build with `--required-feature sd_carts`.
+
+## Web Requests
+
+ABI 1.21, feature `PRG32_FEATURE_WEB`. One HTTP or HTTPS `GET` at a time, done
+in the background while the cartridge keeps drawing.
+
+```c
+int prg32_web_get(const char *url);                /* 0: started, or an error */
+int prg32_web_status(void);                        /* 0: running; HTTP status; error */
+int prg32_web_size(void);                          /* bytes of the finished body */
+int prg32_web_read(uint32_t offset, void *buffer, uint32_t size); /* bytes copied */
+int prg32_web_url(char *url, uint32_t capacity);   /* the address after redirects */
+void prg32_web_close(void);                        /* forget it, free the body */
+int prg32_store_install(const char *id, const char *version, int slot);
+```
+
+- **Address**: `http://`, `https://`, or `store:/path` for a path of the
+  console's own [Cartridge Store](../usage/network.md), for example
+  `store:/api/games?limit=6&page=1`. At most 255 printable ASCII characters
+  without spaces. Up to five redirects are followed.
+- **HTTPS** certificates are checked against ESP-IDF's certificate bundle.
+- **Body**: at most `PRG32_WEB_BODY_MAX`, 256 KB on targets with PSRAM and
+  16 KB elsewhere. The firmware keeps it until the next request, so a
+  cartridge can read it in pieces.
+- **One request**: a new one closes the one before. While the network is still
+  giving up a closed request, the next `prg32_web_get()` answers
+  `PRG32_WEB_ERR_BUSY`: call it again in a later frame. Loading another
+  cartridge closes the request.
+- **Install** downloads a Store game by its catalog `id` and version into a
+  flash slot, or onto the microSD card with `PRG32_STORE_TO_CARD` (-1). Only
+  an **empty** slot is taken: replacing a game stays with setup's Store
+  screen. Status 200 means installed; otherwise the body is a short reason. An
+  installation that has started runs to its end after `prg32_web_close()`.
+
+> [!WARNING]
+> A cartridge with this feature can send a `GET` to any address the console
+> can reach, devices of the local network included. Requests carry no
+> credentials of the console. Install only cartridges you trust.
+
+| Error | Value | Meaning |
+|---|---|---|
+| `PRG32_WEB_ERR_IDLE` | -1 | No request, or it is not finished |
+| `PRG32_WEB_ERR_URL` | -2 | Not an address (or Store id) these calls take |
+| `PRG32_WEB_ERR_BUSY` | -3 | The last request is still being given up |
+| `PRG32_WEB_ERR_CONNECT` | -4 | No network, no such host, or no answer |
+| `PRG32_WEB_ERR_IO` | -5 | The answer broke off |
+| `PRG32_WEB_ERR_TOO_LARGE` | -6 | Body or address larger than its limit |
+| `PRG32_WEB_ERR_MEMORY` | -7 | The console is out of memory |
+| `PRG32_WEB_ERR_SLOT` | -8 | The slot is in use, or no card is mounted |
+| `PRG32_WEB_ERR_CARTRIDGE` | -9 | The Store's cartridge was refused |
+
+```c
+void game_init(void) { prg32_web_get("https://example.org/news.txt"); }
+void game_update(void) {
+    static char text[512];
+    static int done;
+    if (!done && prg32_web_status() != 0) {
+        done = 1;
+        int n = prg32_web_status() == 200 ? prg32_web_read(0, text, sizeof(text) - 1) : 0;
+        text[n > 0 ? n : 0] = '\0';
+    }
+}
+```
+
+Build with `--required-feature web`.

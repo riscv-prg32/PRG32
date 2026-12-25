@@ -1,0 +1,33 @@
+# ABI 1.21: cartridges on the microSD card, and web requests, for cartridges
+# Date: 2026-12-25. Base commit 1e75401 (development), changes uncommitted at the time of these runs.
+# Request: "Extend the firmware" so that a desktop cartridge (PRG32OS) can browse and run the card's cartridges,
+# browse the Cartridge Store, and read teletext-like web sites. The user allowed builds for ESP32-P4 and QEMU.
+# ESP-IDF v5.5, macOS arm64 host.
+#
+# What changed: indices 192-193 (feature sd_carts) and 194-200 (feature web), hash 0xe87fa0c4; ABI 1.20
+# (0x5aa3dfdd) stays loadable. docs/software/abi.md#cartridges-on-the-microsd-card and #web-requests.
+#
+# command                                                                  exit  result
+git diff --check                                                            0
+python3 -m compileall -q prg32 tests tools                                  0
+python3 -m prg32 doctor                                                     0
+python3 -m prg32 abi check                                                  0
+python3 tests/golden/golden.py                                              0     112 vectors, 0 mismatches
+python3 -m prg32 test                                                       0     unit tests; full QEMU (esp32c3) build; smoke
+                                                                                  test PASSED (repeated on the final code)
+python3 -m prg32 test --unit-only  (after the documentation edits)          0
+cartridges/devicedemo/tests/check_source.sh                                 0
+cartridges/bachdemo/scripts/test.sh                                         0
+cartridges/poing/tests/run.sh                                               0
+cartridges/poingwall/tests/run.sh                                           0
+cc ... blackjack test_rules.c && prg32-blackjack-rules                      0
+shasum -a 256 -c cartridges/blackjack/SHA256SUMS                            0
+python3 -m prg32 esp32p4 build                                              0     1,783,744 bytes; no warnings from prg32 files
+  -p waveshare_none_esp32p4devkit_lt8912b_uda1334a
+#
+# tests/test_web.py runs prg32_web.c on the host against a stand-in for ESP-IDF's HTTP client, under the address
+# and undefined-behaviour sanitizers. The network itself is not in that test.
+#
+# On a board: board.txt.
+#
+# NOT RUN: any build for the ESP32-C6; mounting, listing or running from a real microSD card (none was available).
