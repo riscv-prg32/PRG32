@@ -357,6 +357,27 @@ increment 5), which is why no
 underrun was counted; a single buffer's limit is 2.667 ms at 48 kHz, so the
 queue, not each buffer, is what absorbs them.
 
+### Optimized Render Loops
+
+The firmware is built with `-Og`, ESP-IDF's default. On the ESP32-P4,
+`audio_mixer.c` and `audio_synth.c` are built with `-O2` instead
+(Kconfig `CONFIG_PRG32_AUDIO_RENDER_O2`, set in
+`profiles/sdkconfig.defaults.esp32p4`, 2026-12-26), because the stress test
+failed its 80 % limit on the profile with HDMI and a stereo DAC,
+`waveshare_none_esp32p4devkit_lt8912b_uda1334a`. That profile resamples two
+channels to 48 kHz, while the DSI output reads its frame buffer from PSRAM.
+
+| ESP32-P4, HDMI and UDA1334A, 32 voices | `-Og` | `-O2` |
+|---|---:|---:|
+| audio task CPU, no load, 20 s | 82.6 % | 62.0 % |
+| audio task CPU, screenshots back to back, 60 s | 87.9 % | 68.6 % |
+| underruns | 0 | 0 |
+
+The code is integer, and all 39 outputs of the
+[board PCM self-test](#board-pcm-self-test) still equal the golden vectors
+([record](../../evidence/full-test-2026-12-26/checks.txt)). The ESP32-C6 (46 %
+under load) and QEMU keep `-Og`.
+
 ## Numbers
 
 All arithmetic is integer. `>>` on a negative value is an arithmetic shift

@@ -20,6 +20,17 @@ config PRG32_AUDIO_SAMPLE_RATE
         same on every target. 22050 Hz is the classroom default; the ESP32-P4
         profile sets 48000 Hz for its ES8311 codec.
 
+config PRG32_AUDIO_RENDER_O2
+    bool "Build the audio render loops with -O2"
+    depends on PRG32_AUDIO_ENABLED
+    default n
+    help
+        Compile the mixer, the output resampler and the synthesizer
+        (audio_mixer.c, audio_synth.c) with -O2, whatever the optimization
+        level of the firmware. The samples stay the same: the code is
+        integer. The ESP32-P4 profile sets it, for 32 voices resampled to
+        48 kHz stereo beside the HDMI output.
+
 choice PRG32_AUDIO_MODE
     prompt "Default audio mode"
     depends on PRG32_AUDIO_ENABLED

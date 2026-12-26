@@ -48,6 +48,10 @@ CONFIG_PRG32_AUDIO_MAX_VOICES=32
 # the audio PLL (Phase D increment 11; 16 kHz before). The engine mixes at 22050 Hz
 # and the output stage resamples (docs/software/audio_engine.md#output-stage).
 CONFIG_PRG32_AUDIO_SAMPLE_RATE=48000
+# The mixer and the resampler with -O2: with -Og, 32 voices in stereo beside the
+# HDMI output took up to 88 % of a core, over the stress test's 80 % limit
+# (docs/software/audio_engine.md#optimized-render-loops).
+CONFIG_PRG32_AUDIO_RENDER_O2=y
 # The audio task on core 1, away from the main task (core 0), which runs the
 # cartridge (docs/software/audio_engine.md#audio-task-core).
 CONFIG_PRG32_AUDIO_TASK_CORE_1=y

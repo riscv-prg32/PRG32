@@ -34,3 +34,9 @@ idf_component_register(
         "selftest/mod8_song.mod"
         "selftest/modfunk_song.mod"
 )
+
+if(CONFIG_PRG32_AUDIO_RENDER_O2)
+    # docs/software/audio_engine.md#optimized-render-loops
+    set_source_files_properties("audio_mixer.c" "audio_synth.c"
+        PROPERTIES COMPILE_OPTIONS "-O2")
+endif()
