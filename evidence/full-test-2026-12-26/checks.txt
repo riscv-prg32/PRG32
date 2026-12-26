@@ -1,0 +1,81 @@
+# Full test on QEMU, an ESP32-C6 pcb1 and an ESP32-P4 HDMI board, with three fixes
+# Date: 2026-12-26, 11:10 to 12:15. ESP-IDF v5.5.6, macOS arm64 host. The user asked for the flash and the test.
+# First round: bf4177c (v1.9.5-1-gbf4177c). Final round: 2ca7871 (v1.9.5-4-g2ca7871), with the fixes below.
+# The boards' addresses are not recorded (<board> below).
+#
+# C6: ESP32-C6 on its USB-UART connector, profile prg32_pcb1_esp32c6devkit_ili9341_max98357a. Before: v1.9.4.
+# P4: Waveshare ESP32-P4-Module DEV-KIT with HDMI and a UDA1334A,
+#     profile waveshare_none_esp32p4devkit_lt8912b_uda1334a. Before: v1.9.5 (HELLO).
+#
+# --- Found and fixed ----------------------------------------------------------------------------------------------
+# 1. P4 audio stress test: FAIL on bf4177c, audio task CPU over the 80 % limit (0 underruns). Now built with -O2:
+#      build     no load, 20 s   screenshots, 60 s   self-test
+#      -Og       0.8263          0.8793              39 of 39 outputs equal (bf4177c)
+#      -O2       0.6203          0.6861              39 of 39 outputs equal (uncommitted build)
+#      2ca7871   not measured    0.6803              39 of 39 outputs equal
+#    The same limit was met narrowly on 2026-12-25 without load, 0.7833 (../frame-gap-2026-12-25/board-p4-hdmi.txt).
+# 2. /api/performance.json on the P4 said "display_backend":"ili9341". Now "lt8912b".
+# 3. tools/multiplayer_wall_test.py did not run (symbol g_fb), and failed "one authority" when the last console to join
+#    had the lowest player ID. Both fixed; tests/test_multiplayer_wall_tool.py.
+#
+# --- Host checks, on the fixed tree ------------------------------------------------------------------------- exit ---
+git diff --check; python3 -m compileall -q prg32 tests tools; python3 -m prg32 doctor; python3 -m prg32 abi check      0
+cartridges: devicedemo check_source.sh, bachdemo test.sh, poing run.sh, poingwall run.sh, blackjack rules and sums     0
+python3 -m prg32 test                                             # 811 tests, QEMU build and smoke test (2ca7871)     0
+python3 -m prg32 esp32c6 build -p prg32_pcb1_esp32c6devkit_ili9341_max98357a             # no warnings                0
+#   1,781,344 bytes, SHA-256 b031bb51724cafb774c8cee134a7a85a11082903b1ef34349b6b5a2ada02b73c;
+#   prg32_cart_exec stays at 0x40802140
+python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_lt8912b_uda1334a          # no warnings                0
+#   1,786,352 bytes, SHA-256 9faaa78b09fb14aac4681ff03ad6e93118c1830bc3f5aa796645747decc0b4a0
+python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_ili9341_es8311            # no warnings, build only    0
+#
+# --- Flash: bootloader, partition table and application, hashes verified ---------------------------------------------
+# Both boot 2ca7871 without a panic and join Wi-Fi. P4: the two sdmmc errors at boot are the empty card socket.
+#
+# --- On the boards (round: 1 = bf4177c, 2 = 2ca7871) ---------------------------- C6 ------------- P4 ------------------
+# audio-selftest                                    1 and 2   37 of 37         39 of 39
+# audio-stress --load-url --seconds 60, CPU         2         0.4667 PASS      0.6803 PASS; 0 underruns on both
+# input-trace, 45 events                            1         PASS             PASS
+# save-limits, 52 checks                            1         PASS             PASS
+# save-wear, 150 writes of 16,384 bytes             1         PASS             PASS; 11 compactions, as the model
+# save-audio, 3 compactions while a cartridge plays 1         0 underruns      0 underruns
+# save-faults, 8 resets around compactions          1         PASS             PASS; every save old or new
+# performancetest cartridge, 10 results             1 / 2     complete         complete
+# BROWSE STORE over HTTPS: status 200, 40 games     2         PASS             PASS
+#   Store task stack never used, of 6,144 bytes               2,956            2,860
+# save-matrix between C6, P4 and QEMU               2         6 of 6 directed transfers equal
+#
+# --- prg32_cart_icon_read (ABI 1.22): PASS on all three -------------------------------------------------------------
+# A scratch cartridge read every icon in pieces of 300 bytes and saved each length and FNV-1a hash.
+#   C6    2 icons equal to the PNG in the flash backup, 6 slots without one and slot 8, which does not exist, answer -1.
+#         cart7 answers -1 rightly: its flash still holds the end of an older, longer cartridge, past its own image.
+#   P4    cart0 to cart8: 9 icons equal to the flash backup.
+#   QEMU  1 icon of 34,372 bytes equal to the packaged file; the empty slots answer -1.
+#
+# --- QEMU, ESP32-C3 machine, over the device protocol: PASS ----------------------------------------------------------
+# audio-selftest 37 of 37, save-limits 52 checks, input-trace 45 events.
+#
+# --- Multiplayer wall, 2 QEMU instances and a board, 45 to 60 s, the repaired tool ------------------------------------
+#   2 QEMU                      16 of 16
+#   2 QEMU and the C6           16 of 16; board 19.5 to 20.0 snapshots/s, longest silence 223 ms
+#   2 QEMU and the P4           15 of 16: the server (main, 5411482) records the platform "esp32p4" as "unknown"
+#   the same, server with its branch esp32p4-platform (e746910) merged in a scratch copy                      16 of 16
+# FOLLOW-UP, not in this repository: that branch is not merged into PRG32-Multiplayer-Server's main.
+#
+# --- 30-minute soaks, both boards at once, keys and screenshot load, 2ca7871 ------------------------------------------
+python3 -m prg32 esp32c6 soak --url http://<board> --cartridge MODDemo --minutes 30                                    0
+#   Every limit met: 0 new underruns, no restart, 547 keys and 2,968 screenshots without an error, 22,050.0 engine
+#   frames/s, median 18.26 frames/s (lowest 14.7); heap 113,388 -> 113,420, minimum 86,840
+python3 -m prg32 esp32p4 soak --url http://<board> --cartridge OutBun-napoli97 --minutes 30                            0
+#   Every limit met: 0 new underruns, no restart, 506 keys and 1,858 screenshots without an error, 22,050.0 engine
+#   frames/s, median 29.98 frames/s (lowest 28.12); heap 177,700 -> 177,700, minimum 149,368
+#
+# --- Slots and saves --------------------------------------------------------------------------------------------------
+# Written: C6 cart4 and P4 cart24, both blank before, and erased again. The 8 and 32 slots then read back equal to the
+# backup. The lists of saves (1 on the C6, 11 on the P4) were the same after the soaks, with the same sequences.
+#
+# --- NOT RUN ----------------------------------------------------------------------------------------------------------
+# The HDMI picture and the sound, by a person; the physical buttons; USB HID input on the P4; the microSD card (none in the
+# socket); a Store download; the QEMU ESP32-C6 machine; the ESP32-P4 ILI9341 build on a board.
+#
+# Rollback: revert the three commits; no stored data or ABI number changes.

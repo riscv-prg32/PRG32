@@ -1378,3 +1378,12 @@ file reviewed; unchanged files say why.
 | `docs/software/cartridges.md` | The `ICON` block links to the call | DOC-01 | Review | The block was for host tools only |
 | `docs/repository_structure.md` | `prg32_cart.c` reads icons | DOC-01 | Review | Documentation parity |
 | `docs/usage/firmware_releases.md` | "Validation record": `v1.9.5` | DOC-01 | [release record](cart-icon-2026-12-26/release.txt) | First release with ABI 1.22 |
+
+## 2026-12-26: full test on QEMU, ESP32-C6 and ESP32-P4
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/audio_engine.md` | "Optimized Render Loops" | AUD-03, DOC-01 | [full test](full-test-2026-12-26/checks.txt) | Why two files are built with `-O2` on the ESP32-P4, with the figures |
+| `docs/software/multiplayer_protocol.md` | "Testing": boards over HTTP, when the checks start; the server branch's status | NET-01, DOC-01 | [full test](full-test-2026-12-26/checks.txt) | The tool changed; the P4 is still `unknown` on the server's `main` |
+| `docs/measurement/metrics_api.md` | `target` and `display_backend` values | DOC-01 | [full test](full-test-2026-12-26/checks.txt) | `lt8912b` is new, `esp32p4` was missing |
+| `docs/repository_structure.md` | The `-O2` files; the wall tool's test | DOC-01 | Review | Documentation parity |
