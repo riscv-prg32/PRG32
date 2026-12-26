@@ -559,35 +559,48 @@ static int meta_json_id(const image_reader_t *r, size_t offset, size_t len,
     return -1;
 }
 
+/* Find the first block of the given type in the metadata trailer that starts
+ * at trailer_offset, read through r. Returns 0 with its place and length, -1
+ * when there is no such block or the trailer is damaged before it. */
+static int find_meta_block(const image_reader_t *r, size_t trailer_offset,
+                           const char *type, size_t *offset, size_t *length) {
+    prg32_cart_meta_header_t header;
+    if (reader_read(r, trailer_offset, &header, sizeof(header)) != 0 ||
+        memcmp(header.magic, PRG32_CART_META_MAGIC, PRG32_CART_META_MAGIC_LEN) != 0 ||
+        header.version != PRG32_CART_META_VERSION ||
+        header.trailer_size < sizeof(header) ||
+        header.trailer_size > r->size - trailer_offset) {
+        return -1;
+    }
+    size_t pos = sizeof(header);
+    for (uint16_t i = 0; i < header.entry_count; ++i) {
+        prg32_cart_meta_tlv_header_t tlv;
+        if (pos + sizeof(tlv) > header.trailer_size ||
+            reader_read(r, trailer_offset + pos, &tlv, sizeof(tlv)) != 0) {
+            return -1;
+        }
+        pos += sizeof(tlv);
+        if (tlv.length > header.trailer_size - pos) {
+            return -1;
+        }
+        if (memcmp(tlv.block_type, type, sizeof(tlv.block_type)) == 0) {
+            *offset = trailer_offset + pos;
+            *length = tlv.length;
+            return 0;
+        }
+        pos += tlv.length;
+    }
+    return -1;
+}
+
 /* Set g_app_id for the cartridge whose header is g_header and whose trailer
  * starts at trailer_offset, read through r. */
 static void set_app_id_locked(const image_reader_t *r, size_t trailer_offset) {
-    prg32_cart_meta_header_t header;
-    if (reader_read(r, trailer_offset, &header, sizeof(header)) == 0 &&
-        memcmp(header.magic, PRG32_CART_META_MAGIC, PRG32_CART_META_MAGIC_LEN) == 0 &&
-        header.version == PRG32_CART_META_VERSION &&
-        header.trailer_size >= sizeof(header) &&
-        header.trailer_size <= r->size - trailer_offset) {
-        size_t pos = sizeof(header);
-        for (uint16_t i = 0; i < header.entry_count; ++i) {
-            prg32_cart_meta_tlv_header_t tlv;
-            if (pos + sizeof(tlv) > header.trailer_size ||
-                reader_read(r, trailer_offset + pos, &tlv, sizeof(tlv)) != 0) {
-                break;
-            }
-            pos += sizeof(tlv);
-            if (tlv.length > header.trailer_size - pos) {
-                break;
-            }
-            if (memcmp(tlv.block_type, PRG32_CART_META_BLOCK_META, 4) == 0) {
-                if (meta_json_id(r, trailer_offset + pos, tlv.length,
-                                 g_app_id, sizeof(g_app_id)) == 0) {
-                    return;
-                }
-                break;
-            }
-            pos += tlv.length;
-        }
+    size_t offset;
+    size_t length;
+    if (find_meta_block(r, trailer_offset, PRG32_CART_META_BLOCK_META, &offset, &length) == 0 &&
+        meta_json_id(r, offset, length, g_app_id, sizeof(g_app_id)) == 0) {
+        return;
     }
     /* No usable metadata: the header name, which a rebuild keeps. */
     /* strnlen is POSIX, not C11; this file also builds on a computer
@@ -1400,6 +1413,31 @@ int prg32_cart_get_slot_info(uint8_t slot, prg32_cart_info_t *info) {
     info->generation = g_generation;
     unlock_cart();
     return 0;
+}
+
+int prg32_cart_icon_read(uint8_t slot, uint32_t offset, void *buffer, uint32_t size) {
+    if (!buffer || slot >= PRG32_CART_SLOT_COUNT || lock_cart() != 0) {
+        return -1;
+    }
+    int rc = -1;
+    prg32_cart_header_t header;
+    size_t image_size = 0;
+    uint32_t audio_size = 0;
+    size_t icon = 0;
+    size_t icon_size = 0;
+    if (read_stored_header(slot, &header, &image_size, &audio_size) == 0) {
+        image_reader_t reader = {.ram = NULL, .size = image_size, .slot = slot};
+        size_t trailer = (size_t)header.header_size + header.code_size + audio_size;
+        if (find_meta_block(&reader, trailer, PRG32_CART_META_BLOCK_ICON, &icon, &icon_size) == 0) {
+            size_t left = offset < icon_size ? icon_size - offset : 0;
+            size_t count = size < left ? size : left;
+            if (count == 0 || reader_read(&reader, icon + offset, buffer, count) == 0) {
+                rc = (int)count;
+            }
+        }
+    }
+    unlock_cart();
+    return rc;
 }
 
 int prg32_cart_get_info(prg32_cart_info_t *info) {

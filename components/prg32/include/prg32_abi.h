@@ -98,6 +98,9 @@
  * prg32_store_install. Every target provides them; without a network a
  * request ends in PRG32_WEB_ERR_CONNECT. */
 #define PRG32_FEATURE_WEB (1u << 26)
+/* Icons of stored cartridges (ABI 1.22, 2026-12-26): prg32_cart_icon_read.
+ * Every target provides it. */
+#define PRG32_FEATURE_CART_ICON (1u << 27)
 
 typedef struct prg32_abi_table {
     uint32_t magic;

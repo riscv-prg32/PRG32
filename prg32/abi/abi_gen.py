@@ -45,6 +45,7 @@ FEATURE_BITS = {
     "key_modifiers": "PRG32_FEATURE_KEY_MODIFIERS",
     "sd_carts": "PRG32_FEATURE_SD_CARTS",
     "web": "PRG32_FEATURE_WEB",
+    "cart_icon": "PRG32_FEATURE_CART_ICON",
 }
 
 
@@ -166,7 +167,7 @@ def generated_files(abi: dict) -> dict[Path, str]:
         "                         PRG32_FEATURE_READ_MOUSE | PRG32_FEATURE_SAVE_MIN_INTERVAL |",
         "                         PRG32_FEATURE_AUDIO_MOD_INVERT_LOOP | PRG32_FEATURE_SD_FILES |",
         "                         PRG32_FEATURE_KEY_MODIFIERS | PRG32_FEATURE_SD_CARTS |",
-        "                         PRG32_FEATURE_WEB,",
+        "                         PRG32_FEATURE_WEB | PRG32_FEATURE_CART_ICON,",
         "    .functions = {",
     ]
     for index, fn in enumerate(functions):
@@ -231,7 +232,7 @@ def feature_value(name: str) -> int:
         "save_min_interval",
         "audio_mod_invert_loop",
         "sd_files",
-        "key_modifiers", "sd_carts", "web",
+        "key_modifiers", "sd_carts", "web", "cart_icon",
     ]
     return 1 << order.index(name)
 

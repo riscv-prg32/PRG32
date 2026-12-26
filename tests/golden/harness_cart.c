@@ -979,6 +979,62 @@ static void scenario_owned(void) {
     current_info();
 }
 
+/* One read of a slot's icon: what it returns and which bytes it writes. */
+static void read_icon(uint8_t slot, uint32_t offset, uint32_t size) {
+    uint8_t got[16];
+    char text[2 * sizeof(got) + 1];
+    memset(got, 0xee, sizeof(got));
+    int rc = prg32_cart_icon_read(slot, offset, got, size);
+    check_lock();
+    for (size_t i = 0; i < sizeof(got); ++i) {
+        snprintf(text + 2 * i, 3, "%02x", got[i]);
+    }
+    out("icon_read(%u, %u, %u) -> %d %s", (unsigned)slot, (unsigned)offset, (unsigned)size, rc, text);
+}
+
+/* The icon packaged with a stored cartridge (ABI 1.22). */
+static void scenario_icon(void) {
+    static const char *const types[] = {"META", "ICON", "SCRN"};
+    static const char *const values[] = {"{\"id\":\"org.example.icon\"}", "\x89PNG 0123", "shot"};
+    heading("the icon of a stored cartridge");
+    image_spec_t audio = k_audio;
+    audio.meta_bytes = 0;   /* the trailer below instead of its own */
+    size_t size = add_trailer(make_image(&audio), types, values, 3);
+    CALL(prg32_cart_store_slot(2, g_image, size));
+    read_icon(2, 0, 16);
+    read_icon(2, 0, 4);
+    read_icon(2, 6, 3);
+    read_icon(2, 8, 16);
+    read_icon(2, 9, 16);
+    read_icon(2, 0xfffffff0u, 16);
+    read_icon(2, 0, 0);
+    out("no buffer -> %d", prg32_cart_icon_read(2, 0, NULL, 4));
+    out("> while the cartridge in the slot is loaded");
+    CALL(prg32_cart_select_slot(2));
+    read_icon(2, 0, 4);
+    out("> META only, no metadata, an empty slot, a missing partition, no such slot");
+    size = add_trailer(make_image(&k_small), types, values, 1);
+    CALL(prg32_cart_store_slot(3, g_image, size));
+    read_icon(3, 0, 4);
+    size = make_image(&k_small);
+    CALL(prg32_cart_store_slot(3, g_image, size));
+    read_icon(3, 0, 4);
+    CALL(prg32_cart_erase_slot(3));
+    read_icon(3, 0, 4);
+    read_icon(7, 0, 4);
+    read_icon(8, 0, 4);
+    out("> an upload that has not ended");
+    size = add_trailer(make_image(&k_small), types, values, 3);
+    CALL(prg32_cart_stream_begin(3, size));
+    CALL(prg32_cart_stream_write(3, 0, g_image, size));
+    read_icon(3, 0, 4);
+    CALL(prg32_cart_stream_end(3, size));
+    read_icon(3, 0, 4);
+    out("> a block that says it is longer than the trailer");
+    g_flash[3][size - 4 - 8 - 9 - 4 + 2] = 0x7f;
+    read_icon(3, 0, 4);
+}
+
 int main(int argc, char **argv) {
     if (argc != 2) {
         fprintf(stderr, "usage: %s <out_dir>\n", argv[0]);
@@ -1013,6 +1069,7 @@ int main(int argc, char **argv) {
     scenario_corrupt_flash();
     scenario_identity();
     scenario_owned();
+    scenario_icon();
     fclose(g_out);
     if (g_audio_unmapped) {
         fprintf(stderr, "harness_cart: a loaded AUDIO block lost its flash mapping\n");

@@ -362,7 +362,7 @@ Known TLV block types:
 | Type | Meaning |
 | --- | --- |
 | `META` | UTF-8 JSON metadata conforming to `prg32-metadata-1.0` |
-| `ICON` | icon image bytes, preferably PNG |
+| `ICON` | icon image bytes, preferably PNG; other cartridges can [read it](abi.md#icons-of-stored-cartridges) |
 | `SCRN` | optional screenshot bytes, preferably PNG or JPEG |
 | `SIGN` | optional signature bytes or UTF-8 JSON signature object |
 | `COLO` | UTF-8 JSON colophon conforming to `prg32-colophon-1.0` |

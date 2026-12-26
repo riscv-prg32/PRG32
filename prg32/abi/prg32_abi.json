@@ -1,8 +1,8 @@
 {
   "name": "prg32-cart-abi",
   "major": 1,
-  "minor": 21,
-  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7", "0x544d8242", "0x22f1daae", "0xe9738f6c", "0x202d7587", "0x61cd4735", "0xfe1f7da3", "0x09996dc8", "0x23d9dda4", "0x5aa3dfdd"],
+  "minor": 22,
+  "compatible_hashes": ["0x006427c2", "0x6be6e8d0", "0x260f6136", "0xb3845925", "0x71b93e23", "0x37657de4", "0x0c8e97ea", "0xa54883e7", "0x544d8242", "0x22f1daae", "0xe9738f6c", "0x202d7587", "0x61cd4735", "0xfe1f7da3", "0x09996dc8", "0x23d9dda4", "0x5aa3dfdd", "0xe87fa0c4"],
   "functions": [
     {
       "name": "prg32_ticks_ms",
@@ -1425,6 +1425,13 @@
       "args": ["const char *", "const char *", "int"],
       "feature": "web",
       "notes": "Start downloading a Cartridge Store game (id, version) into an empty slot, or onto the microSD card with slot -1, followed with prg32_web_status; return 0 or a negative PRG32_WEB_ERR_* value."
+    },
+    {
+      "name": "prg32_cart_icon_read",
+      "return": "int",
+      "args": ["uint8_t", "uint32_t", "void *", "uint32_t"],
+      "feature": "cart_icon",
+      "notes": "Copy up to size bytes of the icon file (PNG or JPEG) packaged with the cartridge in a slot, from offset, into buffer and return how many, 0 past its end, or -1 when the slot is empty or has no icon."
     }
   ]
 }

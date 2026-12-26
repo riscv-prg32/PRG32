@@ -1,0 +1,42 @@
+# ABI 1.22: a cartridge reads the icon of a stored cartridge (prg32_cart_icon_read)
+# Date: 2026-12-26. Base commit 4a49eff (development), changes uncommitted at the time of these runs.
+# Request: PRG32-OS (riscv-prg32/PRG32-OS) shows the stored cartridges with their icons, and until now had to look
+# them up in the Cartridge Store by name. ESP-IDF v5.5, macOS arm64 host.
+#
+# What changed: index 201 (feature cart_icon, 1 << 27), hash 0x28080967; ABI 1.21 (0xe87fa0c4) stays loadable.
+# prg32_cart.c: find_meta_block(), taken out of set_app_id_locked(), finds the ICON block as it does META.
+# Golden vectors: cart_storage.txt recorded again, for the new ABI hash (also in its image digests) and the new icon scenario; the other
+# traces of that file and the other 111 vectors are unchanged.
+#
+# command                                                                  exit  result
+git diff --check                                                            0
+python3 -m compileall -q prg32 tests tools                                  0
+python3 -m prg32 doctor                                                     0
+python3 -m prg32 abi check                                                  0
+python3 -m prg32 test --unit-only                                           0     807 tests, 1 skipped
+cartridges/devicedemo/tests/check_source.sh                                 0
+cartridges/bachdemo/scripts/test.sh                                         0
+cartridges/poing/tests/run.sh                                               0
+cartridges/poingwall/tests/run.sh                                           0
+cc ... blackjack test_rules.c && prg32-blackjack-rules                      0
+shasum -a 256 -c cartridges/blackjack/SHA256SUMS                            0
+python3 -m prg32 esp32p4 build                                              0     1,786,240 bytes; no warnings
+  -p waveshare_none_esp32p4devkit_lt8912b_uda1334a
+python3 -m prg32 test                                                       0     807 tests; full QEMU (esp32c3) build, 1,201,920
+                                                                                  bytes; smoke test PASSED
+python3 -m prg32 esp32c6 build                                              0     1,781,312 bytes; no warnings;
+  -p prg32_pcb1_esp32c6devkit_ili9341_max98357a                                   prg32_cart_exec stays at 0x40802140
+# The QEMU and ESP32-C6 builds were made after the rebase on 4416ec5 (documents only), with the user's agreement.
+# The QEMU build has three unused-function warnings in prg32_led.c and audio_i2s.c, which this change does not touch.
+#
+# --- On the ESP32-P4 DEV-KIT with HDMI, the profile above; application partition written only (0x10000) -------------
+HELLO, /api/runtime             ABI hash 0x28080967, features 0x0fffffff
+stored cartridges               17 before and after the flash, unchanged
+icons read by PRG32-OS 1.4      all 16 other cartridges, among them three that the Store does not have
+reading them again              15 icons within 0.94 s: 29 frames in that time, as at rest (30 fps)
+heap free, running / lowest     176,448 / 145,716 bytes
+#
+# Slot written: cart8 (PRG32-OS, its own slot), several times. Audio underruns: 16 to 18 an upload, none otherwise.
+#
+# NOT RUN: the call on QEMU or on an ESP32-C6 board.
+# PRG32-QT and PRG32-iOS still need index 201.

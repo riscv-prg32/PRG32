@@ -92,7 +92,7 @@ store_slot -> -1 "unsupported cartridge ABI major=9 expected=1"
 > store_slot(5, header size)
 store_slot -> -1 "invalid cartridge header size"
 > store_slot(5, ABI hash)
-store_slot -> -1 "cartridge ABI hash mismatch expected=0xe87fa0c4 got=0x12345678"
+store_slot -> -1 "cartridge ABI hash mismatch expected=0x28080967 got=0x12345678"
 > store_slot(5, missing feature)
 store_slot -> -1 "cartridge requires missing feature bits 0x40000000"
 > store_slot(5, import model)
@@ -613,12 +613,12 @@ slot_info slot=6 cart6 name="small" code=64 mem=256 audio_size=0 flags=0x4 loade
   flash find cart7 -> none
 slot_info slot=7 cart7 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=17 exec=yes
 flash cart0 fnv1a=472cf8acb0eecbb9 last_written=0
-flash cart1 fnv1a=40b6ca71aafedc73 last_written=164
-flash cart2 fnv1a=a423a1dadb1880ea last_written=60100
-flash cart3 fnv1a=2ead64676ecfa003 last_written=2796
+flash cart1 fnv1a=3a6fe7e44c198464 last_written=164
+flash cart2 fnv1a=571017a05b6fb3c1 last_written=60100
+flash cart3 fnv1a=c459d4e8406a075c last_written=2796
 flash cart4 fnv1a=5861598b3e2f20f3 last_written=200
-flash cart5 fnv1a=c0ecf502a9e21baa last_written=1164
-flash cart6 fnv1a=40b6ca71aafedc73 last_written=164
+flash cart5 fnv1a=46c8442c5f4c66f5 last_written=1164
+flash cart6 fnv1a=3a6fe7e44c198464 last_written=164
 flash cart7 fnv1a=472cf8acb0eecbb9 last_written=0
 
 == application identity for saves
@@ -833,3 +833,67 @@ prg32_cart_run_owned_image(copy_image(size), size) -> 0 "ok"
   sd files close
   audio clear_assets
 info slot=2 cart2 name="" code=0 mem=0 audio_size=0 flags=0x0 loaded=0 stored=0 audio=0 gen=34 exec=yes
+
+== the icon of a stored cartridge
+> prg32_cart_store_slot(2, g_image, size)
+  flash erase cart2 0x00000+0x20000
+  flash write cart2 0x00000+2826
+prg32_cart_store_slot(2, g_image, size) -> 0 "ok"
+icon_read(2, 0, 16) -> 9 89504e472030313233eeeeeeeeeeeeee
+icon_read(2, 0, 4) -> 4 89504e47eeeeeeeeeeeeeeeeeeeeeeee
+icon_read(2, 6, 3) -> 3 313233eeeeeeeeeeeeeeeeeeeeeeeeee
+icon_read(2, 8, 16) -> 1 33eeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+icon_read(2, 9, 16) -> 0 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+icon_read(2, 4294967280, 16) -> 0 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+icon_read(2, 0, 0) -> 0 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+no buffer -> -1
+> while the cartridge in the slot is loaded
+> prg32_cart_select_slot(2)
+  flash mmap cart2 0x00000+2748 -> map14
+  perf abort
+  multiplayer leave
+  keys clear
+  mouse clear
+  sd files close
+  audio clear_assets
+  port exec_sync exec+2048
+  audio load_block 600
+prg32_cart_select_slot(2) -> 0 "ok"
+icon_read(2, 0, 4) -> 4 89504e47eeeeeeeeeeeeeeeeeeeeeeee
+> META only, no metadata, an empty slot, a missing partition, no such slot
+> prg32_cart_store_slot(3, g_image, size)
+  flash erase cart3 0x00000+0x20000
+  flash write cart3 0x00000+213
+prg32_cart_store_slot(3, g_image, size) -> 0 "ok"
+icon_read(3, 0, 4) -> -1 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+> prg32_cart_store_slot(3, g_image, size)
+  flash erase cart3 0x00000+0x20000
+  flash write cart3 0x00000+164
+prg32_cart_store_slot(3, g_image, size) -> 0 "ok"
+icon_read(3, 0, 4) -> -1 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+> prg32_cart_erase_slot(3)
+  flash erase cart3 0x00000+0x20000
+  nvs init
+  nvs open prg32cart ro
+  nvs get_u8 default -> 2
+prg32_cart_erase_slot(3) -> 0 "ok"
+icon_read(3, 0, 4) -> -1 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+  flash find cart7 -> none
+icon_read(7, 0, 4) -> -1 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+icon_read(8, 0, 4) -> -1 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+> an upload that has not ended
+> prg32_cart_stream_begin(3, size)
+  flash erase cart3 0x00000+0x2000
+prg32_cart_stream_begin(3, size) -> 0 "ok"
+> prg32_cart_stream_write(3, 0, g_image, size)
+  flash write cart3 0x00004+238
+prg32_cart_stream_write(3, 0, g_image, size) -> 0 "ok"
+icon_read(3, 0, 4) -> -1 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+> prg32_cart_stream_end(3, size)
+  flash write cart3 0x00000+4
+  flash mmap cart3 0x00000+164 -> map15
+  flash munmap map15
+prg32_cart_stream_end(3, size) -> 0 "ok"
+icon_read(3, 0, 4) -> 4 89504e47eeeeeeeeeeeeeeeeeeeeeeee
+> a block that says it is longer than the trailer
+icon_read(3, 0, 4) -> -1 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee

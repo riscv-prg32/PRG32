@@ -52,6 +52,7 @@ static const prg32_any_fn_t g_prg32_cart_abi_exports[] = {
     (prg32_any_fn_t)prg32_web_url,
     (prg32_any_fn_t)prg32_web_close,
     (prg32_any_fn_t)prg32_store_install,
+    (prg32_any_fn_t)prg32_cart_icon_read,
     (prg32_any_fn_t)prg32_audio_set_bus_volume,
     (prg32_any_fn_t)prg32_audio_set_channel_bus,
     (prg32_any_fn_t)prg32_audio_loss_count,

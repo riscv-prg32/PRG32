@@ -50,11 +50,11 @@ the generated ABI hash, feature bits, and an indexed function pointer array.
 Cartridges declare the ABI hash and required features in the v2 cartridge
 header.
 
-**Current version: ABI 1.21** (`prg32-cart-abi`, major 1, minor 21), 201
-append-only entries (indices 0 to 200, the last one
-[`prg32_store_install`](#web-requests)), hash `0xe87fa0c4`. The
-firmware accepts the 17 historical hashes listed in
-`prg32/abi/prg32_abi.json` (`compatible_hashes`, ABI 1.0 to 1.20), so every
+**Current version: ABI 1.22** (`prg32-cart-abi`, major 1, minor 22), 202
+append-only entries (indices 0 to 201, the last one
+[`prg32_cart_icon_read`](#icons-of-stored-cartridges)), hash `0x28080967`. The
+firmware accepts the 18 historical hashes listed in
+`prg32/abi/prg32_abi.json` (`compatible_hashes`, ABI 1.0 to 1.21), so every
 older portable cartridge stays loadable. The same table, hash, and feature
 bits (`prg32_abi_table.c`) are built into every firmware target (ESP32-C6,
 ESP32-P4, and QEMU); a call whose hardware a target lacks answers as if
@@ -76,7 +76,7 @@ keyboard, tilemap, platformer, sprites, saves, audio-pcm16, audio-buses,
 audio-schedule, audio-voices, audio-mod, audio-long-samples,
 audio-mod-extended, audio-mix, audio-handles, read-key, read-mouse,
 save-min-interval, audio-mod-invert-loop, sd-files, key-modifiers, sd-carts,
-and web.
+web, and cart-icon.
 
 `PRG32_FEATURE_AUDIO_PCM16` (`1 << 10`, Phase D increment 5) marks firmware
 that plays 16-bit samples from AUDIO blocks
@@ -294,6 +294,14 @@ Every target provides the calls. The hash is `0xe87fa0c4`; ABI 1.20 cartridges
 (hash `0x5aa3dfdd`, the unchanged 192-entry prefix, checked in
 `tests/test_prg32_abi_gen.py`) remain loadable. PRG32-QT and PRG32-iOS live in
 their own repositories and still need indices 192 to 200.
+
+ABI minor `22` (2026-12-26) appends index 201, `prg32_cart_icon_read`
+([icons of stored cartridges](#icons-of-stored-cartridges)), and the feature
+bit `PRG32_FEATURE_CART_ICON` (`1 << 27`). Every target provides the call. The
+hash is `0x28080967`; ABI 1.21 cartridges (hash `0xe87fa0c4`, the unchanged
+201-entry prefix, checked in `tests/test_prg32_abi_gen.py`) remain loadable.
+Firmware up to `v1.9.4` has ABI 1.21 and refuses cartridges built with this
+version. PRG32-QT and PRG32-iOS still need index 201.
 
 `python3 -m prg32 abi gen` and `abi check` reject a function without a note,
 and `tests/test_prg32_abi_gen.py` fails when a JSON signature differs from the
@@ -808,6 +816,25 @@ int prg32_cart_card_run(const char *name);
   `PRG32_SD_ERR_UNAVAILABLE`.
 
 Build with `--required-feature sd_carts`.
+
+## Icons of Stored Cartridges
+
+ABI 1.22, feature `PRG32_FEATURE_CART_ICON`. For a cartridge that shows others:
+the picture packaged with a stored cartridge, its
+[`ICON` block](cartridges.md).
+
+```c
+int prg32_cart_icon_read(uint8_t slot, uint32_t offset, void *buffer, uint32_t size);
+```
+
+It copies up to `size` bytes of the icon file from `offset` into `buffer` and
+returns how many, 0 past the end. The bytes are the file as packaged, a PNG or
+a JPEG of any size: the cartridge decodes it. It returns -1 when the slot is
+empty, does not exist, or holds a cartridge without an icon, so a `size` of 0
+asks whether there is one. Each call finds the icon again in flash: read
+pieces of a few hundred bytes or more, and keep the decoded picture.
+
+Build with `--required-feature cart_icon`.
 
 ## Web Requests
 

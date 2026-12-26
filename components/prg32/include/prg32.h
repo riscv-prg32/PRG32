@@ -137,6 +137,7 @@ extern "C" {
 #define PRG32_CART_COLOPHON_ABI "prg32-colophon-1.0"
 #define PRG32_CART_META_BLOCK_META "META"
 #define PRG32_CART_META_BLOCK_ICON "ICON"
+#define PRG32_CART_META_BLOCK_ICON "ICON"
 #define PRG32_CART_META_BLOCK_SCREENSHOT "SCRN"
 #define PRG32_CART_META_BLOCK_SIGNATURE "SIGN"
 #define PRG32_CART_META_BLOCK_COLOPHON "COLO"
@@ -742,6 +743,16 @@ int prg32_cart_card_list(uint32_t index, char *name, uint32_t capacity);
  * draw returns. PRG32_SD_ERR_INVALID: this firmware cannot run the file. The
  * caller keeps running after an error. */
 int prg32_cart_card_run(const char *name);
+/** @} */
+
+/** @name Icons of stored cartridges (ABI 1.22, feature PRG32_FEATURE_CART_ICON)
+ * The picture packaged with a cartridge, its ICON metadata block, for a
+ * cartridge that shows others. docs/software/abi.md#icons-of-stored-cartridges.
+ * @{ */
+/* Copy up to size bytes of the icon file (PNG or JPEG, as packaged) of the
+ * cartridge in slot, from offset, into buffer; return how many, 0 past its
+ * end, or -1 when the slot is empty or its cartridge has no icon. */
+int prg32_cart_icon_read(uint8_t slot, uint32_t offset, void *buffer, uint32_t size);
 /** @} */
 
 /** @name Web requests (ABI 1.21, feature PRG32_FEATURE_WEB)

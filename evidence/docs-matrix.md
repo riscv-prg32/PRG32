@@ -1369,3 +1369,11 @@ file reviewed; unchanged files say why.
 |---|---|---|---|---|
 | `docs/hardware/memory.md` | "Store Connections": the catalog and a download on `v1.9.4`, ESP32-C6 and ESP32-P4 | P4-01, DOC-01 | [board record](store-v1.9.4-2026-12-26/checks.txt) | The C6 figures were from before the heap fix |
 | `docs/usage/firmware_releases.md` | "Validation record": `v1.9.4` | DOC-01 | [board record](store-v1.9.4-2026-12-26/checks.txt) | The release was flashed on a board |
+
+## 2026-12-26: ABI 1.22, the icon of a stored cartridge
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/software/abi.md` | Current version 1.22; "Icons of Stored Cartridges"; the minor 22 entry | DOC-01 | `python3 -m prg32 abi check`, [checks](cart-icon-2026-12-26/checks.txt) | One home for the call and its answers |
+| `docs/software/cartridges.md` | The `ICON` block links to the call | DOC-01 | Review | The block was for host tools only |
+| `docs/repository_structure.md` | `prg32_cart.c` reads icons | DOC-01 | Review | Documentation parity |

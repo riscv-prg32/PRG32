@@ -336,6 +336,25 @@ class AbiGeneratorTests(unittest.TestCase):
         self.assertEqual(feature_value("sd_carts"), 1 << 25)
         self.assertEqual(feature_value("web"), 1 << 26)
 
+    def test_cart_icon_read_is_appended_as_abi_1_22(self) -> None:
+        """2026-12-26. The first 201 entries with minor 21 are ABI 1.21
+        exactly, so its cartridges (0xe87fa0c4) stay loadable."""
+        abi = load_abi(ABI_JSON)
+        entry = abi["functions"][201]
+        self.assertEqual((entry["name"], entry["return"], entry["args"], entry["feature"]),
+                         ("prg32_cart_icon_read", "int",
+                          ["uint8_t", "uint32_t", "void *", "uint32_t"], "cart_icon"))
+        self.assertEqual(abi["major"], 1)
+        self.assertGreaterEqual(abi["minor"], 22)
+        prefix = dict(abi, minor=21, functions=abi["functions"][:201])
+        self.assertEqual(abi_hash(prefix), 0xE87FA0C4)
+        self.assertIn("0xe87fa0c4", abi["compatible_hashes"])
+        self.assertEqual(feature_value("cart_icon"), 1 << 27)
+        header = (ROOT / "components/prg32/include/prg32_abi.h").read_text()
+        self.assertIn("#define PRG32_FEATURE_CART_ICON (1u << 27)", header)
+        table = (ROOT / "components/prg32/prg32_abi_table.c").read_text()
+        self.assertIn("PRG32_FEATURE_CART_ICON", table)
+
     def test_key_modifiers_is_the_next_feature_bit(self) -> None:
         """ABI 1.20: Ctrl and Alt on typed keys, a bit without a table entry."""
         self.assertEqual(feature_value("sd_files"), 1 << 23)
