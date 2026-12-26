@@ -1,0 +1,13 @@
+# Release v1.9.6 (ABI 1.22): the published files
+# Date: 2026-12-26. Tag v1.9.6 on a82a465 (main and development). The user asked for the release.
+#
+Firmware release workflow, run 51999734716        success: six profiles built, release published
+CI on main, run 51999730582                       success, 9 jobs
+gh release download v1.9.6; shasum -c SHA256SUMS   every file OK (23 files and SHA256SUMS itself)
+prg32-firmware-1.1.json, prg32-firmware.json      v1.9.6, a82a465, ESP-IDF v5.5.6; 6 and 4 profiles; the size and SHA-256 of
+                                                  each part match; each application holds its version and profile ID, none "-dirty"
+#
+# The firmware source is that of 2ca7871, run on an ESP32-C6 pcb1 and an ESP32-P4 DEV-KIT with HDMI in the full test
+# (../full-test-2026-12-26/checks.txt); the commits after it change only docs and evidence.
+#
+# NOT RUN: any of the six released files on a board. No board was flashed and no slot was written.
