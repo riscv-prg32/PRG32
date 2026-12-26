@@ -552,8 +552,8 @@ server derives it from the platform and the local identity. With both
 changes the room was played again: 6 connections, and the server's device
 list showed `esp32c6`, `esp32p4`, `qemu`, `prg32-qt` and `prg-ios`.
 
-The wall test of 2026-12-26 ran before that merge: the server's `main` recorded
-the P4 as `unknown`, and with the change merged in a copy it was `esp32p4`
+On 2026-12-26 the wall test passed on the merged `main` with an ESP32-C6 and
+with an ESP32-P4; before the merge `main` recorded the P4 as `unknown`
 ([full test](../../evidence/full-test-2026-12-26/checks.txt)).
 
 While a board plays in a room, the WebSocket client holds about 10 KB of heap

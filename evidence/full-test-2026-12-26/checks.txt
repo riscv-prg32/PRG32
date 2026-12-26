@@ -62,7 +62,10 @@ python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_ili9341_es8311   
 #   the same, server with its branch esp32p4-platform (e746910) merged in a scratch copy                      16 of 16
 # FOLLOW-UP, not in this repository: that branch was not merged into PRG32-Multiplayer-Server's main during this test.
 #   DONE after the test, 2026-12-26: merged as a974ceb (PRG32-Multiplayer-Server pull request 20), its CI on main passed.
-#   The wall test was not run again on the merged main.
+#   Wall test run again on the merged main (a974ceb), 2026-12-26, 45 s, same tool; boards on 2ca7871, QEMU on bf4177c:
+#   2 QEMU and the P4           16 of 16; platform "esp32p4", 20.0 snapshots/s each, longest silence 91 ms
+#   2 QEMU and the C6           16 of 16; platform "esp32c6", 19.1 to 20.0 snapshots/s, longest silence 270 ms
+#   Slots written: C6 cart4, P4 cart24 (blank before), then erased; all 8 and 32 slots equal to the backups.
 #
 # --- 30-minute soaks, both boards at once, keys and screenshot load, 2ca7871 ------------------------------------------
 python3 -m prg32 esp32c6 soak --url http://<board> --cartridge MODDemo --minutes 30                                    0
