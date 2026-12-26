@@ -545,15 +545,15 @@ consoles (`prg32qt_multiplayer_check`) and PRG32-iOS
 
 The server listed the P4 as `esp32c6`: the firmware sent the C6's platform on
 every board. The P4 now sends `esp32p4` (`PRG32_PORT_BOARD_PLATFORM` in
-`prg32_port.h`), and PRG32-Multiplayer-Server accepts it (branch
-`esp32p4-platform`, commit `e746910`); a server without that change records
+`prg32_port.h`), and PRG32-Multiplayer-Server accepts it (merged into `main`
+on 2026-12-26, commit `a974ceb`); a server without that change records
 the P4 as `unknown`. The P4's public device ID changes once, because the
 server derives it from the platform and the local identity. With both
 changes the room was played again: 6 connections, and the server's device
 list showed `esp32c6`, `esp32p4`, `qemu`, `prg32-qt` and `prg-ios`.
 
-That server branch was still not merged on 2026-12-26: `main` recorded the P4 as
-`unknown`, and with the branch merged in a copy it was `esp32p4`
+The wall test of 2026-12-26 ran before that merge: the server's `main` recorded
+the P4 as `unknown`, and with the change merged in a copy it was `esp32p4`
 ([full test](../../evidence/full-test-2026-12-26/checks.txt)).
 
 While a board plays in a room, the WebSocket client holds about 10 KB of heap

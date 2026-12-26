@@ -1384,6 +1384,6 @@ file reviewed; unchanged files say why.
 | File | Change | Requirement | Validation | Rationale |
 |---|---|---|---|---|
 | `docs/software/audio_engine.md` | "Optimized Render Loops" | AUD-03, DOC-01 | [full test](full-test-2026-12-26/checks.txt) | Why two files are built with `-O2` on the ESP32-P4, with the figures |
-| `docs/software/multiplayer_protocol.md` | "Testing": boards over HTTP, when the checks start; the server branch's status | NET-01, DOC-01 | [full test](full-test-2026-12-26/checks.txt) | The tool changed; the P4 is still `unknown` on the server's `main` |
+| `docs/software/multiplayer_protocol.md` | "Testing": boards over HTTP, when the checks start; the server branch's status | NET-01, DOC-01 | [full test](full-test-2026-12-26/checks.txt) | The tool changed; the server's `main` accepts `esp32p4` since `a974ceb`, merged after the test |
 | `docs/measurement/metrics_api.md` | `target` and `display_backend` values | DOC-01 | [full test](full-test-2026-12-26/checks.txt) | `lt8912b` is new, `esp32p4` was missing |
 | `docs/repository_structure.md` | The `-O2` files; the wall tool's test | DOC-01 | Review | Documentation parity |
