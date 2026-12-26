@@ -26,7 +26,11 @@
 #define PERF_DISPLAY "qemu_rgb"
 #else
 #define PERF_TARGET CONFIG_IDF_TARGET
+#if CONFIG_PRG32_DISPLAY_LT8912B
+#define PERF_DISPLAY "lt8912b"
+#else
 #define PERF_DISPLAY "ili9341"
+#endif
 #endif
 
 typedef struct {

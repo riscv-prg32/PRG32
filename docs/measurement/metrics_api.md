@@ -71,8 +71,8 @@ retain raw sampled frames or aggregate windows. The run metadata includes:
 |---|---|
 | `run_id` | unique in-RAM run identifier |
 | `board_id` | board label from metrics configuration defaults |
-| `target` | `esp32c6` or `qemu-esp32c3` |
-| `display_backend` | `ili9341` or `qemu_rgb` |
+| `target` | `esp32c6`, `esp32p4` or `qemu-esp32c3` |
+| `display_backend` | `ili9341`, `lt8912b` (HDMI; reported as `ili9341` up to `v1.9.5`) or `qemu_rgb` |
 | `firmware_git_sha` | firmware source identifier when available |
 | `firmware_version` | ESP-IDF application version string |
 | `game_name` | suite name supplied by the cartridge; `setup-performance-test` for the reference suite |
