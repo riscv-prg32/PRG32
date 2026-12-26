@@ -1,0 +1,63 @@
+# Release v1.9.4 on an ESP32-C6 pcb1 and an ESP32-P4 HDMI board: flash, boot, and the setup menu's Store
+# Date: 2026-12-26, 09:45 to 10:10. Tag v1.9.4 = commit 4a49eff. ESP-IDF v5.5.6, macOS arm64 host.
+# The user asked for the flash and for the Store test. The boards' addresses are not recorded (<board> below).
+#
+# C6: ESP32-C6 rev v0.2 on its USB-UART connector, profile prg32_pcb1_esp32c6devkit_ili9341_max98357a.
+#     Before: v1.9.1-49-g2a9acbc-dirty, same profile (application descriptor and profile string read from flash).
+# P4: Waveshare ESP32-P4-Module DEV-KIT, chip rev v1.3, HDMI and UDA1334A,
+#     profile waveshare_none_esp32p4devkit_lt8912b_uda1334a. Before: v1.9.1-48-g2379bd0 (HELLO).
+#
+# --- Flash ------------------------------------------------------------------------------------------ exit ---
+python3 tools/prg32_flash_release.py --release v1.9.4 --profile prg32_pcb1_esp32c6devkit_ili9341_max98357a --port <uart bridge> --yes   0
+#   The published release files, checked against their SHA-256 by the tool. Application 1,780,992 bytes,
+#   SHA-256 04827a38edde2b995309a725d252022485a7842e63710c48bdbd1a51a7957b04
+python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_lt8912b_uda1334a                        0   no warnings
+#   In a clean worktree of the tag: the release carries no firmware for this profile. Application 1,785,920 bytes,
+#   SHA-256 055f087f0344a0ec8ab7cbcb604eb2a061c9ffcd6dab9029d4f3d1cd71ed2b4a
+python3 -m esptool --chip esp32p4 --port <uart bridge> --baud 921600 write_flash @flash_args            0
+# Both: bootloader, partition table and application written, hashes verified. The partition tables already equalled
+# the new ones. Neither firmware has the multiplayer address of profiles/sdkconfig.defaults.local.
+#
+# --- Boot and a stored cartridge: PASS ----------------------------------------------------------------------------
+# Both report v1.9.4, joined Wi-Fi, no panic. P4: the LT8912B measured 750 lines; the two sdmmc errors at boot are the
+# empty card socket. The first 25 s of each console were recorded.
+# 20 s of a stored cartridge, from /api/runtime:
+#   C6  cart1, MODDemo   30.3 frames/s, 0 new underruns, heap_free 113,488
+#   P4  cart5, OutBun    30.3 frames/s, 0 new underruns, heap_free 177,804
+#
+# --- BROWSE STORE over HTTPS: PASS, 10 of 10 on each board ----------------------------------------------------------
+# From the setup menu with no cartridge loaded: POST /api/key {"action":"press","keys":["A"],"hold_ms":200} on
+# BROWSE STORE, the console read over the serial port, then B. The deployed Store: status 200, 172,238 bytes, 40 games.
+#                                            C6                     P4
+#   key press to end of the Store task       3.2 to 4.9 s           2.4 to 3.1 s
+#   Store task stack never used (of 6,144)   2,868 to 3,000 bytes   2,860 to 2,940 bytes
+#   lowest free heap (heap_min)              37,832 bytes           139,912 bytes
+#   heap_free after leaving the Store        113,220 bytes          177,136 bytes
+# No esp-aes, TLS or other error line, and no reset.
+#
+# --- Download, install, RUN NOW: PASS on each board -----------------------------------------------------------------
+# Azzurra's Pro Tennis Challenge 2.2.0 (org.riscv-prg32.azzurra-pro-tennis), 127,899 bytes, by the setup menu's own
+# steps. The slot on screen was read from a screenshot before the download was started.
+#                                            C6, cart4              P4, cart29
+#   key press to end of the Store task       3.2 s                  2.4 s
+#   Store task stack never used              3,272 bytes            3,260 bytes
+#   lowest free heap since boot              37,832 bytes           138,756 bytes
+#   installed bytes, read back from flash    equal to the Store's   equal to the Store's
+#   20 s of the game after RUN NOW           30.3 frames/s          30.3 frames/s
+#   new underruns / heap_free                0 / 113,148            0 / 177,044
+#
+# --- Slots and saves ------------------------------------------------------------------------------------------------
+# Written: C6 cart4 and P4 cart29, both blank before. Read back against a backup taken before the Store test, these were
+# the only slots that had changed (of 8 and of 32). Both were then erased and read back blank. The lists of
+# slots (GET /api/games) and of saves (GET /api/saves) are the same as before.
+#
+# --- Observations, no failure ---------------------------------------------------------------------------------------
+# The download page starts on cart0 even when cart0 holds a game, and the code (run_detail() in prg32_setup_store.c)
+# asks nothing before it replaces one. Not tried on a used slot.
+# The Store address saved on both boards ends in "/", so the firmware asks for "//api/games". This Store accepts it.
+#
+# --- NOT RUN --------------------------------------------------------------------------------------------------------
+# The Store's SEARCH; a download to a microSD card (none was in the socket); prg32_store_install() and prg32_web_*
+# from a cartridge; the physical buttons; the HDMI picture during the download, and the sound, by a person; the released
+# ESP32-P4 firmwares (waveshare_none_esp32p4devkit_ili9341_es8311, olimex_none_esp32p4pc_lt8912b_es8311) on a board.
+# Rollback: none needed, this record changes no code.

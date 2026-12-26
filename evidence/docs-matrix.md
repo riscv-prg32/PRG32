@@ -1362,3 +1362,10 @@ file reviewed; unchanged files say why.
 |---|---|---|---|---|
 | `docs/hardware/memory.md` | "Free Heap While Playing": the C6 heap lost with ESP-IDF v5.5.6 and won back; IRAM list; "Store Connections": the catalog on a C6; new "Cartridge Web Requests" | COMP-04, DOC-01 | [board record](c6-pcb1-development-2026-12-25/round3.txt) | The page promised 110 KiB, which 2379bd0 did not keep |
 | `docs/software/abi.md` | "Web Requests": 48 KB without PSRAM, and when memory runs out | DOC-01 | [board record](c6-pcb1-development-2026-12-25/round3.txt) | A C6 could not read the Store's catalog |
+
+## 2026-12-26: release v1.9.4 and its Store on two boards
+
+| File | Change | Requirement | Validation | Rationale |
+|---|---|---|---|---|
+| `docs/hardware/memory.md` | "Store Connections": the catalog and a download on `v1.9.4`, ESP32-C6 and ESP32-P4 | P4-01, DOC-01 | [board record](store-v1.9.4-2026-12-26/checks.txt) | The C6 figures were from before the heap fix |
+| `docs/usage/firmware_releases.md` | "Validation record": `v1.9.4` | DOC-01 | [board record](store-v1.9.4-2026-12-26/checks.txt) | The release was flashed on a board |

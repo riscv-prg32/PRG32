@@ -360,3 +360,9 @@ the format 1.1 change, is tracked in
   ID or a former name in old and new manifests (`tests/test_firmware_release.py`,
   unit tests only). No release was published, and no web flasher was changed
   ([follow-ups](../software/web_usb_deployment.md#firmware-flashing)).
+- 2026-12-26: release `v1.9.4`, built by the workflow for the six released
+  profiles. Its `pcb1` files were flashed on an ESP32-C6 with
+  `prg32_flash_release.py`; the board then reported `v1.9.4` and kept its
+  cartridges. The two released ESP32-P4 firmwares were not run on a board: the
+  attached DEV-KIT, wired for HDMI, got a build of the tag for its own profile
+  ([record](../../evidence/store-v1.9.4-2026-12-26/checks.txt)).

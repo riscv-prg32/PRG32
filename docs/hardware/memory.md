@@ -334,6 +334,12 @@ a `pcb1` board the same firmware (`2379bd0`) loaded the catalog 5 times out of
 stack stayed unused
 ([record](../../evidence/c6-pcb1-development-2026-12-25/checks.txt)).
 
+Release `v1.9.4` loaded the catalog (40 games) 10 times out of 10 on a `pcb1`
+board and on the DEV-KIT with HDMI, and installed a 127,899-byte game on each.
+The lowest free heap was 37,832 bytes on the C6 and 138,756 on the P4, and at
+least 2,860 bytes of the Store task's stack stayed unused
+([record](../../evidence/store-v1.9.4-2026-12-26/checks.txt)).
+
 ### Cartridge Web Requests
 
 `prg32_web_get()` ([web requests](../software/abi.md#web-requests)) keeps a
