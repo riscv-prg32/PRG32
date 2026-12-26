@@ -258,6 +258,12 @@ python3 tools/multiplayer_wall_test.py --server ws://192.168.1.10:8081 --qemu 3 
   --duration 300 --out build-qemu/wall-test
 ```
 
+For a board without native USB (`pcb1`) or an ESP32-P4, leave out `--board-port`:
+the cartridge is then uploaded over HTTP to `--board-url`. Stop the Poing Wall on
+any other console first, or it joins the same room. The checks start once the wall
+has had one leader for half a second, because a newcomer with the lowest player ID
+takes the ball over only 0.7 s after it joins.
+
 It checks two independent sources of evidence. A silent observer in the room sees
 every snapshot, and each console's framebuffer shows the ball where those
 snapshots say it should be.
@@ -545,6 +551,10 @@ the P4 as `unknown`. The P4's public device ID changes once, because the
 server derives it from the platform and the local identity. With both
 changes the room was played again: 6 connections, and the server's device
 list showed `esp32c6`, `esp32p4`, `qemu`, `prg32-qt` and `prg-ios`.
+
+That server branch was still not merged on 2026-12-26: `main` recorded the P4 as
+`unknown`, and with the branch merged in a copy it was `esp32p4`
+([full test](../../evidence/full-test-2026-12-26/checks.txt)).
 
 While a board plays in a room, the WebSocket client holds about 10 KB of heap
 (C6 102,396 B, P4 135,256 B free); after the next cartridge starts the boards

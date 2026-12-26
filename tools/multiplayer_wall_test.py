@@ -3,7 +3,7 @@
 
 This is the integration test of the multiplayer protocol
 (docs/software/multiplayer_protocol.md). It starts QEMU instances, optionally
-uses a connected ESP32-C6, runs the Poing Wall cartridge on all of them, and
+uses a connected board, runs the Poing Wall cartridge on all of them, and
 then checks two independent sources of evidence:
 
   1. The traffic: a silent observer joins the room. It publishes nothing, so
@@ -45,7 +45,11 @@ ROOM = "poing-wall-v2"
 SCREEN_W = 320
 SCREEN_H = 240
 GAME_TOP = 20
-FRAMEBUFFER_BYTES = SCREEN_W * SCREEN_H * 2
+# The firmware keeps the 320x200 game area as palette indices (g_game_fb) and a
+# 256-entry RGB565 palette (g_palette), in components/prg32/prg32_framebuffer.c.
+GAME_H = 200
+GAME_BYTES = SCREEN_W * GAME_H
+PALETTE_BYTES = 256 * 2
 BALL_RADIUS = 30
 
 # The cartridge's snapshot flags.
@@ -53,8 +57,9 @@ FLAG_READY = 1 << 0
 FLAG_AUTHORITY = 1 << 1
 FLAG_ROSTER_SHIFT = 8
 
-# A follower that has just been elected and the old leader may both claim the
-# ball for a short moment; the protocol's snapshots arrive every 50 ms.
+# A newcomer with the lowest player ID takes the ball over SETTLE_MS (700 ms)
+# after it joins, and for a moment the old leader may claim it too. The checks
+# start only when the wall has had its one leader for this long.
 HANDOVER_GRACE_S = 0.5
 # The ball moves 106 px/s. Between two samples of the leader it should not jump
 # further than this, unless the wall changed.
@@ -261,24 +266,37 @@ def read_symbol(elf: Path, symbol: str) -> int:
     raise SystemExit(f"{symbol} not found in {elf}")
 
 
-def qemu_framebuffer(instance: int, g_fb: int, directory: Path) -> bytes:
-    """Read a running instance's RGB565 screen through the QEMU monitor."""
+def expand_framebuffer(indices: bytes, palette: bytes) -> bytes:
+    """Turn the indexed game area into a 320x240 RGB565 screen, as the firmware
+    does when it presents a frame. The two status bands stay black.
+
+    QEMU's palette holds plain little-endian RGB565; only the ILI9341 builds
+    swap its bytes (prg32_gfx_native_color)."""
+    if len(indices) != GAME_BYTES or len(palette) != PALETTE_BYTES:
+        raise ValueError(f"unexpected framebuffer sizes {len(indices)} and {len(palette)}")
+    colors = [palette[i * 2:i * 2 + 2] for i in range(256)]
+    band_top = bytes(SCREEN_W * GAME_TOP * 2)
+    band_bottom = bytes(SCREEN_W * (SCREEN_H - GAME_TOP - GAME_H) * 2)
+    return band_top + b"".join(colors[index] for index in indices) + band_bottom
+
+
+def qemu_memory(instance: int, address: int, size: int, target: Path) -> bytes:
+    """Copy guest memory through the QEMU monitor of a running instance."""
     port = MONITOR_PORT + instance * INSTANCE_PORT_STEP
-    reply = monitor_command(port, f"xp /1xw 0x{g_fb:x}")
-    address = None
-    for line in reply.splitlines():
-        if line.strip().startswith(f"{g_fb:016x}:") or line.strip().startswith(f"{g_fb:x}:"):
-            address = int(line.split(":")[1].split()[0], 16)
-    if address is None:
-        raise SystemExit(f"could not read g_fb from the monitor: {reply!r}")
-    target = directory / f"qemu{instance}.rgb565"
     target.unlink(missing_ok=True)
-    monitor_command(port, f'pmemsave 0x{address:x} {FRAMEBUFFER_BYTES} "{target}"')
+    monitor_command(port, f'pmemsave 0x{address:x} {size} "{target.resolve()}"')
     for _ in range(20):
-        if target.exists() and target.stat().st_size == FRAMEBUFFER_BYTES:
+        if target.exists() and target.stat().st_size == size:
             return target.read_bytes()
         time.sleep(0.05)
-    raise SystemExit(f"no framebuffer dump from QEMU instance {instance}")
+    raise SystemExit(f"no memory dump from QEMU instance {instance}")
+
+
+def qemu_framebuffer(instance: int, symbols: dict[str, int], directory: Path) -> bytes:
+    """Read a running instance's screen as RGB565."""
+    indices = qemu_memory(instance, symbols["g_game_fb"], GAME_BYTES, directory / f"qemu{instance}.indices")
+    palette = qemu_memory(instance, symbols["g_palette"], PALETTE_BYTES, directory / f"qemu{instance}.palette")
+    return expand_framebuffer(indices, palette)
 
 
 def board_framebuffer(url: str) -> bytes:
@@ -323,6 +341,18 @@ def ball_center(framebuffer: bytes) -> int | None:
     return (min(columns) + max(columns)) // 2
 
 
+def wall_formed(samples: list[Sample], consoles: int, now: float) -> bool:
+    """True when, for the last HANDOVER_GRACE_S, every console was ready and saw
+    the whole wall, and only the lowest player ID claimed the ball."""
+    if not samples or samples[0].time > now - HANDOVER_GRACE_S:
+        return False
+    recent = [s for s in samples if s.time > now - HANDOVER_GRACE_S]
+    players = {s.player_id for s in recent}
+    leaders = {s.player_id for s in recent if s.flags & FLAG_AUTHORITY}
+    return (len(players) == consoles and leaders == {min(players)}
+            and all(s.flags & FLAG_READY and s.flags >> FLAG_ROSTER_SHIFT == consoles for s in recent))
+
+
 def latest_leader(traffic: Traffic) -> Sample | None:
     with traffic.lock:
         for sample in reversed(traffic.samples):
@@ -360,7 +390,7 @@ def analyze_traffic(traffic: Traffic, consoles: int, report: Report, duration: f
     report.check("distinct public device IDs", len(devices) == len(players),
                  f"{len(devices)} IDs for {len(players)} players")
     platforms = sorted(runs[0].platform for runs in players.values())
-    report.check("registered platforms", all(p in ("qemu", "esp32c6") for p in platforms),
+    report.check("registered platforms", all(p in ("qemu", "esp32c6", "esp32p4") for p in platforms),
                  ", ".join(platforms))
 
     rates = {}
@@ -447,7 +477,7 @@ def check_screens(
     traffic: Traffic,
     consoles: dict[str, object],
     screens: int,
-    g_fb: int,
+    symbols: dict[str, int],
     directory: Path,
     sightings_wanted: int = 3,
     timeout_s: float = 120.0,
@@ -465,7 +495,7 @@ def check_screens(
         for name, source in consoles.items():
             before = latest_leader(traffic)
             if isinstance(source, int):
-                framebuffer = qemu_framebuffer(source, g_fb, directory)
+                framebuffer = qemu_framebuffer(source, symbols, directory)
             else:
                 framebuffer = board_framebuffer(str(source))
             after = latest_leader(traffic)
@@ -493,8 +523,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--qemu", type=int, default=3, help="number of QEMU instances")
     parser.add_argument("--server", required=True, help="server address, for example ws://192.168.1.10:8081")
-    parser.add_argument("--board-port", help="serial port of a connected ESP32-C6")
-    parser.add_argument("--board-url", help="HTTP address of that board, for its screenshots")
+    parser.add_argument("--board-port", help="serial port of a connected board that speaks the device protocol")
+    parser.add_argument("--board-url", help="HTTP address of the board: for its screenshots, and for the upload "
+                        "when --board-port is not given")
     parser.add_argument("--board-slot", default="cart7", help="cartridge slot the test overwrites on the board")
     parser.add_argument("--qemu-slot", default="cart0")
     parser.add_argument("--duration", type=float, default=60.0, help="seconds to watch the traffic")
@@ -532,16 +563,20 @@ def main() -> int:
         if args.board_port:
             run_tool("esp32c6", "upload", str(board_cart), "--port", args.board_port,
                      "--command", "run", "--slot", args.board_slot)
-            if args.board_url:
-                consoles["board"] = args.board_url
+        elif args.board_url:
+            # Boards without native USB (pcb1). An HTTP upload only stores the
+            # cartridge; a second request runs it.
+            run_tool("esp32c6", "upload", str(board_cart), "--url", args.board_url, "--slot", args.board_slot)
+            run_tool("esp32c6", "run", "--url", args.board_url, "--slot", args.board_slot)
+        if args.board_url:
+            consoles["board"] = args.board_url
 
-        expected = args.qemu + (1 if args.board_port else 0)
+        expected = args.qemu + (1 if args.board_port or args.board_url else 0)
         settle = time.monotonic() + 30
         while time.monotonic() < settle:
             with traffic.lock:
-                recent = traffic.samples[-expected * 10:]
-            if ({s.player_id for s in recent} and len({s.player_id for s in recent}) == expected
-                    and all(s.flags >> FLAG_ROSTER_SHIFT == expected for s in recent)):
+                samples = list(traffic.samples)
+            if wall_formed(samples, expected, time.monotonic()):
                 break
             time.sleep(0.25)
         else:
@@ -552,8 +587,9 @@ def main() -> int:
             traffic.leaves.clear()
             traffic.errors.clear()
         started = time.monotonic()
-        g_fb = read_symbol(ROOT / "build-qemu/PRG32.elf", "g_fb")
-        sections = check_screens(report, traffic, consoles, expected, g_fb, args.out)
+        elf = ROOT / "build-qemu/PRG32.elf"
+        symbols = {name: read_symbol(elf, name) for name in ("g_game_fb", "g_palette")}
+        sections = check_screens(report, traffic, consoles, expected, symbols, args.out)
         remaining = args.duration - (time.monotonic() - started)
         if remaining > 0:
             time.sleep(remaining)
