@@ -10,4 +10,16 @@ prg32-firmware-1.1.json, prg32-firmware.json      v1.9.6, a82a465, ESP-IDF v5.5.
 # The firmware source is that of 2ca7871, run on an ESP32-C6 pcb1 and an ESP32-P4 DEV-KIT with HDMI in the full test
 # (../full-test-2026-12-26/checks.txt); the commits after it change only docs and evidence.
 #
-# NOT RUN: any of the six released files on a board. No board was flashed and no slot was written.
+# --- After the release: both boards flashed, at the user's request ----------------------------------------------------
+prg32_flash_release.py --manifest <downloaded prg32-firmware-1.1.json> --profile prg32_pcb1_esp32c6devkit_ili9341_max98357a    0
+                                                  the released pcb1 files on the ESP32-C6; three parts, hashes verified
+#   From the GitHub release (--release v1.9.6) the flasher stopped before the board: this computer's ESP-IDF Python has no
+#   CA certificates (CERTIFICATE_VERIFY_FAILED).
+python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_lt8912b_uda1334a    0, 0 warnings
+                                                  not a released profile: built from the tag in a clone, no local settings
+esptool write_flash (bootloader, table, application)    0     the ESP32-P4 DEV-KIT with HDMI; hashes verified
+GET /api/runtime                                  v1.9.6 and ABI hash 0x28080967 on both, still running 27 s after boot
+cartridge and saves lists                         the same before and after the flash on both boards (8 and 32 slots)
+# No slot was written.
+#
+# NOT RUN: the other five released files on a board; a cartridge, the full test or a multiplayer room on these two flashes.

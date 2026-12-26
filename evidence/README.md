@@ -96,7 +96,7 @@ file is committed by hand with the change it supports.
 | [`store-v1.9.4-2026-12-26/`](store-v1.9.4-2026-12-26/) | Release v1.9.4 flashed on an ESP32-C6 `pcb1` and an ESP32-P4 DEV-KIT with HDMI: boot, a stored cartridge, the Store's catalog 10 times out of 10 over HTTPS on each, and a 128 KB game installed, compared with the Store's file and run; C6 cart4 and P4 cart29 written, then blank again |
 | [`cart-icon-2026-12-26/`](cart-icon-2026-12-26/) | ABI 1.22: a cartridge reads the icon packaged with a stored cartridge: host checks, the golden storage trace, the QEMU smoke test, the ESP32-P4 and ESP32-C6 builds, and PRG32-OS showing the icons of 16 cartridges on a DEV-KIT; the call not run on QEMU or an ESP32-C6; [release v1.9.5](cart-icon-2026-12-26/release.txt), its files checked and the tag run on the DEV-KIT |
 | [`full-test-2026-12-26/`](full-test-2026-12-26/) | Full test of QEMU, an ESP32-C6 `pcb1` and an ESP32-P4 DEV-KIT with HDMI after `v1.9.5`, with its three fixes: the P4's audio CPU limit (`-O2` render loops), the display name in performance results, and the multiplayer wall test; `prg32_cart_icon_read` on all three |
-| [`release-v1.9.6-2026-12-26/`](release-v1.9.6-2026-12-26/) | Release `v1.9.6`: the workflow run and the check of every published file |
+| [`release-v1.9.6-2026-12-26/`](release-v1.9.6-2026-12-26/) | Release `v1.9.6`: the workflow run, the check of every published file, and both boards flashed |
 
 Rules:
 

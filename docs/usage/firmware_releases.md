@@ -374,6 +374,8 @@ the format 1.1 change, is tracked in
 - 2026-12-26: release `v1.9.6` (ABI 1.22), built by the workflow for the six
   released profiles: the ESP32-P4's [optimized render loops](../software/audio_engine.md)
   and the HDMI display's name in performance results. Every downloaded file
-  matched `SHA256SUMS` and the manifests. None of the six was run on a board;
-  a local build of the same source was, on `pcb1` and on the DEV-KIT with HDMI
+  matched `SHA256SUMS` and the manifests. The `pcb1` files were flashed on an
+  ESP32-C6 with `prg32_flash_release.py`; the board then reported `v1.9.6` and
+  kept its cartridges and saves. The other five were not run on a board: the
+  attached DEV-KIT, wired for HDMI, got a build of the tag for its own profile
   ([record](../../evidence/release-v1.9.6-2026-12-26/release.txt)).
