@@ -1,0 +1,19 @@
+# Release v1.9.5 (ABI 1.22): the published files, and the tag on an ESP32-P4 DEV-KIT with HDMI
+# Date: 2026-12-26. Tag v1.9.5 on 2e5a3cd (main and development). The user asked for the release.
+#
+Firmware release workflow, run 51930050965        success: six profiles built, release published
+CI on main, run 51930046265                       success
+gh release download v1.9.5; shasum -c SHA256SUMS   every file OK (24 files)
+prg32-firmware-1.1.json, prg32-firmware.json      v1.9.5, 2e5a3cd, ABI 1.22 0x28080967; 6 and 4 profiles; the size and
+                                                  SHA-256 of each part match; each application holds its version and profile ID
+#
+# --- DEV-KIT, profile waveshare_none_esp32p4devkit_lt8912b_uda1334a: not a released profile, built here from the tag ---
+python3 -m prg32 esp32p4 build -p waveshare_none_esp32p4devkit_lt8912b_uda1334a    0
+esptool write_flash 0x10000 (application only)    0     hash verified
+HELLO                                             firmware v1.9.5, 32 slots
+stored cartridges                                 the same before and after the flash
+PRG32-OS 1.4 (cart8)                              starts; icons of the stored cartridges and of the Store's first page shown;
+                                                  30 fps, no audio underruns; heap free 176,456, lowest 145,736 bytes
+# No slot was written.
+#
+# NOT RUN: any of the six released firmwares on a board; the call on an ESP32-C6.

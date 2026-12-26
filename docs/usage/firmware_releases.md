@@ -366,3 +366,8 @@ the format 1.1 change, is tracked in
   cartridges. The two released ESP32-P4 firmwares were not run on a board: the
   attached DEV-KIT, wired for HDMI, got a build of the tag for its own profile
   ([record](../../evidence/store-v1.9.4-2026-12-26/checks.txt)).
+- 2026-12-26: release `v1.9.5` (ABI 1.22), built by the workflow for the six
+  released profiles. Every downloaded file matched `SHA256SUMS` and the
+  manifests. None of the six was run on a board: the attached DEV-KIT, wired
+  for HDMI, got a build of the tag for its own profile
+  ([record](../../evidence/cart-icon-2026-12-26/release.txt)).

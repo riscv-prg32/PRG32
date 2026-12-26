@@ -300,8 +300,8 @@ ABI minor `22` (2026-12-26) appends index 201, `prg32_cart_icon_read`
 bit `PRG32_FEATURE_CART_ICON` (`1 << 27`). Every target provides the call. The
 hash is `0x28080967`; ABI 1.21 cartridges (hash `0xe87fa0c4`, the unchanged
 201-entry prefix, checked in `tests/test_prg32_abi_gen.py`) remain loadable.
-Firmware up to `v1.9.4` has ABI 1.21 and refuses cartridges built with this
-version. PRG32-QT and PRG32-iOS still need index 201.
+Release `v1.9.5` is the first with it; firmware up to `v1.9.4` refuses
+cartridges built with this version. PRG32-QT and PRG32-iOS still need index 201.
 
 `python3 -m prg32 abi gen` and `abi check` reject a function without a note,
 and `tests/test_prg32_abi_gen.py` fails when a JSON signature differs from the

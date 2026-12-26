@@ -1377,3 +1377,4 @@ file reviewed; unchanged files say why.
 | `docs/software/abi.md` | Current version 1.22; "Icons of Stored Cartridges"; the minor 22 entry | DOC-01 | `python3 -m prg32 abi check`, [checks](cart-icon-2026-12-26/checks.txt) | One home for the call and its answers |
 | `docs/software/cartridges.md` | The `ICON` block links to the call | DOC-01 | Review | The block was for host tools only |
 | `docs/repository_structure.md` | `prg32_cart.c` reads icons | DOC-01 | Review | Documentation parity |
+| `docs/usage/firmware_releases.md` | "Validation record": `v1.9.5` | DOC-01 | [release record](cart-icon-2026-12-26/release.txt) | First release with ABI 1.22 |
